@@ -1,3 +1,5 @@
+THIS IS A WORK IN PROGRESS, THERE WILL BE MAJOR DESIGN, IMPLEMENTATION CHANGES AS IT IS AN EXPERIMENT!!!!
+
 # MatrixVTT
 
 MatrixVTT is a virtual tabletop for running tabletop roleplaying games in a web browser. You get a shared map with
@@ -8,6 +10,15 @@ There is nothing to install and no MatrixVTT account. Your game is stored in a r
 [Matrix](https://matrix.org), the open chat network, using the Matrix account you already have or make for free.
 
 **Open the app:** [ceearrbee.github.io/matrixvtt/app.html](https://ceearrbee.github.io/matrixvtt/app.html)
+
+## AI Notice
+
+Hi everyone! Part of my professional life is understanding AI and how it works, and as such I have to experiment
+with it and apply it so I can reflect and inform on it. This tool is one that has been aided by AI as a way for 
+me to accomplish that. 
+
+However, the main design principles, experimentation and thought of usability, accessibility and use were all done
+by me and all AI implementation was with a fair amount of oversight on my part - no "vibe coding", etc. 
 
 ## Running a game
 
