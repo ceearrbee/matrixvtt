@@ -23,7 +23,7 @@ describe('RoomReadableNotice', () => {
   it('tells the user everyone in the room can read everything here', () => {
     const { container } = render(h(RoomReadableNotice, { ui: makeUi() }));
     expect(container.textContent).toMatch(/treat this room as public/i);
-    expect(container.textContent).toMatch(/whispers/i);
+    expect(container.textContent).toMatch(/asides/i);
     expect(container.textContent).not.toMatch(/anyone can join/i);
   });
 

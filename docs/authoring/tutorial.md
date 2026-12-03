@@ -75,21 +75,15 @@ And a derived "Intensity" = Heat + Resolve - 5 that the sheet can display:
 
 ## 4 - Harm model
 
-Embergate uses **stress boxes**. Declare two tracks: Body (three boxes, capacities 2/4/6) and Spirit (three boxes, capacities 1/3/5).
+Embergate uses **stress boxes**: one row of three, with capacities 2/4/6.
 
-Simplest choice - stress:
+Declare them as a `stress` harm model:
 
 ```json
 "harm_model": { "type": "stress", "boxes": [2, 4, 6] }
 ```
 
-If you want two independent tracks, pick `tracks`:
-
-```json
-"harm_model": { "type": "tracks", "tracks": ["body", "spirit"] }
-```
-
-The engine's `applyHarm(harmModel, character, amount, kind?)` routes damage accordingly - no code change needed.
+Combat damage and healing fill and clear these boxes with no code change. The validator also accepts `tracks`, but combat applies damage to the HP pool for any type other than `stress`, so stick with `stress` here.
 
 ---
 

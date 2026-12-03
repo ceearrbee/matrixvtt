@@ -1,9 +1,9 @@
 /**
  * The item form's `equipped` checkbox must serialize as a boolean so the
  * Valibot item schema accepts the resulting `com.vtt.item` event.
- * Previously the form-schema entry was a plain string id, which made
- * FormReader read `.value` (a string) instead of `.checked` (a boolean),
- * and the syncer rejected the event with "Item equipped must be boolean".
+ * A plain string id in the form schema makes FormReader read `.value`
+ * (a string) instead of `.checked` (a boolean), and the syncer rejects
+ * the event with "Item equipped must be boolean".
  */
 import { describe, it, expect } from 'vitest';
 import { FormReader } from '../utils/forms.js';

@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { sortInitiativeOrder } from '../ui/combat-manager.js';
+import { sortInitiativeOrder } from '../ui/combat/initiative.js';
 
 function makeMockUI(characterData = {}) {
   return {

@@ -26,14 +26,15 @@ export default defineConfig({
       exclude: [
         'src/**/*.{test,spec}.{js,jsx}',
         'src/**/__tests__/**',
+        'src/**/*.json',
         'tests/**'
       ],
       // Ratchet floors just under current coverage; raise as coverage grows.
       thresholds: {
-        lines: 79,
-        functions: 72,
-        branches: 68,
-        statements: 76
+        lines: 84,
+        functions: 77,
+        branches: 73.5,
+        statements: 81
       }
     },
 

@@ -1,5 +1,5 @@
 /**
- * sheet-panel-size.js - per-(user, room) stamp for the width of the
+ * Per-(user, room) stamp for the width of the
  * right companion.
  *
  * Mirrors `map-strip-size.js`, which is the only working resizer the

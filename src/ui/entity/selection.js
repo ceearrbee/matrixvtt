@@ -1,5 +1,5 @@
 /**
- * selection.js - character / NPC selection + tab switch. If the
+ * Character / NPC selection + tab switch. If the
  * entity has a placed token, we select the token on the map and let
  * the map selection drive sheet focus; otherwise we set the direct
  * selection id on the state manager.

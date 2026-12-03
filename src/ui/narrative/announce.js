@@ -6,6 +6,8 @@
  * the integrator isn't wired (e.g. an editor-only render).
  */
 
+import { VTT_EVENTS } from '../../utils/constants.js';
+
 const PLACEHOLDER_RE = /\{(\w+)\}/g;
 
 /**
@@ -43,6 +45,6 @@ export async function dispatchAnnounce(ui, message) {
     return announce.call(ui.chat, message);
   }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent('vtt:announce', { detail: { message } }));
+    window.dispatchEvent(new CustomEvent(VTT_EVENTS.ANNOUNCE, { detail: { message } }));
   }
 }

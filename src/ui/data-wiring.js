@@ -1,5 +1,5 @@
 /**
- * data-wiring.js - entity CRUD methods attached to the ui controller.
+ * Entity CRUD methods attached to the ui controller.
  * Extracted from `ui-methods.js` as part of the ongoing effort to keep
  * that file inside the 300-400 LOC cap.
  *
@@ -7,26 +7,18 @@
  * here.
  */
 
+import { PAGE_VISIBILITY } from '../utils/constants.js';
+import { createCharacter as createCharacterFn, updateCharacter as updateCharacterFn, createNPC as createNPCFn, updateNPC as updateNPCFn } from './entity/forms.js';
+import { deleteCharacter as deleteCharacterFn, deleteNPC as deleteNPCFn } from './entity/deletion.js';
+import { createNPCFromTemplate as createNPCFromTemplateFn, placeSheetOnMap as placeSheetOnMapFn } from './entity/placement.js';
 import {
-  createCharacter as createCharacterFn,
-  updateCharacter as updateCharacterFn,
-  deleteCharacter as deleteCharacterFn,
-  createNPC as createNPCFn,
-  updateNPC as updateNPCFn,
-  createNPCFromTemplate as createNPCFromTemplateFn,
-  deleteNPC as deleteNPCFn,
   claimCharacter as claimCharacterFn,
   unclaimCharacter as unclaimCharacterFn,
+  assignCharacterOwner as assignCharacterOwnerFn,
   assignNPCController as assignNPCControllerFn,
   releaseNPCController as releaseNPCControllerFn,
-  placeSheetOnMap as placeSheetOnMapFn,
-} from './entity-manager.js';
+} from './entity/ownership.js';
 import { patchEntity as patchEntityFn } from './entity/patch.js';
-import {
-  saveCharacterAsTemplate as saveCharacterAsTemplateFn,
-  getCharacterTemplates as getCharacterTemplatesFn,
-  deleteCharacterTemplate as deleteCharacterTemplateFn,
-} from './character-templates.js';
 import {
   createItem as createItemFn,
   updateItem as updateItemFn,
@@ -76,25 +68,9 @@ export function attachDataMethods(ui) {
   ui.deleteCharacter = (id) => deleteCharacterFn(ui, id);
   ui.claimCharacter = (id) => claimCharacterFn(ui, id);
   ui.unclaimCharacter = (id) => unclaimCharacterFn(ui, id);
+  ui.assignCharacterOwner = (id, userId) => assignCharacterOwnerFn(ui, id, userId);
   ui.assignNPCController = (id, userId) => assignNPCControllerFn(ui, id, userId);
   ui.releaseNPCController = (id) => releaseNPCControllerFn(ui, id);
-  ui.saveCharacterAsTemplate = (id) => saveCharacterAsTemplateFn(ui, id);
-  ui.deleteCharacterTemplate = (idx) => deleteCharacterTemplateFn(ui, idx);
-  ui.applyCharacterTemplate = (idx) => {
-    const t = getCharacterTemplatesFn(ui.state.settings)[idx];
-    if (!t) return;
-    const m = document.getElementById('entity-form-modal');
-    if (!m) return;
-    // getElementById treats the arg as a literal id; querySelector('#'+id)
-    // would parse it as a CSS selector and choke on any weird character a
-    // template attribute key might contain.
-    const val = (id, v) => { const el = m.ownerDocument.getElementById(id); if (el) el.value = v ?? ''; };
-    val('entity-name', t.name); val('entity-species', t.species); val('entity-class', t.class_level);
-    val('entity-hp-max', t.hp_max); val('entity-hp-current', t.hp_max); val('entity-ac', t.ac);
-    val('entity-speed', t.speed); val('entity-init', t.initiative_bonus); val('entity-skills', t.skills);
-    val('entity-notes', t.notes);
-    if (t.attributes) Object.entries(t.attributes).forEach(([k, v]) => val(`entity-attr-${k}`, v));
-  };
 
   ui.createNPC = (modal) => createNPCFn(ui, modal);
   ui.updateNPC = (modal, id) => updateNPCFn(ui, modal, id);
@@ -143,8 +119,8 @@ export function attachDataMethods(ui) {
   ui.togglePageVisibility = async (id) => {
     const p = ui.state.pages.get(id);
     if (!p) return;
-    if (p.visibility === 'private') return; // never auto-cycle a private page
-    const next = p.visibility === 'players' ? 'gm' : 'players';
+    if (p.visibility === PAGE_VISIBILITY.PRIVATE) return; // never auto-cycle a private page
+    const next = p.visibility === PAGE_VISIBILITY.PLAYERS ? PAGE_VISIBILITY.GM : PAGE_VISIBILITY.PLAYERS;
     const userId = ui.state.widgetManager?.userId;
     await ui.state.updatePage(id, { ...p, visibility: next, updated_at: Date.now(), last_editor: userId });
   };
@@ -156,5 +132,5 @@ export function attachDataMethods(ui) {
 
   ui.deleteSkillOverride = (key) => deleteSkillOverrideFn(ui, key);
   ui.cycleSkillProficiency = (key) => cycleSkillProficiencyFn(ui, key);
-  ui.showAddSkillOverrideForm = () => showAddSkillOverrideFormFn(ui);
+  ui.showAddSkillOverrideForm = (key = null) => showAddSkillOverrideFormFn(ui, key);
 }

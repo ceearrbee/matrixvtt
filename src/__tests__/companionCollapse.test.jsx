@@ -75,7 +75,7 @@ function makeUi(overrides = {}) {
   };
 }
 
-describe('Task 1: Collapsible Right Companion on Desktop', () => {
+describe('Collapsible Right Companion on Desktop', () => {
   beforeEach(() => {
     resetUiSignals();
     tablePhaseSignal.value = UI_MODES.NARRATIVE;

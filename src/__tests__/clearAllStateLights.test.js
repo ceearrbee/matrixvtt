@@ -33,6 +33,7 @@ function makeFakeSm() {
       pagesMap:       doc.getMap('pages'),
       fogMap:         doc.getMap('fog'),
       initiativeMap:  doc.getMap('initiative'),
+      clearUndoHistory: () => {},
       settingsMap:    doc.getMap('settings'),
       drawingsArray:  doc.getArray('drawings'),
     },
@@ -52,8 +53,6 @@ function makeFakeSm() {
     drawings:   [],
     roomMembers: [],
     damageLog:  [],
-    _drawingHistory: [],
-    _drawingFuture:  [],
     // clearAllState also cancels queued work now, so the double needs
     // the collections that work lives in.
     lastSentState:   new Map(),

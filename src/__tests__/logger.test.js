@@ -1,5 +1,5 @@
 /**
- * logger.js - sink fanout, error counter, debug-refresh dispatch.
+ * logger.js - sink fanout and error counter.
  * The module is load-bearing for the dev log panel; this test pins
  * the public contract so future cleanup can't silently break it.
  */
@@ -45,19 +45,6 @@ describe('logger', () => {
     logger.error('X', 'boom');
     logger.error('X', 'again');
     expect(logger.getErrorCount()).toBe(2);
-  });
-
-  it('logger.error dispatches vtt:debug-refresh with the new count', () => {
-    const events = [];
-    const listener = (e) => events.push(e.detail);
-    window.addEventListener('vtt:debug-refresh', listener);
-    try {
-      logger.error('X', 'boom');
-      logger.error('X', 'again');
-    } finally {
-      window.removeEventListener('vtt:debug-refresh', listener);
-    }
-    expect(events).toEqual([{ count: 1 }, { count: 2 }]);
   });
 
   it('sinks fan out after the console write (ordering)', () => {

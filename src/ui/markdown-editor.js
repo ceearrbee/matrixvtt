@@ -1,5 +1,5 @@
 /**
- * markdown-editor.js - dynamic-import wrapper around @toast-ui/editor.
+ * Dynamic-import wrapper around @toast-ui/editor.
  *
  * The visual (WYSIWYG) mode for the three markdown editors (Pages,
  * Handouts, Scene-start) routes through this helper. Markdown remains
@@ -27,10 +27,10 @@ async function loadEditor() {
 
 /**
  * @param {HTMLElement} container
- * @param {{ initialValue?: string, height?: string }} [opts]
+ * @param {{ initialValue?: string, height?: string, onChange?: (() => void) | null }} [opts]
  * @returns {Promise<{ getMarkdown: () => string, setMarkdown: (md: string) => void, destroy: () => void }>}
  */
-export async function mountMarkdownEditor(container, { initialValue = '', height = '320px' } = {}) {
+export async function mountMarkdownEditor(container, { initialValue = '', height = '320px', onChange = null } = {}) {
   const { Editor } = await loadEditor();
   const editor = new Editor({
     el: container,
@@ -39,6 +39,7 @@ export async function mountMarkdownEditor(container, { initialValue = '', height
     initialValue,
     height,
     usageStatistics: false,
+    events: onChange ? { change: onChange } : {},
     toolbarItems: [
       ['heading', 'bold', 'italic', 'strike'],
       ['hr', 'quote'],

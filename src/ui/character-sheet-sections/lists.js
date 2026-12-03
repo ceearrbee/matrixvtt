@@ -1,16 +1,12 @@
 /**
- * List- and action-oriented section primitives - the larger sheet
- * surfaces (skill list, currency, inventory summary, spell book,
- * play-actions surface, action cards). Dispatcher lives in
- * `../characterSheetSections.js`.
+ * List-oriented section primitives - skill list, currency, inventory
+ * summary and spell book. Turn-time actions live in `./actions.js`.
+ * Dispatcher lives in `../characterSheetSections.js`.
  */
 
 import { h, Fragment } from 'preact';
-import { renderMarkdown } from '../../utils/renderMarkdown.js';
 import { calcSkillBonus, proficiencyBonusFor } from '../skill-bonus.js';
-import { resolveGroup } from '../play-actions/sources.js';
 import { computeCurrencyTotals } from '../../engine/currency.js';
-import { tableModeSignal } from '../../state/ui-signals.js';
 
 /**
  * `skill_list` - reads `ruleset.skills[]` for the canonical list,
@@ -28,6 +24,7 @@ export function SkillList({ ui, character, config }) {
     ]);
   }
   const profBonus = proficiencyBonusFor(ruleset, character);
+  const usesProficiency = ruleset?.formulas?.proficiency_bonus !== undefined;
   const attrLabels = {};
   (ruleset?.attributes || []).forEach((a) => { attrLabels[a.key] = a.label; });
 
@@ -38,13 +35,14 @@ export function SkillList({ ui, character, config }) {
     const isExpert = (character?.skill_expertise ?? []).includes(sd.key);
     const dotState = isExpert ? 'expertise' : isProf ? 'proficient' : 'none';
     const signed = `${bonus >= 0 ? '+' : ''}${bonus}`;
+    const name = attrLabel ? `${sd.label} (${attrLabel})` : sd.label;
     return h('div', {
       key: sd.key,
       class: 'narrative-list__row',
       role: 'button',
       tabindex: 0,
       'data-skill-key': sd.key,
-      'aria-label': `${sd.label} (${attrLabel}): ${signed}. Press Enter to roll.`,
+      'aria-label': `${name}: ${signed}. Press Enter to roll.`,
       onClick: () => ui.rollSkillCheck?.(sd.label, bonus),
       onKeyDown: (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -53,7 +51,7 @@ export function SkillList({ ui, character, config }) {
         }
       },
     }, [
-      h('span', {
+      usesProficiency && h('span', {
         class: `skill-full-row__prof-dot skill-full-row__prof-dot--${dotState}`,
         'aria-label': `Proficiency: ${dotState}`,
       }),
@@ -250,194 +248,5 @@ export function SpellBook({ ui, character, config }) {
         ]))),
       ]);
     }),
-  ]);
-}
-
-/**
- * `play_actions` - unified turn-time action surface. Groups attacks,
- * spells, consumables, common-actions into one panel where each
- * button fires the existing handler (`_showAttackModal`, `castSpell`,
- * `consumeItem`, common-action announce).
- *
- * `source` is one of: 'character_actions' | 'spell_ids' |
- * 'inventory_consumables' | 'ruleset_common_actions'. See
- * src/ui/play-actions/sources.js.
- */
-export function PlayActions({ ui, character, config }) {
-  const groups = Array.isArray(config?.groups) ? config.groups : [];
-  const state = ui?.state;
-  const ruleset = state?.settings?.systemConfig;
-  const ctx = { character, state, ruleset };
-
-  const findTokenIdFor = (charId) => {
-    if (!state?.tokens) return null;
-    for (const [tid, t] of state.tokens.entries()) {
-      if (t.sheet_id === charId) return tid;
-    }
-    return null;
-  };
-
-  // Pre-resolve each group so we know which to hide.
-  const resolved = groups.map((g) => ({ config: g, items: resolveGroup(g, ctx) }));
-  const nonEmpty = resolved.filter((r) => r.items.length > 0);
-  if (nonEmpty.length === 0) {
-    return h('section', { class: 'narrative-section', 'aria-label': config?.label ?? 'Actions' }, [
-      h('div', { class: 'section-header' }, config?.label ?? 'Actions'),
-      h('div', { class: 'narrative-list__empty' }, 'Nothing to do - no actions, spells, or consumables.'),
-    ]);
-  }
-
-  const announceCommon = (label) => {
-    const name = character?.name ?? 'Combatant';
-    ui?.chat?.announceMessage?.(`${name} uses ${label}.`);
-    ui?._log?.('⚔️', `${name} uses <b>${label}</b>.`);
-  };
-
-  const renderButton = (group, item, idx) => {
-    switch (group.source) {
-      case 'character_actions': {
-        const tid = findTokenIdFor(character?.id);
-        const subtitle = item.damage ? `${item.attack_bonus != null ? '+' + item.attack_bonus + ' · ' : ''}${item.damage}` : '';
-        return h('button', {
-          key: `act-${idx}`,
-          type: 'button',
-          class: 'dbt dbt--sm',
-          'aria-label': `Use ${item.name}${subtitle ? ` (${subtitle})` : ''}`,
-          title: subtitle,
-          disabled: !tid,
-          onClick: () => tid && ui?._showAttackModal?.(tid, item),
-        }, [
-          h('span', { class: 'action-btn__name' }, item.name),
-          subtitle && h('span', { class: 'action-btn__sub' }, subtitle),
-        ]);
-      }
-      case 'spell_ids': {
-        const subtitle = item.level === 0 ? 'cantrip' : `level ${item.level}${item.available ? '' : ' (no slots)'}`;
-        return h('button', {
-          key: `sp-${item.id}`,
-          type: 'button',
-          class: 'dbt dbt--sm',
-          'aria-label': `Cast ${item.name} (${subtitle})`,
-          title: subtitle,
-          disabled: !item.available,
-          onClick: () => ui?.castSpell?.(item.id, character?.id),
-        }, [
-          h('span', { class: 'action-btn__name' }, item.name),
-          h('span', { class: 'action-btn__sub' }, subtitle),
-        ]);
-      }
-      case 'inventory_consumables': {
-        const qty = Number(item.quantity ?? 1);
-        return h('button', {
-          key: `it-${item.id}`,
-          type: 'button',
-          class: 'dbt dbt--sm',
-          'aria-label': `Use ${item.name} (${qty} left)`,
-          title: `× ${qty}`,
-          onClick: () => ui?.consumeItem?.(item.id),
-        }, [
-          h('span', { class: 'action-btn__name' }, item.name),
-          h('span', { class: 'action-btn__sub' }, `× ${qty}`),
-        ]);
-      }
-      case 'ruleset_common_actions': {
-        return h('button', {
-          key: `co-${item.label}-${idx}`,
-          type: 'button',
-          class: 'dbt dbt--sm dbt--ghost',
-          title: item.description || '',
-          'aria-label': item.label,
-          onClick: () => announceCommon(item.label),
-        }, item.label);
-      }
-      default:
-        return null;
-    }
-  };
-
-  const combatActive = !!ui?.state?.initiative?.active;
-
-  return h('section', { class: 'narrative-section', 'aria-label': config?.label ?? 'Actions' }, [
-    h('div', { class: 'section-header' }, config?.label ?? 'Actions'),
-    ...nonEmpty.map((g) => {
-      const isCommon = g.config.source === 'ruleset_common_actions';
-      const buttonRow = h('div', {
-        class: 'row-sm row--wrap',
-        role: 'group',
-        'aria-label': g.config.label,
-      }, g.items.map((item, i) => renderButton(g.config, item, i)));
-
-      if (isCommon) {
-        return h('details', {
-          key: g.config.label,
-          class: 'narrative-group sheet-section-collapsible',
-          open: combatActive,
-        }, [
-          h('summary', { class: 'section-header section-header--sub' }, g.config.label),
-          buttonRow,
-        ]);
-      }
-
-      return h('div', { key: g.config.label, class: 'narrative-group' }, [
-        h('div', { class: 'section-header section-header--sub' }, g.config.label),
-        buttonRow,
-      ]);
-    }),
-  ]);
-}
-
-/**
- * Render a titled list of action cards from an arbitrary character field.
- * Default config matches the old `actions` kind (field='actions'); NPC
- * sheets use it with field='legendary_actions', 'lair_actions', 'traits'.
- */
-export function ActionList({ ui, character, config }) {
-  const field = config?.field ?? 'actions';
-  const title = config?.title ?? 'Actions';
-  const actions = Array.isArray(character[field]) ? character[field] : [];
-
-  tableModeSignal.value;
-  const isLive = tableModeSignal.value === 'live';
-  if (isLive && actions.length === 0 && !config?.collapsed) {
-    return null;
-  }
-
-  return h(Fragment, null, [
-    h('div', { class: 'section-header' }, title),
-    actions.length === 0
-      ? h('div', { class: 'entity-subtitle entity-subtitle--none' },
-          `No ${title.toLowerCase()} defined yet.`)
-      : h('div', { class: 'actions-list' },
-          actions.map((action, index) => renderActionCard(ui, character, action, index))),
-  ]);
-}
-
-function renderActionCard(ui, character, action, index) {
-  const roll = () => ui.rollNPCAction?.(character.id, index);
-  const onKey = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); roll(); }
-  };
-  const titleText = action.attack_bonus != null
-    ? `${action.name} (+${action.attack_bonus})`
-    : action.name;
-
-  // `action.damage` is GM-authored free text - render as a text child so
-  // any HTML in the string is escaped. The description goes through
-  // renderMarkdown (DOMPurified) and is the only HTML-bearing piece.
-  const descHtml = renderMarkdown(action.description || '');
-  return h('div', {
-    key: index,
-    class: 'action-card', role: 'button', tabindex: 0,
-    onClick: roll,
-    onKeyDown: onKey,
-  }, [
-    h('div', { class: 'action-card__title' }, titleText),
-    h('div', { class: 'action-card__body' }, [
-      action.damage ? h('b', { key: 'dmg' }, action.damage) : null,
-      action.damage && descHtml ? ' · ' : null,
-      descHtml
-        ? h('span', { key: 'desc', dangerouslySetInnerHTML: { __html: descHtml } })
-        : null,
-    ]),
   ]);
 }

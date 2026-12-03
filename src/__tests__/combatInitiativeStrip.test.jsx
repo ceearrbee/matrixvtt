@@ -9,6 +9,24 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { CombatInitiativeStrip } from '../ui/CombatInitiativeStrip.jsx';
+
+// dnd-kit is stubbed, as in the other initiative tests; drag needs a
+// real pointer harness, so these tests cover the keyboard path.
+vi.mock('@dnd-kit/core', () => ({
+  DndContext: (props) => h('div', null, props.children),
+  useSensor: vi.fn(),
+  useSensors: vi.fn(() => []),
+  PointerSensor: {},
+  closestCenter: vi.fn(),
+}));
+vi.mock('@dnd-kit/sortable', () => ({
+  useSortable: vi.fn(() => ({
+    attributes: {}, listeners: {}, setNodeRef: vi.fn(),
+    transform: null, transition: undefined, isDragging: false,
+  })),
+  SortableContext: (props) => h('div', null, props.children),
+  horizontalListSortingStrategy: vi.fn(),
+}));
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
 
 function makeUi({ isGM = true } = {}) {
@@ -26,6 +44,8 @@ function makeUi({ isGM = true } = {}) {
       ]),
     },
     nextTurn: vi.fn(),
+    prevTurn: vi.fn(),
+    reorderInitiative: vi.fn(),
   };
 }
 
@@ -81,5 +101,56 @@ describe('CombatInitiativeStrip', () => {
     ui.state.initiative = { active: false, round: 0, current_index: 0, order: [] };
     const { container } = render(h(CombatInitiativeStrip, { ui }));
     expect(container.querySelector('.combat-init-strip')).toBeNull();
+  });
+
+  it('lets the GM move a combatant later with an arrow key', () => {
+    const ui = makeUi({ isGM: true });
+    const { container } = render(h(CombatInitiativeStrip, { ui }));
+    const first = container.querySelectorAll('.combat-init-strip__row')[0];
+    expect(first.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(ui.reorderInitiative).toHaveBeenCalledWith(0, 1);
+  });
+
+  it('lets the GM move a combatant earlier with an arrow key', () => {
+    const ui = makeUi({ isGM: true });
+    const { container } = render(h(CombatInitiativeStrip, { ui }));
+    const second = container.querySelectorAll('.combat-init-strip__row')[1];
+    fireEvent.keyDown(second, { key: 'ArrowLeft' });
+    expect(ui.reorderInitiative).toHaveBeenCalledWith(1, 0);
+  });
+
+  it('tells the GM how to reorder', () => {
+    const { container } = render(h(CombatInitiativeStrip, { ui: makeUi({ isGM: true }) }));
+    const row = container.querySelector('.combat-init-strip__row');
+    const hint = container.querySelector(`#${row.getAttribute('aria-describedby')}`);
+    expect(hint.textContent).toMatch(/drag or use the arrow keys/i);
+  });
+
+  it('gives players no reorder', () => {
+    const ui = makeUi({ isGM: false });
+    ui._isMyCombatTurn = () => false;
+    const { container } = render(h(CombatInitiativeStrip, { ui }));
+    const first = container.querySelectorAll('.combat-init-strip__row')[0];
+    expect(first.hasAttribute('tabindex')).toBe(false);
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(ui.reorderInitiative).not.toHaveBeenCalled();
+  });
+
+  it('GM sees a Previous turn button that calls ui.prevTurn(), while players do not', () => {
+    const gmUi = makeUi({ isGM: true });
+    const gmView = render(h(CombatInitiativeStrip, { ui: gmUi }));
+    const prevBtn = gmView.container.querySelector('[data-action="prev-turn"]');
+    expect(prevBtn).not.toBeNull();
+    expect(prevBtn.textContent).toBe('Previous turn');
+    fireEvent.click(prevBtn);
+    expect(gmUi.prevTurn).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const playerUi = makeUi({ isGM: false });
+    playerUi._isMyCombatTurn = () => true;
+    const playerView = render(h(CombatInitiativeStrip, { ui: playerUi }));
+    expect(playerView.container.querySelector('[data-action="prev-turn"]')).toBeNull();
+    expect(playerView.container.querySelector('[data-action="end-turn"]')).not.toBeNull();
   });
 });

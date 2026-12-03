@@ -13,7 +13,7 @@
  * against a newer engine).
  */
 
-import { HP_COLORS } from '../utils/ui-constants.js';
+import { HP_COLORS, MAP_COLORS } from '../utils/ui-constants.js';
 
 function drawResourceBar(ctx, token, config, x, y, radius) {
   const cur = Number(token?.[config.current_field] ?? 0);
@@ -69,7 +69,7 @@ function drawBadge(ctx, token, config, x, y, radius) {
   ctx.beginPath();
   ctx.arc(bx, by, br, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = config.color ?? '#fff';
+  ctx.fillStyle = config.color ?? MAP_COLORS.INK;
   ctx.font = `${br}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

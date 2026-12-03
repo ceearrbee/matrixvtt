@@ -25,7 +25,7 @@ function mkUi(entries) {
 
 function entry(over) {
   return {
-    icon: '💬',
+    kind: 'chat',
     html: `<b>${over.sender ?? '@u:m'}</b>: ${over.text ?? 'hi'}`,
     text: over.text ?? 'hi',
     ts: over.ts ?? '14:00',
@@ -92,9 +92,9 @@ describe('LogPanel author grouping', () => {
 
   it('synthetic entries (dice, combat, damage) never group with chat', () => {
     const ui = mkUi([
-      entry({ sender: '@aria:m', ts: '14:00', icon: '💬', text: 'attack' }),
-      entry({ sender: null, ts: '14:00', icon: '🎲', text: 'd20 = 18' }),
-      entry({ sender: '@aria:m', ts: '14:00', icon: '💬', text: 'critical!' }),
+      entry({ sender: '@aria:m', ts: '14:00', kind: 'chat', text: 'attack' }),
+      entry({ sender: null, ts: '14:00', kind: 'dice', text: 'd20 = 18' }),
+      entry({ sender: '@aria:m', ts: '14:00', kind: 'chat', text: 'critical!' }),
     ]);
     const { container } = render(h(LogPanel, { ui }));
     // Two chat groups (the dice in the middle broke them) + one synthetic row.

@@ -11,8 +11,10 @@
  * User symptom: Settings UI reports "D&D 5e" but the sheet shows only
  * the entity header + private notes - every other section is empty.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { applySettings } from '../state/syncer-apply.js';
+import { StateManager } from '../state/StateManager.js';
+import { SubscriptionManager } from '../widget/SubscriptionManager.js';
 
 describe('applySettings - preset resolution from system slug', () => {
   it('resolves systemConfig from getGameSystemPresets()[next.system] when content has only the slug', () => {
@@ -40,47 +42,51 @@ describe('applySettings - preset resolution from system slug', () => {
     expect(sm.settings.systemConfig).toBeNull();
     expect(sm.settings._system_missing).toBe('pathfinder');
   });
-});
 
-describe('initiative Yjs bridge - tombstone normalization', () => {
-  // The bridge callback contract: a null / empty value must produce
-  // the canonical empty shape so consumers can rely on `.order` etc.
-  // Inlined helper that mirrors the bridge body.
-  function normalizeInitiative(val) {
-    return (val && Object.keys(val).length > 0)
-      ? val
-      : { active: false, round: 0, current_index: 0, order: [] };
-  }
-
-  it('null → canonical empty shape', () => {
-    const out = normalizeInitiative(null);
-    expect(out).toEqual({ active: false, round: 0, current_index: 0, order: [] });
-    expect(out.order).toEqual([]);
-  });
-
-  it('empty object → canonical empty shape', () => {
-    expect(normalizeInitiative({})).toEqual({ active: false, round: 0, current_index: 0, order: [] });
-  });
-
-  it('live initiative shape passes through unchanged', () => {
-    const live = { active: true, round: 3, current_index: 1, order: [{ token_id: 't1' }] };
-    expect(normalizeInitiative(live)).toBe(live);
-  });
-});
-
-describe('settings Yjs bridge must call applySettings, not write the value directly', () => {
-  it('a direct sm.settings = val write loses systemConfig - that\'s the bug', () => {
-    const sm = { settings: {} };
-    // The OLD bridge did this:
-    sm.settings = { name: 'Room', system: 'dnd5e', grid_px: 40 };
-    // systemConfig is undefined - this is exactly the user-reported state.
-    expect(sm.settings.systemConfig).toBeUndefined();
-  });
-
-  it('routing through applySettings resolves the preset', () => {
+  it('clears _system_missing once a known slug follows an unknown one', () => {
     const sm = { settings: {}, activeMapId: null };
-    // The NEW bridge does this instead:
-    applySettings(sm, { name: 'Room', system: 'dnd5e', grid_px: 40 });
+    applySettings(sm, { system: 'pathfinder' });
+    applySettings(sm, { system: 'dnd5e' });
+    expect(sm.settings.systemConfig).toBeTruthy();
+    expect(sm.settings).not.toHaveProperty('_system_missing');
+  });
+});
+
+function makeSm() {
+  const widgetManager = {
+    userId: '@gm:m',
+    roomId: '!room:m',
+    isWidgetStub: true,
+    sendStateEvent: vi.fn().mockResolvedValue({}),
+    getApi: () => null,
+    init: vi.fn(),
+  };
+  return new StateManager(widgetManager, new SubscriptionManager());
+}
+
+describe('the real Yjs bridges', () => {
+  let sm;
+  beforeEach(() => { sm = makeSm(); });
+  afterEach(() => {
+    sm.subscriptionManager.destroy();
+    sm.yjs.destroy();
+  });
+
+  it('a tombstoned initiative reads back as the empty shape', () => {
+    sm.yjs.initiativeMap.set('', { active: true, round: 2, current_index: 0, order: [{ token_id: 't1' }] });
+    sm.yjs.initiativeMap.set('', {});
+    expect(sm.initiative).toEqual({ active: false, round: 0, current_index: 0, order: [] });
+  });
+
+  it('a live initiative passes through unchanged', () => {
+    const live = { active: true, round: 3, current_index: 1, order: [{ token_id: 't1' }] };
+    sm.yjs.initiativeMap.set('', live);
+    expect(sm.initiative).toEqual(live);
+  });
+
+  it('settings that arrive with only a system slug get the preset resolved', () => {
+    sm.yjs.settingsMap.set('', { name: 'Room', system: 'dnd5e', grid_px: 40, gm_user_ids: ['@gm:m'] });
+    expect(sm.settings.system).toBe('dnd5e');
     expect(sm.settings.systemConfig?.character_sheet?.sections?.length).toBeGreaterThan(6);
   });
 });

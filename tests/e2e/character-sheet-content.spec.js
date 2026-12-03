@@ -3,7 +3,7 @@
  * and the Sheet tab is active, the sheet must render its header,
  * HP bar, attributes, and action buttons.
  */
-import { test, expect, openSheetRail } from './fixtures/logged-in.js';
+import { test, expect, openSheetRail, waitForVttReady } from './fixtures/logged-in.js';
 
 async function openCharacterSheet(page) {
   // Clicking a card now selects the entity straight into the sidebar
@@ -31,8 +31,6 @@ test.describe('character sheet content', () => {
   test('Edit button on the sheet opens the entity form', async ({ page }) => {
     await openSheetRail(page);
     await openCharacterSheet(page);
-    // Authoring actions on a sheet show only in Prep.
-    await page.locator('#gm-prep-btn').click();
     await page.locator('.char-sheet').getByRole('button', { name: /edit character/i }).click();
     await expect(page.locator('#entity-form-modal')).toBeVisible({ timeout: 5_000 });
     await expect(page.locator('#entity-name')).toHaveValue('Aria Blackwood');
@@ -49,5 +47,59 @@ test.describe('character sheet content', () => {
     await openCharacterSheet(page);
     // The switcher mounts above the sheet body; presence is enough.
     await expect(page.locator('.char-sheet').locator('button, select').first()).toBeVisible();
+  });
+
+  test('FATE ruleset supports editing attributes round-trip and viewing/editing the Skills tab', async ({ page }) => {
+    await waitForVttReady(page);
+    await page.evaluate(async () => {
+      const sm = window.matrixVTTClient.state;
+      await sm.updateSettings({ ...sm.settings, system: 'fate' });
+    });
+    await page.waitForFunction(
+      () => window.matrixVTTClient?.state?.settings?.system === 'fate'
+        && Array.isArray(window.matrixVTTClient?.state?.settings?.systemConfig?.skills),
+      null,
+      { timeout: 10_000 },
+    );
+
+    await openSheetRail(page);
+    await openCharacterSheet(page);
+
+    await page.locator('.char-sheet').getByRole('button', { name: /edit character/i }).click();
+    await expect(page.locator('#entity-form-modal')).toBeVisible({ timeout: 5_000 });
+
+    await page.fill('#entity-attr-flashy', '3');
+    await page.fill('#entity-attr-clever', '2');
+    await page.click('#entity-submit-btn');
+    await expect(page.locator('#entity-form-modal')).toHaveCount(0);
+
+    await page.waitForFunction(() => {
+      const attrs = window.matrixVTTClient?.state?.characters?.get('chr-aria')?.attributes;
+      return attrs?.flashy === 3 && attrs?.clever === 2;
+    }, null, { timeout: 10_000 });
+
+    // Re-open the edit form to verify the saved FATE attributes round-trip into the form inputs.
+    await page.locator('.char-sheet').getByRole('button', { name: /edit character/i }).click();
+    await expect(page.locator('#entity-form-modal')).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('#entity-attr-flashy')).toHaveValue('3');
+    await expect(page.locator('#entity-attr-clever')).toHaveValue('2');
+    await page.locator('#entity-form-modal').getByRole('button', { name: /^cancel$/i }).click();
+    await expect(page.locator('#entity-form-modal')).toHaveCount(0);
+
+    // Switch to the Skills sub-tab and verify FATE skills render and can be rated.
+    const skillsTab = page.locator('#companion-subtab-skills');
+    await expect(skillsTab).toBeVisible({ timeout: 5_000 });
+    await skillsTab.click();
+    const list = page.locator('.skills-tab-list');
+    await expect(list).toBeVisible({ timeout: 5_000 });
+    await expect(list).toContainText('Athletics');
+    await expect(list).toContainText('Will');
+
+    await list.getByRole('button', { name: 'Edit Athletics' }).click();
+    await expect(page.locator('#skill-override-modal')).toBeVisible({ timeout: 5_000 });
+    await page.fill('#skill-bonus', '3');
+    await page.locator('#skill-override-form button[type="submit"]').click();
+    await expect(page.locator('#skill-override-modal')).toHaveCount(0);
+    await expect(list.locator('.skill-full-row', { hasText: 'Athletics' })).toContainText('+3');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * signals.js - the canonical reactive store for MatrixVTT state.
+ * The canonical reactive store for MatrixVTT state.
  *
  * StateManager wraps each entity collection in a `ReactiveMap` backed
  * by the matching signal here, and exposes each singleton (fog,
@@ -32,6 +32,8 @@ export const fogSignal = signal(new Map());
 export const initiativeSignal = signal({ active: false, round: 0, current_index: 0, order: [] });
 export const settingsSignal = signal({});
 export const activeMapIdSignal = signal(null);
+export const roomMapIdSignal = signal(null);
+export const previewMapIdSignal = signal(null);
 export const drawingsSignal = signal([]);
 export const roomMembersSignal = signal([]);
 // joinRule is null until the room manager has been asked.

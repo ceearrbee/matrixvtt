@@ -35,7 +35,6 @@ export class YjsSignalBridge {
   }
 
   _init() {
-    // Bind once so rebind() can unobserve the same handler reference.
     this._boundObserveMap = (e) => this._observeMap(e);
     this._boundObserveArray = () => this._observeArray();
     if (this.type === 'map') {
@@ -49,29 +48,6 @@ export class YjsSignalBridge {
       this._signals.set('root', signal(this.yCollection.toArray()));
       this.yCollection.observe(this._boundObserveArray);
     }
-  }
-
-  /**
-   * Re-target this bridge at a new Y.Map / Y.Array on a fresh Y.Doc
-   * (e.g. after YjsManager.loadSnapshot replaces the underlying doc).
-   * Preserves the `ids` signal identity so subscribers bound before the
-   * rebind keep firing without re-subscribing.
-   */
-  rebind(newCollection) {
-    const handler = this.type === 'map' ? this._boundObserveMap : this._boundObserveArray;
-    try { this.yCollection.unobserve(handler); } catch { /* unbinding may throw if doc was destroyed */ }
-    this.yCollection = newCollection;
-    this._signals.clear();
-    if (this.type === 'map') {
-      for (const [key, data] of newCollection.entries()) {
-        this._signals.set(key, signal(data));
-      }
-      newCollection.observe(this._boundObserveMap);
-    } else {
-      this._signals.set('root', signal(newCollection.toArray()));
-      newCollection.observe(this._boundObserveArray);
-    }
-    this.ids.value = this._getCurrentIds();
   }
 
   _getCurrentIds() {
@@ -140,15 +116,20 @@ export class YjsSignalBridge {
 export class FrameBatcher {
   constructor(callback) {
     this.callback = callback;
-    this._pending = false;
+    this._frameId = null;
   }
 
   request() {
-    if (this._pending) return;
-    this._pending = true;
-    requestAnimationFrame(() => {
-      this._pending = false;
+    if (this._frameId !== null) return;
+    this._frameId = requestAnimationFrame(() => {
+      this._frameId = null;
       this.callback();
     });
+  }
+
+  cancel() {
+    if (this._frameId === null) return;
+    cancelAnimationFrame(this._frameId);
+    this._frameId = null;
   }
 }

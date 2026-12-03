@@ -11,14 +11,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/preact';
 import { h } from 'preact';
-import { NPCActions } from '../ui/entity-form/NPCFields.jsx';
+import { NPCActions, HiddenFromPlayers } from '../ui/entity-form/NPCFields.jsx';
+import dnd5e from '../content/rulesets/dnd5e.json';
+import ose from '../content/rulesets/ose.json';
+import fate from '../content/rulesets/fate.json';
+import risus from '../content/rulesets/risus.json';
 
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('NPCActions component renders for PCs', () => {
-  it('PC entity shows the Actions section + Add button', () => {
+  it('PC entity shows the Add action button', () => {
     render(h(NPCActions, { entity: { id: 'c1' }, isPC: true, isEdit: true }));
-    expect(screen.getByText('Actions')).toBeTruthy();
     expect(screen.getByRole('button', { name: /add action/i })).toBeTruthy();
   });
 
@@ -27,8 +30,8 @@ describe('NPCActions component renders for PCs', () => {
     expect(screen.queryByLabelText(/hidden from players/i)).toBeNull();
   });
 
-  it('NPC entity still shows "Hidden from players" checkbox', () => {
-    render(h(NPCActions, { entity: { id: 'n1', is_hidden: false }, isPC: false, isEdit: true }));
+  it('the NPC "Hidden from players" checkbox renders on its own', () => {
+    render(h(HiddenFromPlayers, { entity: { id: 'n1', is_hidden: false }, isEdit: true }));
     expect(screen.queryByLabelText(/hidden from players/i)).toBeTruthy();
   });
 
@@ -63,6 +66,26 @@ describe('NPCActions component renders for PCs', () => {
     fireEvent.click(removes[1]);
     const names = Array.from(document.querySelectorAll('.action-name')).map((n) => n.value);
     expect(names).toEqual(['Keep', 'Keep too']);
+  });
+
+  it('keeps +Atk, Dmg, Type fields for D&D and OSE but hides them for FATE and Risus', () => {
+    for (const ruleset of [dnd5e, ose]) {
+      document.body.innerHTML = '';
+      render(h(NPCActions, { ui: { state: { settings: { systemConfig: ruleset } } }, entity: { id: 'n1' }, isPC: false, isEdit: false }));
+      expect(document.querySelector('.action-attack')).not.toBeNull();
+      expect(document.querySelector('.action-damage')).not.toBeNull();
+      expect(document.querySelector('.action-damage-type')).not.toBeNull();
+    }
+
+    for (const ruleset of [fate, risus]) {
+      document.body.innerHTML = '';
+      render(h(NPCActions, { ui: { state: { settings: { systemConfig: ruleset } } }, entity: { id: 'n1' }, isPC: false, isEdit: false }));
+      expect(document.querySelector('.action-name')).not.toBeNull();
+      expect(document.querySelector('.action-desc')).not.toBeNull();
+      expect(document.querySelector('.action-attack')).toBeNull();
+      expect(document.querySelector('.action-damage')).toBeNull();
+      expect(document.querySelector('.action-damage-type')).toBeNull();
+    }
   });
 });
 

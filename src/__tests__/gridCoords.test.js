@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellToPixel } from '../utils/grid-coords.js';
+import { cellToPixel, gridTypeOf } from '../utils/grid-coords.js';
 
 describe('cellToPixel', () => {
   const map40 = { cell_px: 40 };
@@ -32,5 +32,21 @@ describe('cellToPixel', () => {
 
   it('falls back to 40px when cell_px is missing', () => {
     expect(cellToPixel({}, 0, 0)).toEqual({ x: 20, y: 20 });
+  });
+});
+
+describe('gridTypeOf', () => {
+  it('is the room setting, the one source of the grid shape', () => {
+    expect(gridTypeOf({ map: {}, settings: { grid_type: 'hex_pointy' } })).toBe('hex_pointy');
+  });
+
+  it('ignores a shape saved on the map, which old map forms always wrote as square', () => {
+    expect(gridTypeOf({ map: { grid_type: 'square' }, settings: { grid_type: 'hex_flat' } })).toBe('hex_flat');
+    expect(gridTypeOf({ map: { grid_type: 'hex_flat' }, settings: {} })).toBe('square');
+  });
+
+  it('is square when the room names no shape', () => {
+    expect(gridTypeOf({ map: {}, settings: {} })).toBe('square');
+    expect(gridTypeOf(null)).toBe('square');
   });
 });

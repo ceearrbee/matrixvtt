@@ -47,9 +47,9 @@ function mount(vnode) {
 describe('LogPanel does not spawn pickers for synth entries on mount', () => {
   it('with three synth entries (eventId:null), no EmojiPicker renders', () => {
     const ui = makeUi([
-      { icon: '🎲', html: '1d20 → 18', text: '1d20 → 18', ts: '12:00', eventId: null, sender: null, threadOf: null },
-      { icon: '⚔️', html: 'Round 1', text: 'Round 1', ts: '12:01', eventId: null, sender: null, threadOf: null },
-      { icon: '💔', html: '5 damage', text: '5 damage', ts: '12:02', eventId: null, sender: null, threadOf: null },
+      { kind: 'dice', html: '1d20 → 18', text: '1d20 → 18', ts: '12:00', eventId: null, sender: null, threadOf: null },
+      { kind: 'combat', html: 'Round 1', text: 'Round 1', ts: '12:01', eventId: null, sender: null, threadOf: null },
+      { kind: 'combat', html: '5 damage', text: '5 damage', ts: '12:02', eventId: null, sender: null, threadOf: null },
     ]);
     const root = mount(h(LogPanel, { ui }));
     expect(root.querySelectorAll('.emoji-picker').length).toBe(0);
@@ -57,7 +57,7 @@ describe('LogPanel does not spawn pickers for synth entries on mount', () => {
 
   it('with a real chat entry (eventId set) but no user click, no picker renders', () => {
     const ui = makeUi([
-      { icon: '💬', html: '<b>Alice</b>: hi', text: 'Alice: hi', ts: '12:00',
+      { kind: 'chat', html: '<b>Alice</b>: hi', text: 'Alice: hi', ts: '12:00',
         eventId: '$abc:matrix.org', sender: '@alice:m.org', threadOf: null },
     ]);
     const root = mount(h(LogPanel, { ui }));
@@ -66,9 +66,9 @@ describe('LogPanel does not spawn pickers for synth entries on mount', () => {
 
   it('mixed entries: still zero pickers on mount', () => {
     const ui = makeUi([
-      { icon: '🎲', html: 'r', text: 'r', ts: '12:00', eventId: null, sender: null, threadOf: null },
-      { icon: '💬', html: 'm', text: 'm', ts: '12:01', eventId: '$x:m', sender: '@a:m', threadOf: null },
-      { icon: '💚', html: 'h', text: 'h', ts: '12:02', eventId: null, sender: null, threadOf: null },
+      { kind: 'dice', html: 'r', text: 'r', ts: '12:00', eventId: null, sender: null, threadOf: null },
+      { kind: 'chat', html: 'm', text: 'm', ts: '12:01', eventId: '$x:m', sender: '@a:m', threadOf: null },
+      { kind: 'combat', html: 'h', text: 'h', ts: '12:02', eventId: null, sender: null, threadOf: null },
     ]);
     const root = mount(h(LogPanel, { ui }));
     expect(root.querySelectorAll('.emoji-picker').length).toBe(0);

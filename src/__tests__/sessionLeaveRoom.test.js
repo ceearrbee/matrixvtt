@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { leaveRoom } from '../standalone/session.js';
+import { saveActiveRoom, loadActiveRoom } from '../standalone/sessionStore.js';
 
 function makeApp() {
   return {
@@ -18,6 +19,7 @@ function makeApp() {
     matrixVTTClient: { destroy: vi.fn() },
     appLog: { add: vi.fn() },
     showScreen: vi.fn(),
+    setError: vi.fn(),
   };
 }
 
@@ -76,6 +78,25 @@ describe('leaveRoom', () => {
     expect(app.currentSession).toBeNull();
     expect(app.showScreen).toHaveBeenCalledWith('discovery');
     expect(app.appLog.add).toHaveBeenCalledWith('error', expect.stringContaining('leave room failed'));
+    expect(app.setError).toHaveBeenCalledWith('discovery-error', expect.stringContaining('Campaign A'));
+  });
+
+  it('keeps the remembered room when the user declines', async () => {
+    saveActiveRoom({ roomId: '!r:id' });
+    const done = leaveRoom(makeApp());
+    await respond(false);
+    await done;
+    expect(loadActiveRoom()?.roomId).toBe('!r:id');
+  });
+
+  it('warns that coming back may need an invite, without Matrix jargon', async () => {
+    const done = leaveRoom(makeApp());
+    await flush();
+    const text = document.querySelector('.modal-overlay').textContent;
+    expect(text).toMatch(/invite/i);
+    expect(text).not.toMatch(/matrix/i);
+    document.querySelector('[data-cancel]').click();
+    await done;
   });
 
   it('handles the no-current-session path by tearing down the VTT and reloading discovery', async () => {
@@ -84,6 +105,16 @@ describe('leaveRoom', () => {
     await leaveRoom(app);
     expect(app.matrixVTTClient.destroy).toHaveBeenCalledOnce();
     expect(app.auth.client.leaveRoom).not.toHaveBeenCalled();
+    expect(app.showScreen).toHaveBeenCalledWith('discovery');
+  });
+
+  it('skips the confirmation dialog when skipConfirm is true', async () => {
+    const app = makeApp();
+    await leaveRoom(app, { skipConfirm: true });
+    expect(document.querySelector('.modal-overlay')).toBeNull();
+    expect(app.matrixVTTClient.destroy).toHaveBeenCalledOnce();
+    expect(app.auth.client.leaveRoom).toHaveBeenCalledWith('!r:id');
+    expect(app.currentSession).toBeNull();
     expect(app.showScreen).toHaveBeenCalledWith('discovery');
   });
 });

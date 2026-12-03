@@ -34,7 +34,7 @@ function makeSubscriptionManager() {
 }
 
 function makeSM() {
-  const wm = createMockWidgetManager({ isStandalone: true });
+  const wm = createMockWidgetManager({ isWidgetStub: true });
   return new StateManager(wm, makeSubscriptionManager());
 }
 

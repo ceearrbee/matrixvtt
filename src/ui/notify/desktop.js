@@ -36,7 +36,7 @@ export function showTurnNotification(name) {
   if (notificationPermission() !== 'granted') return null;
   try {
     return new Notification('Your turn', {
-      body: name ? `${name} is up.` : 'The table is waiting on you.',
+      body: name ? `${name} is up.` : 'The campaign is waiting on you.',
       // One tag, so a turn notice replaces the last one rather than
       // stacking a row of them down the corner of the screen.
       tag: 'vtt-your-turn',

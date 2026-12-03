@@ -18,7 +18,7 @@ import { lightAt } from '../map/hit-test.js';
 import { placePinAt } from '../map/input/tools.js';
 import { MapStrip } from '../ui/MapStrip.jsx';
 import { showTokenContextMenu, showMapContextMenu } from '../map/context-menus.js';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
 
@@ -92,7 +92,6 @@ describe('the pin tool has a home in the Scene group', () => {
   let host;
   beforeEach(() => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     activeToolGroupSignal.value = TOOL_GROUPS.GM;
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -100,7 +99,6 @@ describe('the pin tool has a home in the Scene group', () => {
   afterEach(() => {
     render(null, host); host.remove();
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
-    gmPrepActiveSignal.value = false;
   });
 
   it('renders alongside walls, lights and templates', () => {

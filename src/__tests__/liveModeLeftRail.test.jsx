@@ -3,7 +3,7 @@ import { render, h } from 'preact';
 import { act } from 'preact/test-utils';
 import { LeftIndex } from '../ui/LeftIndex.jsx';
 import { JournalDrawer } from '../ui/index-sections.js';
-import { tableModeSignal, resetUiSignals, layoutModeSignal } from '../state/ui-signals.js';
+import { resetUiSignals, layoutModeSignal } from '../state/ui-signals.js';
 import { handoutsSignal, pagesSignal } from '../state/signals.js';
 import { PAGE_KINDS, LAYOUT_MODES } from '../utils/constants.js';
 
@@ -26,7 +26,7 @@ function makeUi(overrides = {}) {
   };
 }
 
-describe('Task 5: True Live vs. Prep Separation in Left Sidebar', () => {
+describe('Left sidebar sections by role', () => {
   let host;
   beforeEach(() => {
     host = document.createElement('div');
@@ -50,21 +50,23 @@ describe('Task 5: True Live vs. Prep Separation in Left Sidebar', () => {
     expect(host.querySelector('[data-section="journal"]')).not.toBeNull();
   });
 
-  it('shows prep category in prep mode and hides it in live mode while keeping Write a page CTA available in JournalDrawer', () => {
+  it('shows a GM the GM-only page category and the Write a page CTA', () => {
     const ui = makeUi();
     pagesSignal.value = ui.state.pages;
 
-    tableModeSignal.value = 'prep';
     act(() => render(h(JournalDrawer, { ui }), host));
     expect(host.querySelector('[data-section="prep"]')).not.toBeNull();
-    const ctasPrep = Array.from(host.querySelectorAll('.icon-rail__section-cta'));
-    expect(ctasPrep.some((el) => el.textContent.includes('Write a page'))).toBe(true);
+    expect(host.querySelector('[data-section="lore"]')).not.toBeNull();
+    const ctas = Array.from(host.querySelectorAll('.icon-rail__section-cta'));
+    expect(ctas.some((el) => el.textContent.includes('Write a page'))).toBe(true);
+  });
 
-    tableModeSignal.value = 'live';
+  it('hides the GM-only page category from a player', () => {
+    const ui = makeUi();
+    ui.state.isGM = () => false;
+    pagesSignal.value = ui.state.pages;
+
     act(() => render(h(JournalDrawer, { ui }), host));
     expect(host.querySelector('[data-section="prep"]')).toBeNull();
-    expect(host.querySelector('[data-section="lore"]')).not.toBeNull();
-    const ctasLive = Array.from(host.querySelectorAll('.icon-rail__section-cta'));
-    expect(ctasLive.some((el) => el.textContent.includes('Write a page'))).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * fog-ops.js - fog-of-war singleton writes. Toggle / reveal-all /
+ * Fog-of-war singleton writes. Toggle / reveal-all /
  * hide-all share the same GM guard + optimistic-write-with-rollback
  * shape: snapshot prev fog → writer call → restore prev on failure.
  */
@@ -44,7 +44,7 @@ export async function revealAllFog(ui) {
       await _writeFog(ui, { mode: FOG_MODES.HIDDEN, revealed }, 'Failed to reveal fog of war');
       ui._toast?.('Fog cleared - entire map is visible to players.', 'success');
     },
-    { title: 'Reveal Entire Map', confirmText: 'Reveal All', confirmClass: 'btn-primary' }
+    { title: 'Reveal entire map', confirmText: 'Reveal all fog', confirmClass: 'dbt--danger' }
   );
 }
 
@@ -56,6 +56,6 @@ export async function hideAllFog(ui) {
       await _writeFog(ui, { mode: FOG_MODES.HIDDEN, revealed: [] }, 'Failed to hide fog of war');
       ui._toast?.('Fog applied - map is hidden from players.', 'success');
     },
-    { title: 'Hide Entire Map', confirmText: 'Hide All', confirmClass: 'btn-primary' }
+    { title: 'Hide entire map', confirmText: 'Hide all fog', confirmClass: 'dbt--danger' }
   );
 }

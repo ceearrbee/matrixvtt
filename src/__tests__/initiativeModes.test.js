@@ -6,19 +6,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('../utils/ui-helpers.js', () => ({
-  ModalFactory: {
-    create: vi.fn(({ body }) => {
-      const el = document.createElement('div');
-      el.innerHTML = body;
-      return el;
-    }),
-  },
-  trapFocusIn: vi.fn(() => () => {}),
-}));
-
 import { createMinimalUI } from '../ui/ui-methods.js';
-import { getInitiativeMode } from '../ui/combat-manager.js';
+import { getInitiativeMode } from '../ui/combat/initiative.js';
 
 function makeUI(opts = {}) {
   const sendStateEvent = opts.sendStateEvent ?? vi.fn().mockResolvedValue(undefined);
@@ -42,7 +31,7 @@ function makeUI(opts = {}) {
     state.initiative = { active: false, round: 0, current_index: 0, order: [] };
     return sendStateEvent('com.vtt.initiative', '', state.initiative);
   };
-  const widgetManager = { isStandalone: true };
+  const widgetManager = { isWidgetStub: true };
   const ui = createMinimalUI(state, widgetManager, null);
   ui.diceRoller = { roll: vi.fn().mockReturnValue({ result: 15 }) };
   ui.updateInitiativePanel = vi.fn();

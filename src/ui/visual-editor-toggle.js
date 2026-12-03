@@ -1,5 +1,5 @@
 /**
- * visual-editor-toggle.js - wire a [Markdown | Visual] chip pair to
+ * Wire a [Markdown | Visual] chip pair to
  * mount/teardown a WYSIWYG editor over a backing <textarea>.
  *
  * The textarea remains the canonical source of truth. Visual mode is a
@@ -62,6 +62,7 @@ export function bindVisualEditorToggle(modal, textarea, opts = {}) {
     try {
       editorHandle = await mountMarkdownEditor(visualContainer, {
         initialValue: textarea.value,
+        onChange: () => { if (editorHandle) textarea.value = editorHandle.getMarkdown(); },
       });
     } catch (err) {
       visualContainer.remove();

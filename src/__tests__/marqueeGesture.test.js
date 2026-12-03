@@ -48,6 +48,8 @@ function makeRig({ tokens = [] } = {}) {
       isTokenVisibleToPlayer: () => true,
     },
     render: vi.fn(),
+    requestRender: vi.fn(),
+    requestPanFrame: vi.fn(),
     setSelectedToken: vi.fn(),
     setSelectedTokens: vi.fn(),
     beginSelectMarquee: vi.fn(function (x, y) {

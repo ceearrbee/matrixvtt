@@ -128,3 +128,24 @@ The procedurally generated map layouts (`src/map/generators/`) are
 original to MatrixVTT and carry no third-party licence. They are painted
 with the tiles above when the textured style is chosen, and with flat
 palette colours otherwise.
+
+## Token and map icons (`public/icons/`)
+
+The icon library is extracted at build time from the game-icons.net SVG set
+(https://game-icons.net). The icons are licensed under the Creative Commons
+Attribution 3.0 Unported license (https://creativecommons.org/licenses/by/3.0/),
+except those its authors released under CC0. Icons by Lorc, Delapouite, John
+Colburn, Felbrigg, John Redman, Carl Olsen, Sbed, PriorBlue, Willdabeast,
+Viscious Speed, Lord Berandas, Irongamer, HeavenlyDog, Lucas, Faithtoken,
+Skoll, Andy Meneely, Cathelineau, Kier Heyl, Aussiesim, Sparker, Zeromancer,
+Rihlsul, Quoting, Guard13007, DarkZaitzev, SpencerDub, GeneralAce135,
+Zajkonur, Catsu, Starseeker, Pepijn Poolman, Pierre Leducq and Caro Asercion.
+The per-author list with links ships with every build as `icons/LICENSE.txt`
+and is linked from Settings > Credits.
+
+## Trademarks
+
+Dungeons & Dragons and D&D are trademarks of Wizards of the Coast LLC. Fate is a
+trademark of Evil Hat Productions, LLC. The other system names above belong to
+the owners named in their sections. MatrixVTT is not affiliated with or endorsed
+by any of them; the names only say which rules a ruleset file follows.

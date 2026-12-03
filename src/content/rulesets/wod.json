@@ -1,6 +1,7 @@
 {
   "meta": {
     "name": "World of Darkness (generic d10 pool)",
+    "summary": "Roll a pool of ten-sided dice and count every 8 or higher as a success.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -94,6 +95,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "bashing",
         "label": "Bashing",
         "current_field": "bashing_current",
@@ -101,6 +103,7 @@
       },
       {
         "kind": "resource_track",
+        "light": true,
         "id": "lethal",
         "label": "Lethal",
         "current_field": "lethal_current",
@@ -108,6 +111,7 @@
       },
       {
         "kind": "resource_track",
+        "light": true,
         "id": "aggravated",
         "label": "Aggravated",
         "current_field": "aggravated_current",
@@ -115,6 +119,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -130,6 +135,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -300,6 +306,70 @@
       "label": "Staggered",
       "abbr": "Sg",
       "description": "Reeling from a blow; actions are lost."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 7,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Defense 3.",
+      "fields": {
+        "attributes": {
+          "strength": 2,
+          "dexterity": 3,
+          "stamina": 2,
+          "intelligence": 2,
+          "wits": 3,
+          "resolve": 2,
+          "presence": 2,
+          "manipulation": 2,
+          "composure": 2
+        },
+        "bashing_current": 7,
+        "bashing_max": 7,
+        "lethal_current": 7,
+        "lethal_max": 7,
+        "aggravated_current": 7,
+        "aggravated_max": 7,
+        "actions": [
+          {
+            "name": "Club",
+            "attack_bonus": 5,
+            "description": "Pool 5: Strength 2, Brawl 2, club 1. Each die of 8 or more is a success."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 8,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Defense 3.",
+      "fields": {
+        "attributes": {
+          "strength": 3,
+          "dexterity": 3,
+          "stamina": 3,
+          "intelligence": 2,
+          "wits": 3,
+          "resolve": 3,
+          "presence": 3,
+          "manipulation": 3,
+          "composure": 3
+        },
+        "bashing_current": 8,
+        "bashing_max": 8,
+        "lethal_current": 8,
+        "lethal_max": 8,
+        "aggravated_current": 8,
+        "aggravated_max": 8,
+        "actions": [
+          {
+            "name": "Sword",
+            "attack_bonus": 7,
+            "description": "Pool 7: Strength 3, Weaponry 2, sword 2. Each die of 8 or more is a success."
+          }
+        ]
+      }
     }
   ]
 }

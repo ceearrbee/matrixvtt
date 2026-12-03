@@ -157,19 +157,18 @@ describe('markdown and wikilinks rendering in chat', () => {
       'Session 3 - Smoke on the Horizon',
       '🎬 Session 3 - Smoke on the Horizon\n\nThe orcs are stalling.',
     );
-    expect(out).toContain('<div class="log-entry__scene-title">🎬 Session 3 - Smoke on the Horizon</div>');
+    expect(out).toContain('<div class="log-entry__scene-title">Session 3 - Smoke on the Horizon</div>');
     expect(out).toContain('<div class="log-entry__scene-opening">The orcs are stalling.</div>');
     expect(out).not.toContain('<div class="log-entry__scene-opening">🎬 Session 3 - Smoke on the Horizon');
   });
 
-  it('normalizes runtime em-dashes in scene title and opening prose', () => {
+  it('keeps em dashes in the scene title and opening prose', () => {
     const out = formatSceneRootBody(
       'Session 3 \u2014 Smoke',
       '🎬 Session 3 \u2014 Smoke\n\nThe orcs are stalling \u2014 and smoke rises.',
     );
-    expect(out).toContain('Session 3 - Smoke');
-    expect(out).not.toContain('\u2014');
-    expect(out).toContain('The orcs are stalling - and smoke rises.');
+    expect(out).toContain('Session 3 \u2014 Smoke');
+    expect(out).toContain('The orcs are stalling \u2014 and smoke rises.');
   });
 });
 

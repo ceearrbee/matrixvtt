@@ -36,6 +36,7 @@ function makeUi(systemConfig, { character, token, entry } = /** @type {any} */ (
     rollAttributeCheck: vi.fn(),
     toggleCombatAction: vi.fn(),
     nextTurn: vi.fn(),
+    prevTurn: vi.fn(),
     _calcModifier: (v) => v,
   });
 }
@@ -52,6 +53,24 @@ describe('CombatTab end-turn control', () => {
     const btn = container.querySelector('[data-action="end-turn"]');
     expect(btn).toBeTruthy();
     expect(btn.getAttribute('aria-label')).toBe('End turn');
+  });
+
+  it('surfaces Previous turn for GMs and hides it for players', () => {
+    const gmUi = makeUi(dnd5e);
+    const gmView = render(h(CombatTab, { ui: gmUi }));
+    const prevBtn = gmView.container.querySelector('[data-action="prev-turn"]');
+    expect(prevBtn).toBeTruthy();
+    expect(prevBtn.textContent).toBe('Previous turn');
+    prevBtn.click();
+    expect(gmUi.prevTurn).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const playerUi = makeUi(dnd5e);
+    playerUi.state.isGM = () => false;
+    playerUi._isMyCombatTurn = () => true;
+    const playerView = render(h(CombatTab, { ui: playerUi }));
+    expect(playerView.container.querySelector('[data-action="prev-turn"]')).toBeNull();
+    expect(playerView.container.querySelector('[data-action="end-turn"]')).toBeTruthy();
   });
 });
 
@@ -73,20 +92,19 @@ describe('CombatTab per-ruleset behavior', () => {
     expect(ui.rollAttributeCheck).toHaveBeenCalledWith('Swashbuckler', 4);
   });
 
-  it('hides the action-economy row when the ruleset declares none', () => {
+  it('hides the action-economy pips when the ruleset declares none', () => {
     const ui = makeUi(risus);
     const { container } = render(h(CombatTab, { ui }));
-    expect(container.textContent).not.toContain('Action economy');
-    expect(container.querySelector('.combat-economy-pip')).toBeFalsy();
+    expect(container.querySelector('.ie__action-pip')).toBeFalsy();
   });
 
-  it('keeps the economy pips and skips the cliché section for d20 systems', () => {
+  it('keeps the economy pips in the current row and skips the cliché section for d20 systems', () => {
     const ui = makeUi(dnd5e, {
       character: { id: 'chr-1', name: 'Aria', attributes: { str: 10 } },
       entry: { id: 'e1', token_id: 'tok-1', name: 'Aria', hp_current: 20, hp_max: 30 },
     });
     const { container } = render(h(CombatTab, { ui }));
-    expect(container.textContent).toContain('Action economy');
+    expect(container.querySelectorAll('.ie__action-pip').length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain('Clichés');
   });
 
@@ -130,7 +148,7 @@ describe('opposed rolls from the combat tab', () => {
     const card = [...container.querySelectorAll('.ab')]
       .find((el) => el.textContent.includes('Swashbuckler'));
     card.click();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(ui.chat.announceMessage).toHaveBeenCalled());
 
     expect(ui.rollAttributeCheck).not.toHaveBeenCalled();
     const announced = ui.chat.announceMessage.mock.calls[0][0];

@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TABS, UI_MODES } from '../utils/constants.js';
-import { activeTabSignal, tablePhaseSignal, gmPrepActiveSignal } from '../state/ui-signals.js';
+import { activeTabSignal, tablePhaseSignal } from '../state/ui-signals.js';
 import {
   bindAutoTabToMode,
   unbindAutoTabFromMode,
@@ -34,7 +34,6 @@ describe('mode-driven default tab', () => {
     // Start in COMBAT so each test's switch into NARRATIVE actually
     // flips the signal and exercises the effect.
     tablePhaseSignal.value = UI_MODES.COMBAT;
-    gmPrepActiveSignal.value = false;
     resetTabManuallyChosen();
   });
   afterEach(() => {
@@ -56,19 +55,12 @@ describe('mode-driven default tab', () => {
     expect(activeTabSignal.value).toBe(TABS.COMBAT);
   });
 
-  it('GM activating prep defaults the tab to PARTY', () => {
+  it('a GM follows the same phase defaults as a player', () => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
+    activeTabSignal.value = TABS.ITEMS;
     bindAutoTabToMode(makeUi(true));
-    gmPrepActiveSignal.value = true;
-    expect(activeTabSignal.value).toBe(TABS.PARTY);
-  });
-
-  it('non-GM with prep flag does not get retargeted to the prep default', () => {
-    tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    bindAutoTabToMode(makeUi(false));
-    activeTabSignal.value = TABS.SHEET;
-    gmPrepActiveSignal.value = true;
-    expect(activeTabSignal.value).toBe(TABS.SHEET);
+    tablePhaseSignal.value = UI_MODES.COMBAT;
+    expect(activeTabSignal.value).toBe(TABS.COMBAT);
   });
 
   it('once the user manually switches a tab, mode changes do not override', () => {

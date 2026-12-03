@@ -1,5 +1,5 @@
 /**
- * WidgetManager.extractWidgetContext - userId resolution.
+ * WidgetManager._extractWidgetContext - userId resolution.
  *
  * Priority order:
  *   1. widgetApi.widgetParameters.userId (toolkit-parsed URL template)
@@ -49,14 +49,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('WidgetManager.extractWidgetContext userId resolution', () => {
+describe('WidgetManager._extractWidgetContext userId resolution', () => {
   it('uses widgetParameters.userId when populated and skips the federation userinfo call', async () => {
     const { wm } = makeManager({
       widgetParameters: { userId: '@alice:example.org' },
       search: '?widgetId=!room%3As_widget',
     });
 
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
 
     expect(wm.userId).toBe('@alice:example.org');
     expect(wm.userIdResolved).toBe(true);
@@ -70,7 +70,7 @@ describe('WidgetManager.extractWidgetContext userId resolution', () => {
       search: '?widgetId=!room%3As_widget&userId=%40bob%3Aexample.org',
     });
 
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
 
     expect(wm.userId).toBe('@bob:example.org');
     expect(wm.userIdResolved).toBe(true);
@@ -83,7 +83,7 @@ describe('WidgetManager.extractWidgetContext userId resolution', () => {
       search: '?widgetId=!room%3As_widget',
     });
 
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
 
     expect(wm.userId).toBe('@from-userinfo:example.org');
     expect(wm.userIdResolved).toBe(true);
@@ -97,20 +97,20 @@ describe('WidgetManager.extractWidgetContext userId resolution', () => {
       search: '?widgetId=!room%3As_widget&userId=%40carol%3Aexample.org',
     });
 
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
 
     expect(wm.userId).toBe('@carol:example.org');
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
 
-describe('WidgetManager.extractWidgetContext roomId resolution', () => {
+describe('WidgetManager._extractWidgetContext roomId resolution', () => {
   it('prefers the toolkit widgetParameters.roomId', async () => {
     const { wm } = makeManager({
       widgetParameters: { userId: '@alice:example.org', roomId: '!real:example.org' },
       search: '?widgetId=!stale%3As_widget',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(wm.roomId).toBe('!real:example.org');
   });
 
@@ -119,7 +119,7 @@ describe('WidgetManager.extractWidgetContext roomId resolution', () => {
       widgetParameters: { userId: '@alice:example.org', roomId: '$matrix_room_id' },
       search: '?roomId=!fromurl%3Aexample.org',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(wm.roomId).toBe('!fromurl:example.org');
   });
 
@@ -128,7 +128,7 @@ describe('WidgetManager.extractWidgetContext roomId resolution', () => {
       widgetParameters: { userId: '@alice:example.org' },
       search: '?userId=%40alice%3Aexample.org&roomId=!fromurl%3Aexample.org',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(wm.roomId).toBe('!fromurl:example.org');
   });
 
@@ -137,19 +137,19 @@ describe('WidgetManager.extractWidgetContext roomId resolution', () => {
       widgetParameters: { userId: '@alice:example.org' },
       search: '?widgetId=!legacy%3As_widget',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(wm.roomId).toBe('!legacy:s');
 
     const { wm: bare } = makeManager({
       widgetParameters: { userId: '@alice:example.org' },
       search: '',
     });
-    await bare.extractWidgetContext();
+    await bare._extractWidgetContext();
     expect(bare.roomId).toBe('unknown-room');
   });
 });
 
-describe('WidgetManager.extractWidgetContext toolkit roomId backfill', () => {
+describe('WidgetManager._extractWidgetContext toolkit roomId backfill', () => {
   // The toolkit's observeStateEvents throws "Current room id is unknown"
   // whenever its own widgetParameters.roomId is empty, and it only parses
   // a matrix_room_id URL param. Whatever source we resolved the room id
@@ -159,7 +159,7 @@ describe('WidgetManager.extractWidgetContext toolkit roomId backfill', () => {
       widgetParameters: { userId: '@alice:example.org' },
       search: '?roomId=!fromurl%3Aexample.org',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(widgetApi.widgetParameters.roomId).toBe('!fromurl:example.org');
   });
 
@@ -168,7 +168,7 @@ describe('WidgetManager.extractWidgetContext toolkit roomId backfill', () => {
       widgetParameters: { userId: '@alice:example.org', roomId: '$matrix_room_id' },
       search: '?roomId=!fromurl%3Aexample.org',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(widgetApi.widgetParameters.roomId).toBe('!fromurl:example.org');
   });
 
@@ -177,7 +177,7 @@ describe('WidgetManager.extractWidgetContext toolkit roomId backfill', () => {
       widgetParameters: { userId: '@alice:example.org' },
       search: '',
     });
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(widgetApi.widgetParameters.roomId).toBeUndefined();
   });
 });

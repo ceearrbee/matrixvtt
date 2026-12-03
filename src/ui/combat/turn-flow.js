@@ -8,8 +8,9 @@ import { confirm } from '../confirm-dialogs.jsx';
 import { tickConditionDurations } from '../../map/actions/combat.js';
 import { getCombatSettings } from '../../utils/combat-settings.js';
 import { resetCombatantActions } from './action-economy.js';
-import { saveInitiative } from './persistence.js';
+import { draftInitiative, saveInitiative } from './persistence.js';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
+import { ACTION_TYPES } from '../../utils/constants.js';
 
 /**
  * Advance to the next combatant. Ticks durational conditions on the
@@ -17,7 +18,8 @@ import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHan
  */
 export async function nextTurn(ui) {
   if (!ui.state.isGM() && !ui._isMyCombatTurn()) return;
-  const { order, current_index, round } = ui.state.initiative;
+  const next = draftInitiative(ui);
+  const { order, current_index, round } = next;
   if (!order.length) return ui._toast('No initiative order', 'info');
 
   const newIndex = (current_index + 1) % order.length;
@@ -26,21 +28,24 @@ export async function nextTurn(ui) {
   await tickOutgoingConditions(ui, order[current_index]);
 
   const incoming = order[newIndex];
-  if (incoming) resetCombatantActions(ui, incoming);
+  resetCombatantActions(ui, incoming);
+  next.current_index = newIndex;
+  next.round = newRound;
 
-  ui.state.initiative.current_index = newIndex;
-  ui.state.initiative.round = newRound;
-
-  await saveInitiative(ui);
-  if (ui.chat) await ui.chat.announceTurn(newRound, incoming.name);
+  const saved = await saveInitiative(ui, next);
+  const incomingToken = ui.state.tokens?.get?.(incoming?.token_id);
+  if (saved && ui.chat && getCombatSettings().auto_announce_round && incomingToken?.visible !== false) {
+    await ui.chat.announceTurn(newRound, incoming.name, incoming.token_id);
+  }
 }
 
 async function tickOutgoingConditions(ui, outgoing) {
   if (!outgoing) return;
   const token = ui.state.tokens.get(outgoing.token_id);
   if (!token) return;
-  if (tickConditionDurations(token).length === 0) return;
-  await ui.state.updateToken(outgoing.token_id, token).catch(showErrorNotification);
+  const { token: ticked, changed } = tickConditionDurations(token);
+  if (!changed) return;
+  await ui.state.updateToken(outgoing.token_id, ticked).catch(showErrorNotification);
 }
 
 /**
@@ -49,17 +54,16 @@ async function tickOutgoingConditions(ui, outgoing) {
  */
 export async function prevTurn(ui) {
   if (!ui.state.isGM()) return;
-  const { order, current_index, round } = ui.state.initiative;
+  const next = draftInitiative(ui);
+  const { order, current_index, round } = next;
   if (!order.length) return;
 
   const newIndex = (current_index - 1 + order.length) % order.length;
-  const newRound = Math.max(1, round - (current_index === 0 ? 1 : 0));
+  next.current_index = newIndex;
+  next.round = Math.max(1, round - (current_index === 0 ? 1 : 0));
+  resetCombatantActions(ui, order[newIndex]);
 
-  ui.state.initiative.current_index = newIndex;
-  ui.state.initiative.round = newRound;
-  if (order[newIndex]) resetCombatantActions(ui, order[newIndex]);
-
-  await saveInitiative(ui);
+  await saveInitiative(ui, next);
 }
 
 /**
@@ -67,15 +71,17 @@ export async function prevTurn(ui) {
  */
 export async function setTurn(ui, index) {
   if (!ui.state.isGM()) return;
-  const { order, round } = ui.state.initiative;
+  const next = draftInitiative(ui);
+  const { order, round } = next;
   if (index < 0 || index >= order.length) return;
 
-  ui.state.initiative.current_index = index;
+  next.current_index = index;
   resetCombatantActions(ui, order[index]);
 
-  await saveInitiative(ui);
-  if (ui.chat && getCombatSettings().auto_announce_round) {
-    await ui.chat.announceTurn(round, order[index].name);
+  const saved = await saveInitiative(ui, next);
+  const targetToken = ui.state.tokens?.get?.(order[index]?.token_id);
+  if (saved && ui.chat && getCombatSettings().auto_announce_round && targetToken?.visible !== false) {
+    await ui.chat.announceTurn(round, order[index].name, order[index].token_id);
   }
 }
 
@@ -90,8 +96,8 @@ export function endCombat(ui) {
     } catch (error) {
       showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to save initiative', error));
     }
-    if (ui.chat) await ui.chat.announceCombat('Combat ended!');
-  }, { title: 'End Combat', confirmText: 'End Combat', confirmClass: 'btn-primary' });
+    if (ui.chat) await ui.chat.announceCombat('Combat ended.', ACTION_TYPES.COMBAT_END);
+  }, { title: 'End combat', confirmText: 'End combat', confirmClass: 'dbt--danger' });
 }
 
 /**

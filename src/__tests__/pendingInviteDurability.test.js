@@ -58,7 +58,7 @@ describe('readInviteFromUrl', () => {
   it('explains an unusable target instead of dropping it silently', () => {
     const out = readInviteFromUrl({ search: '?join=not-a-room' });
     expect(out.invite).toBeNull();
-    expect(out.error).toMatch(/not-a-room/);
+    expect(out.error).toMatch(/invite link is incomplete/);
     expect(out.error.length).toBeGreaterThan(20);
   });
 

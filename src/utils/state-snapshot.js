@@ -94,8 +94,7 @@ export function restoreSnapshot(state, snapshot) {
 
 /**
  * Start a periodic snapshot timer. Returns a stop function that
- * clears the interval. Uses a 5-minute cadence to match the
- * production audit's recommendation; tunable via the second arg.
+ * clears the interval. Defaults to every 5 minutes.
  */
 export function startSnapshotInterval(state, userId, roomId, intervalMs = SNAPSHOT_INTERVAL_MS) {
   if (!userId || !roomId) return () => {};

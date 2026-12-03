@@ -1,7 +1,7 @@
 /**
  * `canEditPage` has always granted a player the right to write a page
  * they authored. The only creation entry was the header Create menu,
- * behind `isGM && prepActive`, so the right was unreachable. The
+ * behind the GM-only New button, so the right was unreachable. The
  * Journal drawer, where a player actually looks, now offers it.
  */
 import { test, expect, openJournal } from './fixtures/logged-in.js';

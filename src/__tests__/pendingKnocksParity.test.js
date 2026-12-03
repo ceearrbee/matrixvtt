@@ -59,7 +59,7 @@ describe('room-adapter getPendingKnocks (widget mode)', () => {
   });
 
   it('returns [] in standalone or without a widgetApi', async () => {
-    expect(await adapterGetPendingKnocks({ isStandalone: true })).toEqual([]);
+    expect(await adapterGetPendingKnocks({ isWidgetStub: true })).toEqual([]);
     expect(await adapterGetPendingKnocks({ widgetApi: null })).toEqual([]);
   });
 });

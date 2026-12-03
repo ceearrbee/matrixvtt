@@ -1,5 +1,5 @@
 /**
- * SyncProgress.jsx - the unified sync progress bar.
+ * The unified sync progress bar.
  *
  * Renders a slim bar (determinate when a total is known, animated/
  * indeterminate otherwise) for whatever sync phase is active, and nothing

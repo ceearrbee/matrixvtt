@@ -1,11 +1,13 @@
 /**
- * Konva grid layer - phase 7. Draws square or hex grid lines using
+ * Konva grid layer. Draws square or hex grid lines using
  * a single Konva.Shape with a sceneFunc so the path logic carries
  * over from the old Canvas2D renderer unchanged.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import Konva from 'konva';
 import { mapsSignal, activeMapIdSignal, settingsSignal } from '../state/signals.js';
+import { gridCalibrationSignal } from '../state/ui-signals.js';
+import { MARQUEE_MODES, TOKEN_COLORS } from '../utils/ui-constants.js';
 import { createGridLayer, paintGrid } from '../map/layers/grid.js';
 
 beforeAll(() => {
@@ -184,5 +186,83 @@ describe('paintGrid contrast halo', () => {
     mr._colors = { gridLine: 'rgba(255,255,255,0.08)' };
     paintGrid(ctx, mr);
     expect(strokes(ctx)[0].colour).toBeTruthy();
+  });
+});
+
+describe('paintGrid grid shape', () => {
+  function moveCount(mr) {
+    let hexes = 0;
+    const ctx = {
+      beginPath: () => {}, moveTo: () => { hexes += 1; }, lineTo: () => {}, closePath: () => {}, stroke: () => {},
+      set strokeStyle(_) {}, set lineWidth(_) {},
+    };
+    paintGrid(ctx, mr);
+    return hexes;
+  }
+
+  const mr = (map, settings) => ({ zoom: 1, _colors: {}, state: { map, settings } });
+  const base = { width_cells: 3, height_cells: 2, cell_px: 40 };
+
+  it('draws the room grid shape', () => {
+    expect(moveCount(mr(base, { grid_type: 'hex_flat' }))).toBeGreaterThan(7);
+  });
+
+  it('ignores a shape saved on the map by an old form', () => {
+    expect(moveCount(mr({ ...base, grid_type: 'hex_pointy' }, { grid_type: 'square' }))).toBe(7);
+    expect(moveCount(mr({ ...base, grid_type: 'square' }, { grid_type: 'hex_flat' }))).toBeGreaterThan(7);
+  });
+
+  it('draws squares when neither names a shape', () => {
+    expect(moveCount(mr(base, {}))).toBe(7);
+  });
+});
+
+describe('paintGrid calibration preview', () => {
+  const base = { width_cells: 3, height_cells: 2, cell_px: 40 };
+
+  function paint(mr) {
+    const lines = [];
+    let colour = null;
+    const ctx = {
+      beginPath: () => {},
+      moveTo: (x, y) => lines.push({ x, y, colour }),
+      lineTo: () => {}, closePath: () => {}, stroke: () => {},
+      set strokeStyle(v) { colour = v; }, set lineWidth(_) {},
+    };
+    paintGrid(ctx, mr);
+    return lines;
+  }
+
+  const mr = (extra = {}) => ({ zoom: 1, _colors: {}, state: { map: base, settings: {} }, ...extra });
+
+  beforeEach(() => { activeMapIdSignal.value = 'm1'; });
+  afterEach(() => { gridCalibrationSignal.value = null; activeMapIdSignal.value = null; });
+
+  it('adds nothing when no calibration is running', () => {
+    expect(paint(mr()).length).toBe(7);
+  });
+
+  it('draws the grid the recorded box describes over the map', () => {
+    gridCalibrationSignal.value = { mapId: 'm1', box: { x1: 10, y1: 10, x2: 50, y2: 50 } };
+    const lines = paint(mr());
+    expect(lines.length).toBe(7 + 5);
+    const preview = lines.slice(7);
+    expect(preview.map((l) => l.colour)).toEqual(Array(5).fill(TOKEN_COLORS.AREA_SELECT));
+    expect(preview.map((l) => l.x)).toEqual([10, 50, 90, 0, 0]);
+    expect(preview.map((l) => l.y)).toEqual([0, 0, 0, 10, 50]);
+  });
+
+  it('draws nothing for a box recorded on another map', () => {
+    gridCalibrationSignal.value = { mapId: 'other', box: { x1: 10, y1: 10, x2: 50, y2: 50 } };
+    expect(paint(mr()).length).toBe(7);
+  });
+
+  it('follows the box while it is still being dragged', () => {
+    const live = mr({
+      areaSelectionMode: MARQUEE_MODES.CALIBRATE,
+      areaSelectionStart: { x: 0, y: 0 },
+      areaSelectionCurrent: { x: 60, y: 60 },
+    });
+    expect(paint(live).length).toBe(7 + 5);
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Pure display-value formatting helpers.
  */
+import { DEFAULTS } from './constants.js';
 
 /**
  * HP as a percentage clamped to 0..100.
@@ -11,44 +12,45 @@ export function getHPPercentage(entity) {
   return Math.max(0, Math.min(100, (current / entity.hp_max) * 100));
 }
 
-/**
- * CSS variable reference for an HP bar color given a percentage.
- * Canvas rendering uses token.color directly and does not call this.
- */
-export function getHPColor(percentage) {
-  if (percentage >= 75) return 'var(--color-text-success)';
-  if (percentage >= 40) return 'var(--color-text-warning)';
-  return 'var(--color-text-danger)';
-}
+const ZONE_CSS_COLORS = {
+  healthy: 'var(--color-text-success)',
+  wounded: 'var(--color-text-warning)',
+  critical: 'var(--color-text-danger)',
+};
 
 /**
- * Presentation-only HP breakpoints.
- * Used by `getHPZone` to set a `data-zone` attribute on hp-bar fills so
- * CSS can apply contrast-checked semantic colors via attribute selector
- * - no inline styles, no dependence on token brand color.
- *
- * These are UI thresholds (the visual line between "healthy" and
- * "bloodied"), not ruleset thresholds. Anything game-system-specific
- * (D&D's bloodied = ≤ ½, FATE consequences) belongs in
- * `src/state/rulesets.js`.
+ * Presentation-only HP breakpoints from DEFAULTS.HP_ZONES. Game-system
+ * thresholds such as D&D's bloodied belong in the ruleset.
  */
-export const HP_ZONES = Object.freeze({
-  HEALTHY: 0.5,
-  WOUNDED: 0.25,
-});
-
-export function getHPZone(entity) {
-  if (!entity || !entity.hp_max || entity.hp_max <= 0) return 'unknown';
-  const ratio = (entity.hp_current ?? 0) / entity.hp_max;
-  if (ratio > HP_ZONES.HEALTHY) return 'healthy';
-  if (ratio >= HP_ZONES.WOUNDED) return 'wounded';
+export function hpZoneForRatio(ratio) {
+  if (ratio > DEFAULTS.HP_ZONES.HEALTHY) return 'healthy';
+  if (ratio >= DEFAULTS.HP_ZONES.WOUNDED) return 'wounded';
   return 'critical';
 }
 
-export function normalizeEmDashes(text) {
-  if (typeof text !== 'string') return text ?? '';
-  return text
-    .replace(/\s+[\u2013\u2014]\s*|\s*[\u2013\u2014]\s+/g, ' - ')
-    .replace(/[\u2013\u2014]/g, '-');
+export function getHPColor(percentage) {
+  return ZONE_CSS_COLORS[hpZoneForRatio(percentage / 100)];
+}
+
+export function getHPZone(entity) {
+  if (!entity || !entity.hp_max || entity.hp_max <= 0) return 'unknown';
+  return hpZoneForRatio((entity.hp_current ?? 0) / entity.hp_max);
+}
+
+const EVENT_KIND_LABELS = {
+  'com.vtt.npc': 'NPC',
+  'com.vtt.speak_as_token': 'speaker state',
+  'com.vtt.damage_event': 'damage log',
+  'com.vtt.library_entry': 'library entry',
+};
+
+/**
+ * Convert an internal Matrix/VTT event type (e.g. `com.vtt.token`) into a
+ * plain human-readable noun for error diagnostics.
+ */
+export function formatEntityTypeLabel(type) {
+  if (!type) return 'item';
+  if (EVENT_KIND_LABELS[type]) return EVENT_KIND_LABELS[type];
+  return String(type).replace(/^com\.vtt\./, '').replace(/_/g, ' ');
 }
 

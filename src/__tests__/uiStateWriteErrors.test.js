@@ -12,44 +12,6 @@ vi.mock('../map-renderer.js', () => ({
   MapRenderer: class { constructor() {} render() {} destroy() {} }
 }));
 
-vi.mock('../utils/ui-helpers.js', () => ({
-  getHPPercentage: vi.fn(() => 50),
-  getHPColor: vi.fn(() => '#1D9E75'),
-  FormReader: class {
-    constructor() {}
-    getField(..._args) { return ''; }
-    getInt(..._args) { return 0; }
-    getCheckbox(..._args) { return false; }
-    collect(schema) {
-      const data = {};
-      for (const prop of Object.keys(schema)) {
-        data[prop] = '';
-      }
-      return data;
-    }
-    validate(fields) {
-      const values = {};
-      for (const [prop, config] of Object.entries(fields)) {
-        const type = (config && config.type) || 'text';
-        if (type === 'int' || type === 'float') values[prop] = 1;
-        else if (type === 'bool') values[prop] = false;
-        else values[prop] = 'mock-value';
-      }
-      return { values, errors: {} };
-    }
-  },
-  applyFieldErrors: vi.fn(),
-  ModalFactory: {
-    create: vi.fn(({ body }) => {
-      const el = document.createElement('div');
-      el.innerHTML = body;
-      return el;
-    }),
-    confirm: vi.fn()
-  },
-  trapFocusIn: vi.fn(() => () => {}),
-}));
-
 vi.mock('../utils/errorHandling.js', async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual };
@@ -60,10 +22,21 @@ vi.mock('../utils/errorHandling.js', async (importOriginal) => {
 // callback and invoke the destructive branch directly.
 vi.mock('../ui/confirm-dialogs.jsx', () => ({
   confirm: vi.fn(),
+  confirmed: vi.fn().mockResolvedValue(true),
   confirmAsync: vi.fn(),
   confirmTyped: vi.fn(),
 }));
 import { confirm as confirmMock } from '../ui/confirm-dialogs.jsx';
+
+// Every spec here makes the facade's sendStateEvent reject, so each one
+// must log the write failure and the injected error, never a TypeError.
+// Settings save reports through vtt:error alone and logs nothing.
+const SILENT_SUITES = new Set(['UIController.openSettings form submit - error handling']);
+beforeEach((ctx) => {
+  if (SILENT_SUITES.has(ctx.task.suite?.name)) return;
+  expectConsoleError(/^\[ErrorNotification\] \[state_write\] /);
+  expectConsoleError(/^\[ErrorNotification\] Original error: Error: (forbidden|network)$/);
+});
 
 function makeInitiativeState(overrides = {}) {
   return {
@@ -116,8 +89,8 @@ function makeUI(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateHeader = vi.fn();
   ui.updateInitiativePanel = vi.fn();
   return { ui, state };
@@ -158,10 +131,9 @@ describe('UIController.openSettings form submit - error handling', () => {
 
     const form = document.querySelector('#settings-form');
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 10));
-
+    await vi.waitFor(() => expect(errors).toHaveLength(1));
     window.removeEventListener('vtt:error', onError);
-    expect(errors).toHaveLength(1);
+    expect(errors[0].error.message).toBe('forbidden');
   });
 });
 
@@ -197,8 +169,8 @@ function makeUIWithSpell(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, spellId };
 }
 
@@ -234,8 +206,8 @@ function makeUIWithItem(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, itemId };
 }
 
@@ -279,8 +251,8 @@ function makeUIWithCharacter(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, charId };
 }
 
@@ -317,8 +289,6 @@ describe('UIController.deleteSkillOverride - error handling', () => {
 
 // endCombat
 
-import { ModalFactory } from '../utils/ui-helpers.js';
-
 function makeUIForEndCombat(sendStateEvent) {
   const state = withFacade({
     initiative: { active: true, round: 1, current_index: 0, order: [] },
@@ -327,8 +297,8 @@ function makeUIForEndCombat(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateHeader = vi.fn();
   ui.updateInitiativePanel = vi.fn();
   return { ui, state };
@@ -369,8 +339,8 @@ function makeUIForCharacterCreate(sendStateEvent) {
     settings: { gm_user_ids: [], system: 'generic', gameSystemPresets: null },
     roomMembers: [],
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, state };
 }
 
@@ -423,8 +393,8 @@ function makeUIForCreateToken(sendStateEvent) {
     settings: { gm_user_ids: [] },
     activeMapId: 'map-test',
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateMapPanel = vi.fn();
   return { ui };
 }
@@ -465,8 +435,8 @@ function makeUIForNPCCreate(sendStateEvent) {
     settings: { gm_user_ids: [] },
     roomMembers: [],
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, state };
 }
 
@@ -549,8 +519,8 @@ function makeUIForSpellSlot(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui };
 }
 
@@ -648,8 +618,8 @@ function makeUIForSpellForm(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, spellId };
 }
 
@@ -754,8 +724,8 @@ function makeUIForClaim(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, charId };
 }
 
@@ -798,8 +768,8 @@ describe('UIController.unclaimCharacter - error handling', () => {
       roomMembers: [],
       settings: { gm_user_ids: [] },
     };
-    const widgetManager = { isStandalone: true, userId: '@gm:s' };
-    const ui = createMinimalUI(state, widgetManager, null);
+    const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+    const ui = createMinimalUI(withFacade(state), widgetManager, null);
     const errors = [];
     window.addEventListener('vtt:error', (e) => errors.push(e.detail), { once: true });
 
@@ -819,8 +789,8 @@ describe('UIController.unclaimCharacter - error handling', () => {
       roomMembers: [],
       settings: { gm_user_ids: [] },
     };
-    const widgetManager = { isStandalone: true, userId: '@gm:s' };
-    const ui = createMinimalUI(state, widgetManager, null);
+    const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+    const ui = createMinimalUI(withFacade(state), widgetManager, null);
 
     await expect(ui.unclaimCharacter(charId)).resolves.not.toThrow();
   });
@@ -843,8 +813,8 @@ function makeUIForItemForm(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   return { ui, itemId };
 }
 
@@ -925,8 +895,8 @@ function makeUIForAdjustXP(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateSheetPanel = vi.fn();
   return { ui, charId };
 }
@@ -962,8 +932,8 @@ function makeUIForUpdateToken(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateMapPanel = vi.fn();
   return { ui, tokenId };
 }
@@ -1023,8 +993,8 @@ function makeUIForInitiative(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   });
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateHeader = vi.fn();
   ui.updateInitiativePanel = vi.fn();
   // diceRoller must exist for rollInitiative
@@ -1153,8 +1123,8 @@ function makeUIForPlaceSheet(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateSheetPanel = vi.fn();
   return { ui, charId };
 }
@@ -1195,8 +1165,8 @@ function makeUIForDeleteEntity(sendStateEvent) {
     roomMembers: [],
     settings: { gm_user_ids: [] },
   };
-  const widgetManager = { isStandalone: true };
-  const ui = createMinimalUI(state, widgetManager, null);
+  const widgetManager = { isWidgetStub: true };
+  const ui = createMinimalUI(withFacade(state), widgetManager, null);
   ui.updateSheetPanel = vi.fn();
   return { ui, charId, npcId };
 }

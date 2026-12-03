@@ -22,7 +22,7 @@ function mkUi({ isGM, myUserId, tokens, characters = new Map() }) {
     sendChatMessage: vi.fn(),
     setSpeakAs: vi.fn(),
     rollDice: vi.fn(),
-    toggleSecretRoll: vi.fn(),
+    setRollVisibility: vi.fn(),
     rollMacro: vi.fn(),
     saveCurrentFormula: vi.fn(),
   };

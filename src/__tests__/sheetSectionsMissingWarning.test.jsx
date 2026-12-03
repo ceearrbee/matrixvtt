@@ -16,7 +16,7 @@ import { UI_MODES } from '../utils/constants.js';
 import { CharacterSheet } from '../ui/CharacterSheet.jsx';
 import { NPCSheet } from '../ui/NPCSheet.jsx';
 
-const WARNING_TITLE = 'No sheet sections declared';
+const WARNING_TITLE = 'No sheet layout';
 
 function mkUi({ characters = new Map(), npcs = new Map() } = {}) {
   return {

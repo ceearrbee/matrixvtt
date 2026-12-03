@@ -43,11 +43,11 @@ describe('per-mode CSS rules in styles.css', () => {
 
   it('declares one stable, non-zero channels-rail width for every phase', () => {
     // The almanac left index is always-expanded - it does not resize per
-    // phase, so a single rule covers combat / narrative / gm-prep.
+    // phase, so a single rule covers combat and narrative.
     expect(STYLES).toMatch(/--channels-rail-width:\s*248px/);
     expect(STYLES).toContain('.shell[data-ui-mode="combat"]');
     expect(STYLES).toContain('.shell[data-ui-mode="narrative"]');
-    expect(STYLES).toContain('.shell[data-ui-mode="gm-prep"]');
+    expect(STYLES).not.toContain('data-ui-mode="gm-prep"');
   });
 
   it('no exploration-mode rules remain', () => {

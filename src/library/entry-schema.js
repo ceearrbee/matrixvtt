@@ -17,6 +17,7 @@ const entryContentSchema = v.object({
   vtt_version: v.literal(ENTRY_VERSION),
   kind: kindSchema,
   name: v.pipe(v.string(), v.minLength(1)),
+  system: v.optional(v.string()),
   updated_at: v.optional(v.number()),
   data: v.record(v.string(), v.unknown()),
 });
@@ -26,7 +27,7 @@ const entryContentSchema = v.object({
  * Throws VTTError on invalid kind or empty name (a local programmer error,
  * surfaced before the write leaves the client).
  */
-export function buildEntryContent({ kind, name, data, now = 0 }) {
+export function buildEntryContent({ kind, name, data, system = null, now = 0 }) {
   if (!Object.values(LIBRARY_KIND).includes(kind)) {
     throw new VTTError(ErrorType.VALIDATION, `Unknown library kind: ${kind}`);
   }
@@ -34,10 +35,12 @@ export function buildEntryContent({ kind, name, data, now = 0 }) {
   if (!trimmed) {
     throw new VTTError(ErrorType.VALIDATION, 'A library entry needs a name');
   }
+  const sys = typeof system === 'string' ? system.trim() : '';
   return {
     vtt_version: ENTRY_VERSION,
     kind,
     name: trimmed,
+    ...(sys ? { system: sys } : {}),
     updated_at: now,
     data: data && typeof data === 'object' ? data : {},
   };
@@ -59,6 +62,7 @@ export function parseEntryEvent(event) {
     id: event.state_key,
     kind: parsed.kind,
     name: parsed.name,
+    ...(parsed.system ? { system: parsed.system } : {}),
     updated_at: parsed.updated_at ?? 0,
     data: parsed.data,
   };

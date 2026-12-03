@@ -16,7 +16,12 @@ import {
   getActiveMap,
   isTokenVisibleToPlayer,
   getMyPowerLevel,
-  canSendEventType,
+  canSendStateEventType,
+  canSendRoomEventType,
+  canSpeakAsToken,
+  userOwnsToken,
+  powerLevelOf,
+  currentTurnTokenId,
 } from '../reader.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
 import { FOG_MODES } from '../../utils/ui-constants.js';
@@ -189,6 +194,28 @@ describe('isTokenVisibleToPlayer', () => {
   });
 });
 
+describe('currentTurnTokenId', () => {
+  const init = (over = {}) => ({
+    active: true, current_index: 1, order: [{ token_id: 'a' }, { token_id: 'b' }], ...over,
+  });
+
+  it('names the token whose turn it is', () => {
+    expect(currentTurnTokenId(init())).toBe('b');
+  });
+
+  it('is null when combat is not active', () => {
+    expect(currentTurnTokenId(init({ active: false }))).toBeNull();
+  });
+
+  it('is null for a missing initiative, an empty order, a bad index or an entry with no token', () => {
+    expect(currentTurnTokenId(undefined)).toBeNull();
+    expect(currentTurnTokenId(init({ order: [] }))).toBeNull();
+    expect(currentTurnTokenId(init({ current_index: 5 }))).toBeNull();
+    expect(currentTurnTokenId(init({ current_index: -1 }))).toBeNull();
+    expect(currentTurnTokenId(init({ order: [{}, {}] }))).toBeNull();
+  });
+});
+
 describe('Matrix power-level reads', () => {
   it('getMyPowerLevel returns users[me] when set', () => {
     const sm = makeSm({ userId: '@me:m' });
@@ -202,38 +229,139 @@ describe('Matrix power-level reads', () => {
     expect(getMyPowerLevel(sm)).toBe(10);
   });
 
+  it('powerLevelOf returns 0 for a missing user even when users_default is high', () => {
+    const pl = { users: { '@gm:m': 100 }, users_default: 100 };
+    expect(powerLevelOf(pl, undefined)).toBe(0);
+    expect(powerLevelOf(pl, null)).toBe(0);
+    expect(powerLevelOf(pl, '@other:m')).toBe(100);
+  });
+
   it('getMyPowerLevel returns 0 when no PL state has arrived', () => {
     const sm = makeSm();
     expect(getMyPowerLevel(sm)).toBe(0);
   });
 
-  it('canSendEventType is true when user level >= events[type] threshold', () => {
+  it('canSendStateEventType is true when user level >= events[type] threshold', () => {
     const sm = makeSm({ userId: '@gm:m' });
     sm.powerLevels = { users: { '@gm:m': 50 }, events: { [EVENT_TYPES.WALL]: 50 } };
-    expect(canSendEventType(sm, EVENT_TYPES.WALL)).toBe(true);
+    expect(canSendStateEventType(sm, EVENT_TYPES.WALL)).toBe(true);
   });
 
-  it('canSendEventType is false for level-0 user against a 50-required event', () => {
+  it('canSendStateEventType is false for level-0 user against a 50-required event', () => {
     const sm = makeSm({ userId: '@p:m' });
     sm.powerLevels = { users_default: 0, events: { [EVENT_TYPES.WALL]: 50 } };
-    expect(canSendEventType(sm, EVENT_TYPES.WALL)).toBe(false);
+    expect(canSendStateEventType(sm, EVENT_TYPES.WALL)).toBe(false);
   });
 
-  it('canSendEventType falls through to events_default when type is unlisted', () => {
+  it('canSendStateEventType uses state_default, not events_default, for an unlisted type', () => {
+    const sm = makeSm({ userId: '@p:m' });
+    sm.powerLevels = { users_default: 0, events: {}, events_default: 0, state_default: 50 };
+    expect(canSendStateEventType(sm, 'com.vtt.unlisted')).toBe(false);
+  });
+
+  it('canSendStateEventType defaults state_default to 50 when it is missing', () => {
     const sm = makeSm({ userId: '@p:m' });
     sm.powerLevels = { users_default: 10, events_default: 5 };
-    expect(canSendEventType(sm, EVENT_TYPES.TOKEN)).toBe(true);
+    expect(canSendStateEventType(sm, EVENT_TYPES.TOKEN)).toBe(false);
   });
 
-  it('canSendEventType falls through to state_default when both event maps are missing', () => {
+  it('canSendRoomEventType uses events_default, not state_default, for an unlisted type', () => {
     const sm = makeSm({ userId: '@p:m' });
-    sm.powerLevels = { users_default: 0, state_default: 50 };
-    expect(canSendEventType(sm, EVENT_TYPES.TOKEN)).toBe(false);
+    sm.powerLevels = { users_default: 0, events: {}, events_default: 0, state_default: 50 };
+    expect(canSendRoomEventType(sm, 'com.vtt.unlisted')).toBe(true);
   });
 
-  it('canSendEventType permits writes when no PL state has arrived (homeserver remains the gate)', () => {
+  it('canSendRoomEventType honours events[type] over events_default', () => {
+    const sm = makeSm({ userId: '@p:m' });
+    sm.powerLevels = { users_default: 0, events: { 'm.reaction': 50 }, events_default: 0 };
+    expect(canSendRoomEventType(sm, 'm.reaction')).toBe(false);
+  });
+
+  it('both checks permit writes when no PL state has arrived (homeserver remains the gate)', () => {
     const sm = makeSm();
-    expect(canSendEventType(sm, EVENT_TYPES.WALL)).toBe(true);
+    sm.powerLevels = null;
+    expect(canSendStateEventType(sm, EVENT_TYPES.WALL)).toBe(true);
+    expect(canSendRoomEventType(sm, EVENT_TYPES.PING)).toBe(true);
   });
 });
 
+describe('canSpeakAsToken', () => {
+  it('returns false for missing arguments or missing tokens', () => {
+    const sm = makeSm({ tokens: new Map([['t1', { id: 't1' }]]) });
+    expect(canSpeakAsToken(null, '@alice:hs', 't1')).toBe(false);
+    expect(canSpeakAsToken(sm, null, 't1')).toBe(false);
+    expect(canSpeakAsToken(sm, '@alice:hs', null)).toBe(false);
+    expect(canSpeakAsToken(sm, '@alice:hs', 'unknown')).toBe(false);
+  });
+
+  it('allows a sender at GM power level', () => {
+    const sm = makeSm({ tokens: new Map([['t1', { id: 't1' }]]) });
+    sm.powerLevels = { users: { '@gm:hs': 50 }, users_default: 0 };
+    expect(canSpeakAsToken(sm, '@gm:hs', 't1')).toBe(true);
+  });
+
+  it('on a GM client, a player sender who does not own the token is refused', () => {
+    const sm = makeSm({
+      userId: '@gm:hs',
+      tokens: new Map([['t1', { id: 't1', owner_user_id: '@bob:hs' }]]),
+    });
+    sm.isGM = () => true;
+    sm.powerLevels = { users: { '@gm:hs': 100 }, users_default: 0 };
+    expect(canSpeakAsToken(sm, '@alice:hs', 't1')).toBe(false);
+    expect(canSpeakAsToken(sm, '@bob:hs', 't1')).toBe(true);
+    expect(canSpeakAsToken(sm, '@gm:hs', 't1')).toBe(true);
+  });
+
+  it('allows token owner or controlled_by user', () => {
+    const sm = makeSm({
+      tokens: new Map([
+        ['t1', { id: 't1', owner_user_id: '@alice:hs' }],
+        ['t2', { id: 't2', controlled_by: '@bob:hs' }],
+      ]),
+    });
+    sm.powerLevels = { users_default: 0 };
+    expect(canSpeakAsToken(sm, '@alice:hs', 't1')).toBe(true);
+    expect(canSpeakAsToken(sm, '@bob:hs', 't2')).toBe(true);
+    expect(canSpeakAsToken(sm, '@eve:hs', 't1')).toBe(false);
+  });
+
+  it('allows user who claimed or owns the linked character sheet', () => {
+    const sm = makeSm({
+      tokens: new Map([
+        ['t1', { id: 't1', sheet_id: 'c1' }],
+        ['t2', { id: 't2', character_id: 'c2' }],
+      ]),
+    });
+    sm.characters = new Map([
+      ['c1', { claimed_by_user_id: '@alice:hs' }],
+      ['c2', { player_user_id: '@bob:hs' }],
+    ]);
+    sm.powerLevels = { users_default: 0 };
+    expect(canSpeakAsToken(sm, '@alice:hs', 't1')).toBe(true);
+    expect(canSpeakAsToken(sm, '@bob:hs', 't2')).toBe(true);
+    expect(canSpeakAsToken(sm, '@eve:hs', 't1')).toBe(false);
+    expect(canSpeakAsToken(sm, '@eve:hs', 't2')).toBe(false);
+  });
+});
+
+describe('userOwnsToken', () => {
+  it('counts owner, controller and character claimant but never GM status', () => {
+    const sm = makeSm({
+      tokens: new Map([
+        ['t1', { id: 't1', owner_user_id: '@alice:hs' }],
+        ['t2', { id: 't2', controlled_by: '@bob:hs' }],
+        ['t3', { id: 't3', sheet_id: 'c1' }],
+      ]),
+    });
+    sm.characters = new Map([['c1', { claimed_by_user_id: '@cy:hs' }]]);
+    sm.isGM = () => true;
+    sm.powerLevels = { users: { '@gm:hs': 100 }, users_default: 0 };
+    expect(userOwnsToken(sm, '@alice:hs', 't1')).toBe(true);
+    expect(userOwnsToken(sm, '@bob:hs', 't2')).toBe(true);
+    expect(userOwnsToken(sm, '@cy:hs', 't3')).toBe(true);
+    expect(userOwnsToken(sm, '@gm:hs', 't1')).toBe(false);
+    expect(userOwnsToken(sm, '@eve:hs', 't1')).toBe(false);
+    expect(userOwnsToken(sm, '@alice:hs', 'missing')).toBe(false);
+    expect(userOwnsToken(sm, null, 't1')).toBe(false);
+  });
+});

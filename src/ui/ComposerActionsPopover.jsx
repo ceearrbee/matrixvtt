@@ -1,7 +1,8 @@
 /**
  * ComposerActionsPopover - mobile-only floating popover anchored above
- * the composer. Collapses the QuickTray + inline dice strip behind a
- * single "Actions" button, matching the rpglog pattern.
+ * the composer, opened by the composer's Dice button. The dice, the
+ * modifier, Adv/Dis and Roll show at once; everything else folds under
+ * "More options".
  *
  * Renders the SAME controls the inline strip does, from
  * `composer/dice-controls.jsx`; only the layout differs (stacked
@@ -14,8 +15,9 @@ import { activeSceneSignal } from '../state/ui-signals.js';
 
 import { showSceneStartModal } from './SceneStartModal.js';
 import { trapFocusIn } from './modal-focus.js';
+import { Section } from './form-kit/Section.jsx';
 import {
-  DiceButtons, ModifierRow, ExtraRolls, ChatModePills,
+  DiceButtons, ModifierField, RollButton, DiceHelp, AdvantageButtons, ExtraRolls, ChatModePills,
 } from './composer/dice-controls.jsx';
 
 export function ComposerActionsPopover({ ui, selected, onSelectedChange, onClose }) {
@@ -50,28 +52,25 @@ export function ComposerActionsPopover({ ui, selected, onSelectedChange, onClose
     ref: rootRef,
     class: 'composer-popover',
     role: 'dialog',
-    'aria-label': 'Composer actions',
+    'aria-label': 'Dice and speaking mode',
   }, [
     h('div', { class: 'composer-popover__section' }, [
-      h('div', { class: 'composer-popover__label' }, 'Quick dice'),
+      h('div', { class: 'composer-popover__label' }, ['Dice', h(DiceHelp, {})]),
+      h('div', { class: 'composer-popover__row' }, ModifierField()),
       h('div', { class: 'composer-popover__dice-grid' },
         DiceButtons({ ui, selected, onSelect: onSelectedChange, size: ' dbt--sm' })),
+      h('div', { class: 'composer-popover__row' }, [
+        ...AdvantageButtons({ ui, size: ' dbt--sm' }),
+        h(RollButton, { key: 'roll', ui, selected, size: ' dbt--sm composer-popover__roll' }),
+      ]),
     ]),
-    h('div', { class: 'composer-popover__section' },
-      h('div', { class: 'composer-popover__row' }, ModifierRow({ ui, selected, size: ' dbt--sm composer-popover__roll' }))),
-    h('div', { class: 'composer-popover__section' }, [
-      h('div', { class: 'composer-popover__label' }, 'Rolls and macros'),
-      h('div', { class: 'composer-popover__row' }, ExtraRolls({ ui, size: ' dbt--sm' })),
-    ]),
-    h('div', { class: 'composer-popover__section' }, [
-      h('div', { class: 'composer-popover__label' }, 'Speaking mode'),
-      h('div', { class: 'composer-popover__row' }, h(ChatModePills, {})),
-    ]),
-    !scene && h('div', { class: 'composer-popover__section' }, [
-      h('button', {
+    h(Section, { title: 'More options', advanced: true }, [
+      h('div', { key: 'extras', class: 'composer-popover__row' }, ExtraRolls({ ui, size: ' dbt--sm' })),
+      h('div', { key: 'mode', class: 'composer-popover__row' }, h(ChatModePills, {})),
+      !scene && h('button', {
+        key: 'scene',
         type: 'button',
         class: 'dbt dbt--sm composer-popover__roll',
-        'aria-label': 'Start a scene',
         onClick: () => { onClose?.(); showSceneStartModal(ui); },
       }, [h(SceneIcon, {}), ' Start a scene']),
     ]),

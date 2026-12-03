@@ -1,6 +1,10 @@
 import { h } from 'preact';
 import { showErrorNotification } from '../../../utils/errorHandling.js';
 
+const TIMES_OF_DAY = ['day', 'dusk', 'night', 'dawn'];
+const WEATHER = ['clear', 'rain', 'fog', 'snow', 'storm'];
+const titleCase = (value) => value.charAt(0).toUpperCase() + value.slice(1);
+
 /** @param {{ ui: any, gm?: any }} props */
 export function EnvironmentPanel(props) {
   const { ui } = props;
@@ -20,7 +24,7 @@ export function EnvironmentPanel(props) {
         value: env.time_of_day ?? 'day',
         onChange: e => update({ time_of_day: e.target.value || undefined }),
       },
-      ['day', 'dusk', 'night', 'dawn'].map(v => h('option', { value: v, key: v }, v))
+      TIMES_OF_DAY.map(v => h('option', { value: v, key: v }, titleCase(v)))
     ),
     h('label', { class: 'muted-small', for: 'env-weather' }, 'Weather'),
     h(
@@ -31,7 +35,7 @@ export function EnvironmentPanel(props) {
         value: env.weather ?? 'clear',
         onChange: e => update({ weather: e.target.value || undefined }),
       },
-      ['clear', 'rain', 'fog', 'snow', 'storm'].map(v => h('option', { value: v, key: v }, v))
+      WEATHER.map(v => h('option', { value: v, key: v }, titleCase(v)))
     ),
   ]);
 }

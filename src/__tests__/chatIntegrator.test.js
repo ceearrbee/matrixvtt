@@ -4,8 +4,9 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ChatIntegrator } from '../chat-integrator.js';
+import { EVENT_TYPES } from '../utils/constants.js';
 
-const mockWidgetManager = { userId: '@gm:server', isStandalone: true, sendRoomEvent: vi.fn() };
+const mockWidgetManager = { userId: '@gm:server', isWidgetStub: true, sendRoomEvent: vi.fn() };
 const mockState = { characters: new Map(), sendRoomEvent: vi.fn() };
 
 let chat;
@@ -200,10 +201,10 @@ describe('ChatIntegrator announcement gates', () => {
     expect(content.body).toMatch(/5 damage/);
   });
 
-  it('announceDamage is silent when damage announcements disabled', async () => {
+  it('announceDamage sends an action event when damage announcements disabled', async () => {
     chat.announcements.damage = false;
     await chat.announceDamage('Goblin', 5, 10, 20);
-    expect(mockState.sendRoomEvent).not.toHaveBeenCalled();
+    expect(mockState.sendRoomEvent.mock.calls[0][0]).toBe(EVENT_TYPES.ACTION_EVENT);
   });
 
   it('announceHeal sends when damage announcements enabled', async () => {
@@ -215,10 +216,10 @@ describe('ChatIntegrator announcement gates', () => {
     expect(content.body).toMatch(/8 HP/);
   });
 
-  it('announceHeal is silent when damage announcements disabled', async () => {
+  it('announceHeal sends an action event when damage announcements disabled', async () => {
     chat.announcements.damage = false;
     await chat.announceHeal('Hero', 8, 25, 30);
-    expect(mockState.sendRoomEvent).not.toHaveBeenCalled();
+    expect(mockState.sendRoomEvent.mock.calls[0][0]).toBe(EVENT_TYPES.ACTION_EVENT);
   });
 
   it('announceCombat sends when combat announcements enabled', async () => {
@@ -347,12 +348,11 @@ describe('ChatIntegrator.postDiceRollToChat', () => {
 // announceMessage
 
 describe('ChatIntegrator.announceMessage', () => {
-  it('sends message with ⚔️ prefix', async () => {
-    await chat.announceMessage('Combat has started!');
+  it('sends the message as written', async () => {
+    await chat.announceMessage('Combat has started.');
     expect(mockState.sendRoomEvent).toHaveBeenCalledOnce();
     const [, content] = mockState.sendRoomEvent.mock.calls[0];
-    expect(content.body).toContain('⚔️');
-    expect(content.body).toContain('Combat has started!');
+    expect(content.body).toBe('Combat has started.');
   });
 
   it('sends empty string without crashing', async () => {
@@ -360,15 +360,18 @@ describe('ChatIntegrator.announceMessage', () => {
   });
 });
 
-// Pass 16 additions
 
 describe('ChatIntegrator._send - error suppression', () => {
   it('does not throw when sendRoomEvent rejects', async () => {
+    expectConsoleError('[ErrorNotification] [network] Chat send failed: network failure');
+    expectConsoleError('[ErrorNotification] Original error: Error: network failure');
     mockState.sendRoomEvent.mockRejectedValueOnce(new Error('network failure'));
     await expect(chat._send('test message')).resolves.not.toThrow();
   });
 
   it('dispatches vtt:error when sendRoomEvent fails', async () => {
+    expectConsoleError('[ErrorNotification] [network] Chat send failed: timeout');
+    expectConsoleError('[ErrorNotification] Original error: Error: timeout');
     const errors = [];
     window.addEventListener('vtt:error', (e) => errors.push(e.detail), { once: true });
     mockState.sendRoomEvent.mockRejectedValueOnce(new Error('timeout'));
@@ -386,10 +389,10 @@ describe('ChatIntegrator.announceInitiativeOrder - combat gate', () => {
 });
 
 describe('ChatIntegrator.announceTurn - combat gate', () => {
-  it('is silent when combat announcements are disabled', async () => {
+  it('sends an action event when combat announcements are disabled', async () => {
     chat.announcements.combat = false;
     await chat.announceTurn(1, 'Aria');
-    expect(mockState.sendRoomEvent).not.toHaveBeenCalled();
+    expect(mockState.sendRoomEvent.mock.calls[0][0]).toBe(EVENT_TYPES.ACTION_EVENT);
   });
 });
 

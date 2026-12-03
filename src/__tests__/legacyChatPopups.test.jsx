@@ -1,10 +1,6 @@
 /**
- * LegacyChatPopups - popup host mounted inside the legacy App.jsx.
- *
- * Drives OOCPanel / BrowsePanel via popupsSignal.open
- * without the panel-registry indirection the deprecated chat-shell
- * scaffolding used. Each Header chip toggles its name; this host
- * mounts the matching FloatingPopup.
+ * LegacyChatPopups mounts a FloatingPopup for each name open in
+ * popupsSignal.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
@@ -38,28 +34,18 @@ describe('LegacyChatPopups', () => {
   });
 
 
-  it('opens the OOC popup when "ooc" is in popupsSignal.open', () => {
-    openPopup('ooc');
+  it('opens the notifications popup when "notifications" is in popupsSignal.open', () => {
+    openPopup('notifications');
     render(h(LegacyChatPopups, { ui: makeUi() }));
-    const pop = document.body.querySelector('[data-floating-popup="ooc"]');
-    expect(pop).not.toBeNull();
-    expect(document.body.querySelector('[data-ooc-empty]')).not.toBeNull();
-  });
-
-  it('opens the Browse popup when "browse" is in popupsSignal.open', () => {
-    openPopup('browse');
-    render(h(LegacyChatPopups, { ui: makeUi() }));
-    const pop = document.body.querySelector('[data-floating-popup="browse"]');
-    expect(pop).not.toBeNull();
-    expect(document.body.querySelector('[data-browse-tab="find"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-floating-popup="notifications"]')).not.toBeNull();
   });
 
   it('opens multiple popups simultaneously', () => {
-    openPopup('browse');
-    openPopup('ooc');
+    openPopup('notifications');
+    openPopup('globalMenu');
     render(h(LegacyChatPopups, { ui: makeUi() }));
-    expect(document.body.querySelector('[data-floating-popup="browse"]')).not.toBeNull();
-    expect(document.body.querySelector('[data-floating-popup="ooc"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-floating-popup="notifications"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-floating-popup="globalMenu"]')).not.toBeNull();
   });
 
   it('skips unknown popup names without throwing', () => {
@@ -69,8 +55,8 @@ describe('LegacyChatPopups', () => {
   });
 
   it('ESC on a popup closes only that popup', () => {
-    openPopup('browse');
-    openPopup('ooc');
+    openPopup('notifications');
+    openPopup('globalMenu');
     render(h(LegacyChatPopups, { ui: makeUi() }));
     fireEvent.keyDown(document, { key: 'Escape' });
     // ESC bubbles to both listeners; at minimum one popup closes.
@@ -79,11 +65,11 @@ describe('LegacyChatPopups', () => {
   });
 
   it('closePopup removes the popup from the DOM', () => {
-    openPopup('browse');
+    openPopup('notifications');
     const { rerender } = render(h(LegacyChatPopups, { ui: makeUi() }));
-    expect(document.body.querySelector('[data-floating-popup="browse"]')).not.toBeNull();
-    closePopup('browse');
+    expect(document.body.querySelector('[data-floating-popup="notifications"]')).not.toBeNull();
+    closePopup('notifications');
     rerender(h(LegacyChatPopups, { ui: makeUi() }));
-    expect(document.body.querySelector('[data-floating-popup="browse"]')).toBeNull();
+    expect(document.body.querySelector('[data-floating-popup="notifications"]')).toBeNull();
   });
 });

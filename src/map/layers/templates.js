@@ -1,5 +1,5 @@
 /**
- * src/map/layers/templates.js - Konva templates layer.
+ * Konva templates layer.
  *
  * Persistent AoE templates (circle /
  * square / cone / line) placed by the GM. Each template becomes a
@@ -10,7 +10,7 @@
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { templatesSignal, activeMapIdSignal, mapsSignal } from '../../state/signals.js';
-import { TOKEN_COLORS } from '../../utils/ui-constants.js';
+import { TOKEN_COLORS, MAP_COLORS } from '../../utils/ui-constants.js';
 
 export function createTemplatesLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -87,7 +87,7 @@ export function createTemplatesLayer(stage, mr) {
     return new Konva.Text({
       x: ox - 50, y: oy - 6 / zoom - 12 / zoom,
       width: 100, align: 'center',
-      text: t.label, fill: mr._colors?.textInverse || '#ffffff',
+      text: t.label, fill: mr._colors?.textInverse || MAP_COLORS.INK,
       fontSize: 12 / zoom, fontFamily: 'sans-serif',
       listening: false,
     });

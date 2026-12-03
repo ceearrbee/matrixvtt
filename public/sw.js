@@ -86,6 +86,13 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // An OIDC callback URL carries a one-use code and state. Never store it,
+  // and never answer it from the cache.
+  if (['code', 'state', 'error'].some((key) => url.searchParams.has(key))) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
   // Docs site is a separate VitePress build with content-hashed assets; it
   // manages its own cache invalidation. If we cached it here, stale HTML would
   // keep pointing at asset hashes that no longer exist after redeploy -

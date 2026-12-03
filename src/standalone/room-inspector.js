@@ -1,5 +1,5 @@
 /**
- * room-inspector.js - dev-only diagnostic panel for the discovery screen.
+ * Dev-only diagnostic panel for the discovery screen.
  *
  * Lets a developer query a room (by ID or alias) and see exactly which
  * state events live there. Buckets by com.vtt.* live / ghost / non-VTT so
@@ -78,7 +78,7 @@ export function renderInspectorPanel(app, container) {
     <div class="section-heading" style="margin-top: var(--space-4xl);">
       🔧 Dev: Inspect Room
     </div>
-    <div class="inspector-panel" style="background: var(--color-background-secondary); border: 1px solid var(--color-border-primary); border-radius: var(--border-radius-lg); padding: var(--space-xl);">
+    <div class="inspector-panel" style="background: var(--color-background-secondary); border: 0.5px solid var(--color-border-primary); border-radius: var(--border-radius-lg); padding: var(--space-xl);">
       <div style="display: flex; gap: var(--space-sm);">
         <input id="inspect-room-input" class="form-input" type="text"
                aria-label="Room ID or alias to inspect"
@@ -104,6 +104,7 @@ export function renderInspectorPanel(app, container) {
     btn.disabled = true;
     try {
       const report = await inspectRoom(app.auth.client, val);
+      // eslint-disable-next-line vtt/no-raw-html-interpolation -- _formatReport escapes every room-supplied field with escapeHtml
       resultsEl.innerHTML = _formatReport(report);
       _wireUpgradeButton(app, resultsEl, report);
     } catch (err) {
@@ -137,7 +138,7 @@ function _wireUpgradeButton(app, resultsEl, report) {
     try {
       const newRoomId = await app.auth.client.upgradeRoom(report.roomId);
       resultsEl.insertAdjacentHTML('afterbegin', `
-        <div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-success) 12%, transparent); border: 1px solid var(--color-text-success); border-radius: var(--border-radius-sm); color: var(--color-text-success); font-size: var(--font-size-sm);">
+        <div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-success) 12%, transparent); border: 0.5px solid var(--color-text-success); border-radius: var(--border-radius-sm); color: var(--color-text-success); font-size: var(--font-size-sm);">
           ✅ <strong>Room upgraded.</strong> New room: <code>${escapeHtml(newRoomId)}</code>. Joining members will be migrated by their clients automatically. Paste the new room ID into the join field to enter it.
         </div>
       `);
@@ -164,10 +165,10 @@ function _formatReport(r) {
     (n, [t, c]) => t === 'com.vtt.cursor' ? n : n + c, 0
   );
   const statusBanner = impactfulLive === 0
-    ? `<div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-success) 12%, transparent); border: 1px solid var(--color-text-success); border-radius: var(--border-radius-sm); color: var(--color-text-success); font-size: var(--font-size-sm);">
+    ? `<div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-success) 12%, transparent); border: 0.5px solid var(--color-text-success); border-radius: var(--border-radius-sm); color: var(--color-text-success); font-size: var(--font-size-sm);">
          ✅ <strong>Room is effectively clean.</strong> No live VTT state from this client's perspective.${totalGhost ? ` (${totalGhost} tombstoned events remain on the server but do not affect campaigns.)` : ''}
        </div>`
-    : `<div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-warning) 12%, transparent); border: 1px solid var(--color-text-warning); border-radius: var(--border-radius-sm); color: var(--color-text-warning); font-size: var(--font-size-sm);">
+    : `<div style="padding: var(--space-md); margin-bottom: var(--space-md); background: color-mix(in srgb, var(--color-text-warning) 12%, transparent); border: 0.5px solid var(--color-text-warning); border-radius: var(--border-radius-sm); color: var(--color-text-warning); font-size: var(--font-size-sm);">
          ⚠ <strong>Room has ${impactfulLive} live VTT event${impactfulLive === 1 ? '' : 's'}.</strong> Rejoining will load this state into your client.
        </div>`;
 
@@ -175,7 +176,7 @@ function _formatReport(r) {
     ? `<div style="margin-top: var(--space-sm); padding: var(--space-sm); background: var(--color-background-tertiary); border-radius: var(--border-radius-sm); font-size: var(--font-size-xs); color: var(--color-text-secondary);">
          <strong>ℹ️ ${foreignCursors.length} event${foreignCursors.length === 1 ? '' : 's'} owned by other user${foreignCursors.length === 1 ? '' : 's'}:</strong>
          <code style="word-break: break-all;">${foreignCursors.slice(0, 5).map(f => escapeHtml(`${f.type}#${f.state_key}`)).join(', ')}${foreignCursors.length > 5 ? '…' : ''}</code>
-         <div style="margin-top: var(--space-xs);">Only the owning user can tombstone these. Harmless - the current client doesn't read <code>com.vtt.cursor</code>. Future sessions in this room are unaffected.</div>
+         <div style="margin-top: var(--space-xs);">Only the owning user can tombstone these. Harmless - the current client doesn't read <code>com.vtt.cursor</code>. Future play in this room is unaffected.</div>
        </div>`
     : '';
 

@@ -5,11 +5,10 @@ import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { bindVisualEditorToggle } from './visual-editor-toggle.js';
 import { EditorModeToggle } from './EditorModeToggle.jsx';
-
-const DRAFT_PREFIX = 'vtt:chat-draft:';
+import { STORAGE_KEY_PREFIXES } from '../utils/constants.js';
 
 function draftKey(roomId) {
-  return roomId ? `${DRAFT_PREFIX}${roomId}` : null;
+  return roomId ? `${STORAGE_KEY_PREFIXES.CHAT_DRAFT}${roomId}` : null;
 }
 
 function readDraft(roomId) {
@@ -80,7 +79,7 @@ export function openLongPostModal({ ui, syncInline }) {
   const roomId = ui?.widgetManager?.roomId ?? null;
   const initial = readDraft(roomId);
   return openModal((close) =>
-    h(Modal, { id: 'long-post-modal', title: 'Long-form post', maxWidth: '760px', autoFocusSelector: '#long-post-textarea', onClose: close },
+    h(Modal, { id: 'long-post-modal', title: 'Long-form post', maxWidth: '760px', autoFocusSelector: '#long-post-textarea', guardUnsaved: true, onClose: close },
       h(LongPostBody, { ui, syncInline, roomId, initial, onClose: close }),
     ),
   );

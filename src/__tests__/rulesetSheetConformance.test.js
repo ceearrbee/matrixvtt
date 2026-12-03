@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
+import { validateRuleset } from '../engine/validateRuleset.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = resolve(here, '../content/rulesets');
@@ -34,6 +35,15 @@ describe('every ruleset ships a playable character sheet', () => {
 
   for (const [name, data] of rulesets) {
     describe(name, () => {
+      it('ships a lookout and a leader for the starter scene', () => {
+        const foes = data.starter_npcs;
+        expect(Array.isArray(foes), `${name} declares no starter_npcs`).toBe(true);
+        expect(foes).toHaveLength(2);
+        expect(foes[0].name).toMatch(/lookout/i);
+        expect(foes[1].name).toMatch(/leader/i);
+        expect(validateRuleset(data).errors).toEqual([]);
+      });
+
       it('brings its own condition vocabulary', () => {
         const conditions = data.conditions;
         expect(Array.isArray(conditions), `${name} declares no conditions`).toBe(true);
@@ -68,6 +78,36 @@ describe('every ruleset ships a playable character sheet', () => {
             expect(s.collapsed, `${s.kind} must stay open`).toBeFalsy();
           }
         }
+      });
+
+      describe('light sheet flags', () => {
+        const HEALTH_KINDS = {
+          pool: ['resource_track'], tracks: ['resource_track'], stress: ['box_track'], wounds: ['wounds'],
+        };
+        const flagged = () => sections(data.character_sheet).filter((s) => s?.light !== undefined);
+
+        it('uses true or false and nothing else', () => {
+          for (const s of flagged()) expect(typeof s.light, `${s.kind} light`).toBe('boolean');
+        });
+
+        it('flags the turn surface and the attributes light', () => {
+          const lightKinds = sections(data.character_sheet).filter((s) => s?.light === true).map((s) => s.kind);
+          expect(lightKinds).toContain('play_actions');
+          expect(lightKinds).toContain('attributes');
+        });
+
+        it('flags its health track light', () => {
+          const kindsForHarm = HEALTH_KINDS[data.harm_model?.type];
+          expect(kindsForHarm, `${name} harm_model.type has no health kind here`).toBeDefined();
+          const found = sections(data.character_sheet)
+            .some((s) => s?.light === true && kindsForHarm.includes(s.kind));
+          expect(found, 'light mode would hide the health track').toBe(true);
+        });
+
+        it('leaves reference sections out, so the disclosure has something to hold', () => {
+          const rest = sections(data.character_sheet).filter((s) => s?.light !== true);
+          expect(rest.map((s) => s.kind)).toContain('notes');
+        });
       });
 
       for (const kind of ['character_preview', 'npc_preview']) {

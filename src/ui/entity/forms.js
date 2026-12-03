@@ -1,11 +1,11 @@
 /**
- * forms.js - character + NPC create/update from a modal form.
+ * Character + NPC create/update from a modal form.
  * Field collection and NPC-action parsing are DOM-facing helpers
  * that live here because they only exist to feed these flows.
  */
 
 import * as v from 'valibot';
-import { FormReader, applyFieldErrors } from '../../utils/ui-helpers.js';
+import { FormReader, applyFieldErrors } from '../../utils/forms.js';
 import { reqText, intRange, optInt } from '../../utils/form-schemas.js';
 import { collectNPCExtendedFields } from '../entity-forms.js';
 import { EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
@@ -101,19 +101,20 @@ export async function createCharacter(ui, modal) {
 
   const charId = await allocateEntityId('chr', ui.state.characters);
   const slots = ui._collectSpellSlots(modal);
+  const isGM = typeof ui.state?.isGM === 'function' ? ui.state.isGM() : false;
   const character = {
     ...values,
     attributes: ui._collectAttributeValues(modal),
     skills: _parseSkillsField(form),
     actions: _parseActions(modal),
     spell_slots: Object.keys(slots).length ? slots : undefined,
-    id: charId, type: ENTITY_TYPES.PC, player_user_id: ui.widgetManager.userId,
+    id: charId, type: ENTITY_TYPES.PC,
+    player_user_id: isGM ? null : (ui.widgetManager?.userId ?? null),
     token_id: null, skill_proficiencies: [], skill_expertise: [],
     saving_throws: {}, conditions: [], inventory_ids: [], spell_ids: [],
   };
 
-  await saveEntity(ui, EVENT_TYPES.CHARACTER, charId, character);
-  return true;
+  return saveEntity(ui, EVENT_TYPES.CHARACTER, charId, character);
 }
 
 export async function updateCharacter(ui, modal, charId) {
@@ -133,15 +134,14 @@ export async function updateCharacter(ui, modal, charId) {
   const character = {
     ...existing,
     ...values,
-    attributes: ui._collectAttributeValues(modal),
-    skills: _parseSkillsField(form),
+    attributes: { ...existing.attributes, ...ui._collectAttributeValues(modal) },
+    skills: _hasSkillsField(modal) ? _parseSkillsField(form) : existing.skills,
     actions: _parseActions(modal),
     spell_slots: Object.keys(slots).length ? slots : existing.spell_slots,
     id: charId,
   };
 
-  await saveEntity(ui, EVENT_TYPES.CHARACTER, charId, character);
-  return true;
+  return saveEntity(ui, EVENT_TYPES.CHARACTER, charId, character);
 }
 
 export async function createNPC(ui, modal) {
@@ -162,8 +162,7 @@ export async function createNPC(ui, modal) {
     notes: '', ...collectNPCExtendedFields(modal),
   };
 
-  await saveEntity(ui, EVENT_TYPES.NPC, npcId, npc);
-  return true;
+  return saveEntity(ui, EVENT_TYPES.NPC, npcId, npc);
 }
 
 export async function updateNPC(ui, modal, npcId) {
@@ -184,12 +183,12 @@ export async function updateNPC(ui, modal, npcId) {
     ...(data.hp_max != null
       ? { hp_current: Math.min(existing.hp_current ?? data.hp_max, data.hp_max) }
       : {}),
-    attributes: ui._collectAttributeValues(modal), actions: _parseActions(modal),
+    attributes: { ...existing.attributes, ...ui._collectAttributeValues(modal) },
+    actions: _parseActions(modal),
     ...collectNPCExtendedFields(modal),
   };
 
-  await saveEntity(ui, EVENT_TYPES.NPC, npcId, npc);
-  return true;
+  return saveEntity(ui, EVENT_TYPES.NPC, npcId, npc);
 }
 
 function _parseActions(modal) {
@@ -209,6 +208,10 @@ function _parseActions(modal) {
     });
   }
   return actions;
+}
+
+function _hasSkillsField(modal) {
+  return !!modal.querySelector('#entity-skills, #char-skills');
 }
 
 function _parseSkillsField(form) {

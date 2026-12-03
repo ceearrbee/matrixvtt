@@ -90,7 +90,7 @@ describe('initiative row - HP-adjust cluster', () => {
     expect(labels).toEqual(['-5', '-1', '+1', '+5']);
   });
 
-  it('inactive collapsed row hides all HP buttons (Phase 2 of cohesive-shell pass)', () => {
+  it('inactive collapsed row hides all HP buttons', () => {
     const { container } = renderEntry({ isCurrent: false, isExpanded: false });
     expect(container.querySelectorAll('.ie__hp-adjust-btn').length).toBe(0);
   });

@@ -46,6 +46,14 @@ describe('nextStepsFor - GM', () => {
     expect(nextStepsFor(room({ maps })).find((s) => s.key === NEXT_STEP_KEYS.MAP).done).toBe(true);
   });
 
+  it.each([
+    ['a tiled texture', { kind: 'tile', tile: 'stone' }],
+    ['a generated background', { kind: 'generated', generator: 'cave', seed: 'abc123' }],
+  ])('ticks the map step for %s with no image', (_label, background) => {
+    const maps = new Map([['m1', { id: 'm1', image_url: null, background }]]);
+    expect(nextStepsFor(room({ maps })).find((s) => s.key === NEXT_STEP_KEYS.MAP).done).toBe(true);
+  });
+
   it('ticks the invite step once somebody else is in the room', () => {
     expect(nextStepsFor(room({ memberCount: 2 })).find((s) => s.key === NEXT_STEP_KEYS.INVITE).done).toBe(true);
   });
@@ -58,16 +66,6 @@ describe('nextStepsFor - GM', () => {
   it('ticks the combat step once an order exists', () => {
     const initiative = { active: true, order: [{ name: 'Aria' }] };
     expect(nextStepsFor(room({ initiative })).find((s) => s.key === NEXT_STEP_KEYS.COMBAT).done).toBe(true);
-  });
-});
-
-describe('nextStepsFor - room with no campaign', () => {
-  it('offers a GM campaign setup and nothing else', () => {
-    expect(keysOf(nextStepsFor(room({ hasCampaign: false })))).toEqual([NEXT_STEP_KEYS.SETUP]);
-  });
-
-  it('offers a player nothing that would write to the room', () => {
-    expect(nextStepsFor(room({ isGM: false, hasCampaign: false }))).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * display-name.js - Matrix-side display-name synchronisation.
+ * Matrix-side display-name synchronisation.
  *
  * When the player claims a character or gains GM status, push an
  * updated display name like "Aria (alice)" as a per-room member event;

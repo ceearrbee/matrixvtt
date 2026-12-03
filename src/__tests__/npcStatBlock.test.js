@@ -58,10 +58,8 @@ describe('collectNPCExtendedFields', () => {
     expect(result.condition_immunities).toBe('frightened');
   });
 
-  it('returns empty strings when fields are absent', () => {
+  it('leaves out fields the form did not render, so an edit keeps them', () => {
     const emptyModal = document.createElement('div');
-    const result = collectNPCExtendedFields(emptyModal);
-    expect(result.senses).toBe('');
-    expect(result.legendary_actions_count).toBe(0);
+    expect(collectNPCExtendedFields(emptyModal)).toEqual({});
   });
 });

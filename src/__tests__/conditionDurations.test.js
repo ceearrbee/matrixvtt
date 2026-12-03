@@ -21,23 +21,23 @@ function makeToken(conditions, durations = {}) {
 describe('tickConditionDurations', () => {
   it('decrements duration_rounds for each tracked condition', () => {
     const token = makeToken(['poisoned'], { poisoned: { duration_rounds: 3, applied_round: 1 } });
-    const expired = tickConditionDurations(token, 2);
-    expect(token.condition_durations.poisoned.duration_rounds).toBe(2);
+    const { token: next, expired } = tickConditionDurations(token);
+    expect(next.condition_durations.poisoned.duration_rounds).toBe(2);
     expect(expired).toEqual([]);
   });
 
   it('removes condition when duration reaches 0', () => {
     const token = makeToken(['stunned'], { stunned: { duration_rounds: 1, applied_round: 1 } });
-    const expired = tickConditionDurations(token, 2);
-    expect(token.conditions).not.toContain('stunned');
-    expect(token.condition_durations).not.toHaveProperty('stunned');
+    const { token: next, expired } = tickConditionDurations(token);
+    expect(next.conditions).not.toContain('stunned');
+    expect(next.condition_durations).not.toHaveProperty('stunned');
     expect(expired).toContain('stunned');
   });
 
   it('does not expire conditions without a duration entry', () => {
     const token = makeToken(['blinded']);
-    const expired = tickConditionDurations(token, 5);
-    expect(token.conditions).toContain('blinded');
+    const { token: next, expired } = tickConditionDurations(token);
+    expect(next.conditions).toContain('blinded');
     expect(expired).toEqual([]);
   });
 
@@ -46,19 +46,19 @@ describe('tickConditionDurations', () => {
       poisoned: { duration_rounds: 1, applied_round: 1 },
       burning:  { duration_rounds: 3, applied_round: 1 },
     });
-    const expired = tickConditionDurations(token, 2);
+    const { token: next, expired } = tickConditionDurations(token);
     expect(expired).toContain('poisoned');
-    expect(token.conditions).not.toContain('poisoned');
-    expect(token.conditions).toContain('burning');
-    expect(token.conditions).toContain('prone'); // no duration
-    expect(token.condition_durations.burning.duration_rounds).toBe(2);
+    expect(next.conditions).not.toContain('poisoned');
+    expect(next.conditions).toContain('burning');
+    expect(next.conditions).toContain('prone'); // no duration
+    expect(next.condition_durations.burning.duration_rounds).toBe(2);
   });
 
   it('returns empty array and mutates nothing when no durations tracked', () => {
     const token = makeToken(['charmed', 'grappled']);
     const before = [...token.conditions];
-    const expired = tickConditionDurations(token, 1);
+    const { token: next, expired } = tickConditionDurations(token);
     expect(expired).toEqual([]);
-    expect(token.conditions).toEqual(before);
+    expect(next.conditions).toEqual(before);
   });
 });

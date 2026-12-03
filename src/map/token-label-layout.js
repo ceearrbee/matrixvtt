@@ -1,5 +1,5 @@
 /**
- * token-label-layout.js - pure placement helper for token name labels.
+ * Pure placement helper for token name labels.
  *
  * The map renderer feeds in each token's screen-space bounding box and
  * a function that measures the rendered label's width; the helper

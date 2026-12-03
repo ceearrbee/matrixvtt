@@ -1,12 +1,13 @@
 /**
  * Display-only section primitives for the character/NPC sheet: simple
  * readouts and basic editable fields. The interactive narrative
- * primitives live in `./narrative.js`; the larger list/action surfaces
- * in `./lists.js`; the dispatcher in `../characterSheetSections.js`.
+ * primitives live in `./narrative.js` and `./tracks.js`; the larger
+ * list/action surfaces in `./lists.js`; the dispatcher in
+ * `../characterSheetSections.js`.
  */
 
 import { h, Fragment } from 'preact';
-import { getHPColor } from '../../utils/ui-helpers.js';
+import { getHPColor } from '../../utils/format.js';
 import { renderMarkdown } from '../../utils/renderMarkdown.js';
 import { computeDerived } from '../../engine/computeDerived.js';
 import { buildCharacterFormulaContext } from '../../engine/characterFormulaContext.js';
@@ -52,6 +53,7 @@ function resolveStatValue(ui, character, stat) {
 function TrustedMarkup({ html, class: cls }) {
   return h('div', {
     class: cls,
+    // eslint-disable-next-line vtt/no-raw-html-interpolation -- sole producer is renderMarkdown(character.notes)
     dangerouslySetInnerHTML: { __html: html },
   });
 }

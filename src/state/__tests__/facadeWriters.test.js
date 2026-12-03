@@ -11,7 +11,7 @@ function mkSM() {
   const widgetManager = {
     sendStateEvent: vi.fn(async () => 'evt-1'),
     userId: '@me:s',
-    isStandalone: true,
+    isWidgetStub: true,
   };
   const sm = new StateManager(widgetManager, null);
   sm.settings = { ...sm.settings, gm_user_ids: ['@me:s'] };
@@ -106,12 +106,4 @@ describe('StateManager facade writers - singletons', () => {
     expect(s.set).toHaveBeenCalledWith('', { active: false, round: 0, current_index: 0, order: [] });
   });
 
-  it('setActiveMap merges active_map_id and writes via yjs.settingsMap', async () => {
-    const s = spyYMap(sm, 'settingsMap');
-    sm.settings = { gm_user_ids: ['@me:s'], name: 'S', system: 'generic', grid_px: 40 };
-    await sm.setActiveMap('map-42');
-    expect(s.set.mock.calls[0][1]).toEqual(
-      expect.objectContaining({ active_map_id: 'map-42' })
-    );
-  });
 });

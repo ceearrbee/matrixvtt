@@ -31,7 +31,7 @@ describe('private-mode localStorage safety', () => {
   });
 
   it('StateManager constructor does not throw when localStorage is unavailable', () => {
-    const wm = createMockWidgetManager({ isStandalone: true });
+    const wm = createMockWidgetManager({ isWidgetStub: true });
     expect(() => new StateManager(wm)).not.toThrow();
   });
 });

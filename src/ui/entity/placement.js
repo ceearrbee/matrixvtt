@@ -1,13 +1,13 @@
 /**
- * placement.js - drop an existing character/NPC sheet onto the map
+ * Drop an existing character/NPC sheet onto the map
  * as a token, and create a GM NPC from a built-in template.
  */
 
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
-import { EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
+import { LOG_KINDS, EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { TOKEN_COLORS } from '../../utils/ui-constants.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
-import { esc } from '../../utils/component.js';
+import { esc } from '../../utils/domHelpers.js';
 import { saveEntity } from './_save.js';
 
 export async function placeSheetOnMap(ui, sheetId, sheetType) {
@@ -38,7 +38,9 @@ export async function placeSheetOnMap(ui, sheetId, sheetType) {
       : {}),
     ...(sheet.ac != null ? { ac: sheet.ac } : {}),
     size: 1, conditions: [], sheet_id: sheetId, image_url: sheet.image_url || null,
-    owner_user_id: !isNPC ? (sheet.claimed_by_user_id ?? ui.widgetManager.userId) : null,
+    owner_user_id: isNPC
+      ? (sheet.controlled_by || null)
+      : (sheet.player_user_id || sheet.claimed_by_user_id || ui.widgetManager.userId),
   };
 
   try {
@@ -57,8 +59,8 @@ export async function createNPCFromTemplate(ui, tmpl) {
     is_hidden: false, notes: '',
   };
 
-  await saveEntity(ui, EVENT_TYPES.NPC, npcId, npc);
-  ui._log('👹', `Created NPC: <b>${esc(npc.name)}</b> (CR ${esc(npc.cr)})`);
+  if (!(await saveEntity(ui, EVENT_TYPES.NPC, npcId, npc))) return;
+  ui._log(LOG_KINDS.NOTE, `Created NPC: <b>${esc(npc.name)}</b> (CR ${esc(npc.cr)})`);
   // Surface a toast so the user sees feedback even when the chat log
   // isn't visible. Previously also auto-switched to the NPCs tab -
   // dropped because side-effect-in-helper tab switches are the same

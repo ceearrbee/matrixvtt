@@ -61,7 +61,7 @@ describe('showTokenForm - attribute-context escape', () => {
     }
   });
 
-  it('XSS-shaped color does not escape the hidden input attribute', () => {
+  it('XSS-shaped color does not inject markup', () => {
     const token = {
       id: 'tok-3', name: 'Goblin',
       type: 'npc', size: 1, hp_current: 10, hp_max: 10, ac: 10,
@@ -71,8 +71,6 @@ describe('showTokenForm - attribute-context escape', () => {
     showTokenForm(mkUi(token), 'tok-3');
     const modal = document.getElementById('token-form-modal');
     expect(modal.querySelectorAll('svg')).toHaveLength(0);
-    const hidden = modal.querySelector('#token-color');
-    expect(hidden.value).toBe('"><svg/onload=alert(1)>');
   });
 
   it('XSS-shaped aura_color does not inject markup', () => {

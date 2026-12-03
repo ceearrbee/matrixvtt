@@ -127,7 +127,7 @@ describe('showCharacterPreview', () => {
     const ui = makeUi();
     showCharacterPreview(ui, 'chr-1');
     const buttons = [...document.querySelectorAll('button')];
-    const view = buttons.find((b) => b.textContent.trim() === 'View Full Sheet');
+    const view = buttons.find((b) => b.textContent.trim() === 'View full sheet');
     expect(view).toBeTruthy();
     view.click();
     expect(ui.selectCharacterById).toHaveBeenCalledWith('chr-1');

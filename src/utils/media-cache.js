@@ -24,8 +24,46 @@ import { logger } from './logger.js';
 export const MEDIA_CACHE_MAX = 200;
 
 const ALLOWED_SCHEMES = ['mxc://', 'https://', 'http://', 'blob:', 'data:image/', '/'];
+const SERVER_CHARS = /^[a-zA-Z0-9.-]+$/;
+const PORT_CHARS = /^[0-9]{1,5}$/;
+const MEDIA_ID_CHARS = /^[a-zA-Z0-9._-]+$/;
+
+function hasControlChars(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if ((c >= 0 && c <= 31) || c === 127) return true;
+  }
+  return false;
+}
+
+export function isValidMxc(url) {
+  if (typeof url !== 'string' || !url.startsWith('mxc://')) return false;
+  const path = url.slice(6);
+  const slashIdx = path.indexOf('/');
+  if (slashIdx <= 0 || slashIdx !== path.lastIndexOf('/')) return false;
+  const server = path.slice(0, slashIdx);
+  const mediaId = path.slice(slashIdx + 1);
+  if (!mediaId || !MEDIA_ID_CHARS.test(mediaId)) return false;
+  const colonIdx = server.indexOf(':');
+  if (colonIdx === -1) {
+    return SERVER_CHARS.test(server);
+  }
+  const host = server.slice(0, colonIdx);
+  const port = server.slice(colonIdx + 1);
+  return Boolean(host && port && SERVER_CHARS.test(host) && PORT_CHARS.test(port));
+}
+
+function hasPathTraversal(url) {
+  return url.includes('/../') || url.endsWith('/..') || url.startsWith('../') || url === '..';
+}
 
 function isAllowedUrl(url) {
+  if (typeof url !== 'string') return false;
+  if (url.startsWith('//') || hasControlChars(url)) return false;
+  if (url.startsWith('mxc://')) {
+    return isValidMxc(url);
+  }
+  if (hasPathTraversal(url)) return false;
   for (const prefix of ALLOWED_SCHEMES) {
     if (url.startsWith(prefix)) return true;
   }

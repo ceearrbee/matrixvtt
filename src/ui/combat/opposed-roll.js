@@ -1,5 +1,5 @@
 /**
- * opposed-roll.js - Risus-style combat resolution for slot-paired
+ * Risus-style combat resolution for slot-paired
  * stress systems. The attacker rolls the clicked pool, the defender
  * answers with their highest-rated named pool, both totals go to chat,
  * and the loser's token takes one harm-model tick (a lost die). Ties
@@ -9,9 +9,11 @@
 import { rollNotation } from '../../engine/roll.js';
 import { pairedSlotField } from '../attribute-pairing.js';
 import { applyDamage } from '../../map/actions/combat.js';
-import { esc } from '../../utils/component.js';
+import { esc } from '../../utils/domHelpers.js';
 import { getRollFormula, expandFormula } from '../dice-helpers.js';
 import { logger } from '../../utils/logger.js';
+import { LOG_KINDS } from '../../utils/constants.js';
+import { currentTurnTokenId } from '../../state/reader.js';
 
 /**
  * The selected enemy token, when an opposed roll applies: combat is
@@ -22,9 +24,8 @@ export function opposedTargetFor(ui) {
   const systemConfig = ui.state.settings?.systemConfig;
   if (systemConfig?.harm_model?.type !== 'stress') return null;
   if (!pairedSlotField(systemConfig)) return null;
-  const { active, order = [], current_index } = ui.state.initiative ?? {};
-  if (!active) return null;
-  const myTokenId = order[current_index]?.token_id;
+  if (!ui.state.initiative?.active) return null;
+  const myTokenId = currentTurnTokenId(ui.state.initiative);
   const targetId = ui.state.selectedToken;
   if (!targetId || targetId === myTokenId) return null;
   return ui.state.tokens.has(targetId) ? targetId : null;
@@ -50,7 +51,7 @@ function bestPairedPool(ui, sheet) {
 }
 
 async function announce(ui, text) {
-  ui._log?.('⚔️', esc(text));
+  ui._log?.(LOG_KINDS.COMBAT, esc(text));
   try {
     await ui.chat?.announceMessage?.(text);
   } catch (err) {

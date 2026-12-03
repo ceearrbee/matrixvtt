@@ -2,14 +2,12 @@
  * Header after menu consolidation - Settings / Theme / Maps moved into
  * the lower-left GlobalMenu, and the chat-tool chips (Mode / OOC /
  * Browse) folded into the composer and GlobalMenu. The header keeps only
- * live controls: presence, prep, sync, leave; the authoring entries ride
- * the prep axis.
+ * live controls: presence, New (GM), sync, leave.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/preact';
 import { h } from 'preact';
 import { Header } from '../ui/Header.jsx';
-import { gmPrepActiveSignal } from '../state/ui-signals.js';
 
 function makeUi() {
   return {
@@ -25,7 +23,7 @@ function makeUi() {
 }
 
 describe('Header after menu consolidation', () => {
-  beforeEach(() => { localStorage.clear(); gmPrepActiveSignal.value = false; });
+  beforeEach(() => { localStorage.clear(); });
   afterEach(cleanup);
 
   it('no longer renders Settings / Theme / Tour / Maps controls', () => {
@@ -43,16 +41,10 @@ describe('Header after menu consolidation', () => {
     expect(document.querySelector('.vtt-header__secondary')).toBeNull();
   });
 
-  it('keeps sync live, and discloses GM tools and New with the prep workspace', () => {
+  it('keeps sync live and shows a GM New without GM tools', () => {
     render(h(Header, { ui: makeUi() }));
     expect(document.querySelector('[data-sync-status]')).not.toBeNull();
     expect(document.getElementById('gm-controls-btn')).toBeNull();
-    expect(document.getElementById('new-entity-btn')).toBeNull();
-
-    cleanup();
-    gmPrepActiveSignal.value = true;
-    render(h(Header, { ui: makeUi() }));
-    expect(screen.getByRole('button', { name: /open gm tools/i })).not.toBeNull();
     expect(document.getElementById('new-entity-btn')).not.toBeNull();
   });
 });

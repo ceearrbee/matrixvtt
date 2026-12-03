@@ -46,7 +46,7 @@ jobs:
             --silent -i 2>/dev/null | head -n1 | awk '{print $2}')
           if [ "$http_status" = "200" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "✓ Pages is enabled — will deploy."
+            echo "✓ Pages is enabled, will deploy."
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "ℹ Pages is not enabled for this repo (status: ${http_status:-unknown}). Skipping deploy."
@@ -149,7 +149,7 @@ jobs:
           PKG_VERSION=$(node -e 'console.log(require("./package.json").version)')
           test "$STATUS" = "ok" || { echo "health.status was '$STATUS', expected 'ok'"; exit 1; }
           test "$VERSION" = "$PKG_VERSION" || { echo "deployed version '$VERSION' != built version '$PKG_VERSION'"; exit 1; }
-          echo "✓ Deploy verified — version $VERSION live at $PAGE_URL"
+          echo "✓ Deploy verified: version $VERSION live at $PAGE_URL"
 
       # The health check above proves the version stamp; this walks the
       # whole live surface (entry HTML, every referenced asset, manifest,

@@ -6,8 +6,7 @@
  * *your character* and the group glyph meant *NPC*, while in the
  * companion tabs the single-person glyph meant *NPCs* and the group
  * glyph meant *Party*. A user who learned one surface was actively
- * misled by the other. `WrenchIcon` meant both the prep workspace and
- * Skills; `BookIcon` meant Journal, Spell, Page and Spells.
+ * misled by the other. `BookIcon` meant Journal, Spell, Page and Spells.
  *
  * The fix is a registry rather than a scan: concepts pick their icon
  * from one map, so a collision is a duplicate value, not a drift
@@ -23,7 +22,7 @@ const read = (rel) => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 describe('concept icon registry', () => {
   it('names every concept that had a colliding icon', () => {
     expect(Object.keys(CONCEPT_ICONS).sort()).toEqual(
-      ['character', 'journal', 'npc', 'party', 'prep', 'skill', 'spell'],
+      ['character', 'journal', 'npc', 'party', 'skill', 'spell'],
     );
   });
 
@@ -45,10 +44,5 @@ describe('concept icon registry', () => {
     expect(menu).toMatch(/label: 'NPC', Icon: CONCEPT_ICONS\.npc/);
     expect(tabs).toMatch(/CONCEPT_ICONS\.npc, 'NPCs'/);
     expect(tabs).toMatch(/CONCEPT_ICONS\.party, 'Party'/);
-  });
-
-  it('leaves the wrench to the prep workspace alone', () => {
-    expect(read('src/ui/RightCompanion.jsx')).not.toMatch(/WrenchIcon/);
-    expect(read('src/ui/Header.jsx')).toMatch(/WrenchIcon/);
   });
 });

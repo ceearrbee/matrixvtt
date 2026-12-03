@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { revealFogAroundToken, updateTokenPosition } from '../state/writer.js';
 import { segmentsIntersect, segmentBlockedByWalls } from '../utils/geometry.js';
 import { EVENT_TYPES } from '../utils/constants.js';
+import { attachFogYjs } from '../../tests/mocks/fogYjs.mock.js';
 
 function makeSm({ walls = [], token, map } = {}) {
   const wallMap = new Map();
@@ -20,9 +21,6 @@ function makeSm({ walls = [], token, map } = {}) {
     map,
     fog: { mode: 'hidden', revealed: [] },
     settings: { systemConfig: { movement: { unitsPerCell: 5 } } },
-    // The fogMap mock mirrors writes back into sm.fog so the assertions
-    // below see the bridge-side effect that production gets from
-    // YjsSignalBridge.
     sendStateEvent: vi.fn().mockResolvedValue(undefined),
     widgetManager: { userId: '@gm:x' },
     initiative: { active: false, order: [], current_index: 0 },
@@ -32,12 +30,8 @@ function makeSm({ walls = [], token, map } = {}) {
       set: vi.fn((id, val) => { sm.tokens.set(id, val); }),
       delete: vi.fn((id) => sm.tokens.delete(id)),
     },
-    fogMap: {
-      set: vi.fn((_k, val) => { sm.fog = val; }),
-      delete: vi.fn(),
-    },
   };
-  return sm;
+  return attachFogYjs(sm);
 }
 function withGM(sm) {
   sm.powerLevels = { users: { '@gm:x': 50 } };
@@ -106,17 +100,17 @@ describe('revealFogAroundToken with walls', () => {
 });
 
 describe('updateTokenPosition auto-reveals for vision tokens', () => {
-  it('calls revealFogAroundToken when token has vision_radius (writes via yjs.fogMap)', async () => {
+  it('calls revealFogAroundToken when token has vision_radius (writes fog cells)', async () => {
     const token = { id: 't1', col: 2, row: 2, size: 1, vision_radius: 30 };
     const sm = withGM(makeSm({ token, map: map10 }));
     await updateTokenPosition(sm, 't1', 4, 4);
-    expect(sm.yjs.fogMap.set).toHaveBeenCalled();
+    expect(sm.fog.revealed.length).toBeGreaterThan(0);
   });
 
   it('does not auto-reveal for tokens without vision_radius', async () => {
     const token = { id: 't1', col: 2, row: 2, size: 1 };
     const sm = withGM(makeSm({ token, map: map10 }));
     await updateTokenPosition(sm, 't1', 4, 4);
-    expect(sm.yjs.fogMap.set).not.toHaveBeenCalled();
+    expect(sm.fog.revealed).toEqual([]);
   });
 });

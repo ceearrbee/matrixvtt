@@ -12,7 +12,7 @@ import {
 
 function makeSm() {
   return new StateManager(
-    { isStandalone: true, getApi: () => null },
+    { isWidgetStub: true, getApi: () => null },
     { subscribe: () => {}, destroy: () => {} },
   );
 }

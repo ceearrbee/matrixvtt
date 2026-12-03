@@ -1,8 +1,8 @@
 /**
- * stage.js - Konva Stage bootstrap.
+ * Konva Stage bootstrap.
  *
- * After phase 7 the host element is a plain `<div id="map-canvas">`,
- * not a `<canvas>`. The Stage mounts directly into it, filling the
+ * The host element is a plain `<div id="map-canvas">`, not a
+ * `<canvas>`. The Stage mounts directly into it, filling the
  * div's client box.
  */
 

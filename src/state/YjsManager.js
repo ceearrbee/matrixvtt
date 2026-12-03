@@ -56,6 +56,7 @@ export class YjsManager {
     this.assetsMap     = this.doc.getMap('assets');
     // Singleton-shaped types use Y.Map keyed by '' so bridge('map') reuses.
     this.fogMap        = this.doc.getMap('fog');
+    this.fogCellsMap   = this.doc.getMap('fogCells');
     this.initiativeMap = this.doc.getMap('initiative');
     this.settingsMap   = this.doc.getMap('settings');
     // Drawings is the only Y.Array - append-friendly stroke history.
@@ -76,10 +77,14 @@ export class YjsManager {
     this.maps       = new YjsSignalBridge(this.mapsMap, 'map');
     this.assets     = new YjsSignalBridge(this.assetsMap, 'map');
     this.pages      = new YjsSignalBridge(this.pagesMap, 'map');
-    this.fog        = new YjsSignalBridge(this.fogMap, 'map');
     this.initiative = new YjsSignalBridge(this.initiativeMap, 'map');
     this.settings   = new YjsSignalBridge(this.settingsMap, 'map');
     this.drawings   = new YjsSignalBridge(this.drawingsArray, 'array');
+
+    this.undoManager = new Y.UndoManager(
+      [this.tokensMap, this.wallsMap, this.lightsMap, this.pinsMap, this.templatesMap, this.drawingsArray, this.fogMap, this.fogCellsMap],
+      { trackedOrigins: new Set([null]) },
+    );
 
     // Transport abstraction boundary
     this._onUpdateCallback = null;
@@ -103,8 +108,8 @@ export class YjsManager {
 
   _setupObservers() {
     this.doc.on('update', (update, origin) => {
-      // Prevent loops: only emit local updates to transport
-      if (origin !== 'remote' && this._onUpdateCallback) {
+      // Only local edits go out; remote and snapshot content is already in the room.
+      if (origin !== 'remote' && origin !== 'snapshot' && this._onUpdateCallback) {
         this._onUpdateCallback(update);
       }
       this.updates$.next({ update, origin });
@@ -180,63 +185,24 @@ export class YjsManager {
     return result;
   }
 
+  /**
+   * Merge a published snapshot into the live doc. Snapshots come from
+   * this same doc lineage, so the CRDT merge keeps every edit made after
+   * the snapshot was taken. Returns false when the marker is not newer.
+   */
   loadSnapshot(snapshotData, marker) {
-    this._snapshotMarker = marker;
-    this._snapshotBaselineVector = Y.encodeStateVectorFromUpdate(snapshotData);
-
-    // 1. Absolute Authoritative Override: Destroy the old doc and start fresh.
-    // This ensures no history or state leaks from the previous session.
-    this.doc.destroy();
-    this.doc = new Y.Doc();
-
-    // Re-initialize collections on the new doc.
-    this.tokensMap     = this.doc.getMap('tokens');
-    this.charactersMap = this.doc.getMap('characters');
-    this.npcsMap       = this.doc.getMap('npcs');
-    this.itemsMap      = this.doc.getMap('items');
-    this.spellsMap     = this.doc.getMap('spells');
-    this.handoutsMap   = this.doc.getMap('handouts');
-    this.tablesMap     = this.doc.getMap('tables');
-    this.wallsMap      = this.doc.getMap('walls');
-    this.lightsMap     = this.doc.getMap('lights');
-    this.pinsMap       = this.doc.getMap('pins');
-    this.templatesMap  = this.doc.getMap('templates');
-    this.mapsMap       = this.doc.getMap('maps');
-    this.pagesMap      = this.doc.getMap('pages');
-    this.assetsMap     = this.doc.getMap('assets');
-    this.fogMap        = this.doc.getMap('fog');
-    this.initiativeMap = this.doc.getMap('initiative');
-    this.settingsMap   = this.doc.getMap('settings');
-    this.drawingsArray = this.doc.getArray('drawings');
-
-    // Re-target bridges in place - same Signal objects, new doc behind them.
-    this.tokens.rebind(this.tokensMap);
-    this.characters.rebind(this.charactersMap);
-    this.npcs.rebind(this.npcsMap);
-    this.items.rebind(this.itemsMap);
-    this.spells.rebind(this.spellsMap);
-    this.handouts.rebind(this.handoutsMap);
-    this.tables.rebind(this.tablesMap);
-    this.walls.rebind(this.wallsMap);
-    this.lights.rebind(this.lightsMap);
-    this.pins.rebind(this.pinsMap);
-    this.templates.rebind(this.templatesMap);
-    this.maps.rebind(this.mapsMap);
-    this.pages.rebind(this.pagesMap);
-    this.assets.rebind(this.assetsMap);
-    this.fog.rebind(this.fogMap);
-    this.initiative.rebind(this.initiativeMap);
-    this.settings.rebind(this.settingsMap);
-    this.drawings.rebind(this.drawingsArray);
-
-    // Re-setup observers for the new doc.
-    this._setupObservers();
-
-    // 2. Apply Snapshot.
-    Y.applyUpdate(this.doc, snapshotData, 'snapshot');
-
-    // Clear buffers that are now stale (pre-snapshot).
-    this._reassemblyBuffers.clear();
+    if (marker <= this._snapshotMarker) return false;
+    try {
+      const baseline = Y.encodeStateVectorFromUpdate(snapshotData);
+      Y.applyUpdate(this.doc, snapshotData, 'snapshot');
+      this._snapshotMarker = marker;
+      this._snapshotBaselineVector = baseline;
+      this._reassemblyBuffers.clear();
+      return true;
+    } catch (err) {
+      logger.warn('YjsManager', 'Failed to apply snapshot', err);
+      return false;
+    }
   }
 
   /**
@@ -257,9 +223,16 @@ export class YjsManager {
     // Flagging plain lag as divergence would toast every user each
     // time a peer joined and broadcast its initial vector (or after
     // any brief network blip).
-    const localVector = Y.encodeStateVector(this.doc);
-    const local = Y.decodeStateVector(localVector);
-    const remote = Y.decodeStateVector(remoteVector);
+    let local;
+    let remote;
+    try {
+      const localVector = Y.encodeStateVector(this.doc);
+      local = Y.decodeStateVector(localVector);
+      remote = Y.decodeStateVector(remoteVector);
+    } catch (err) {
+      logger.warn('YjsManager', 'Failed to decode state vector for comparison', err);
+      return { behind: false, ahead: false, forked: false, weAreBehind: false, weAreAhead: false };
+    }
 
     let weAreBehind = false;
     let weAreAhead = false;
@@ -278,7 +251,7 @@ export class YjsManager {
     const forked = weAreBehind && weAreAhead;
     if (forked) {
       if (this._onDivergenceCallback) this._onDivergenceCallback();
-      console.warn('[YjsManager] Forked state detected via remote vector comparison.');
+      logger.warn('YjsManager', 'Forked state detected via remote vector comparison.');
     }
     return { behind: weAreBehind, ahead: weAreAhead, forked };
   }
@@ -322,8 +295,22 @@ export class YjsManager {
     }, 10000);
   }
 
+  undo() {
+    return this.undoManager.undo() !== null;
+  }
+
+  redo() {
+    return this.undoManager.redo() !== null;
+  }
+
+  clearUndoHistory() {
+    this.undoManager.clear();
+  }
+
   destroy() {
     clearInterval(this._cleanupInterval);
+    this.undoManager.destroy();
+    this._reassemblyBuffers.clear();
     this.doc.destroy();
     this.updates$.complete();
   }

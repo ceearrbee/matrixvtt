@@ -4,9 +4,6 @@
  *   - 5xx  → retriable, parked in the queue
  *   - 4xx  (other) → permanent, thrown so the caller can surface it
  *   - >64KB content → rejected before the network call
- *
- * Previously only the queue-drain side of the loop was covered; the
- * upstream classification was implicit.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';

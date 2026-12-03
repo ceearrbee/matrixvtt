@@ -55,7 +55,7 @@ describe('widget mode', () => {
       }),
     };
 
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(wm.homeserver).toBe('https://example.org');
     expect(homeserverSignal.value).toBe('https://example.org');
   });
@@ -78,7 +78,7 @@ describe('widget mode', () => {
         matrix_server_name: 'example.org',
       }),
     };
-    await wm.extractWidgetContext();
+    await wm._extractWidgetContext();
     expect(accessTokenSignal.value).toBeNull();
   });
 });

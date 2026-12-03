@@ -1,5 +1,5 @@
 /**
- * RightCompanion.jsx - the Almanac shell's persistent right-rail tab set.
+ * The Almanac shell's persistent right-rail tab set.
  *
  * Top level stays within working-memory limits: Combat / Sheet / Party /
  * NPCs. Spells, Skills, and Items are sheet content, so they group under
@@ -14,7 +14,7 @@
 
 import { h } from 'preact';
 import { TABS, LAYOUT_MODES } from '../utils/constants.js';
-import { settingsSignal, initiativeSignal, charactersSignal } from '../state/signals.js';
+import { settingsSignal, initiativeSignal, charactersSignal, pendingKnocksSignal } from '../state/signals.js';
 import {
   activeTabSignal, layoutModeSignal, sheetPanelWidthSignal, companionCollapsedSignal,
 } from '../state/ui-signals.js';
@@ -68,6 +68,7 @@ function CompanionTab({ id, label, title, current, onClick, pulse = false, badge
   ]);
 }
 
+/** @type {Set<string>} */
 const SHEET_FAMILY = new Set([TABS.SHEET, TABS.SPELLS, TABS.SKILLS, TABS.ITEMS]);
 
 export function RightCompanion({ ui }) {
@@ -90,6 +91,7 @@ export function RightCompanion({ ui }) {
   const hasSpells = Array.isArray(ruleset?.spell_schools) && ruleset.spell_schools.length > 0;
   const hasSkills = Array.isArray(ruleset?.skills) && ruleset.skills.length > 0;
   const inSheetFamily = SHEET_FAMILY.has(tab);
+  const joinRequests = ui.state.isGM?.() ? pendingKnocksSignal.value.length : 0;
   const showSubTabs = inSheetFamily && (ui?.state?.characters?.size ?? 0) > 0;
   // PARTY has no dedicated body distinct from the roster; default a missing
   // mapping to the roster so an unknown stored tab never blanks the panel.
@@ -150,7 +152,7 @@ export function RightCompanion({ ui }) {
       ...dragHandlers,
     }),
     // A tablist may hold only tabs, so the collapse button sits beside it.
-    h('div', { class: 'companion-tabbar' }, [
+    h('div', { class: 'companion-tabbar', 'data-tour': 'companion' }, [
       h('div', {
         class: 'ctabs companion-tabs', role: 'tablist', 'aria-label': 'Companion sections',
         onKeyDown: onTablistKeyDown,
@@ -173,7 +175,10 @@ export function RightCompanion({ ui }) {
           selected: false,
           onClick: select(TABS.SHEET),
         }),
-        h(CompanionTab, { id: TABS.PARTY, label: lbl(CONCEPT_ICONS.party, 'Party'), title: 'Party roster', current: tab, onClick: select(TABS.PARTY) }),
+        h(CompanionTab, {
+          id: TABS.PARTY, label: lbl(CONCEPT_ICONS.party, 'Party'), title: 'Party roster',
+          current: tab, onClick: select(TABS.PARTY), badge: joinRequests || null,
+        }),
         h(CompanionTab, { id: TABS.NPC, label: lbl(CONCEPT_ICONS.npc, 'NPCs'), title: 'NPC list', current: tab, onClick: select(TABS.NPC) }),
       ]),
       collapseBtn,

@@ -9,7 +9,6 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { handleMemberEvent } from '../state/syncer.js';
-import { clearAllCollections } from '../state/syncer-load.js';
 
 function makeSm(knocks = []) {
   return {
@@ -56,20 +55,6 @@ describe('pending knock tracking', () => {
     const sm = makeSm();
     handleMemberEvent(sm, memberEvent('@ann:hs', 'knock', { displayname: 'Ann' }));
     expect(sm.roomMembers).toEqual([]);
-  });
-
-  it('clearAllCollections resets pendingKnocks', () => {
-    const sm = {
-      tokens: new Map(), characters: new Map(), npcs: new Map(),
-      items: new Map(), spells: new Map(), handouts: new Map(),
-      pages: new Map(), tables: new Map(), pins: new Map(),
-      templates: new Map(), walls: new Map(), lights: new Map(),
-      maps: new Map(),
-      drawings: [], roomMembers: [], damageLog: [], activeMapId: null,
-      pendingKnocks: [{ userId: '@ann:hs', displayname: 'Ann', reason: '' }],
-    };
-    clearAllCollections(sm);
-    expect(sm.pendingKnocks).toEqual([]);
   });
 });
 

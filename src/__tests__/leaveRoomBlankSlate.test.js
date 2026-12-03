@@ -46,6 +46,7 @@ describe('leaveRoom (global menu)', () => {
       auth: { client: { leaveRoom: leaveSpy } },
       appLog: { add: vi.fn() },
       showScreen: vi.fn(),
+      setError: vi.fn(),
     };
     await leaveViaDialog(app, true);
 
@@ -63,6 +64,7 @@ describe('leaveRoom (global menu)', () => {
       auth: { client: { leaveRoom: vi.fn().mockRejectedValue(new Error('M_FORBIDDEN')) } },
       appLog: { add: vi.fn() },
       showScreen: vi.fn(),
+      setError: vi.fn(),
     };
     await leaveViaDialog(app, true);
 
@@ -78,6 +80,7 @@ describe('leaveRoom (global menu)', () => {
       auth: { client: { leaveRoom: leaveSpy } },
       appLog: { add: vi.fn() },
       showScreen: vi.fn(),
+      setError: vi.fn(),
     };
     await leaveViaDialog(app, false);
 

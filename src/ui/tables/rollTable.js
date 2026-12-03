@@ -15,9 +15,10 @@
  * not in `handouts-panel.js`.
  */
 
-import { esc } from '../../utils/component.js';
-import { describeNetworkError } from '../../utils/errorHandling.js';
+import { esc } from '../../utils/domHelpers.js';
 import { showLootActionPrompt } from './loot-actions.js';
+import { LOG_KINDS } from '../../utils/constants.js';
+import { signedInUserId } from '../member-name.js';
 
 export function rollTable(ui, id) {
   const table = ui.state.tables.get(id);
@@ -39,7 +40,9 @@ export function rollTable(ui, id) {
   const linkedItem = result.item_id ? ui.state.items?.get?.(result.item_id) : null;
   const displayText = result.text?.trim() || linkedItem?.name || '(no result)';
 
-  ui._log('🎲', `<b>${esc(table.name)}</b> - ${esc(displayText)}`);
+  ui._log(LOG_KINDS.DICE, `<b>${esc(table.name)}</b> - ${esc(displayText)}`, {
+    sender: signedInUserId(ui),
+  });
   // Surface the result immediately so the GM sees feedback regardless
   // of which tab they're on. Without this, rolling from inside the GM
   // modal looks like "nothing happened" - the log entry lives behind
@@ -49,10 +52,7 @@ export function rollTable(ui, id) {
   if (ui.chat) {
     // Em-dash, never a colon - `**Name**:` trips shortcode autocomplete
     // in some Matrix hosts.
-    ui.chat._send(`🎲 **${table.name}** - ${displayText}`).catch(err => {
-      console.error('[UI] Failed to broadcast table roll:', err);
-      ui._toast?.(`Couldn't send the table roll to chat. ${describeNetworkError(err)}`, 'error');
-    });
+    ui.chat._send(`**${table.name}** - ${displayText}`);
   }
 
   showLootActionPrompt(ui, {

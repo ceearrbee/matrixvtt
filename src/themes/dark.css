@@ -40,14 +40,8 @@
   --color-focus: #5BB8E8;
 
   /* Rationed accent (Table Blue) - aliases text-info so every theme's
-     override re-resolves it. Page-kind stripes alias semantic hues;
-     only fiction needs a literal (no purple in the semantic set), so
-     each theme overrides --color-kind-fiction. */
+     override re-resolves it. */
   --color-accent: var(--color-text-info);
-  --color-kind-journal: var(--color-text-info);
-  --color-kind-lore: var(--color-text-success);
-  --color-kind-fiction: #A78BDB;
-  --color-kind-prep: var(--color-text-warning);
 
   --color-grid-line: rgba(255, 255, 255, 0.22);
   --color-grid-halo: rgba(0, 0, 0, 0.28);

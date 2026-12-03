@@ -1,5 +1,5 @@
 /**
- * bulk-ops.js - multi-token mutations the GM triggers with a confirm
+ * Multi-token mutations the GM triggers with a confirm
  * modal. Each builds immutable clones of every affected token up
  * front, then drives sequential writes with a rate-limit pacer so
  * the queue has time to drain between events.
@@ -8,6 +8,7 @@
 import { h } from 'preact';
 import { confirmAsync } from '../confirm-dialogs.jsx';
 import { logger } from '../../utils/logger.js';
+import { syncSheetsForTokens } from '../../state/hp-sync.js';
 
 const RATE_LIMIT_DELAY_MS = 100;
 
@@ -64,11 +65,12 @@ export async function healAll(ui) {
       _optimisticallyApplyTokens(ui, healedTokens);
       if (healedInitiative) ui.state.initiative = healedInitiative;
       await _writeTokensSequentially(ui, healedTokens);
+      await syncSheetsForTokens(ui.state, healedTokens);
       if (healedInitiative) {
         await ui.state.updateInitiative(healedInitiative);
       }
     },
-    { title: 'Heal All', confirmText: 'Heal All', busyText: 'Healing…', confirmClass: 'btn-primary' }
+    { title: 'Heal all', confirmText: 'Heal all', busyText: 'Healing…', confirmClass: 'btn-primary' }
   );
 }
 
@@ -91,6 +93,6 @@ export async function clearAllConditions(ui) {
       _optimisticallyApplyTokens(ui, cleared);
       await _writeTokensSequentially(ui, cleared);
     },
-    { title: 'Clear All Conditions', confirmText: 'Clear All', busyText: 'Clearing…', confirmClass: 'btn-primary' }
+    { title: 'Clear all conditions', confirmText: 'Clear all', busyText: 'Clearing…', confirmClass: 'btn-primary' }
   );
 }

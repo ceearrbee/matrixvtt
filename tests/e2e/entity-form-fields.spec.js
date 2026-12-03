@@ -6,7 +6,7 @@ import { test, expect, openSheetRail } from './fixtures/logged-in.js';
 
 async function openAddCharacter(page) {
   await openSheetRail(page);
-  // Reach the empty-state "Create Character" via switching to a tab
+  // Reach the empty-state "Create character" via switching to a tab
   // that lists characters and clicking the Add button. Here we open
   // the form directly via the global API hook (window.ui).
   await page.evaluate(() => window.matrixVTTClient.ui.showEntityForm('pc'));
@@ -63,9 +63,9 @@ test.describe('entity form - Edit Character', () => {
     await expect(page.locator('#entity-name')).toHaveValue('Aria Blackwood');
   });
 
-  test('submit button reads "Update Character" when editing', async ({ page }) => {
+  test('submit button reads "Save character" when editing', async ({ page }) => {
     await openEditCharacter(page);
-    await expect(page.locator('#entity-submit-btn')).toContainText(/update/i);
+    await expect(page.locator('#entity-submit-btn')).toHaveText('Save character');
   });
 
   test('clicking outside (overlay) closes the edit modal', async ({ page, isMobile }) => {

@@ -1,6 +1,7 @@
 {
   "meta": {
     "name": "Risus: The Anything RPG",
+    "summary": "A rules-light comedy game where every character is a few cliches rated in dice.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -112,6 +113,7 @@
     "sections": [
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -158,6 +160,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -187,6 +190,7 @@
       },
       {
         "kind": "box_track",
+        "light": true,
         "field": "stress",
         "label": "Dice Lost (combat)",
         "tracks": [
@@ -220,7 +224,8 @@
       {
         "kind": "textarea",
         "id": "notes",
-        "label": "Notes"
+        "label": "Notes",
+        "help": "Gear, backstory and anything your clichés do not cover."
       }
     ]
   },
@@ -412,6 +417,89 @@
       "label": "Inappropriate",
       "abbr": "Ia",
       "description": "Using a cliché the situation does not favour."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Four dice in all.",
+      "fields": {
+        "attributes": {
+          "cliche1": 3,
+          "cliche2": 1,
+          "cliche3": 0,
+          "cliche4": 0,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Sharp-eyed Lookout",
+          "cliche2": "Dirty Fighter"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [
+          "Owes money to the wrong people"
+        ],
+        "lucky_shots": 0,
+        "lucky_shots_max": 0,
+        "actions": [
+          {
+            "name": "Dirty Fighter",
+            "attack_bonus": 1,
+            "description": "Roll 1d6. The loser of the round loses one die."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Seven dice in all.",
+      "fields": {
+        "attributes": {
+          "cliche1": 4,
+          "cliche2": 2,
+          "cliche3": 1,
+          "cliche4": 0,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Cellar Gang Boss",
+          "cliche2": "Cheap Swordsman",
+          "cliche3": "Smooth Talker"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [
+          "Never pays twice"
+        ],
+        "lucky_shots": 1,
+        "lucky_shots_max": 1,
+        "actions": [
+          {
+            "name": "Cheap Swordsman",
+            "attack_bonus": 2,
+            "description": "Roll 2d6. The loser of the round loses one die."
+          }
+        ]
+      }
     }
   ]
 }

@@ -11,8 +11,11 @@ function makeUi({ patchEntity = vi.fn(), announceMessage = vi.fn() } = {}) {
   return {
     chat: { announceMessage },
     patchEntity,
-    state: { canEditEntity: () => true, isGM: () => true, settings: { systemConfig: {} } },
-    widgetManager: { userId: '@gm:hs', displayName: 'GM' },
+    state: {
+      canEditEntity: () => true, isGM: () => true, settings: { systemConfig: {} },
+      roomMembers: [{ userId: '@gm:hs', displayname: 'GM' }],
+    },
+    widgetManager: { userId: '@gm:hs' },
   };
 }
 

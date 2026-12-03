@@ -27,6 +27,16 @@ describe('invite polling lifecycle', () => {
     expect(app.inviteAbort).toBeInstanceOf(AbortController);
   });
 
+  it('start aborts a poll that is already running, so none leaks', () => {
+    const client = { sync: vi.fn().mockResolvedValue({ next_batch: 's1' }) };
+    const running = new AbortController();
+    app.inviteAbort = running;
+    startInvitePolling(app, client, vi.fn());
+    expect(running.signal.aborted).toBe(true);
+    expect(app.inviteAbort).not.toBe(running);
+    expect(app.inviteAbort.signal.aborted).toBe(false);
+  });
+
   it('stop aborts the controller and clears the field', () => {
     const controller = new AbortController();
     app.inviteAbort = controller;

@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { characterToMarkdown } from '../ui/import-export.js';
+import { characterToMarkdown } from '../ui/markdown-io.js';
 import { importCharacterFromMarkdown } from '../ui/markdown-parsers.js';
 import { withFacade } from './helpers/withFacade.js';
 

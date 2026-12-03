@@ -9,23 +9,18 @@
 import { h } from 'preact';
 import { Modal } from '../Modal.jsx';
 import { openModal } from '../modal-host.js';
+import { confirmed } from '../confirm-dialogs.jsx';
 import { MODAL_WIDTHS } from '../../utils/ui-constants.js';
-import { INITIATIVE_MODES, DISPOSITIONS } from '../../utils/constants.js';
+import { INITIATIVE_MODES, DISPOSITIONS, ACTION_TYPES } from '../../utils/constants.js';
 import { getInitiativeMode, sortInitiativeOrder } from './initiative.js';
-import { saveInitiative } from './persistence.js';
+import { draftInitiative, saveInitiative } from './persistence.js';
+import {
+  tieBreakStat, sheetFor, initiativeBonus, rollInitiativeValue, buildInitiativeEntry, tokensOnActiveMap,
+} from './initiative-entry.js';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
-
-function tieBreakStat(ui) {
-  return ui.state.settings?.systemConfig?.initiative?.tie_break_stat || null;
-}
 
 function sideOf(token) {
   return token?.disposition || DISPOSITIONS.NEUTRAL;
-}
-
-function sheetFor(ui, token) {
-  if (!token?.sheet_id) return null;
-  return ui.state.characters.get(token.sheet_id) || ui.state.npcs.get(token.sheet_id);
 }
 
 /**
@@ -33,23 +28,10 @@ function sheetFor(ui, token) {
  * per-token callback (which may return null so the player rolls later).
  */
 function buildIndividualOrder(ui, rollFn) {
-  const order = [];
-  for (const [tokenId, token] of ui.state.tokens) {
-    const sheet = sheetFor(ui, token);
-    const bonus = sheet?.initiative_bonus || 0;
-    const isPC = !!ui.state.characters.get(token.sheet_id);
-    const initiative = rollFn({ tokenId, token, sheet, bonus, isPC });
-    order.push({
-      id: `init_${tokenId}_${Date.now()}`,
-      character_id: token.sheet_id || tokenId,
-      initiative,
-      token_id: tokenId,
-      name: token.name,
-      hp_current: token.hp_current,
-      hp_max: token.hp_max,
-    });
-  }
-  return order;
+  return tokensOnActiveMap(ui).map(([tokenId, token]) => {
+    const isPC = ui.state.characters.has(token.sheet_id);
+    return buildInitiativeEntry(tokenId, token, rollFn({ bonus: initiativeBonus(ui, token), isPC }));
+  });
 }
 
 /**
@@ -59,24 +41,15 @@ function buildIndividualOrder(ui, rollFn) {
 function buildSideOrder(ui, rollFor) {
   const sideRolls = {};
   const stat = tieBreakStat(ui);
-  const order = [];
-  for (const [tokenId, token] of ui.state.tokens) {
+  return tokensOnActiveMap(ui).map(([tokenId, token]) => {
     const side = sideOf(token);
     if (sideRolls[side] === undefined) sideRolls[side] = rollFor(0);
-    const sheet = sheetFor(ui, token);
-    order.push({
-      id: `init_${tokenId}_${Date.now()}`,
-      character_id: token.sheet_id || tokenId,
-      initiative: sideRolls[side],
-      token_id: tokenId,
-      name: token.name,
-      hp_current: token.hp_current,
-      hp_max: token.hp_max,
+    return {
+      ...buildInitiativeEntry(tokenId, token, sideRolls[side]),
       side,
-      _sheet_dex: sheet?.attributes?.[stat] ?? 10,
-    });
-  }
-  return order;
+      _sheet_dex: sheetFor(ui, token)?.attributes?.[stat] ?? 10,
+    };
+  });
 }
 
 /**
@@ -84,20 +57,8 @@ function buildSideOrder(ui, rollFor) {
  */
 function buildStaticOrder(ui) {
   const stat = tieBreakStat(ui);
-  const order = [];
-  for (const [tokenId, token] of ui.state.tokens) {
-    const sheet = sheetFor(ui, token);
-    order.push({
-      id: `init_${tokenId}_${Date.now()}`,
-      character_id: token.sheet_id || tokenId,
-      initiative: sheet?.attributes?.[stat] ?? 10,
-      token_id: tokenId,
-      name: token.name,
-      hp_current: token.hp_current,
-      hp_max: token.hp_max,
-    });
-  }
-  return order;
+  return tokensOnActiveMap(ui).map(([tokenId, token]) =>
+    buildInitiativeEntry(tokenId, token, sheetFor(ui, token)?.attributes?.[stat] ?? 10));
 }
 
 async function commitOrder(ui, order) {
@@ -108,8 +69,16 @@ async function commitOrder(ui, order) {
     showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to save initiative', error));
   }
   if (ui.chat) {
-    await ui.chat.announceInitiativeOrder(order);
-    await ui.chat.announceCombat(`Combat started! Round 1 - ${order[0]?.name ?? '-'}'s turn!`);
+    const isPublic = (entry) => ui.state.tokens?.get?.(entry?.token_id)?.visible !== false;
+    const visibleOrder = order.filter(isPublic);
+    if (visibleOrder.length > 0) {
+      await ui.chat.announceInitiativeOrder(visibleOrder);
+    }
+    const first = order[0];
+    const firstLine = first && isPublic(first)
+      ? `Combat started. **Round 1.** ${first.name ?? '-'}'s turn.`
+      : 'Combat started. **Round 1.**';
+    await ui.chat.announceCombat(firstLine, ACTION_TYPES.COMBAT_START);
   }
 }
 
@@ -126,7 +95,7 @@ function promptForResolutionMode(onPick) {
   openModal((close) => {
     const pick = (mode) => { close(); onPick(mode); };
     const btn = (mode, cls, text) => h('button', { type: 'button', class: cls, onClick: () => pick(mode) }, text);
-    return h(Modal, { id: 'init-mode-modal', title: 'Start Combat', maxWidth: MODAL_WIDTHS.SMALL, onClose: close },
+    return h(Modal, { id: 'init-mode-modal', title: 'Start combat', maxWidth: MODAL_WIDTHS.SMALL, onClose: close },
       h('div', null, [
         h('div', { style: 'margin-bottom:var(--space-2xl);' }, 'How should initiative be decided?'),
         h('div', { class: 'form-actions stack-md' }, [
@@ -144,14 +113,20 @@ function promptForResolutionMode(onPick) {
  * individual mode; side/static modes commit immediately.
  */
 export async function rollInitiative(ui, mode) {
-  if (ui.state.tokens.size === 0) {
+  if (tokensOnActiveMap(ui).length === 0) {
     ui._toast('Place tokens on the map before starting combat', 'info');
     return;
   }
 
-  const template = ui._getRollFormula('initiative');
-  const rollFor = (bonus) =>
-    ui.diceRoller.roll(ui._expandFormula(template, { bonus, mod: bonus, score: bonus })).result;
+  if (ui.state.initiative?.active) {
+    const ok = await confirmed(
+      'Combat is already active. Re-rolling initiative will reset the round counter and turn order.',
+      { title: 'Restart combat?', confirmText: 'Restart combat', confirmClass: 'dbt--danger' },
+    );
+    if (!ok) return;
+  }
+
+  const rollFor = (bonus) => rollInitiativeValue(ui, bonus);
 
   const run = async (resolution) => {
     if (resolution === 'cancel') return;
@@ -190,17 +165,20 @@ export async function rollMyInitiative(ui, tokenId) {
   if (!token) return;
   if (!ui.state.isGM() && token.owner_user_id !== ui.state.widgetManager?.userId) return;
 
-  const sheet = sheetFor(ui, token);
-  const bonus = sheet?.initiative_bonus || 0;
-  const template = ui._getRollFormula('initiative');
-  const roll = ui.diceRoller.roll(ui._expandFormula(template, { bonus, mod: bonus, score: bonus })).result;
+  let roll;
+  try {
+    roll = rollInitiativeValue(ui, initiativeBonus(ui, token));
+  } catch {
+    ui._toast(`Couldn't roll initiative for ${token.name}. Check the ruleset's initiative roll.`, 'error');
+    return;
+  }
 
-  const currentId = order[ui.state.initiative.current_index]?.id;
-  order[idx].initiative = roll;
-  sortInitiativeOrder(ui, order);
-  const newIdx = order.findIndex((entry) => entry.id === currentId);
-  ui.state.initiative.current_index = newIdx >= 0 ? newIdx : 0;
+  const next = draftInitiative(ui);
+  const currentId = next.order[next.current_index]?.id;
+  next.order[idx].initiative = roll;
+  sortInitiativeOrder(ui, next.order);
+  next.current_index = Math.max(0, next.order.findIndex((entry) => entry.id === currentId));
 
-  await saveInitiative(ui);
-  if (ui.chat) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative!`);
+  await saveInitiative(ui, next);
+  if (ui.chat) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative.`);
 }

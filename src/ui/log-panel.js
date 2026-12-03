@@ -1,15 +1,20 @@
 /**
- * log-panel.js - activity-log producers + transport helpers. Preact
+ * Activity-log producers + transport helpers. Preact
  * `LogPanel.jsx` owns the rendered tree; this file only writes entries
  * and exposes the history-replay path.
  */
 
-import { EVENT_TYPES } from '../utils/constants.js';
+import { LOG_KINDS, EVENT_TYPES, VTT_ACTION_FIELD } from '../utils/constants.js';
+import { parseVttAction } from '../utils/schemas/vtt-action.js';
+import { trustVttAction } from '../chat/vtt-action-trust.js';
 import { bumpLogVersion } from '../state/ui-signals.js';
+import { updateSpotlight } from './log-spotlight.js';
 import { CHAT_MSGTYPES } from '../chat/timeline-intake.js';
 import { logger } from '../utils/logger.js';
+import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
 import { setSyncPhase } from './sync/sync-progress.js';
 import { formatSceneRootBody, formatSayLogBody } from './chat-log-format.js';
+import { canSpeakAsToken } from '../state/reader.js';
 
 const MAX_LOG_ENTRIES = 2000;
 
@@ -25,10 +30,11 @@ const MAX_LOG_ENTRIES = 2000;
  *
  * Pass `opts` with `{ eventId, sender }` for Matrix-backed entries so
  * the rendering layer can attribute reactions to the right message.
+ * `opts.historical` marks a replayed event, which never moves the spotlight.
  * Synthesised entries (dice, combat, etc.) omit opts and get null
  * fields.
  */
-export function log(ui, icon, html, opts = {}) {
+export function log(ui, kind, html, opts = {}) {
   const eventId = opts.eventId ?? null;
   // Matrix-backed entries dedupe by event_id. Two distinct code paths
   // can both reach log() for the same event - chat-send's local echo
@@ -43,15 +49,18 @@ export function log(ui, icon, html, opts = {}) {
   const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const text = html.replace(/<[^>]+>/g, '');
   const entry = {
-    icon, html, text, ts, eventId,
+    kind, html, text, ts, eventId,
     sender: opts.sender ?? null,
+    msgtype: opts.msgtype ?? null,
     threadOf: opts.threadOf ?? null,
     isSceneRoot: !!opts.isSceneRoot,
     sceneTitle: opts.sceneTitle ?? null,
     long: !!opts.long,
+    action: opts.action ?? null,
   };
   ui.activityLog.unshift(entry);
   _trimLog(ui);
+  if (!opts.historical) updateSpotlight(ui.activityLog, entry);
   bumpLogVersion();
 }
 
@@ -66,6 +75,22 @@ function _trimLog(ui) {
 }
 
 export async function loadMoreHistory(ui) {
+  try {
+    await _loadHistoryPage(ui);
+  } catch (err) {
+    showErrorNotification(err instanceof VTTError
+      ? err
+      : new VTTError(ErrorType.NETWORK, 'Could not load older messages', err));
+  }
+}
+
+/** True for history events the log shows: chat messages and action events. */
+export function isChatLogEvent(e) {
+  if (e.type === EVENT_TYPES.ACTION_EVENT) return true;
+  return e.type === EVENT_TYPES.ROOM_MESSAGE && CHAT_MSGTYPES.has(e.content?.msgtype);
+}
+
+async function _loadHistoryPage(ui) {
   const api = ui.widgetManager?.getApi?.();
   if (!api?.getMessages || api.hasMoreHistory === false || ui._logLoadingHistory) return;
 
@@ -75,7 +100,7 @@ export async function loadMoreHistory(ui) {
   try {
     const { chunk } = await api.getMessages(100);
     const validMessages = (chunk ?? [])
-      .filter((e) => e.type === EVENT_TYPES.ROOM_MESSAGE && CHAT_MSGTYPES.has(e.content?.msgtype))
+      .filter(isChatLogEvent)
       .filter((e) => !ui._seenLogEventIds.has(e.event_id));
     _processHistoricalMessages(ui, validMessages);
   } finally {
@@ -88,7 +113,7 @@ export async function loadMoreHistory(ui) {
 async function _loadChatPage(ui, api) {
   const { chunk } = await api.getChatMessages(100);
   const validMessages = (chunk ?? [])
-    .filter((e) => e.type === EVENT_TYPES.ROOM_MESSAGE && CHAT_MSGTYPES.has(e.content?.msgtype))
+    .filter(isChatLogEvent)
     .filter((e) => !ui._seenLogEventIds.has(e.event_id));
   _processHistoricalMessages(ui, validMessages);
   bumpLogVersion();
@@ -101,7 +126,7 @@ async function _loadChatPage(ui, api) {
  * m.room.message fetch, so one request returns a full page of real chat
  * even though the timeline is flooded with `com.matrixvtt.yjs.update`
  * events. Fallback (api without the method): unfiltered scrollback via
- * `loadMoreHistory`, paging past the Yjs noise under a request budget.
+ * `_loadHistoryPage`, paging past the Yjs noise under a request budget.
  */
 export async function backfillRecentHistory(ui, { minEntries = 25, maxPages = 12 } = {}) {
   const api = ui.widgetManager?.getApi?.();
@@ -118,7 +143,7 @@ export async function backfillRecentHistory(ui, { minEntries = 25, maxPages = 12
       setSyncPhase('history', { label: `Loading history - page ${pages + 1} of ${maxPages}…`, done: pages, total: maxPages });
       const before = ui.activityLog.length;
       if (filtered) await _loadChatPage(ui, api);
-      else await loadMoreHistory(ui);
+      else await _loadHistoryPage(ui);
       pages++;
       // Reached the room start with this page adding nothing - done.
       if (ui.activityLog.length === before && !hasMore()) break;
@@ -129,10 +154,13 @@ export async function backfillRecentHistory(ui, { minEntries = 25, maxPages = 12
 
   if (pages >= maxPages && ui.activityLog.length < minEntries) {
     logger.warn('log-panel',
-      `history backfill hit the ${maxPages}-page budget with ${ui.activityLog.length}/${minEntries} entries - room timeline is Yjs-heavy`);
-    const text = 'Older messages are unavailable - the room timeline is dominated by sync data.';
+      `history backfill hit the ${maxPages}-page budget with ${ui.activityLog.length}/${minEntries} entries`);
+    const count = ui.activityLog.length;
+    const text = filtered
+      ? `Only ${count} chat ${count === 1 ? 'entry' : 'entries'} found in the last ${maxPages} pages of history.`
+      : 'Older messages are unavailable - the room timeline is dominated by sync data.';
     ui.activityLog.push({
-      icon: 'ℹ', html: text, text, ts: '', eventId: null,
+      kind: LOG_KINDS.NOTE, html: text, text, ts: '', eventId: null,
       sender: null, threadOf: null, isSceneRoot: false, sceneTitle: null, long: false,
     });
     bumpLogVersion();
@@ -177,7 +205,10 @@ function _processHistoricalMessages(ui, messages) {
     if (isSceneRoot) {
       html = formatSceneRootBody(sceneTitle, body, fmt, resolveEntity);
     } else {
-      const speakAsTokenId = e.content?.['com.vtt.speak_as_token'] ?? null;
+      const rawSpeakAs = e.content?.['com.vtt.speak_as_token'] ?? null;
+      const speakAsTokenId = rawSpeakAs && canSpeakAsToken(ui.state, e.sender, rawSpeakAs)
+        ? rawSpeakAs
+        : null;
       let tokenId = speakAsTokenId;
       if (!tokenId) {
         try {
@@ -192,7 +223,7 @@ function _processHistoricalMessages(ui, messages) {
       html = formatSayLogBody(displayName, body, personaName, fmt, resolveEntity);
     }
     ui.activityLog.push({
-      icon: '💬',
+      kind: LOG_KINDS.CHAT,
       html,
       text, ts,
       eventId: e.event_id ?? null,
@@ -200,6 +231,7 @@ function _processHistoricalMessages(ui, messages) {
       threadOf,
       isSceneRoot,
       sceneTitle,
+      action: trustVttAction(ui.state, e.sender, parseVttAction(e.content?.[VTT_ACTION_FIELD])),
     });
   }
   _trimLog(ui);

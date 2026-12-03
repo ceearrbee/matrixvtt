@@ -54,6 +54,7 @@ export function createAppLog(doc = document, win = window) {
     if (!panel) return;
     const body = panel.querySelector('[data-applog-body]');
     if (!body) return;
+    // eslint-disable-next-line vtt/no-raw-html-interpolation -- each entry message is HTML-escaped in the map below (appLogEscape.test.js)
     body.innerHTML = entries
       .map((e) => {
         const safe = String(e.msg)
@@ -137,7 +138,7 @@ export function createAppLog(doc = document, win = window) {
         width: 'calc(100vw - 20px)', maxWidth: '520px',
         maxHeight: '60vh', display: 'flex', flexDirection: 'column',
         background: 'rgba(0,0,0,.88)', color: '#ccc',
-        fontFamily: 'monospace', fontSize: '11px', lineHeight: '1.5',
+        fontFamily: 'monospace', fontSize: 'var(--font-size-xs)', lineHeight: '1.5',
         padding: '8px', borderRadius: '6px', zIndex: '99999',
       });
 
@@ -155,7 +156,7 @@ export function createAppLog(doc = document, win = window) {
           padding: '4px 8px', minHeight: '28px',
           background: '#2a2a2a', color: '#ddd',
           border: '1px solid #555', borderRadius: '4px',
-          fontFamily: 'monospace', fontSize: '11px', cursor: 'pointer',
+          fontFamily: 'monospace', fontSize: 'var(--font-size-xs)', cursor: 'pointer',
         });
         b.addEventListener('click', fn);
         return b;

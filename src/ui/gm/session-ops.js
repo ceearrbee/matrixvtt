@@ -1,5 +1,5 @@
 /**
- * session-ops.js - delete-session orchestration. The settings
+ * Delete-session orchestration. The settings
  * modal itself lives in `../Settings.jsx`.
  */
 
@@ -7,6 +7,8 @@ import { VTT_EVENTS, EVENT_TYPES } from '../../utils/constants.js';
 import { FOG_MODES } from '../../utils/ui-constants.js';
 import { tombstoneStaleEvents } from '../first-time-setup.js';
 import { openProgress, waitForQueueDrain } from '../progress-modal.js';
+import { formatEntityTypeLabel } from '../../utils/format.js';
+import { stripErrorPrefix } from '../../utils/errorHandling.js';
 
 
 export async function deleteSession(ui) {
@@ -52,7 +54,8 @@ export async function deleteSession(ui) {
 
   if (failures.length) {
     const first = failures[0];
-    const summary = `${failures.length}/${targets.length} writes failed (e.g. ${first.type}#${first.id}: ${first.err?.message ?? 'error'}). Some ghost state may remain - see console for details.`;
+    const firstReason = first.err?.message ? (stripErrorPrefix(first.err.message) || 'error') : 'error';
+    const summary = `${failures.length}/${targets.length} writes failed (e.g. ${formatEntityTypeLabel(first.type)}: ${firstReason}). Some ghost state may remain - see console for details.`;
     progress.fail(summary);
     ui._toast(`Delete: ${summary}`);
   } else {

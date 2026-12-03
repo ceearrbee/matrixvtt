@@ -1,5 +1,5 @@
 /**
- * The wizard is a legacy string-template modal. Its surface must use
+ * The wizard modal surface must use
  * the same classes Modal.jsx uses (.modal-overlay > .modal-content);
  * styles.css defines no other modal surface class, so anything else
  * renders transparent over the map.

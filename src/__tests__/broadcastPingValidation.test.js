@@ -41,3 +41,25 @@ describe('broadcastPing color validation', () => {
     expect(send.mock.calls[0][1].color).toBe('#ff4444');
   });
 });
+
+describe('broadcastPing transport', () => {
+  it('sends over to-device when the bridge can, without a timeline event', async () => {
+    const sendRoomEvent = vi.fn().mockResolvedValue({});
+    const mr = makeMr(sendRoomEvent);
+    mr.state.canSendEphemeral = () => true;
+    mr.state.sendEphemeral = vi.fn().mockResolvedValue(undefined);
+    mr.broadcastPing(50, 50, '#aabbcc');
+    await Promise.resolve();
+    expect(mr.state.sendEphemeral).toHaveBeenCalledTimes(1);
+    expect(mr.state.sendEphemeral.mock.calls[0][1]).toMatchObject({ x_frac: 1000, y_frac: 1000, color: '#aabbcc' });
+    expect(sendRoomEvent).not.toHaveBeenCalled();
+  });
+
+  it('uses the timeline when to-device is unavailable', () => {
+    const sendRoomEvent = vi.fn().mockResolvedValue({});
+    const mr = makeMr(sendRoomEvent);
+    mr.state.canSendEphemeral = () => false;
+    mr.broadcastPing(50, 50, '#aabbcc');
+    expect(sendRoomEvent).toHaveBeenCalledTimes(1);
+  });
+});

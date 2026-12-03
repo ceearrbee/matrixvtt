@@ -1,4 +1,5 @@
 {
+  "vtt_export_type": "campaign",
   "version": 1,
   "exported_at": 0,
   "settings": {
@@ -10,16 +11,6 @@
     "grid_px": 40,
     "active_map_id": "00000000-0000-4000-8000-000000000001"
   },
-  "maps": [
-    {
-      "id": "00000000-0000-4000-8000-000000000001",
-      "name": "Empty Map",
-      "image_url": null,
-      "width_cells": 10,
-      "height_cells": 10,
-      "cell_px": 40
-    }
-  ],
   "tokens": [],
   "characters": [],
   "npcs": [],
@@ -27,9 +18,27 @@
   "spells": [],
   "handouts": [],
   "tables": [],
-  "pins": [],
   "walls": [],
+  "lights": [],
+  "pins": [],
   "templates": [],
+  "maps": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Empty Map",
+      "image_url": null,
+      "background": {
+        "kind": "tile",
+        "tile": "stone-floor",
+        "scale": 1
+      },
+      "width_cells": 10,
+      "height_cells": 10,
+      "cell_px": 40
+    }
+  ],
+  "pages": [],
+  "assets": [],
   "fog": {},
   "initiative": {
     "active": false,

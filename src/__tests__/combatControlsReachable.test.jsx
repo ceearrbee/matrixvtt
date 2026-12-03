@@ -1,11 +1,32 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { CombatInitiativeStrip } from '../ui/CombatInitiativeStrip.jsx';
 import { CombatTab } from '../ui/CombatTab.jsx';
+import { nextStepsFor, NEXT_STEP_KEYS } from '../ui/next-steps.js';
+import { HELP_TERMS } from '../ui/help-terms.js';
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
 
-describe('Task 7: Reachable Combat Management & Semantic HP Meter', () => {
+vi.mock('@dnd-kit/core', () => ({
+  DndContext: (props) => h('div', null, props.children),
+  useSensor: vi.fn(),
+  useSensors: vi.fn(() => []),
+  PointerSensor: {},
+  KeyboardSensor: {},
+  closestCenter: vi.fn(),
+}));
+vi.mock('@dnd-kit/sortable', () => ({
+  useSortable: vi.fn(() => ({
+    attributes: {}, listeners: {}, setNodeRef: vi.fn(),
+    transform: null, transition: undefined, isDragging: false,
+  })),
+  SortableContext: (props) => h('div', null, props.children),
+  sortableKeyboardCoordinates: vi.fn(),
+  verticalListSortingStrategy: vi.fn(),
+  horizontalListSortingStrategy: vi.fn(),
+}));
+
+describe('Reachable Combat Management & Semantic HP Meter', () => {
   afterEach(cleanup);
 
   describe('CombatInitiativeStrip semantic HpBar meter', () => {
@@ -33,7 +54,7 @@ describe('Task 7: Reachable Combat Management & Semantic HP Meter', () => {
       expect(meter.getAttribute('data-zone')).toBe('healthy');
     });
 
-    it('renders data-zone="bloodied" when hp percentage is > 25% and <= 50%', () => {
+    it('renders data-zone="wounded" when hp percentage is 25% to 50%', () => {
       const order = [{ token_id: 't2', name: 'Bob', hp_current: 40, hp_max: 100 }];
       const ui = {
         state: {
@@ -50,7 +71,7 @@ describe('Task 7: Reachable Combat Management & Semantic HP Meter', () => {
       const meter = container.querySelector('.combat-init-strip__hp-bar');
       expect(meter).not.toBeNull();
       expect(meter.getAttribute('aria-valuenow')).toBe('40');
-      expect(meter.getAttribute('data-zone')).toBe('bloodied');
+      expect(meter.getAttribute('data-zone')).toBe('wounded');
     });
 
     it('renders data-zone="critical" when hp percentage is <= 25%', () => {
@@ -120,14 +141,43 @@ describe('Task 7: Reachable Combat Management & Semantic HP Meter', () => {
       };
     }
 
-    it('renders empty message when combat is inactive', () => {
+    it('renders empty message and Start combat CTA when combat is inactive', () => {
       const ui = makeCombatUi({ active: false });
+      ui.rollInitiative = vi.fn();
       initiativeSignal.value = ui.state.initiative;
       tokensSignal.value = ui.state.tokens;
 
       const { container } = render(h(CombatTab, { ui }));
       expect(container.textContent).toContain('Combat is not active.');
       expect(container.querySelector('.combat-tab__order')).toBeNull();
+      const cta = container.querySelector('button');
+      expect(cta?.textContent).toBe('Start combat');
+      fireEvent.click(cta);
+      expect(ui.rollInitiative).toHaveBeenCalledTimes(1);
+    });
+
+    it('standardizes Start combat and End turn labels across the strip, next-steps, and help copy', () => {
+      const live = makeCombatUi({ active: true });
+      initiativeSignal.value = live.state.initiative;
+      tokensSignal.value = live.state.tokens;
+      const { container } = render(h(CombatInitiativeStrip, { ui: live }));
+      const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
+      expect(labels).toContain('End turn');
+      expect(labels).not.toContain('Next turn');
+
+      const steps = nextStepsFor({
+        isGM: true,
+        maps: new Map(),
+        tokens: new Map([['t1', { id: 't1' }]]),
+        characters: new Map(),
+        initiative: { active: false, order: [] },
+        myUserId: '@gm:hs',
+      });
+      const combatStep = steps.find((s) => s.key === NEXT_STEP_KEYS.COMBAT);
+      expect(combatStep?.hint).not.toMatch(/roll initiative/i);
+      expect(combatStep?.hint).toMatch(/start combat/i);
+      expect(HELP_TERMS.initiative.long).toContain('Start combat');
+      expect(HELP_TERMS.initiative.long).not.toMatch(/roll initiative/i);
     });
 
     it('renders "Turn order" section with all combatants during active combat', () => {

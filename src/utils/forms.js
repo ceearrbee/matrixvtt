@@ -136,7 +136,7 @@ export function applyFieldErrors(modal, errors, schema) {
     const msg = errors[prop];
     if (msg) {
       input.setAttribute('aria-invalid', 'true');
-      input.setAttribute('aria-describedby', errorId);
+      setDescribedBy(input, errorId, true);
       input.classList.add('field--invalid');
       if (existing) {
         existing.textContent = msg;
@@ -151,12 +151,21 @@ export function applyFieldErrors(modal, errors, schema) {
       if (!firstInvalid) firstInvalid = input;
     } else {
       input.removeAttribute('aria-invalid');
-      input.removeAttribute('aria-describedby');
+      setDescribedBy(input, errorId, false);
       input.classList.remove('field--invalid');
       existing?.remove();
     }
   }
   firstInvalid?.focus();
+}
+
+// Adds or removes one id in aria-describedby and keeps the others, such
+// as a help line.
+function setDescribedBy(input, id, present) {
+  const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter((x) => x && x !== id);
+  if (present) ids.push(id);
+  if (ids.length > 0) input.setAttribute('aria-describedby', ids.join(' '));
+  else input.removeAttribute('aria-describedby');
 }
 
 function readField(form, type, ids) {
@@ -169,8 +178,8 @@ function readField(form, type, ids) {
 
 
 /**
- * The read → validate → persist → close flow every modal form repeats
- * (duplication audit F8). Returns the submit handler.
+ * Builds a modal form's submit handler: read, validate, save, close.
+ * Returns the submit handler.
  *
  * `flush` lets a visual-editor toggle sync its content back into the
  * textarea before the read; `required` maps a field key to the label

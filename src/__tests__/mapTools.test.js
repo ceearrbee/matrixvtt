@@ -74,6 +74,8 @@ function makeRig({ isGM = true, activeTool = 'pointer' } = {}) {
       removeTemplate: vi.fn().mockResolvedValue(),
     },
     render: vi.fn(),
+    requestRender: vi.fn(),
+    requestPanFrame: vi.fn(),
     setSelectedToken: vi.fn(),
     completeAreaSelection: vi.fn().mockResolvedValue(),
     showTokenContextMenu: vi.fn(),
@@ -167,10 +169,9 @@ describe('mousemove handler', () => {
     rig.mr.areaSelectionMode = true;
     dispose = setupTools(rig.mr);
     fireMouseDown(rig.stage, { x: 10, y: 10 });
-    rig.mr.render.mockClear();
     fireMouseMove(rig.stage, { x: 90, y: 70 });
     expect(rig.mr.areaSelectionCurrent).toEqual({ x: 90, y: 70 });
-    expect(rig.mr.render).toHaveBeenCalled();
+    expect(rig.mr.requestRender).toHaveBeenCalled();
   });
 
   it('is a no-op when no stroke is active and no area-select is in progress', () => {
@@ -178,6 +179,7 @@ describe('mousemove handler', () => {
     dispose = setupTools(rig.mr);
     fireMouseMove(rig.stage, { x: 50, y: 50 });
     expect(rig.mr.render).not.toHaveBeenCalled();
+    expect(rig.mr.requestRender).not.toHaveBeenCalled();
   });
 
   it('updates _measureEnd while the measure tool is in flight', () => {

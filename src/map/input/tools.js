@@ -1,5 +1,5 @@
 /**
- * src/map/input/tools.js - Konva-stage tool input pipeline.
+ * Konva-stage tool input pipeline.
  *
  * Stage-event wiring + tool-mode dispatch. Pure stroke math (state,
  * builders) lives in `./strokes.js`; the parts callers reach for
@@ -11,25 +11,36 @@ import { pendingPlacementSignal } from '../../state/signals.js';
 import { spawnItemToken } from '../../ui/tables/loot-actions.js';
 import { clampToMap } from './clamp-coords.js';
 import { showErrorNotification } from '../../utils/errorHandling.js';
+import { shareMeasure } from '../shared-measure.js';
+import { clearPingMode } from '../one-shot-mode.js';
 import {
   strokeBegin, strokeUpdate, strokeFinish, strokeCancel,
   strokeIsActive, buildStroke, buildWall, buildTemplate, buildLight,
 } from './strokes.js';
+import { setupTouchTools } from './touch-tools.js';
+import { VTT_EVENTS } from '../../utils/constants.js';
+import { gridTypeOf } from '../../utils/grid-coords.js';
+import { drawsGmView, playerViewSkip } from '../view-as-player.js';
+import {
+  isFogBrushTool, beginFogBrush, extendFogBrush, commitFogBrush, cancelBrushStroke,
+} from '../actions/fog-brush.js';
 
 export { strokeCancel, strokeIsActive, buildStroke, buildWall, buildTemplate };
+
 
 function worldCoords(mr, e) {
   // Real Konva input keeps `stage.getPointerPosition()` in sync; in
   // tests that fire events synthetically, fall back to evt.client*
-  // minus the container's bounding rect.
+  // (or touch client*) minus the container's bounding rect.
   const p = mr.stage?.getPointerPosition?.();
   if (p && (p.x !== 0 || p.y !== 0)) {
     return { x: (p.x - mr.panX) / mr.zoom, y: (p.y - mr.panY) / mr.zoom };
   }
-  if (e?.evt && typeof e.evt.clientX === 'number') {
+  const pt = e?.evt?.touches?.[0] ?? e?.evt?.changedTouches?.[0] ?? e?.evt;
+  if (pt && typeof pt.clientX === 'number') {
     const rect = mr.stage.container().getBoundingClientRect();
-    const sx = e.evt.clientX - rect.left;
-    const sy = e.evt.clientY - rect.top;
+    const sx = pt.clientX - rect.left;
+    const sy = pt.clientY - rect.top;
     return { x: (sx - mr.panX) / mr.zoom, y: (sy - mr.panY) / mr.zoom };
   }
   return { x: 0, y: 0 };
@@ -52,8 +63,8 @@ function onMouseDown(mr, e) {
     // A press on a token is the start of that token's Konva drag.
     const hit = tokenAt({
       tokens: mr.state.tokens, map: mr.state.map,
-      gridType: mr.state.settings?.grid_type, x, y,
-      getRadius: getTokenRadius,
+      gridType: gridTypeOf(mr.state), x, y,
+      getRadius: getTokenRadius, skip: playerViewSkip(mr),
     });
     if (hit) return;
     mr.beginSelectMarquee?.(x, y);
@@ -66,14 +77,20 @@ function onMouseMove(mr, e) {
   if (mr.areaSelectionMode && mr.areaSelectionStart) {
     const { x, y } = worldCoords(mr, e);
     mr.areaSelectionCurrent = { x, y };
-    mr.render();
+    mr.requestRender();
     return;
   }
   if (!strokeIsActive()) return;
+  // The button came up where this page could not see it.
+  if (mr._fogBrush && e.evt.buttons === 0) { cancelBrushStroke(mr); return; }
   const { x, y } = worldCoords(mr, e);
-  if (mr.activeTool === 'measure') { mr._measureEnd = { x, y }; }
+  if (mr.activeTool === 'measure') {
+    mr._measureEnd = { x, y };
+    shareMeasure(mr, mr._measureStart, mr._measureEnd);
+  }
   strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
-  mr.render();
+  if (isFogBrushTool(mr.activeTool)) extendFogBrush(mr, x, y);
+  mr.requestRender();
 }
 
 async function onMouseUp(mr, e) {
@@ -81,7 +98,8 @@ async function onMouseUp(mr, e) {
     if (e.evt.button !== 0) return;
     await mr.completeAreaSelection?.();
     const c = mr.stage.container();
-    if (c?.style) c.style.cursor = 'default';
+    // Calibration stays armed for another drag, so it keeps its crosshair.
+    if (c?.style && !mr.areaSelectionMode) c.style.cursor = 'default';
     return;
   }
   if (!strokeIsActive()) return;
@@ -107,7 +125,7 @@ export async function consumePendingPlacement(mr, x, y) {
     pendingPlacementSignal.value = null;
     try { await spawnItemToken(mr._ui, pending.itemId, { col, row }); }
     catch (err) {
-      window.dispatchEvent(new CustomEvent('vtt:error', { detail: { message: 'Failed to drop item', error: err } }));
+      window.dispatchEvent(new CustomEvent(VTT_EVENTS.ERROR, { detail: { message: 'Failed to drop item', error: err } }));
     }
     mr.render();
     return true;
@@ -121,13 +139,7 @@ export async function consumePendingPlacement(mr, x, y) {
   return false;
 }
 
-async function onClick(mr, e) {
-  if (mr.isDragging) return;
-  // The click that follows a committed marquee drag would otherwise
-  // land on empty ground and clear what the drag just selected.
-  if (mr._suppressNextClick) { mr._suppressNextClick = false; return; }
-  const { x, y } = worldCoords(mr, e);
-
+async function handleTapAction(mr, x, y, { shiftKey = false } = {}) {
   // Synchronous guard: awaiting unconditionally would defer the ping /
   // selection flow to a microtask, and callers observe those synchronously.
   if (pendingPlacementSignal.value) {
@@ -143,7 +155,7 @@ async function onClick(mr, e) {
       const angle = Math.atan2(y - ty, x - tx);
       try { await mr.state.updateToken(t.id, { ...t, facing: _safeCoord(angle) }); }
       catch (err) {
-        window.dispatchEvent(new CustomEvent('vtt:error', { detail: { message: 'Failed to set facing', error: err } }));
+        window.dispatchEvent(new CustomEvent(VTT_EVENTS.ERROR, { detail: { message: 'Failed to set facing', error: err } }));
       }
     }
     mr._exitFacingMode?.();
@@ -151,22 +163,28 @@ async function onClick(mr, e) {
     return;
   }
   if (mr._pingMode) {
-    mr.broadcastPing(x, y);
-    mr._pingMode = false;
-    mr.render();
-    return;
+    mr.broadcastPing(x, y); clearPingMode(mr);
+    mr.render(); return;
   }
   if (mr.activeTool !== 'pointer') return;
   const t = tokenAt({
     tokens: mr.state.tokens, map: mr.state.map,
-    gridType: mr.state.settings?.grid_type, x, y,
-    getRadius: getTokenRadius,
+    gridType: gridTypeOf(mr.state), x, y,
+    getRadius: getTokenRadius, skip: playerViewSkip(mr),
   });
   // Shift extends the selection so a GM can gather a group without
   // starting over; a plain click still replaces it.
-  const extend = !!(e?.evt?.shiftKey);
-  if (extend && t) mr.toggleSelectedToken?.(t.id);
+  if (shiftKey && t) mr.toggleSelectedToken?.(t.id);
   else mr.setSelectedToken(t ? t.id : null);
+}
+
+async function onClick(mr, e) {
+  if (mr.isDragging) return;
+  // The click that follows a committed marquee drag would otherwise
+  // land on empty ground and clear what the drag just selected.
+  if (mr._suppressNextClick) { mr._suppressNextClick = false; return; }
+  const { x, y } = worldCoords(mr, e);
+  await handleTapAction(mr, x, y, { shiftKey: !!(e?.evt?.shiftKey) });
 }
 
 // Angle sanitiser for Matrix JSON - NaN / Infinity round to 0,
@@ -178,13 +196,13 @@ function _safeCoord(val) {
 
 function dispatchContextMenu(mr, screenX, screenY, worldX, worldY) {
   const cellPx = mr.state.map?.cell_px ?? 40;
-  const isGM = !!mr.state.isGM?.();
+  const isGM = drawsGmView(mr);
   // Tokens take priority - a pin under a token would otherwise be
   // unreachable through the right-click menu.
   const token = tokenAt({
     tokens: mr.state.tokens, map: mr.state.map,
-    gridType: mr.state.settings?.grid_type, x: worldX, y: worldY,
-    getRadius: getTokenRadius,
+    gridType: gridTypeOf(mr.state), x: worldX, y: worldY,
+    getRadius: getTokenRadius, skip: playerViewSkip(mr),
   });
   if (token) { mr.showTokenContextMenu?.(token, screenX, screenY); return; }
   const pin = pinAt({ pins: mr.state.pins, x: worldX, y: worldY, cellPx, isGM });
@@ -205,62 +223,38 @@ function onContextMenu(mr, e) {
   dispatchContextMenu(mr, e.evt?.clientX ?? 0, e.evt?.clientY ?? 0, x, y);
 }
 
-const LONG_PRESS_MS = 500;
-const LONG_PRESS_TOLERANCE_PX = 10;
-
-// Touch long-press: a single-finger hold for ~500ms with <10px drift
-// opens the same context menu as right-click. Cancelled by drift,
-// touchend, or a second finger going down (pinch).
-function createLongPressTracker(mr) {
-  let timer = null;
-  let start = null;
-
-  const cancel = () => {
-    if (timer) { clearTimeout(timer); timer = null; }
-    start = null;
-  };
-
-  return {
-    cancel,
-    onTouchStart(e) {
-      if (e.evt?.touches?.length !== 1) { cancel(); return; }
-      const t = e.evt.touches[0];
-      start = { clientX: t.clientX, clientY: t.clientY };
-      timer = setTimeout(() => {
-        const { x, y } = worldCoords(mr, e);
-        dispatchContextMenu(mr, start.clientX, start.clientY, x, y);
-        cancel();
-      }, LONG_PRESS_MS);
-    },
-    onTouchMove(e) {
-      if (!start) return;
-      const t = e.evt?.touches?.[0];
-      if (!t) return;
-      const dx = t.clientX - start.clientX;
-      const dy = t.clientY - start.clientY;
-      if (Math.hypot(dx, dy) > LONG_PRESS_TOLERANCE_PX) cancel();
-    },
-    onEnd: cancel,
-  };
-}
-
 export function setupTools(mr) {
   const stage = mr.stage;
   if (!stage) return () => {};
-  const longPress = createLongPressTracker(mr);
 
   stage.on('mousedown.tools',   (e) => onMouseDown(mr, e));
   stage.on('mousemove.tools',   (e) => onMouseMove(mr, e));
   stage.on('mouseup.tools',     (e) => onMouseUp(mr, e));
   stage.on('click.tools',       (e) => onClick(mr, e));
   stage.on('contextmenu.tools', (e) => onContextMenu(mr, e));
-  stage.on('touchstart.tools',  longPress.onTouchStart);
-  stage.on('touchmove.tools',   longPress.onTouchMove);
-  stage.on('touchend.tools touchcancel.tools', longPress.onEnd);
+
+  // A brush stroke is left behind when the button comes up off the stage
+  // or the window loses focus; the stage never hears of either.
+  const onWindowMouseUp = (e) => {
+    if (mr._fogBrush && !stage.container().contains(e.target)) cancelBrushStroke(mr);
+  };
+  const onWindowBlur = () => { if (mr._fogBrush) cancelBrushStroke(mr); };
+  window.addEventListener('mouseup', onWindowMouseUp);
+  window.addEventListener('blur', onWindowBlur);
+
+  const disposeTouch = setupTouchTools(mr, {
+    worldCoords,
+    dispatchContextMenu,
+    startToolAction: _startToolAction,
+    finalizeToolAction: _finalizeToolAction,
+    handleTapAction,
+  });
 
   return () => {
-    longPress.cancel();
-    stage.off('mousedown.tools mousemove.tools mouseup.tools click.tools contextmenu.tools touchstart.tools touchmove.tools touchend.tools touchcancel.tools');
+    disposeTouch();
+    window.removeEventListener('mouseup', onWindowMouseUp);
+    window.removeEventListener('blur', onWindowBlur);
+    stage.off('mousedown.tools mousemove.tools mouseup.tools click.tools contextmenu.tools');
   };
 }
 
@@ -274,6 +268,7 @@ function _startToolAction(mr, x, y) {
     return;
   }
   if (mr.activeTool === 'wall' && _toggleDoorAt(mr, x, y)) return;
+  if (isFogBrushTool(mr.activeTool)) beginFogBrush(mr, x, y);
   strokeBegin({ x, y }, { track: mr.activeTool === 'pencil' });
 }
 
@@ -293,7 +288,7 @@ export async function placeLightAt(mr, x, y) {
 }
 
 function _toggleDoorAt(mr, x, y) {
-  if (!mr.state?.isGM?.() || !mr.state.walls) return false;
+  if (!drawsGmView(mr) || !mr.state.walls) return false;
   const hit = wallAt({ walls: mr.state.walls, x, y });
   if (!hit) return false;
   mr.state.updateWall(hit.id, { blocks_sight: !hit.blocks_sight }).catch(showErrorNotification);
@@ -302,19 +297,24 @@ function _toggleDoorAt(mr, x, y) {
 
 async function _finalizeToolAction(mr) {
   const { start, current, pencilPoints } = strokeFinish();
+  if (mr._fogBrush) {
+    await commitFogBrush(mr);
+    return;
+  }
   if (mr.activeTool === 'wall') {
     if (mr.state?.isGM?.()) {
       const wall = buildWall(mr, start, current);
       if (wall) await mr.state.addWall(wall).catch(showErrorNotification);
     }
-  } else if (mr.activeTool === 'template-circle' || mr.activeTool === 'template-cone') {
-    if (mr.state?.isGM?.()) {
+  } else if (mr.activeTool.startsWith('template-')) {
+    if (mr.state.canDraw()) {
       const tpl = buildTemplate(mr, start, current);
       if (tpl) await mr.state.addTemplate(tpl).catch(showErrorNotification);
     }
   } else if (mr.activeTool === 'measure') {
+    shareMeasure(mr, start, current, { final: true });
     mr._measureStart = null; mr._measureEnd = null;
-  } else if (mr.state?.isGM?.()) {
+  } else if (mr.state.canDraw()) {
     const s = buildStroke(mr, start, current, pencilPoints);
     if (s) await mr.state.addDrawing(s).catch(showErrorNotification);
   }
@@ -322,14 +322,16 @@ async function _finalizeToolAction(mr) {
 }
 
 async function _eraseAt(mr, x, y) {
-  if (!mr.state?.isGM?.()) return;
+  const hit = mr.state.drawings.find((s) => mr.state.canRemoveMark(s) && strokeHitTest(s, x, y));
+  if (hit) return mr.state.removeDrawing(hit.id).catch(showErrorNotification);
+  const isGM = mr.state.isGM();
   const cellPx = mr.state.map?.cell_px || 40;
-  const hit = mr.state.drawings.find((s) => strokeHitTest(s, x, y));
-  if (hit) return mr.state.removeDrawing(hit.id);
-  const wallHit = wallAt({ walls: mr.state.walls, x, y });
+  const wallHit = isGM && wallAt({ walls: mr.state.walls, x, y });
   if (wallHit) return mr.state.removeWall(wallHit.id);
-  const tplHit = templateAt({ templates: mr.state.templates, x, y, cellPx });
-  if (tplHit) return mr.state.removeTemplate(tplHit.id);
+  const removable = new Map([...mr.state.templates].filter(([, t]) => mr.state.canRemoveMark(t)));
+  const tplHit = templateAt({ templates: removable, x, y, cellPx });
+  if (tplHit) return mr.state.removeTemplate(tplHit.id).catch(showErrorNotification);
+  if (!isGM) return;
   const lightHit = lightAt({ lights: mr.state.lights, x, y, cellPx });
   if (lightHit) return mr.state.removeLight(lightHit.id);
 }

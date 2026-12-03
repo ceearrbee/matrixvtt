@@ -1,5 +1,5 @@
 /**
- * state-updater.js - event-handler adapters for dice / damage / heal
+ * Event-handler adapters for dice / damage / heal
  * CustomEvents the canvas and combat pipeline dispatch. State-driven
  * side effects (settings / initiative / character) live in
  * `./state-effects.js` instead.
@@ -7,16 +7,31 @@
 
 import { esc } from '../utils/domHelpers.js';
 import { describeNetworkError } from '../utils/errorHandling.js';
+import { isTokenHpPublic } from '../utils/token-visibility.js';
+import { LOG_KINDS, ACTION_TYPES } from '../utils/constants.js';
+import { buildCombatAction, hitPoints } from '../chat/vtt-action.js';
+import { logLocalAction } from './log-local-action.js';
+import { signedInUserId } from './member-name.js';
+
+const VISIBILITY_TAGS = { hidden: 'GM only', 'gm-room': 'GM only, private room', self: 'only you' };
+
+function safeNum(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 export async function handleDiceRollResult(ui, event) {
   const rollData = event.detail;
   ui.updateDiceResult(rollData);
 
   const labelPart = rollData.label ? ` <span style="color:var(--color-text-tertiary)">${esc(rollData.label)}</span>` : '';
-  const secretTag = rollData.secret ? ' <span style="color:var(--color-text-tertiary)">[secret]</span>' : '';
-  ui._log('🎲', `${esc(rollData.expression)} → <b>${rollData.total}</b>${labelPart}${secretTag}`);
+  const tag = VISIBILITY_TAGS[rollData.visibility];
+  const tagPart = tag ? ` <span style="color:var(--color-text-tertiary)">[${tag}]</span>` : '';
+  ui._log(LOG_KINDS.DICE, `${esc(rollData.expression)} → <b>${safeNum(rollData.total)}</b>${labelPart}${tagPart}`, {
+    sender: signedInUserId(ui),
+  });
 
-  if (ui.chat && !rollData.secret) {
+  if (ui.chat && rollData.visibility !== 'self') {
     try {
       await ui.chat.postDiceRollToChat(rollData);
     } catch (e) {
@@ -25,44 +40,88 @@ export async function handleDiceRollResult(ui, event) {
   }
 }
 
+// The echoed announcement is the log entry when it was sent; the local row
+// and float are the fallback for announcements that are off, failed or have
+// no chat. `buildAction` runs only for the fallback.
+async function announceOrLog(ui, send, failure, row, buildAction) {
+  let announced = false;
+  if (ui.chat) {
+    try {
+      announced = (await send()) === true;
+    } catch (e) {
+      ui._toast(`${failure} ${describeNetworkError(e)}`, 'error');
+    }
+  }
+  if (!announced) logLocalAction(ui, LOG_KINDS.COMBAT, row, buildAction());
+}
+
 export async function handleDamage(ui, event) {
-  const { tokenId, tokenName, damage, newHp, maxHp, source } = event.detail;
+  const { tokenId, tokenName, damage, newHp, maxHp, source, action } = event.detail;
+  const numDamage = safeNum(damage);
+  const numNewHp = safeNum(newHp);
+  const numMaxHp = safeNum(maxHp);
   ui.state.recordDamage?.({
     actor: ui.widgetManager?.userId ?? null,
     target_id: tokenId,
     target_name: tokenName,
-    delta: -damage,
+    delta: -numDamage,
     kind: 'damage',
     source: source ?? null,
   });
-  ui._log('💔', `${esc(tokenName)} takes <b>${damage}</b> damage → ${newHp}/${maxHp} HP`);
-  if (ui.chat) {
-    try {
-      await ui.chat.announceDamage(tokenName, damage, newHp, maxHp);
-    } catch (e) {
-      ui._toast(`Couldn't announce damage in chat. ${describeNetworkError(e)}`, 'error');
-    }
-  }
+  const token = ui.state.tokens?.get?.(tokenId);
+  const showHp = token ? isTokenHpPublic(token) : true;
+  await announceOrLog(
+    ui,
+    () => ui.chat.announceDamage(
+      tokenName,
+      numDamage,
+      showHp ? numNewHp : null,
+      showHp ? numMaxHp : null,
+      { showHp, action: { ...action, target_token_id: tokenId } },
+    ),
+    "Couldn't announce damage in chat.",
+    `${esc(tokenName)} takes <b>${numDamage}</b> damage → ${numNewHp}/${numMaxHp} HP`,
+    () => buildCombatAction(ui.state, ACTION_TYPES.DAMAGE, {
+      ...action, target_token_id: tokenId, delta: -numDamage, hp: hitPoints(showHp, numNewHp, numMaxHp),
+    }),
+  );
 }
 
 export async function handleHeal(ui, event) {
-  const { tokenId, tokenName, heal, newHp, maxHp, source } = event.detail;
+  const { tokenId, tokenName, heal, newHp, maxHp, source, action } = event.detail;
+  const numHeal = safeNum(heal);
+  const numNewHp = safeNum(newHp);
+  const numMaxHp = safeNum(maxHp);
   ui.state.recordDamage?.({
     actor: ui.widgetManager?.userId ?? null,
     target_id: tokenId,
     target_name: tokenName,
-    delta: heal,
+    delta: numHeal,
     kind: 'heal',
     source: source ?? null,
   });
-  ui._log('💚', `${esc(tokenName)} heals <b>${heal}</b> → ${newHp}/${maxHp} HP`);
-  if (ui.chat) {
-    try {
-      await ui.chat.announceHeal(tokenName, heal, newHp, maxHp);
-    } catch (e) {
-      ui._toast(`Couldn't announce heal in chat. ${describeNetworkError(e)}`, 'error');
-    }
-  }
+  const token = ui.state.tokens?.get?.(tokenId);
+  const showHp = token ? isTokenHpPublic(token) : true;
+  await announceOrLog(
+    ui,
+    () => ui.chat.announceHeal(
+      tokenName,
+      numHeal,
+      showHp ? numNewHp : null,
+      showHp ? numMaxHp : null,
+      { showHp, action: { ...action, target_token_id: tokenId } },
+    ),
+    "Couldn't announce heal in chat.",
+    `${esc(tokenName)} heals <b>${numHeal}</b> → ${numNewHp}/${numMaxHp} HP`,
+    () => buildCombatAction(ui.state, ACTION_TYPES.HEAL, {
+      ...action, target_token_id: tokenId, delta: numHeal, hp: hitPoints(showHp, numNewHp, numMaxHp),
+    }),
+  );
+}
+
+function formatModifier(n) {
+  if (!n) return '';
+  return n > 0 ? ` + ${n}` : ` - ${-n}`;
 }
 
 export function updateDiceResult(ui, rollData) {
@@ -94,7 +153,7 @@ export function updateDiceResult(ui, rollData) {
     diceHtml = esc(results.join(' + '));
   }
   ui._latestDiceResult = `
-    ${esc(expression)} → <span style="font-weight: 500;">${diceHtml}${modifiers !== 0 ? ' + ' + modifiers : ''} = </span><span class="dice-result__total">${esc(String(total))}</span>
+    ${esc(expression)} → <span style="font-weight: 500;">${diceHtml}${formatModifier(modifiers)} = </span><span class="dice-result__total">${esc(String(total))}</span>
     ${label ? `<span class="dice-result__label">${esc(label)}</span>` : ''}
   `;
 }

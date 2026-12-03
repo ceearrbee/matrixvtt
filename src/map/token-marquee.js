@@ -9,6 +9,7 @@ const MODE_COLORS = {
   [MARQUEE_MODES.REVEAL]: { fill: 'rgba(74,158,255,0.2)',  stroke: TOKEN_COLORS.AREA_REVEAL },
   [MARQUEE_MODES.HIDE]:   { fill: 'rgba(255,107,107,0.2)', stroke: TOKEN_COLORS.AREA_HIDE },
   [MARQUEE_MODES.SELECT]: { fill: 'rgba(91,184,232,0.15)', stroke: TOKEN_COLORS.AREA_SELECT },
+  [MARQUEE_MODES.CALIBRATE]: { fill: 'rgba(91,184,232,0.15)', stroke: TOKEN_COLORS.AREA_SELECT },
 };
 
 export function marqueeColors(mode) {

@@ -1,5 +1,5 @@
 /**
- * MobileTabBar.jsx - bottom navigation for the phone layout (≤768px).
+ * Bottom navigation for the phone layout (≤768px).
  *
  * The desktop three-column shell collapses to a single main area that shows
  * one surface at a time; this bar switches between them by setting
@@ -13,20 +13,22 @@
  *   journal → the left IconRail (channels / scenes / journal / GM)
  *
  * The Panel tab's icon + label track the active mode, mirroring the
- * right-rail content swap (Combat → initiative strip, GM-Prep → PartyRoster).
+ * right-rail default (Sheet, or Combat while an initiative order runs).
+ * A player with a map starts on Map until a tab is tapped (phone-layout.js).
  */
 import { h } from 'preact';
-import { tablePhaseSignal, gmPrepActiveSignal, mobilePaneSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, mobilePaneSignal, mobilePaneChosenSignal } from '../state/ui-signals.js';
 import { labelFor } from './mode-registry.js';
 import { unreadChatSignal } from './notify/unread-chat.js';
+import { phoneLayout } from './phone-layout.js';
+import { useIsMobile } from './useIsMobile.js';
 import { ChatIcon, MapsIcon, BookIcon } from './icons/index.jsx';
 
 export function MobileTabBar({ ui }) {
-  const active = mobilePaneSignal.value;
+  const isMobile = useIsMobile();
+  const active = phoneLayout(ui, isMobile).pane;
   const phase = tablePhaseSignal.value;
-  const prep = gmPrepActiveSignal.value;
-  const isGM = !!ui?.state?.isGM?.();
-  const panel = labelFor(phase, isGM, prep);
+  const panel = labelFor(phase);
   const unread = unreadChatSignal.value;
 
   const tabs = /** @type {{ pane: 'chat'|'map'|'panel'|'journal', Icon: any, label: string }[]} */ ([
@@ -50,7 +52,10 @@ export function MobileTabBar({ ui }) {
         'data-mobile-tab': t.pane,
         ...(isActive ? { 'aria-current': 'page' } : {}),
         'aria-label': badge ? `${t.label}, ${badge} unread` : t.label,
-        onClick: () => { mobilePaneSignal.value = t.pane; },
+        onClick: () => {
+          mobilePaneChosenSignal.value = true;
+          mobilePaneSignal.value = t.pane;
+        },
       }, [
         h('span', { class: 'mobile-tab-bar__icon', 'aria-hidden': 'true' }, [
           t.Icon && h(t.Icon, {}),

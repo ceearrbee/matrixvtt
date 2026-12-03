@@ -37,22 +37,28 @@ export class YjsPendingBuffer {
   constructor(roomId, { storage, userId } = {}) {
     this.storageKey = pendingKey(STORAGE_KEYS.YJS_PENDING, { userId, roomId });
     this._storage = storage !== undefined ? storage : pendingStorage();
-    this._merged = null;
+    this._updates = [];
     this._count = 0;
     this._storageWarned = false;
   }
 
   get count() { return this._count; }
-  get isEmpty() { return this._merged === null; }
+  get isEmpty() { return this._updates.length === 0; }
 
+  // Merging on every add made a long outage quadratic; merge on read.
   add(update) {
-    this._merged = this._merged ? Y.mergeUpdates([this._merged, update]) : update;
+    this._updates.push(update);
     this._count += 1;
   }
 
+  _mergedUpdate() {
+    if (this._updates.length > 1) this._updates = [Y.mergeUpdates(this._updates)];
+    return this._updates[0] ?? null;
+  }
+
   takeAll() {
-    const merged = this._merged;
-    this._merged = null;
+    const merged = this._mergedUpdate();
+    this._updates = [];
     this._count = 0;
     return merged;
   }
@@ -60,8 +66,9 @@ export class YjsPendingBuffer {
   persist() {
     if (!this._storage) return;
     try {
-      if (this._merged) {
-        this._storage.setItem(this.storageKey, uint8ToBase64(this._merged));
+      const merged = this._mergedUpdate();
+      if (merged) {
+        this._storage.setItem(this.storageKey, uint8ToBase64(merged));
       } else {
         this._storage.removeItem(this.storageKey);
       }

@@ -2,7 +2,7 @@
 import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { logger } from '../../utils/logger.js';
-import { CopyIcon, RefreshIcon, TrashIcon } from '../icons/index.jsx';
+import { RefreshIcon, TrashIcon } from '../icons/index.jsx';
 
 export function DebugBar({ ui }) {
   const [, setTick] = useState(0);
@@ -17,8 +17,6 @@ export function DebugBar({ ui }) {
   const uid = wm?.userId ?? '';
   const rid = wm?.roomId ?? 'No Room';
   const mid = ui.state.activeMapId ?? 'No Map';
-  const token = wm?.accessToken ?? '';
-  const masked = token.length > 8 ? `…${token.slice(-8)}` : (token || 'N/A');
 
   const errors = logger.getErrorCount();
 
@@ -39,10 +37,6 @@ export function DebugBar({ ui }) {
       }, ['Errors: ', h('b', null, errors)]),
     ]),
     h('div', { class: 'debug-bar__actions' }, [
-      h('span', { class: 'debug-bar__token' }, [
-        'Token: ', h('code', null, masked),
-        h('button', { class: 'dbt dbt--sm', id: 'debug-copy-token', title: 'Copy debug token', 'aria-label': 'Copy debug token', onClick: () => ui._copyDebugToken() }, h(CopyIcon, {})),
-      ]),
       h('button', { class: 'dbt dbt--sm', id: 'debug-clear-storage', title: 'Clear cache', 'aria-label': 'Clear cache', onClick: () => ui._clearDebugStorage() }, h(TrashIcon, {})),
       h('button', { class: 'dbt dbt--sm', id: 'debug-reload', title: 'Reload', 'aria-label': 'Reload', onClick: () => ui._hardReload() }, h(RefreshIcon, {})),
     ]),

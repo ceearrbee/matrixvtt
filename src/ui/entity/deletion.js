@@ -1,5 +1,5 @@
 /**
- * deletion.js - confirm + remove character/NPC, then sweep any
+ * Confirm + remove character/NPC, then sweep any
  * orphaned placed tokens sharing the sheet id. Tokens get removed
  * via an empty-content write (the writer treats `{}` as a tombstone).
  */
@@ -9,9 +9,10 @@ import { confirm } from '../confirm-dialogs.jsx';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
 import { removeFromInitiative } from '../combat/initiative.js';
+import { classifyItems } from '../items/classify.js';
 
 export function deleteCharacter(ui, charId) {
-  _deleteEntity(ui, charId, ui.state.characters, EVENT_TYPES.CHARACTER, 'Delete Character', 'character');
+  _deleteEntity(ui, charId, ui.state.characters, EVENT_TYPES.CHARACTER, 'Delete character', 'character');
 }
 
 export function deleteNPC(ui, npcId) {
@@ -25,7 +26,7 @@ function _deleteEntity(ui, id, collection, type, title, kind) {
     ? (i) => ui.state.removeNPC(i)
     : (i) => ui.state.removeCharacter(i);
   confirm(
-    h('span', null, [`Delete ${kind} `, h('strong', null, name), '? Their placed tokens will also be removed.']),
+    h('span', null, [`Delete ${kind} `, h('strong', null, name), '? Their placed tokens, items and spells will also be removed.']),
     async () => {
       try {
         const orphanTokenIds = Array.from(ui.state.tokens.values())
@@ -38,19 +39,20 @@ function _deleteEntity(ui, id, collection, type, title, kind) {
         const ownedItemIds = [...(entity?.inventory_ids ?? [])];
         const ownedSpellIds = [...(entity?.spell_ids ?? [])];
         await remove(id);
+        const heldElsewhere = classifyItems(ui).byCharacter;
         await deleteOrphanedTokens(ui, id);
         for (const tokId of orphanTokenIds) {
           await removeFromInitiative(ui, tokId);
         }
         for (const itemId of ownedItemIds) {
-          await ui.state.removeItem(itemId);
+          if (!heldElsewhere.has(itemId)) await ui.state.removeItem(itemId);
         }
         for (const spellId of ownedSpellIds) {
           await ui.state.removeSpell(spellId);
         }
       } catch (e) { showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to delete', e)); }
     },
-    { title, confirmText: 'Delete', confirmClass: 'dbt--danger' }
+    { title, confirmText: title, confirmClass: 'dbt--danger' }
   );
 }
 

@@ -29,9 +29,11 @@ export function CompendiumBrowser({ ui, kind, load }) {
     return () => { alive = false; };
   }, []);
 
-  const facetOptions = useMemo(
-    () => (payload ? config.facet.options(payload[config.dataKey].entries) : []),
-    [payload],
+  const entries = payload?.[config.dataKey].entries;
+  const facetOptions = useMemo(() => (entries ? config.facet.options(entries) : []), [entries]);
+  const index = useMemo(
+    () => (entries ? buildSearchIndex(entries, { facetKey: config.facet.key }) : null),
+    [entries],
   );
 
   if (error) {
@@ -43,12 +45,7 @@ export function CompendiumBrowser({ ui, kind, load }) {
       'Loading compendium…');
   }
 
-  const { meta, entries } = payload[config.dataKey];
-
-  const index = useMemo(
-    () => buildSearchIndex(entries, { facetKey: config.facet.key }),
-    [entries],
-  );
+  const { meta } = payload[config.dataKey];
   const filtered = index.query(query, facetValue);
   const { shown, hiddenCount } = capResults(filtered, RESULT_CAP);
 

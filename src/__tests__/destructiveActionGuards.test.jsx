@@ -8,7 +8,7 @@ import { h } from 'preact';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
 import { attachDataMethods } from '../ui/data-wiring.js';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { loadTestMap } from './helpers/loadedMap.js';
@@ -29,7 +29,6 @@ function mkUi({ isGM = true } = {}) {
 
 beforeEach(() => {
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.DRAWING;
 });
 
@@ -37,7 +36,6 @@ afterEach(() => {
   cleanup();
   closeAllModals();
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
 });
 
@@ -46,14 +44,17 @@ describe('clear all drawings', () => {
     activeToolGroupSignal.value = TOOL_GROUPS.DRAWING;
     const ui = mkUi();
     const { container } = render(h(MapStrip, { ui }));
-    // Clear lives behind the toolbar's ⋯ overflow with undo and redo.
-    fireEvent.click(container.querySelector('[data-map-overflow]'));
+    // Clear all lives in the toolbar's More menu.
+    fireEvent.click(container.querySelector('[data-map-more]'));
     const btn = container.querySelector('#clear-drawings');
     expect(btn).toBeTruthy();
 
     btn.click();
     expect(ui.clearDrawings).not.toHaveBeenCalled();
 
+    const dialog = document.querySelector('#confirm-clear-drawings');
+    expect(dialog?.textContent).toContain('This deletes every drawing on the map, for everyone.');
+    expect(dialog?.textContent).not.toMatch(/can(?:'t|not) be undone/i);
     const confirmBtn = document.querySelector('[data-confirm]');
     expect(confirmBtn).toBeTruthy();
     expect(confirmBtn.className).toMatch(/dbt--danger/);

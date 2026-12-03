@@ -2,7 +2,7 @@
  * Item card dispatcher - returns HTML strings (items-tab.js is template-string).
  */
 
-import { esc } from '../utils/component.js';
+import { esc } from '../utils/domHelpers.js';
 import { renderMarkdown } from '../utils/renderMarkdown.js';
 import { dispatchSections } from './section-dispatcher.js';
 
@@ -13,12 +13,19 @@ function sectionBadge({ item, config }) {
   return `<span class="item-card__badge" style="color:${esc(String(color))};">${esc(String(value))}</span>`;
 }
 
+function signedAttackBonus(item) {
+  if (item?.attack_bonus === undefined || item?.attack_bonus === null || item.attack_bonus === '') return null;
+  const bonus = Number(item.attack_bonus);
+  if (!Number.isFinite(bonus)) return null;
+  return bonus >= 0 ? `+${bonus}` : String(bonus);
+}
+
 function sectionAttackLine({ item }) {
-  if (item?.attack_bonus === undefined || item?.attack_bonus === null) return '';
+  const bonus = signedAttackBonus(item);
+  if (bonus === null) return '';
   const dmg = item.damage ? ` · ${esc(item.damage)}` : '';
   const type = item.damage_type ? ` ${esc(item.damage_type)}` : '';
-  const sign = item.attack_bonus >= 0 ? '+' : '';
-  return `<div class="item-card__attack">${sign}${item.attack_bonus} hit${dmg}${type}</div>`;
+  return `<div class="item-card__attack">${bonus} hit${dmg}${type}</div>`;
 }
 
 function sectionDescription({ item, config }) {
@@ -41,11 +48,11 @@ function sectionStatRow({ item, config }) {
 }
 
 function sectionAttackRoll({ item }) {
-  if (item?.attack_bonus === undefined || item?.attack_bonus === null) return '';
-  const sign = item.attack_bonus >= 0 ? '+' : '';
+  const bonus = signedAttackBonus(item);
+  if (bonus === null) return '';
   return `<button type="button" class="dbt dbt--sm item-card__action"
     data-item-action="attack-roll" data-item-id="${esc(String(item.id ?? ''))}"
-    aria-label="Roll attack with ${esc(String(item.name ?? 'item'))}">Attack ${sign}${item.attack_bonus}</button>`;
+    aria-label="Roll attack with ${esc(String(item.name ?? 'item'))}">Attack ${bonus}</button>`;
 }
 
 function sectionDamageRoll({ item }) {

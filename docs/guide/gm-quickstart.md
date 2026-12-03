@@ -12,9 +12,9 @@ MatrixVTT itself stores nothing on any server of its own. Your campaign lives in
 
 ## 1. Sign in
 
-Open the app. The homeserver field is prefilled with `https://matrix.org`; change it only if your account lives elsewhere. Sign in with your Matrix username and password, or the single sign-on button if your server offers one.
+Open the app and sign in with your Matrix username and password, or the single sign-on button if your server offers one. A full username like `@you:example.org` finds its own server; the homeserver field under **Advanced** is only needed when it cannot.
 
-You stay signed in on this device until you use Sign Out. Signing out ends the session on the server and removes everything stored in this browser.
+You stay signed in on this device until you sign out. Signing out ends the session on the server and forgets your sign-in here. Factory reset, in Settings, clears everything else this browser keeps.
 
 ## 2. Create the game room
 
@@ -68,10 +68,10 @@ Everything below syncs live to every player in the room:
 
 Treat your game room as public to everyone in it.
 
-- Everything MatrixVTT stores in the room can be read by every member, from MatrixVTT or from any other Matrix app: maps, sheets, hidden tokens, GM notes, private and GM-visible pages, and whispers. "Private" and "GM-visible" only hide things inside MatrixVTT.
-- A whisper (`/w @player message`) is an ordinary room message. MatrixVTT shows it only to the two of you, but anyone in the room can read it in Element.
+- Everything MatrixVTT stores in the room can be read by every member, from MatrixVTT or from any other Matrix app: maps, sheets, hidden tokens, GM notes, "Only me" and GM-visible pages, and asides. Those settings only hide things inside MatrixVTT.
+- An aside (`/w @player message`) is an ordinary room message. MatrixVTT shows it only to the two of you, but anyone in the room can read it in Element.
 - A public room adds anyone who joins. MatrixVTT marks those rooms **Public room** on the room list and in the header.
-- For something that really must stay private, use a separate room: a direct message for a whisper, or a room with only your GMs for secret prep.
+- For something that really must stay private, use a separate room: a direct message for an aside, or a room with only your GMs for secret prep.
 - Secret rolls are the exception: they stay on your device and are never posted to the room.
 
 ## Getting help in the app

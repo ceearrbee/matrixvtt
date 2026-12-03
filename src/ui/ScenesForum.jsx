@@ -1,5 +1,5 @@
 /**
- * ScenesForum.jsx - forum-style list of scene-threads in the current
+ * Forum-style list of scene-threads in the current
  * room. Reads `ui.activityLog`, filters to entries marked
  * `isSceneRoot`, and renders one card per scene with metadata, a
  * reply count, and Enter / Leave / Expand affordances.
@@ -18,7 +18,6 @@ import { ThreadView } from './ThreadView.jsx';
 import { EmptyState } from './EmptyState.jsx';
 import { resolveWikiTokens } from '../utils/wikilinks.js';
 import { handleWikilinkClick } from './FloatingDoc.jsx';
-import { normalizeEmDashes } from '../utils/format.js';
 
 
 function relativeTs(ts) {
@@ -33,7 +32,7 @@ function displayNameFor(sender) {
   // for the card meta line; the full id stays in the title attribute.
   const idx = sender.indexOf(':');
   const name = idx > 1 ? sender.slice(1, idx) : sender;
-  return normalizeEmDashes(name);
+  return name;
 }
 
 function authorInitials(sender) {
@@ -54,7 +53,7 @@ function SceneCard({ ui, entry, replyCount, active, expanded, onToggleExpand }) 
         'aria-hidden': 'true',
         title: sender || '',
       }, authorInitials(sender)),
-      h('span', { class: 'scene-card__title' }, normalizeEmDashes(entry.sceneTitle || 'Untitled scene')),
+      h('span', { class: 'scene-card__title' }, entry.sceneTitle || 'Untitled scene'),
       active && h('span', { class: 'scene-card__badge', 'aria-label': 'Currently active scene' }, 'Active'),
     ]),
     h('div', { class: 'scene-card__meta' }, [
@@ -67,6 +66,7 @@ function SceneCard({ ui, entry, replyCount, active, expanded, onToggleExpand }) 
     entry.html
       ? h('div', {
           class: `scene-card__body${expanded ? ' scene-card__body--full' : ''}`,
+          // eslint-disable-next-line vtt/no-raw-html-interpolation -- entry.html is the log producers' escaped HTML; resolveWikiTokens escapes titles
           dangerouslySetInnerHTML: { __html: resolveWikiTokens(entry.html, ui) },
         })
       : null,
@@ -86,9 +86,9 @@ function SceneCard({ ui, entry, replyCount, active, expanded, onToggleExpand }) 
         type: 'button',
         class: 'dbt dbt--sm',
         'aria-expanded': String(expanded),
-        'aria-label': `${expanded ? 'Hide' : 'Expand'} thread for ${entry.sceneTitle || 'this scene'}`,
+        'aria-label': `${expanded ? 'Hide' : 'Expand'} replies for ${entry.sceneTitle || 'this scene'}`,
         onClick: onToggleExpand,
-      }, expanded ? 'Hide thread' : 'Expand thread'),
+      }, expanded ? 'Hide replies' : 'Show replies'),
     ]),
     expanded && h('div', { class: 'scene-card__thread' },
       h(ThreadView, { ui, rootEventId: entry.eventId }),
@@ -129,7 +129,7 @@ export function ScenesForum({ ui }) {
       h(EmptyState, {
         eyebrow: 'Scenes',
         heading: 'No scenes yet',
-        body: 'Tap the Scene button above the chat input to open a thread for play-by-post. Anything you send while inside a scene threads under it, so the live timeline stays uncluttered.',
+        body: 'Start a scene with the Scene button above the chat box. Messages you send inside it stay with that scene.',
       }),
     );
   }

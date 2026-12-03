@@ -59,16 +59,15 @@ test.describe('placing tokens on another map', () => {
     await page.evaluate(() => window.matrixVTTClient.ui.showBringTokens(5, 5));
     await page.locator('[data-bring-token]').first().waitFor();
     const partyButton = page.getByRole('button', { name: 'Select the party' });
-    if (await partyButton.count()) {
-      await partyButton.click();
-      await page.getByRole('button', { name: /^Place \d+$/ }).click();
-      await expect(page.locator('#bring-tokens-modal')).toHaveCount(0);
+    await expect(partyButton).toBeVisible();
+    await partyButton.click();
+    await page.getByRole('button', { name: /^Place \d+$/ }).click();
+    await expect(page.locator('#bring-tokens-modal')).toHaveCount(0);
 
-      const cells = await page.evaluate((id) => [...window.matrixVTTClient.state.tokens.values()]
-        .filter((t) => t.map_id === id).map((t) => `${t.col},${t.row}`), mapId);
-      expect(cells.length).toBeGreaterThan(0);
-      expect(new Set(cells).size).toBe(cells.length);
-    }
+    const cells = await page.evaluate((id) => [...window.matrixVTTClient.state.tokens.values()]
+      .filter((t) => t.map_id === id).map((t) => `${t.col},${t.row}`), mapId);
+    expect(cells.length).toBeGreaterThan(0);
+    expect(new Set(cells).size).toBe(cells.length);
   });
 
 });

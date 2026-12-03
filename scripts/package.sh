@@ -9,7 +9,6 @@
 #
 # Usage:
 #   scripts/package.sh <url> [--out release] [--skip-smoke]
-#   scripts/package.sh nondescript.design/mvtt
 #   scripts/package.sh https://vtt.example.com
 #
 # Just give it the URL the app will live at - the domain and base path are

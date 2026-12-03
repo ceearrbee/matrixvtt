@@ -18,6 +18,7 @@ export const ErrorType = {
   VALIDATION: 'validation',
   NETWORK: 'network',
   PERMISSION: 'permission',
+  WALL_BLOCKED: 'wall_blocked',
   UNKNOWN: 'unknown'
 };
 
@@ -106,10 +107,19 @@ export function showErrorNotification(error) {
   }
 }
 
+export function stripErrorPrefix(message) {
+  let s = String(message ?? '').trim();
+  while (/^Error:/i.test(s)) {
+    s = s.slice(6).trimStart();
+  }
+  return s;
+}
+
 /**
  * Produce a short, user-facing description of a network / Matrix error.
- * Prefers the homeserver's `errcode` (e.g. `M_FORBIDDEN`, `M_LIMIT_EXCEEDED`)
- * when available, falls back to the raw `message`, then to a generic line.
+ * Maps known `errcode` values and network failures to plain copy. Any
+ * other message is logged and replaced by a generic line, so library
+ * text never reaches the user.
  *
  * Intended for toasts - callers prefix with their own action context, e.g.:
  *   ui._toast(`Couldn't send the roll. ${describeNetworkError(err)}`);
@@ -120,13 +130,30 @@ export function describeNetworkError(err) {
     return 'Server rate limit reached. Wait a few seconds and try again.';
   }
   if (code === 'M_FORBIDDEN') {
-    return 'Permission denied by the homeserver. Check your role in this room.';
+    return 'Only the GM can do this.';
   }
   if (code === 'M_UNKNOWN' || err?.status === 500) {
-    return 'The homeserver responded with an error. Try again in a moment.';
+    return 'The server had a problem. Try again in a moment.';
   }
   if (err?.status === 0 || /network|offline|fetch/i.test(err?.message || '')) {
     return 'Network unreachable. Check your connection.';
   }
-  return err?.message ? `Error: ${err.message}` : 'Something went wrong. Try again.';
+  const raw = err?.message ? stripErrorPrefix(err.message) : '';
+  if (raw) logger.warn('describeNetworkError', raw);
+  return 'Something went wrong. Try again.';
+}
+
+function describeReason(err) {
+  if (err instanceof VTTError) return err.message;
+  if (err instanceof SyntaxError) return 'The file is damaged or is not a MatrixVTT file.';
+  const code = err?.errcode || err?.data?.errcode;
+  const looksNetwork = err?.status === 0 || /network|offline|fetch/i.test(err?.message || '');
+  const knownCode = ['M_LIMIT_EXCEEDED', 'M_FORBIDDEN', 'M_UNKNOWN'].includes(code);
+  if (knownCode || err?.status === 500 || looksNetwork) return describeNetworkError(err);
+  return 'Try again.';
+}
+
+export function describeError(action, err) {
+  logger.error('describeError', action, err);
+  return `${action}. ${describeReason(err)}`;
 }

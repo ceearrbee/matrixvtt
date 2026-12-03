@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { QuickTray } from '../ui/QuickTray.jsx';
 import { buildGlobalMenuItems } from '../ui/global-menu-items.js';
+import { showKeyboardHelp } from '../ui/keyboard-help.js';
 import { chatModeSignal } from '../state/ui-signals.js';
 import { initiativeSignal } from '../state/signals.js';
 
@@ -25,8 +26,8 @@ describe('speaking-mode entry points', () => {
 
   it('QuickTray keeps the roll and turn actions but not a mode toggle', () => {
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [{}] };
-    const { container } = render(h(QuickTray, { ui: /** @type {any} */ ({}) }));
-    expect(container.querySelector('[data-quick="d20"]')).not.toBeNull();
+    const { container } = render(h(QuickTray, { ui: /** @type {any} */ ({ state: { isGM: () => true, settings: { systemConfig: { dice: { check: '1d20' } } } } }) }));
+    expect(container.querySelector('[data-quick="check"]')).not.toBeNull();
     expect(container.querySelector('[data-quick="next-turn"]')).not.toBeNull();
     expect(container.querySelector('[data-quick="mode-toggle"]')).toBeNull();
   });
@@ -40,8 +41,10 @@ describe('speaking-mode entry points', () => {
   });
 
   it('keeps the slash grammar, which costs no chrome', () => {
-    expect(read('src/ui/keyboard-help.js')).toMatch(/\/as Name/);
-    expect(read('src/ui/keyboard-help.js')).toMatch(/\/w @user/);
+    showKeyboardHelp();
+    const help = document.querySelector('#kbd-help-modal').textContent;
+    expect(help).toMatch(/\/as Name/);
+    expect(help).toMatch(/\/w @user/);
   });
 });
 

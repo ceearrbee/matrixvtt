@@ -1,22 +1,30 @@
 /**
- * src/map/theme-colors.js - read CSS-variable theme values into a flat
+ * Read CSS-variable theme values into a flat
  * object the Konva layers can use without re-running `getComputedStyle`
  * each frame.
  */
 
-import { HP_COLORS } from '../utils/ui-constants.js';
+import { HP_COLORS, TOKEN_COLORS, MAP_COLORS } from '../utils/ui-constants.js';
+import { hpZoneForRatio } from '../utils/format.js';
+
+export const TOKEN_LABEL_FONT = "'Work Sans', sans-serif";
 
 export function readThemeColors() {
   const style = getComputedStyle(document.documentElement);
   const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
   return {
-    mapFloor: read('--color-map-floor', '#1a2035'),
+    mapFloor: read('--color-map-floor', MAP_COLORS.MAP_FLOOR),
     gridLine: read('--color-grid-line', 'rgba(255, 255, 255, 0.08)'),
     gridHalo: read('--color-grid-halo', 'rgba(0, 0, 0, 0.45)'),
     hpGood: read('--color-text-success', HP_COLORS.GOOD),
     hpWarn: read('--color-text-warning', HP_COLORS.WARN),
     hpDanger: read('--color-text-danger', HP_COLORS.DANGER),
-    textInverse: read('--color-text-inverse', '#ffffff'),
+    selected: read('--color-focus', TOKEN_COLORS.AREA_SELECT),
+    turn: read('--color-text-warning', HP_COLORS.WARN),
+    badgeBg: read('--color-background-primary', '#1a1a2e'),
+    badgeText: read('--color-text-warning', HP_COLORS.WARN),
+    labelFont: read('--font-headline', TOKEN_LABEL_FONT),
+    textInverse: read('--color-text-inverse', MAP_COLORS.INK),
     // Speech-bubble palette. Kept distinct from `textInverse` so themes
     // that style chat surfaces differently (e.g. high-contrast) don't
     // tie the bubble to the inverse-text colour by accident.
@@ -27,4 +35,11 @@ export function readThemeColors() {
     // palette; other themes leave this unset (normal).
     tokenLabelWeight: read('--map-token-label-weight', 'normal'),
   };
+}
+
+export function hpColorForRatio(ratio, palette) {
+  const zone = hpZoneForRatio(ratio);
+  if (zone === 'healthy') return palette.hpGood || HP_COLORS.GOOD;
+  if (zone === 'wounded') return palette.hpWarn || HP_COLORS.WARN;
+  return palette.hpDanger || HP_COLORS.DANGER;
 }

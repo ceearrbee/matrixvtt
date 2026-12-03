@@ -68,7 +68,9 @@ describe('no section calls the form-signature ui.updateCharacter', () => {
   it('sheet sections and dice helpers patch via ui.patchEntity', () => {
     const files = [
       'src/ui/character-sheet-sections/narrative.js',
+      'src/ui/character-sheet-sections/tracks.js',
       'src/ui/character-sheet-sections/lists.js',
+      'src/ui/character-sheet-sections/actions.js',
       'src/ui/dice-helpers.js',
     ];
     for (const file of files) {

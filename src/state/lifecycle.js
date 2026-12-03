@@ -1,5 +1,5 @@
 /**
- * lifecycle.js - StateManager lifecycle + refresh timers.
+ * StateManager lifecycle + refresh timers.
  *
  * `init` runs the one-shot startup (restore queue, load initial
  * state, subscribe) and starts two periodic refreshes. `destroy`
@@ -17,41 +17,51 @@ import { roomAccessSignal } from './signals.js';
 // steady-state case; this is the "missed an event" fallback.
 const REFRESH_MS = 5 * 60 * 1000;
 const MEMBERS_REFRESH_MS = 2 * 60 * 1000;
+const FAILED_LOAD_RETRY_MS = 30 * 1000;
 
 export async function init(sm) {
   syncer.restoreQueueFromStorage(sm);
-  await sm.loadInitialState();
+  const loaded = await sm.loadInitialState();
   try { migrateUnscopedEntities(sm); } catch (err) { logger.warn('Migration', err.message); }
   sm.subscribeToStateEvents();
-  sm.loaded = true;
+  if (loaded === false) scheduleFailedLoadRetry(sm);
+  else sm.loaded = true;
 
-  // Pending Yjs updates must be re-applied only after loadInitialState:
-  // the snapshot load inside it rebuilds the doc and would wipe them.
   sm.widgetManager?.getYjsTransport?.()?.restorePersistedPending?.();
 
   refreshPendingKnocks(sm);
   refreshRoomAccess(sm);
+  refreshMembers(sm);
 
   sm._onPageHide = () => {
     try { syncer.flushQueueToStorage(sm); } catch { /* storage unavailable */ }
   };
   window.addEventListener('pagehide', sm._onPageHide);
 
-  if (!sm.widgetManager.isStandalone) {
+  if (!sm.widgetManager.isWidgetStub) {
     sm._refreshInterval = setInterval(() => refreshState(sm), REFRESH_MS);
     sm._membersRefreshInterval = setInterval(() => refreshMembers(sm), MEMBERS_REFRESH_MS);
   }
 }
 
-export async function refreshState(sm) {
+async function refreshState(sm) {
   if (sm.refreshing || sm._cleaningUp) return;
-  await sm.loadInitialState();
+  if (await sm.loadInitialState()) sm.loaded = true;
+}
+
+function scheduleFailedLoadRetry(sm) {
+  sm._failedLoadTimer = setTimeout(async () => {
+    sm._failedLoadTimer = null;
+    if (sm._cleaningUp) return;
+    if (await sm.loadInitialState()) sm.loaded = true;
+    else if (!sm.loaded) scheduleFailedLoadRetry(sm);
+  }, FAILED_LOAD_RETRY_MS);
 }
 
 export async function refreshPendingKnocks(sm) {
   if (typeof sm.widgetManager?.getPendingKnocks !== 'function') return;
-  if (!(await sm.widgetManager.canEditRoomState?.())) return;
   try {
+    if (!(await sm.widgetManager.canEditRoomState?.())) return;
     sm.pendingKnocks = await sm.widgetManager.getPendingKnocks();
   } catch {
     // Knocks that arrive later still surface via live member events.
@@ -70,6 +80,7 @@ export async function refreshRoomAccess(sm) {
 export function destroy(sm) {
   if (sm._refreshInterval) clearInterval(sm._refreshInterval);
   if (sm._membersRefreshInterval) clearInterval(sm._membersRefreshInterval);
+  if (sm._failedLoadTimer) { clearTimeout(sm._failedLoadTimer); sm._failedLoadTimer = null; }
   if (sm._drainTimer) { clearTimeout(sm._drainTimer); sm._drainTimer = null; }
   if (sm._onPageHide) {
     window.removeEventListener('pagehide', sm._onPageHide);
@@ -79,8 +90,8 @@ export function destroy(sm) {
   sm.subscriptionManager.destroy();
 }
 
-export async function refreshMembers(sm) {
-  if (sm.widgetManager.isStandalone) return;
+async function refreshMembers(sm) {
+  if (sm.widgetManager.isWidgetStub) return;
   if (typeof sm.widgetManager.getRoomMembers !== 'function') return;
   try {
     sm.roomMembers = await sm.widgetManager.getRoomMembers();

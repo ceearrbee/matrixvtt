@@ -65,15 +65,14 @@ test.describe('context menus in a production build', () => {
       const token = mr.state.tokens.get('tok-orc');
       mr.showTokenContextMenu(token, 400, 300);
     });
-    const menu = page.locator('#token-context-menu');
-    if (await menu.count() === 0) test.skip(true, 'token menu not reachable from this harness');
-
-    const duplicate = menu.locator('[role="menuitem"]', { hasText: 'Duplicate Token' });
-    if (await duplicate.count() === 0) return;
+    const duplicate = page.locator('#token-context-menu [role="menuitem"]', { hasText: 'Duplicate Token' });
+    await expect(duplicate).toBeVisible();
     const before = await page.evaluate(() => window.matrixVTTClient.state.tokens.size);
     await duplicate.click();
-    await page.waitForTimeout(600);
-    const after = await page.evaluate(() => window.matrixVTTClient.state.tokens.size);
-    expect(after, 'Duplicate Token must actually duplicate').toBe(before + 1);
+    await page.waitForFunction(
+      (n) => window.matrixVTTClient.state.tokens.size === n,
+      before + 1,
+      { timeout: 5000 },
+    );
   });
 });

@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, h } from 'preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
 import { activeMapIdSignal, mapsSignal, tokensSignal } from '../state/signals.js';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 
 function makeUi({ isGM = true, hasMap = false } = {}) {
@@ -49,7 +49,6 @@ describe('map chrome waits for a map', () => {
     host = document.createElement('div');
     document.body.appendChild(host);
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = false;
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   });
   afterEach(() => {
@@ -64,9 +63,9 @@ describe('map chrome waits for a map', () => {
     expect(host.querySelector('.draw-toolbar')).toBeNull();
   });
 
-  it('renders no zoom controls when there is no active map', () => {
+  it('renders no More menu when there is no active map', () => {
     render(h(MapStrip, { ui: makeUi({ hasMap: false }) }), host);
-    expect(host.querySelector('.map-controls')).toBeNull();
+    expect(host.querySelector('[data-map-more]')).toBeNull();
   });
 
   it('leaves the empty-state CTA as the only control on the strip', () => {
@@ -88,7 +87,7 @@ describe('map chrome waits for a map', () => {
   it('brings the toolbar and zoom back the moment a map loads', () => {
     render(h(MapStrip, { ui: makeUi({ hasMap: true }) }), host);
     expect(host.querySelector('.draw-toolbar')).not.toBeNull();
-    expect(host.querySelector('.map-controls')).not.toBeNull();
+    expect(host.querySelector('[data-map-more]')).not.toBeNull();
   });
 
   it('keeps the collapse toggle so an empty strip can still be tucked away', () => {

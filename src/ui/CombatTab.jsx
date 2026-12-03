@@ -1,10 +1,10 @@
 /**
- * CombatTab.jsx - active-turn panel inside the right-side tab strip.
+ * Active-turn panel inside the right-side tab strip.
  *
- * Shows the current combatant, action economy pips, and the unified
- * play-actions surface (attacks / spells / items / common actions)
- * rendered via the `play_actions` section so the same UX appears on
- * the character sheet too.
+ * Shows the current combatant, the turn order (whose current row carries
+ * the action economy pips), and the unified play-actions surface
+ * (attacks / spells / items / common actions) rendered via the
+ * `play_actions` section so the same UX appears on the character sheet too.
  */
 
 import { h } from 'preact';
@@ -12,27 +12,27 @@ import { signal } from '@preact/signals';
 
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
 import { EmptyState } from './EmptyState.jsx';
-import { ENTITY_TYPES } from '../utils/constants.js';
+import { HelpIcon } from './HelpIcon.jsx';
+import { ENTITY_TYPES, DEFAULT_ACTION_ECONOMY } from '../utils/constants.js';
 import { _kindsForTest as SHEET_KINDS } from './characterSheetSections.js';
 import { pairedSlotSection } from './attribute-pairing.js';
 import { DynamicAttributes } from './DynamicAttributes.jsx';
 import { opposedTargetFor, resolveOpposedRoll } from './combat/opposed-roll.js';
 import { InitiativeEntry } from './InitiativeEntry.jsx';
-import { getHPPercentage } from '../utils/ui-helpers.js';
+import { filterVisibleOrder, getFogRevealedSet, isCombatEntryVisible } from './combat/combat-visibility.js';
+import { isTokenHpVisible } from '../utils/token-visibility.js';
+import { getHPPercentage } from '../utils/format.js';
+import { bannerOwnsTurnControls } from './combat/your-turn.js';
+import { GmBulkActions } from './combat/GmBulkActions.jsx';
 
 const expandedCombatTokenIdSignal = signal(null);
 
-const DEFAULT_ECONOMY = [
-  { key: 'action_used', label: 'A', title: 'Action' },
-  { key: 'bonus_action_used', label: 'B', title: 'Bonus Action' },
-  { key: 'reaction_used', label: 'R', title: 'Reaction' },
-];
-
-function CurrentCard({ entry, token, round, myTurn }) {
-  const hpText = entry?.hp_max != null ? `HP ${entry.hp_current ?? '?'}/${entry.hp_max}` : '';
+function CurrentCard({ entry, token, round, showYourTurn, isVisible = true, showHp = true }) {
+  if (!isVisible) return null;
+  const hpText = showHp && entry?.hp_max != null ? `HP ${entry.hp_current ?? '?'}/${entry.hp_max}` : '';
   const acText = token?.ac != null ? `AC ${token.ac}` : '';
   return h('div', { class: 'combat-current-card-wrapper' }, [
-    myTurn
+    showYourTurn
       ? h('div', { class: 'your-turn-banner', style: 'margin-bottom:var(--space-md)' }, 'Your turn')
       : h('div', { style: 'font-size:var(--font-size-xs);color:var(--color-text-secondary);margin-bottom:var(--space-sm)' }, [
           'Current: ',
@@ -74,17 +74,23 @@ export function CombatTab({ ui }) {
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
 
   if (!active || !order?.length) {
-    return h(EmptyState, {
+    const empty = h(EmptyState, {
       title: 'Combat is not active.',
       body: 'Start an encounter to track initiative and turns.',
-      cta: isGM && ui?.rollInitiative ? { label: 'Roll Initiative', onClick: () => ui.rollInitiative() } : null,
+      cta: isGM && ui?.rollInitiative ? { label: 'Start combat', onClick: () => ui.rollInitiative() } : null,
     });
+    return isGM ? h('div', { style: 'padding:var(--space-md)' }, [empty, h(GmBulkActions, { ui })]) : empty;
   }
 
   const myTurn = ui._isMyCombatTurn();
+  const bannerOwns = bannerOwnsTurnControls(ui.state, ui.state.initiative);
   const canControl = isGM || myTurn;
   const entry = order[current_index];
   const token = entry ? ui.state.tokens.get(entry.token_id) : null;
+  const fogRevealedSet = getFogRevealedSet(ui.state, isGM);
+  const currentVisible = isCombatEntryVisible(ui.state, entry, isGM, fogRevealedSet);
+  const currentShowHp = token ? isTokenHpVisible(ui.state, token, isGM) : isGM;
+  const visibleOrder = filterVisibleOrder(ui.state, order, isGM);
   // Resolve the combatant's authored data - characters for PCs, NPC
   // records for NPCs. For NPCs we synthesize a character-shaped object
   // when only the inline token.actions are present (legacy paste-in
@@ -94,12 +100,12 @@ export function CombatTab({ ui }) {
     ? { id: token.id, name: token.name, actions: token.actions }
     : null);
   const ruleset = ui.state.settings.systemConfig;
-  const economy = ruleset?.action_economy ?? DEFAULT_ECONOMY;
+  const economy = ruleset?.action_economy ?? DEFAULT_ACTION_ECONOMY;
 
   const turnOrderSection = h('div', { class: 'combat-tab__order' }, [
-    h('div', { class: 'combat-section' }, 'Turn order'),
+    h('div', { class: 'combat-section' }, ['Turn order ', h(HelpIcon, { term: 'initiative' })]),
     h('div', { class: 'initiative-entries', role: 'list' },
-      order.map((e, index) => h(InitiativeEntry, {
+      visibleOrder.map(({ entry: e, index }) => h(InitiativeEntry, {
         key: e.token_id,
         ui,
         entry: e,
@@ -120,7 +126,7 @@ export function CombatTab({ ui }) {
       class: 'combat-tab-wrapper combat-tab-wrapper--view-only',
       style: 'padding:var(--space-md)',
     }, [
-      h(CurrentCard, { entry, token, round, myTurn }),
+      h(CurrentCard, { entry, token, round, showYourTurn: myTurn && !bannerOwns, isVisible: currentVisible, showHp: currentShowHp }),
       turnOrderSection,
     ]);
   }
@@ -128,18 +134,8 @@ export function CombatTab({ ui }) {
   const pairedSlots = pairedSlotSection(ruleset);
 
   return h('div', { class: 'combat-tab-wrapper', style: 'padding:var(--space-md)' }, [
-    h(CurrentCard, { entry, token, round, myTurn }),
+    h(CurrentCard, { entry, token, round, showYourTurn: myTurn && !bannerOwns, isVisible: currentVisible, showHp: currentShowHp }),
     turnOrderSection,
-    economy.length > 0 && h('div', { class: 'combat-section' }, 'Action economy'),
-    economy.length > 0 && h('div', { class: 'combat-economy-row' },
-      economy.map(ae => h('button', {
-        key: ae.key,
-        class: `combat-economy-pip${entry[ae.key] ? ' combat-economy-pip--used' : ''}`,
-        'aria-pressed': String(!!entry[ae.key]),
-        title: `Toggle ${ae.title}`,
-        'aria-label': ae.title,
-        onClick: () => ui.toggleCombatAction(ae.key),
-      }, `${entry[ae.key] ? '● ' : '○ '}${ae.title}`))),
     // Slot-paired systems (Risus): the named pools ARE the combat
     // actions, so the combatant's clichés render as roll buttons.
     // With an enemy token selected, the roll resolves opposed: the
@@ -164,12 +160,33 @@ export function CombatTab({ ui }) {
     combatantCharacter && SHEET_KINDS.play_actions({
       ui, character: combatantCharacter, config: PLAY_ACTIONS_CONFIG,
     }),
-    h('button', {
-      class: 'btn-primary',
-      style: 'width:100%;margin-top:var(--space-md)',
-      'data-action': 'end-turn',
-      'aria-label': 'End turn',
-      onClick: () => ui.nextTurn(),
-    }, 'End Turn'),
+    h('div', { class: 'combat-tab__turn-actions', style: 'display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-md)' }, [
+      isGM && h('button', {
+        type: 'button',
+        class: 'dbt',
+        'data-action': 'prev-turn',
+        'aria-label': 'Previous turn',
+        title: 'Previous turn ([)',
+        onClick: () => ui.prevTurn?.(),
+      }, 'Previous turn'),
+      !bannerOwns && h('button', {
+        type: 'button',
+        class: 'btn-primary',
+        style: 'flex:1',
+        'data-action': 'end-turn',
+        'aria-label': 'End turn',
+        title: 'End turn (])',
+        onClick: () => ui.nextTurn(),
+      }, 'End turn'),
+      isGM && h('button', {
+        type: 'button',
+        class: 'dbt dbt--danger',
+        'data-action': 'end-combat',
+        'aria-label': 'End combat',
+        title: 'End combat',
+        onClick: () => ui.endCombat?.(),
+      }, 'End combat'),
+    ]),
+    isGM && h(GmBulkActions, { ui }),
   ]);
 }

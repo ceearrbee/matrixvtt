@@ -98,10 +98,13 @@ describe('declarations that only ever had one caller, in their own file', () => 
 
   it('the composer dice module exposes components, not its data', () => {
     expect(Object.keys(diceControls).sort()).toEqual([
+      'AdvantageButtons',
       'ChatModePills',
       'DiceButtons',
+      'DiceHelp',
       'ExtraRolls',
-      'ModifierRow',
+      'ModifierField',
+      'RollButton',
     ]);
   });
 
@@ -122,7 +125,6 @@ describe('declarations that only ever had one caller, in their own file', () => 
       'journal',
       'npc',
       'party',
-      'prep',
       'skill',
       'spell',
     ]);

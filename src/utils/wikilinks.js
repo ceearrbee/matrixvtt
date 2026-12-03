@@ -3,7 +3,7 @@
  * "broken" span so authors notice dead links. Titles are HTML-escaped.
  *
  * Namespaced forms (when the optional refs argument is provided):
- *   - `[[roll:<table-id>]]`  - 🎲 Roll button. Routed via
+ *   - `[[roll:<table-id>]]`  - Roll button. Routed via
  *                              `data-roll-table` to `ui.rollTable`.
  *   - `[[char:<id>]]`        - link to character preview popup.
  *   - `[[npc:<id>]]`         - link to NPC preview popup.
@@ -59,7 +59,7 @@ export function renderWikilinks(text, titleToId, tablesById = null, refs = null,
       if (table?.name) {
         const safeId = escapeHtml(tableId);
         const safeName = escapeHtml(table.name);
-        return `<a href="#" data-roll-table="${safeId}" class="wikilink wikilink--roll">🎲 Roll ${safeName}</a>`;
+        return `<a href="#" data-roll-table="${safeId}" class="wikilink wikilink--roll">Roll ${safeName}</a>`;
       }
       return `<span class="wikilink wikilink--broken">${escapeHtml(title)}</span>`;
     }
@@ -71,7 +71,7 @@ export function renderWikilinks(text, titleToId, tablesById = null, refs = null,
       if (map?.name) {
         const safeId = escapeHtml(mapId);
         const safeName = escapeHtml(map.name);
-        return `<a href="#" data-map-id="${safeId}" class="wikilink wikilink--map">🗺️ ${safeName}</a>`;
+        return `<a href="#" data-map-id="${safeId}" class="wikilink wikilink--map">${safeName}</a>`;
       }
       return `<span class="wikilink wikilink--broken">${escapeHtml(title)}</span>`;
     }

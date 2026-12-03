@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { selectedTokenIdsSignal } from '../state/ui-signals.js';
 import { moveSelectionBy } from '../map/actions/move-selection.js';
+import { VTTError, ErrorType } from '../utils/errorHandling.js';
 
 function makeMr(tokens, { blocked = [] } = {}) {
   const map = { width_cells: 20, height_cells: 20, cell_px: 40 };
@@ -22,7 +23,7 @@ function makeMr(tokens, { blocked = [] } = {}) {
       tokens: store,
       canMoveToken: () => true,
       updateTokenPosition: vi.fn(async (id, col, row) => {
-        if (blocked.includes(id)) throw new Error('Blocked by wall');
+        if (blocked.includes(id)) throw new VTTError(ErrorType.WALL_BLOCKED, 'Blocked by wall');
         store.set(id, { ...store.get(id), col, row });
       }),
     },

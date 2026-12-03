@@ -23,9 +23,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as v from 'valibot';
 import { render, h } from 'preact';
 import { submitMapForm, mapFormSchema } from '../ui/MapsPanel.jsx';
-import { wizardStepSchema, buildCharacterFromWizardData } from '../ui/character-wizard.js';
+import { wizardStepSchema, buildCharacterFromWizardData } from '../ui/character-wizard/wizard-data.js';
 import { AddTokenForm } from '../map/actions/tokens.js';
 import { MAP_BOUNDS } from '../utils/schemas/world.js';
+import dnd5e from '../content/rulesets/dnd5e.json';
 
 // type="number" throughout, exactly as MapForm renders them, so a value
 // the browser would refuse cannot be smuggled in by the fixture.
@@ -169,12 +170,12 @@ describe('character wizard numbers', () => {
   // `?? default` downstream was being beaten by getInt's 0, so a
   // player who cleared Strength got 0 instead of the sheet's 10.
   it('falls back to the sheet default when a score is left blank', () => {
-    const c = buildCharacterFromWizardData({ name: 'Aria', strength: null }, 'dnd5e');
-    expect(c.attributes.strength).toBe(10);
+    const c = buildCharacterFromWizardData({ name: 'Aria', str: null }, dnd5e);
+    expect(c.attributes.str).toBe(10);
   });
 
   it('keeps a score the player actually typed', () => {
-    const c = buildCharacterFromWizardData({ name: 'Aria', strength: 16 }, 'dnd5e');
-    expect(c.attributes.strength).toBe(16);
+    const c = buildCharacterFromWizardData({ name: 'Aria', str: 16 }, dnd5e);
+    expect(c.attributes.str).toBe(16);
   });
 });

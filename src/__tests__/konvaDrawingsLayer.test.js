@@ -1,5 +1,5 @@
 /**
- * Konva drawings layer - phase 4 of the Konva migration.
+ * Konva drawings layer.
  *
  * `createDrawingsLayer(stage, mr)` keeps one Konva shape per committed
  * stroke in `drawingsSignal`, plus a transient preview shape for

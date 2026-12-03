@@ -3,9 +3,10 @@
  * registration. No DOM, no network: the RegisterPanel drives the
  * HTTP calls and feeds each server response back through here.
  *
- * Only script-free stages are supported. m.login.recaptcha needs
- * Google script origins the static-site CSP forbids, so servers that
- * require it (matrix.org included) keep the element.io sign-up exit.
+ * m.login.recaptcha is supported through the homeserver's fallback
+ * page in a popup (captcha-popup.js), so the static-site CSP never loads
+ * the Google scripts. Servers that need any other stage (msisdn, sso)
+ * keep the element.io sign-up exit.
  */
 
 export const SUPPORTED_STAGES = [
@@ -13,6 +14,7 @@ export const SUPPORTED_STAGES = [
   'm.login.terms',
   'm.login.registration_token',
   'm.login.email.identity',
+  'm.login.recaptcha',
 ];
 
 export function pickSupportedFlow(flows) {
@@ -40,9 +42,9 @@ export function beginFlow(uia) {
 /**
  * Can this app create an account on this homeserver? Answered at the
  * homeserver field so the "Create account" button below it isn't a
- * promise the server can't keep (matrix.org needs a CAPTCHA the static
- * site's CSP blocks). 'unknown' when the probe itself fails - a network
- * blip must never claim registration is impossible.
+ * promise the server can't keep (a flow needing a phone number or
+ * single sign-on has no form here). 'unknown' when the probe itself
+ * fails: a network blip must never claim registration is impossible.
  *
  * @returns {Promise<'supported' | 'unsupported' | 'unknown'>}
  */

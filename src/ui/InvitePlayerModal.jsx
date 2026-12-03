@@ -13,7 +13,10 @@ import { JOIN_RULE } from '../utils/join-rules.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { describeNetworkError } from '../utils/errorHandling.js';
 import { buildShareMessage, roomInviteLinks } from './invite-link.js';
-import { describeInviteError, isValidMatrixUserId, joinRuleFrom } from './invite-player.js';
+import { setupInviteOpenSignal } from './arrival-queue.js';
+import { describeInviteError, guestAccessFrom, isValidMatrixUserId, joinRuleFrom } from './invite-player.js';
+import { Field } from './form-kit/Field.jsx';
+import { FormFooter } from './form-kit/FormFooter.jsx';
 
 const ACCESS = {
   [JOIN_RULE.KNOCK]: 'Anyone with this link can ask to join. You approve each request from the party roster, and players you invited go straight in.',
@@ -21,6 +24,8 @@ const ACCESS = {
   [JOIN_RULE.INVITE]: 'Only players you invite by Matrix ID can use this link.',
   unknown: 'Could not read this room\'s access setting. If the link does not let a player in, allow join requests or invite them by Matrix ID.',
 };
+
+const GUEST_HELP = 'A guest joins with just a name, no account, and no approval from you. Guest accounts are lost on sign-out and cannot upload images. Some servers, matrix.org among them, do not allow guests, and those players are told to make an account.';
 
 function accessCopy(joinRule) {
   return ACCESS[joinRule] || ACCESS.unknown;
@@ -38,10 +43,13 @@ function LinkRow({ id, label, value, buttonId, buttonLabel, primary, onCopy }) {
 
 function InviteBody({ ui, close }) {
   const inputRef = useRef(null);
+  const detailsRef = useRef(null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [joinRule, setJoinRule] = useState(null);
+  const [guestsOn, setGuestsOn] = useState(false);
+  const [guestBusy, setGuestBusy] = useState(false);
   const [links, setLinks] = useState(null);
 
   useEffect(() => {
@@ -50,8 +58,11 @@ function InviteBody({ ui, close }) {
       const resolved = await roomInviteLinks(ui.widgetManager);
       if (alive) setLinks(resolved);
       try {
-        const rule = joinRuleFrom(await ui.widgetManager.getRoomState?.());
-        if (alive) setJoinRule(rule);
+        const state = await ui.widgetManager.getRoomState?.();
+        if (alive) {
+          setJoinRule(joinRuleFrom(state));
+          setGuestsOn(guestAccessFrom(state));
+        }
       } catch {
         // Unknown join rule: the access line says so rather than guessing.
       }
@@ -95,6 +106,12 @@ function InviteBody({ ui, close }) {
     }
   };
 
+  const cancelInvite = () => {
+    setError('');
+    if (inputRef.current) inputRef.current.value = '';
+    if (detailsRef.current) detailsRef.current.open = false;
+  };
+
   const allowKnocks = async () => {
     setError('');
     setSwitching(true);
@@ -109,20 +126,37 @@ function InviteBody({ ui, close }) {
     }
   };
 
+  const toggleGuests = async (e) => {
+    const enabled = e.target.checked;
+    setError('');
+    setGuestBusy(true);
+    try {
+      await retryOnRateLimit(() => ui.widgetManager.setGuestAccess(enabled));
+      setGuestsOn(enabled);
+      setJoinRule(enabled ? JOIN_RULE.PUBLIC : JOIN_RULE.KNOCK);
+      ui._toast?.(enabled ? 'Guests can now join with just a name.' : 'Guests can no longer join.', 'success');
+    } catch (err) {
+      e.target.checked = !enabled;
+      setError(`Could not change guest access: ${describeNetworkError(err)}`);
+    } finally {
+      setGuestBusy(false);
+    }
+  };
+
   const canKnock = joinRule === JOIN_RULE.KNOCK || joinRule === 'knock_restricted';
   const isOpen = joinRule === JOIN_RULE.PUBLIC;
   const playerLink = links?.playerLink ?? '';
 
   return h('div', { class: 'invite-modal' }, [
     h('p', { class: 'editorial-body' },
-      'Send this link to your players. It opens MatrixVTT, where they sign in or create a free account, and drops them into this campaign.'),
+      'Send this link to your players. It opens MatrixVTT, where they sign in with a free Matrix account. If the room asks for approval, they join once you approve their request.'),
 
     links === null
       ? h('p', { class: 'room-empty' }, 'Building the invite link…')
       : h('div', null, [
           h(LinkRow, {
             id: 'invite-player-link', label: 'Player invite link', value: playerLink,
-            buttonId: 'copy-player-link-btn', buttonLabel: 'Copy player link', primary: true,
+            buttonId: 'copy-player-link-btn', buttonLabel: 'Copy link', primary: true,
             onCopy: () => copy(playerLink, 'Player link'),
           }),
           h('button', {
@@ -140,22 +174,29 @@ function InviteBody({ ui, close }) {
       id: 'allow-knock-btn', type: 'button', class: 'dbt', disabled: switching, onClick: allowKnocks,
     }, switching ? 'Changing…' : 'Let anyone with the link request to join'),
 
+    h('label', { class: 'form-check-row', for: 'guest-access-toggle' }, [
+      h('input', {
+        type: 'checkbox', id: 'guest-access-toggle', checked: guestsOn, disabled: guestBusy,
+        onChange: toggleGuests,
+      }),
+      h('span', null, 'Let players join as guests'),
+    ]),
+    h('p', { id: 'guest-access-help', class: 'settings-hint' }, GUEST_HELP),
+
     error && h('div', { class: 'auth-error visible', role: 'alert' }, error),
 
-    h('details', { class: 'invite-details', open: !canKnock && !isOpen }, [
+    h('details', { class: 'invite-details', ref: detailsRef, open: !canKnock && !isOpen }, [
       h('summary', null, 'Invite a specific Matrix user'),
       h('form', { onSubmit: send, novalidate: true }, [
         h('p', { class: 'editorial-body' },
           'Players who already use Matrix get an invite in their own client, and can always get in.'),
-        h('label', { for: 'invite-user-id' }, 'Matrix ID'),
-        h('input', {
-          id: 'invite-user-id', class: 'form-input', type: 'text',
-          placeholder: '@name:matrix.org', autocomplete: 'off', ref: inputRef,
+        h(Field, { id: 'invite-user-id', label: 'Matrix ID' }, (attrs) => h('input', {
+          ...attrs, type: 'text', placeholder: '@name:matrix.org', autocomplete: 'off', ref: inputRef,
+        })),
+        h(FormFooter, {
+          submitLabel: sending ? 'Inviting…' : 'Send invite', submitId: 'send-invite-btn',
+          onCancel: cancelInvite, busy: sending,
         }),
-        h('div', { class: 'form-actions' }, [
-          h('button', { id: 'send-invite-btn', class: 'dbt', type: 'submit', disabled: sending },
-            sending ? 'Inviting…' : 'Send invite'),
-        ]),
       ]),
     ]),
 
@@ -169,7 +210,7 @@ function InviteBody({ ui, close }) {
       }),
     ]),
 
-    h('div', { class: 'form-actions' }, [
+    h('div', { class: 'invite-modal__footer' }, [
       h('button', { class: 'dbt', type: 'button', 'data-modal-close': true }, 'Done'),
     ]),
   ]);
@@ -184,5 +225,5 @@ export function showInvitePlayerModal(ui) {
     closeOnEscape: true,
     autoFocusSelector: '#invite-player-link',
     onClose: close,
-  }, [h(InviteBody, { ui, close })]));
+  }, [h(InviteBody, { ui, close })]), { onDispose: () => { setupInviteOpenSignal.value = false; } });
 }

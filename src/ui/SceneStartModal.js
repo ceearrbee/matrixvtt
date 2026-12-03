@@ -1,5 +1,5 @@
 /**
- * SceneStartModal.js - short form for starting a new scene-thread.
+ * Short form for starting a new scene-thread.
  *
  * Two fields: title (required) + opening post (optional). On submit
  * we route to scene-mode.startScene which writes the thread root and
@@ -45,14 +45,14 @@ function SceneStartForm({ ui, onClose }) {
 
   return h('div', { ref: rootRef }, [
     h('p', { style: 'margin:0 0 var(--space-lg);color:var(--color-text-secondary);font-size:13px;line-height:1.5;' },
-      'Posts a thread root that everyone in the room can reply to. Every chat you send while in-scene threads under this post. Click "Leave" on the scene banner to return to the main timeline.'),
+      'Posts a scene heading that everyone in the campaign can reply to. Every chat you send while in this scene posts under it. Use the Leave button on the scene banner to go back to the main chat.'),
     h('div', { class: 'form-group' }, [
       h('label', { for: 'scene-title' }, ['Title ', h('span', { 'aria-hidden': 'true' }, '*')]),
       h('input', { id: 'scene-title', type: 'text', class: 'form-input', required: true, 'aria-required': 'true', placeholder: 'e.g. The Drowned Chapel', defaultValue: '' }),
     ]),
     h('div', { class: 'form-group' }, [
       h(EditorModeToggle, { label: 'Opening post (optional)', for: 'scene-opening' }),
-      h('textarea', { id: 'scene-opening', class: 'form-input', rows: '6', style: 'resize:vertical;width:100%;font-family:inherit;', placeholder: 'Set the stage. Players can reply to this thread.' }),
+      h('textarea', { id: 'scene-opening', class: 'form-input', rows: '6', style: 'resize:vertical;width:100%;font-family:inherit;', placeholder: 'Set the stage. Players can reply to this scene.' }),
     ]),
     h('div', { class: 'form-actions' }, [
       h('button', { class: 'dbt', 'data-modal-close': true }, 'Cancel'),
@@ -63,7 +63,7 @@ function SceneStartForm({ ui, onClose }) {
 
 export function showSceneStartModal(ui) {
   openModal((close) =>
-    h(Modal, { id: 'scene-start-modal', title: 'Start a scene', autoFocusSelector: '#scene-title', onClose: close },
+    h(Modal, { id: 'scene-start-modal', title: 'Start a scene', autoFocusSelector: '#scene-title', guardUnsaved: true, onClose: close },
       h(SceneStartForm, { ui, onClose: close }),
     ),
   );

@@ -1,31 +1,24 @@
 /**
- * commonissues.md §12.1 — XSS via raw `${…}` interpolation into HTML.
+ * Every value written to an HTML sink must be provably safe.
  *
- * Pattern: a template literal is interpolated into `dangerouslySetInnerHTML`
- * with embedded identifiers / property reads, AND those expressions aren't
- * obvious "already-safe HTML" sources (a sanitiser call, a literal, etc.).
+ * Sinks: `innerHTML` / `outerHTML` (assignment, `+=`, computed key, or an
+ * object property such as `Object.assign(el, { innerHTML })`),
+ * `dangerouslySetInnerHTML.__html`, `insertAdjacentHTML`, `document.write`,
+ * `document.writeln` and `DOMParser#parseFromString`.
  *
- * Real-world hit: `characterSheetSections.js` built
- *   `${action.damage ? `<b>${action.damage}</b> · ` : ''}${renderMarkdown(...)}`
- * and fed it to dangerouslySetInnerHTML. `action.damage` is GM-authored
- * free-text from an input field — full XSS surface.
+ * A value is safe when it is built only from:
+ *  - literals;
+ *  - template literals and `+` concatenations whose parts are all safe;
+ *  - conditionals whose branches are safe (`cond && safe` needs only the
+ *    right side);
+ *  - calls to a named HTML producer: `renderMarkdown`, `esc`, `escapeHtml`,
+ *    `escapeHtmlAttribute`, `String`, `Number`,
+ *    `DOMPurify.sanitize`;
+ *  - a `const` whose initializer is safe by these rules.
  *
- * What's allowed inside the template (no warning):
- *  - Literal strings (`'<br>'`, `"foo"`).
- *  - Calls to a known-safe HTML producer: `renderMarkdown`, `DOMPurify.sanitize`,
- *    `esc`, `escapeHtml`, `escapeHtmlAttribute`, `safeHtml`. The producer name
- *    is what we recognise; what it actually returns is the producer's contract.
- *  - Calls to `String(...)`/`Number(...)` (coerces; not HTML).
- *
- * Anything else inside the template interpolation triggers the rule.
- *
- * Use cases to consider when triaging a violation:
- *  - You want raw HTML from a trusted source → wrap in a one-line helper
- *    named `safeHtml(...)` or pipe through `renderMarkdown` / `DOMPurify`.
- *  - The value is a number / id you control → coerce via `String(x)` or
- *    interpolate as text via h(...) children instead of HTML.
- *  - The value is from user / Matrix input → escape with `esc()` or render
- *    via Preact text children.
+ * Anything else (a parameter, a property read, a helper that returns HTML)
+ * is reported. When the value is audited and safe, say why in an
+ * `eslint-disable-next-line vtt/no-raw-html-interpolation -- <reason>`.
  */
 
 const SAFE_CALLEES = new Set([
@@ -33,61 +26,75 @@ const SAFE_CALLEES = new Set([
   'esc',
   'escapeHtml',
   'escapeHtmlAttribute',
-  'safeHtml',
   'String',
   'Number',
 ]);
 
-function isSafeCallExpression(node) {
-  if (node?.type !== 'CallExpression') return false;
+const HTML_PROPERTIES = new Set(['innerHTML', 'outerHTML', '__html']);
+const MAX_CONST_DEPTH = 4;
+
+function propertyName(node) {
+  if (!node) return null;
+  if (node.type === 'Identifier') return node.name;
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value;
+  return null;
+}
+
+function memberName(member) {
+  if (member?.type !== 'MemberExpression') return null;
+  if (!member.computed) return propertyName(member.property);
+  return member.property?.type === 'Literal' ? propertyName(member.property) : null;
+}
+
+function isSafeCall(node) {
   const callee = node.callee;
   if (callee?.type === 'Identifier') return SAFE_CALLEES.has(callee.name);
-  // DOMPurify.sanitize(...), MarkdownIt.render(...), etc.
-  if (callee?.type === 'MemberExpression' && callee.property?.type === 'Identifier') {
-    const name = callee.property.name;
-    if (name === 'sanitize' || name === 'render') return true;
-  }
-  return false;
+  return callee?.type === 'MemberExpression'
+    && callee.object?.type === 'Identifier'
+    && callee.object.name === 'DOMPurify'
+    && memberName(callee) === 'sanitize';
 }
 
-function isSafeExpression(node) {
+function constInitializer(identifier, scope) {
+  let current = scope;
+  while (current) {
+    const variable = current.set.get(identifier.name);
+    if (variable) {
+      if (variable.defs.length !== 1) return null;
+      const def = variable.defs[0];
+      if (def.type !== 'Variable' || def.parent?.kind !== 'const') return null;
+      if (def.node.id?.type !== 'Identifier') return null;
+      return def.node.init ?? null;
+    }
+    current = current.upper;
+  }
+  return null;
+}
+
+function isSafe(node, scope, depth = 0) {
   if (!node) return true;
-  if (node.type === 'Literal') return true;
-  // Conditional: both branches must be safe.
-  if (node.type === 'ConditionalExpression') {
-    return isSafeExpression(node.consequent) && isSafeExpression(node.alternate);
+  switch (node.type) {
+    case 'Literal':
+      return true;
+    case 'TemplateLiteral':
+      return node.expressions.every((expr) => isSafe(expr, scope, depth));
+    case 'BinaryExpression':
+      return node.operator === '+' && isSafe(node.left, scope, depth) && isSafe(node.right, scope, depth);
+    case 'ConditionalExpression':
+      return isSafe(node.consequent, scope, depth) && isSafe(node.alternate, scope, depth);
+    case 'LogicalExpression':
+      if (node.operator === '&&') return isSafe(node.right, scope, depth);
+      return isSafe(node.left, scope, depth) && isSafe(node.right, scope, depth);
+    case 'CallExpression':
+      return isSafeCall(node);
+    case 'Identifier': {
+      if (depth >= MAX_CONST_DEPTH) return false;
+      const init = constInitializer(node, scope);
+      return init !== null && isSafe(init, scope, depth + 1);
+    }
+    default:
+      return false;
   }
-  // Logical: `cond && safeContent` is the dominant pattern — the left
-  // operand is a guard that resolves to a falsy value (renders as empty)
-  // or short-circuits to `safeContent`. So `&&` only requires the right
-  // side to be a safe HTML producer. `||` could pick either side, so
-  // both must be safe.
-  if (node.type === 'LogicalExpression') {
-    if (node.operator === '&&') return isSafeExpression(node.right);
-    return isSafeExpression(node.left) && isSafeExpression(node.right);
-  }
-  // Template literal nested inside — recurse.
-  if (node.type === 'TemplateLiteral') {
-    return node.expressions.every(isSafeExpression);
-  }
-  return isSafeCallExpression(node);
-}
-
-function templateHasUnsafeInterpolation(node) {
-  if (node?.type !== 'TemplateLiteral') return false;
-  if (node.expressions.length === 0) return false;
-  return node.expressions.some((expr) => !isSafeExpression(expr));
-}
-
-/**
- * Match `{ __html: <expr> }`. JSX shape ends up as an ObjectExpression
- * property either way (after JSX transform OR in `h(...)` form).
- */
-function isHtmlProperty(prop) {
-  if (prop.type !== 'Property') return false;
-  if (prop.key?.type === 'Identifier' && prop.key.name === '__html') return true;
-  if (prop.key?.type === 'Literal' && prop.key.value === '__html') return true;
-  return false;
 }
 
 export default {
@@ -95,51 +102,49 @@ export default {
     type: 'problem',
     docs: {
       description:
-        'Forbid raw `${…}` interpolation into `dangerouslySetInnerHTML` / `innerHTML` strings. ' +
-        'Each interpolated expression must come from a known-safe HTML producer ' +
-        '(renderMarkdown, esc/escapeHtml, DOMPurify.sanitize, …) or be a literal.',
+        'Every value written to an HTML sink (innerHTML, outerHTML, __html, insertAdjacentHTML, ' +
+        'document.write, parseFromString) must come from literals or a named HTML producer.',
     },
     schema: [],
     messages: {
       rawInterpolation:
-        'Template literal feeding {{sink}} has an interpolated expression that is not from a ' +
-        'known-safe HTML producer ({{safeList}}). If the value is trusted but un-marked, wrap it ' +
-        'in `safeHtml(...)`; if it is user-authored, escape with `esc(...)` or render via ' +
-        "Preact text children.",
+        'Value written to {{sink}} is not provably safe HTML. Build it from literals and ' +
+        '{{safeList}}, render text through Preact children, or audit it and disable this line ' +
+        'with a reason.',
     },
   },
   create(context) {
-    const safeListMsg = '`' + Array.from(SAFE_CALLEES).join('`, `') + '`, `*.sanitize`, `*.render`';
+    const safeList = '`' + Array.from(SAFE_CALLEES).join('`, `') + '`, `DOMPurify.sanitize`';
 
-    function checkTemplate(template, sinkLabel) {
-      if (templateHasUnsafeInterpolation(template)) {
-        context.report({
-          node: template,
-          messageId: 'rawInterpolation',
-          data: { sink: sinkLabel, safeList: safeListMsg },
-        });
-      }
+    function check(valueNode, sink, reportNode) {
+      const scope = context.sourceCode.getScope(reportNode);
+      if (isSafe(valueNode, scope)) return;
+      context.report({ node: reportNode, messageId: 'rawInterpolation', data: { sink, safeList } });
     }
 
     return {
-      // dangerouslySetInnerHTML: { __html: `…${x}…` }
-      'Property'(node) {
-        if (!isHtmlProperty(node)) return;
-        // Look at the value: it can be a TemplateLiteral directly, OR an
-        // identifier whose binding is a TemplateLiteral. The direct form is
-        // the dominant bug shape; binding-following is out of scope.
-        if (node.value?.type === 'TemplateLiteral') {
-          checkTemplate(node.value, '`dangerouslySetInnerHTML.__html`');
-        }
+      AssignmentExpression(node) {
+        if (node.operator !== '=' && node.operator !== '+=') return;
+        const name = memberName(node.left);
+        if (name !== 'innerHTML' && name !== 'outerHTML') return;
+        check(node.right, '`.' + name + '`', node);
       },
-      // someEl.innerHTML = `…${x}…` (catches the non-JSX sink too)
-      'AssignmentExpression'(node) {
-        if (node.operator !== '=') return;
-        if (node.left?.type !== 'MemberExpression') return;
-        if (node.left.property?.type !== 'Identifier') return;
-        if (node.left.property.name !== 'innerHTML' && node.left.property.name !== 'outerHTML') return;
-        if (node.right?.type !== 'TemplateLiteral') return;
-        checkTemplate(node.right, '`.' + node.left.property.name + '`');
+      Property(node) {
+        const name = propertyName(node.key);
+        if (!HTML_PROPERTIES.has(name)) return;
+        if (node.parent?.type !== 'ObjectExpression') return;
+        check(node.value, '`' + name + '`', node);
+      },
+      CallExpression(node) {
+        const name = memberName(node.callee);
+        if (name === 'insertAdjacentHTML') {
+          check(node.arguments[1], '`insertAdjacentHTML`', node);
+        } else if (name === 'parseFromString') {
+          check(node.arguments[0], '`parseFromString`', node);
+        } else if ((name === 'write' || name === 'writeln')
+          && node.callee.object?.type === 'Identifier' && node.callee.object.name === 'document') {
+          for (const arg of node.arguments) check(arg, '`document.' + name + '`', node);
+        }
       },
     };
   },

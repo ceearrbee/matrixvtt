@@ -69,19 +69,15 @@ describe('YjsManager', () => {
   });
 
   describe('Causality & Convergence: Snapshots & Partitions', () => {
-    it('overrides local state with authoritative snapshot baseline', () => {
-      // 1. Local has some state
+    it('converges with the snapshot publisher on a conflicting key', () => {
       manager.tokensMap.set('t1', { x: 0 });
-
-      // 2. Prepare snapshot from "canonical" source
       const snapDoc = new Y.Doc();
       snapDoc.getMap('tokens').set('t1', { x: 100 });
-      const snapshot = Y.encodeStateAsUpdate(snapDoc);
 
-      // 3. Load snapshot with marker
-      manager.loadSnapshot(snapshot, 1000);
+      manager.loadSnapshot(Y.encodeStateAsUpdate(snapDoc), 1000);
+      Y.applyUpdate(snapDoc, Y.encodeStateAsUpdate(manager.doc));
 
-      expect(manager.tokens.get('t1').value).toEqual({ x: 100 });
+      expect(manager.tokens.get('t1').value).toEqual(snapDoc.getMap('tokens').get('t1'));
     });
 
     it('preserves bridge.ids subscribers across loadSnapshot (rebind, not replace)', () => {
@@ -99,6 +95,20 @@ describe('YjsManager', () => {
       expect(manager.tokens).toBe(tokensRef);
       expect(manager.tokens.ids).toBe(idsRef);
       expect(observed.at(-1).sort()).toEqual(['alpha', 'beta']);
+    });
+
+    it('returns false and does not advance snapshot marker on corrupt binary', () => {
+      const corrupt = new Uint8Array([1, 2, 3, 4, 5, 255, 255]);
+      const initialMarker = manager._snapshotMarker;
+      const result = manager.loadSnapshot(corrupt, 5000);
+      expect(result).toBe(false);
+      expect(manager._snapshotMarker).toBe(initialMarker);
+    });
+
+    it('compareStateVector returns clean false flags on invalid remote vector bytes', () => {
+      const corrupt = new Uint8Array([255, 255, 255, 255]);
+      const result = manager.compareStateVector(corrupt);
+      expect(result).toEqual({ behind: false, ahead: false, forked: false, weAreBehind: false, weAreAhead: false });
     });
 
     it('merges states after network partition', () => {

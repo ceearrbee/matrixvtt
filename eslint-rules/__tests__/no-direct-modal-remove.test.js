@@ -5,17 +5,26 @@ const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType
 
 tester.run('no-direct-modal-remove', rule, {
   valid: [
-    // Non-modal ids — out of scope.
+    // Non-modal ids - out of scope.
     `document.getElementById('toast')?.remove();`,
-    // Going through the factory — the canonical fix.
+    // Going through the factory - the canonical fix.
     `ModalFactory.close('preview-modal');`,
     // Removing a non-getElementById expression.
     `someNode.remove();`,
-    // Variable indirection — out of scope (could be a modal or anything;
-    // the rule intentionally stays narrow to the direct chain shape).
-    `const m = document.getElementById('preview-modal'); m.remove();`,
+    // A non-modal element held in a variable.
+    `const t = document.getElementById('toast'); t.remove();`,
+    `document.querySelector('.toast').remove();`,
   ],
   invalid: [
+    ...[
+      `const m = document.getElementById('preview-modal'); m.remove();`,
+      `document.querySelector('#foo-modal').remove();`,
+      `document.querySelector('.preview-modal')?.remove();`,
+      `document.getElementById(\`\${id}-modal\`).remove();`,
+      `document.body.removeChild(document.getElementById('foo-modal'));`,
+      `const m = document.getElementById('foo-modal'); m.parentNode.removeChild(m);`,
+      `document.getElementById('foo-modal').outerHTML = '';`,
+    ].map((code) => ({ code, errors: [{ messageId: 'directRemove' }] })),
     {
       code: `document.getElementById('preview-modal').remove();`,
       errors: [{ messageId: 'directRemove' }],
@@ -26,6 +35,19 @@ tester.run('no-direct-modal-remove', rule, {
     },
     {
       code: `document.getElementById('confirm-modal')?.remove();`,
+      errors: [{ messageId: 'directRemove' }],
+    },
+  ],
+});
+
+tester.run('no-direct-modal-remove exempts the modal host', rule, {
+  valid: [
+    { code: `document.getElementById('preview-modal').remove();`, filename: '/repo/src/ui/modal-host.js' },
+  ],
+  invalid: [
+    {
+      code: `document.getElementById('preview-modal').remove();`,
+      filename: '/repo/src/utils/modals.js',
       errors: [{ messageId: 'directRemove' }],
     },
   ],

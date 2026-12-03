@@ -47,7 +47,7 @@ describe('renderWikilinks', () => {
 
     it('renders a roll button when the table id is known', () => {
       const out = renderWikilinks('Try [[roll:tbl-rumors]] now.', titleToId, tablesById);
-      expect(out).toBe('Try <a href="#" data-roll-table="tbl-rumors" class="wikilink wikilink--roll">🎲 Roll Local Rumors</a> now.');
+      expect(out).toBe('Try <a href="#" data-roll-table="tbl-rumors" class="wikilink wikilink--roll">Roll Local Rumors</a> now.');
     });
 
     it('renders a broken span for an unknown table id', () => {
@@ -58,7 +58,7 @@ describe('renderWikilinks', () => {
     it('escapes HTML in the table name', () => {
       const tables = new Map([['t1', { name: '<script>' }]]);
       const out = renderWikilinks('[[roll:t1]]', titleToId, tables);
-      expect(out).toBe('<a href="#" data-roll-table="t1" class="wikilink wikilink--roll">🎲 Roll &lt;script&gt;</a>');
+      expect(out).toBe('<a href="#" data-roll-table="t1" class="wikilink wikilink--roll">Roll &lt;script&gt;</a>');
     });
   });
 

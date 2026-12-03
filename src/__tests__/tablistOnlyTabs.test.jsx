@@ -12,7 +12,7 @@ import {
 } from '../state/signals.js';
 import {
   activeTabSignal, selectedCharacterIdSignal, selectedNPCIdSignal, tablePhaseSignal,
-  gmPrepActiveSignal, activeToolGroupSignal, companionCollapsedSignal,
+  activeToolGroupSignal, companionCollapsedSignal,
 } from '../state/ui-signals.js';
 import { TABS, UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
@@ -60,7 +60,6 @@ beforeEach(() => {
   selectedCharacterIdSignal.value = CHARACTER.id;
   selectedNPCIdSignal.value = null;
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   companionCollapsedSignal.value = false;
   activeTabSignal.value = TABS.SHEET;

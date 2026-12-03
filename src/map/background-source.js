@@ -1,5 +1,5 @@
 /**
- * src/map/background-source.js - what paints under a map's image layers.
+ * What paints under a map's image layers.
  *
  * A map can carry a `background` descriptor instead of an uploaded
  * image. The descriptor is a handful of bytes in room state, so a table

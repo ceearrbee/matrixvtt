@@ -1,5 +1,5 @@
 /**
- * Konva tool-input plumbing - phase 6. Stage-event handlers
+ * Konva tool-input plumbing. Stage-event handlers
  * (mousedown/move/up/click/contextmenu) are exercised in later
  * tasks; this file pins the pure stroke-builder helpers as they
  * leave Interaction.js.
@@ -92,6 +92,7 @@ function makeStageMr() {
       templates: new Map(),
       map: { cell_px: 40, width_cells: 10, height_cells: 10 },
       isGM: () => true,
+      canDraw: () => true,
       addDrawing: vi.fn().mockResolvedValue(),
       removeDrawing: vi.fn().mockResolvedValue(),
       addWall: vi.fn().mockResolvedValue(),
@@ -103,6 +104,8 @@ function makeStageMr() {
       removeTemplate: vi.fn().mockResolvedValue(),
     },
     render: vi.fn(),
+    requestRender: vi.fn(),
+    requestPanFrame: vi.fn(),
     _getTokenRadius: () => 15,
     setSelectedToken: vi.fn(),
     _exitFacingMode: vi.fn(),

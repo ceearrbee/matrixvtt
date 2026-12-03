@@ -1,5 +1,5 @@
 /**
- * setup-persistence.js - initial-save orchestration + post-save
+ * Initial-save orchestration + post-save
  * verification for the first-time-setup wizard.
  *
  * Extracted from `first-time-setup.js` so the sequencing logic is
@@ -8,9 +8,10 @@
  */
 
 import { logger } from '../utils/logger.js';
-import { esc } from '../utils/component.js';
+import { esc } from '../utils/domHelpers.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { plSplitFailedSignal } from '../state/ui-signals.js';
+import { LOG_KINDS } from '../utils/constants.js';
 
 /**
  * After the wizard's save + drain completes, re-read room state and
@@ -136,6 +137,6 @@ export async function saveInitialState(ui, onProgress) {
       'Other clients will not be able to join. ' +
       'Make sure you have permission to send events in this room.';
     ui._toast(msg, 'error');
-    ui._log('⚠️', esc(msg));
+    ui._log(LOG_KINDS.NOTE, esc(msg));
   }
 }

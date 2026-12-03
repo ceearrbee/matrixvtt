@@ -1,5 +1,5 @@
 /**
- * Konva token layer - phase 3 of the Konva migration.
+ * Konva token layer.
  *
  * `createTokensLayer(stage, mr)` attaches a Konva.Layer to `stage` and
  * keeps `Map<tokenId, Konva.Group>` in lockstep with `tokensSignal`.
@@ -117,6 +117,18 @@ describe('createTokensLayer', () => {
       ['t1', { id: 't1', map_id: 'map-a', col: 5, row: 5, name: 'Aria', color: '#4a9' }],
     ]);
     expect(groups.get('t1')).toBe(originalGroup);
+  });
+
+  it('draws a token at its drag preview cell without changing the token', () => {
+    dispose();
+    stage.destroy();
+    stage = makeStage();
+    const mr = makeMr({ _dragPreview: new Map([['t1', { col: 4, row: 2 }]]) });
+    ({ layer, groups, dispose } = createTokensLayer(stage, mr));
+    const token = { id: 't1', map_id: 'map-a', col: 0, row: 0, name: 'Aria' };
+    tokensSignal.value = new Map([['t1', token]]);
+    expect(groups.get('t1').position()).toEqual({ x: 180, y: 100 });
+    expect(token).toMatchObject({ col: 0, row: 0 });
   });
 
   it('destroys the Group when a token is removed from the signal', () => {

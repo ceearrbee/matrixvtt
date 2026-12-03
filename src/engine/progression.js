@@ -1,5 +1,5 @@
 /**
- * progression.js - ruleset-driven XP/level progression resolvers.
+ * Ruleset-driven XP/level progression resolvers.
  *
  * Rulesets declare `progression: { type, level_field, xp_table }` and
  * the referenced `tables.<xp_table>` map from level → cumulative XP.

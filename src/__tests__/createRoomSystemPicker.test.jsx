@@ -22,17 +22,23 @@ describe('create-room system picker', () => {
 
   it('offers a game system alongside the session name', () => {
     const { container } = render(h(DiscoveryScreen, { app: makeApp() }));
-    const select = container.querySelector('#create-room-system');
-    expect(select).not.toBeNull();
-    expect(select.querySelectorAll('option').length).toBeGreaterThan(4);
-    expect(container.querySelector('label[for="create-room-system"]')).not.toBeNull();
+    const picker = container.querySelector('fieldset#create-room-system');
+    expect(picker).not.toBeNull();
+    expect(picker.querySelector('legend').textContent).toContain('Game system');
+    expect(picker.querySelectorAll('input[type="radio"]').length).toBeGreaterThan(4);
+  });
+
+  it('starts on the default system', () => {
+    const { container } = render(h(DiscoveryScreen, { app: makeApp() }));
+    const checked = container.querySelector('input[name="create-room-system"]:checked');
+    expect(/** @type {HTMLInputElement} */ (checked).value).toBe('dnd5e');
   });
 
   it('states what the selected system ships, and updates when it changes', () => {
     const { container } = render(h(DiscoveryScreen, { app: makeApp() }));
     const note = container.querySelector('#create-room-system-note');
     expect(note.textContent).toMatch(/compendium/i);
-    fireEvent.change(container.querySelector('#create-room-system'), { target: { value: 'gurps' } });
+    fireEvent.click(container.querySelector('#create-room-system-gurps'));
     expect(container.querySelector('#create-room-system-note').textContent).toMatch(/bring your own/i);
   });
 });

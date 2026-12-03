@@ -19,7 +19,7 @@ vi.mock('../ui/IconRail.jsx', () => ({ IconRail: () => h('div', { 'data-stub': '
 vi.mock('../ui/MapStrip.jsx', () => ({ MapStrip: () => h('div', { 'data-stub': 'map' }) }));
 vi.mock('../ui/LogContainer.jsx', () => ({ LogContainer: () => h('div', { 'data-stub': 'log' }) }));
 vi.mock('../ui/InitiativeBar.jsx', () => ({
-  InitiativeBar: ({ compact }) => h('div', { class: compact ? 'combat-init-strip' : 'initiative-panel' }),
+  InitiativeBar: () => h('div', { class: 'combat-init-strip' }),
 }));
 vi.mock('../ui/MobileTabBar.jsx', () => ({ MobileTabBar: () => h('div', { 'data-stub': 'mobile-tabs' }) }));
 vi.mock('../ui/sync/DebugBar.jsx', () => ({ DebugBar: () => h('div', { 'data-stub': 'debug' }) }));

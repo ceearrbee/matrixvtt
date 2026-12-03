@@ -20,7 +20,6 @@ import { validateRuleset } from '../engine/validateRuleset.js';
 import { computeDerived } from '../engine/computeDerived.js';
 import { evaluate } from '../engine/evaluate.js';
 import { rollNotation } from '../engine/roll.js';
-import { applyHarm } from '../engine/applyHarm.js';
 
 const seqRng = (vals) => {
   let i = 0;
@@ -80,22 +79,6 @@ describe('engine drives three systems from JSON alone', () => {
 
     expect(roll3d6.notation).toBe('3d6');
     expect(roll3d6.rolls).toHaveLength(3);
-  });
-
-  it('harm models: 5e pool vs GURPS tracks vs FATE stress', () => {
-    // 5e: HP pool, single track
-    const dm = applyHarm(dnd5e.harm_model, { hp: { current: 30 } }, 10);
-    expect(dm.hp.current).toBe(20);
-
-    // GURPS: fatigue-only damage leaves HP alone
-    const gurpsChar = { hp: { current: 12 }, fp: { current: 12 } };
-    const gm = applyHarm(gurps.harm_model, gurpsChar, 4, 'fp');
-    expect(gm.fp.current).toBe(8);
-    expect(gm.hp.current).toBe(12);
-
-    // FATE: shift 2 checks the 2-box (index 1)
-    const fm = applyHarm(fate.harm_model, { stress: [false, false, false] }, 2);
-    expect(fm.stress).toEqual([false, true, false]);
   });
 
   it('formula evaluation: 5e spell save DC vs GURPS basic lift', () => {

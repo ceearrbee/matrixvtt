@@ -1,5 +1,5 @@
 /**
- * feedback-contacts.js - the beta feedback destinations, build-time
+ * The beta feedback destinations, build-time
  * configurable so they aren't baked into every rebuild. Kept dependency-free
  * (no Preact/modal imports) so the pre-login AuthScreen can use them too.
  */

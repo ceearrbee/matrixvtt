@@ -6,62 +6,65 @@
 import { h } from 'preact';
 import { dispatchSections } from './section-dispatcher.js';
 import { AttributeInputs } from './AttributeInputs.jsx';
+import { Field } from './form-kit/Field.jsx';
+import { Section } from './form-kit/Section.jsx';
 
 function idFor(id) {
   return `entity-${String(id).replace(/_/g, '-')}`;
 }
 
 function FieldText({ config, entity, isEdit }) {
-  const htmlId = idFor(config.id);
   const value = isEdit ? (entity[config.id] ?? '') : (config.default ?? '');
-  return h('div', { class: 'form-group' }, [
-    h('label', { class: 'form-label', for: htmlId }, config.label),
+  return h(Field, { id: idFor(config.id), label: config.label, help: config.help }, (attrs) =>
     h('input', {
-      type: 'text', class: 'form-input', id: htmlId,
+      type: 'text', ...attrs,
       'data-field-id': config.id,
       placeholder: config.placeholder ?? '', value,
-    }),
-  ]);
+    }));
 }
 
 function FieldNumber({ config, entity, isEdit }) {
-  const htmlId = idFor(config.id);
   const value = isEdit ? (entity[config.id] ?? config.default ?? 0) : (config.default ?? 0);
-  return h('div', { class: 'form-group' }, [
-    h('label', { class: 'form-label', for: htmlId }, config.label),
+  return h(Field, { id: idFor(config.id), label: config.label, help: config.help }, (attrs) =>
     h('input', {
-      type: 'number', class: 'form-input', id: htmlId,
+      type: 'number', ...attrs,
       'data-field-id': config.id,
       value, min: config.min, max: config.max, step: config.step,
-    }),
-  ]);
+    }));
 }
 
 function FieldTextarea({ config, entity, isEdit }) {
-  const htmlId = idFor(config.id);
   const value = isEdit ? (entity[config.id] ?? '') : (config.default ?? '');
-  return h('div', { class: 'form-group' }, [
-    h('label', { class: 'form-label', for: htmlId }, config.label),
+  return h(Field, { id: idFor(config.id), label: config.label, help: config.help }, (attrs) =>
     h('textarea', {
-      class: 'form-textarea', id: htmlId,
+      ...attrs, class: 'form-textarea',
       'data-field-id': config.id,
       placeholder: config.placeholder ?? '',
       rows: config.rows ?? 3,
-    }, value),
-  ]);
+    }, value));
 }
 
-function FieldRow({ ui, config, entity, isEdit }) {
-  const nested = dispatchSections(KINDS, config.fields, (sub, i) => ({
-    key: i, ui, config: sub, entity, isEdit,
+function nestedFields(ui, config, entity, isEdit, inSection) {
+  return dispatchSections(KINDS, config.fields, (sub, i) => ({
+    key: i, ui, config: sub, entity, isEdit, inSection,
   }));
+}
+
+function FieldRow({ ui, config, entity, isEdit, inSection }) {
+  const nested = nestedFields(ui, config, entity, isEdit, inSection);
   if (nested.length === 0) return null;
   return h('div', { class: 'form-row' }, nested);
 }
 
-function FieldAttributes({ ui, entity, isEdit }) {
+function FieldSection({ ui, config, entity, isEdit }) {
+  const nested = nestedFields(ui, config, entity, isEdit, true);
+  if (nested.length === 0) return null;
+  return h(Section, { title: config.title, advanced: config.advanced === true }, nested);
+}
+
+function FieldAttributes({ ui, entity, isEdit, inSection }) {
   return h('div', { style: 'display:contents' }, [
-    h('div', { class: 'section-header' }, 'Attributes'),
+    !inSection && h('div', { class: 'section-header' }, 'Attributes'),
     h(AttributeInputs, { ui, existing: isEdit ? (entity.attributes || {}) : {} }),
   ]);
 }
@@ -71,12 +74,13 @@ const KINDS = {
   number:     FieldNumber,
   textarea:   FieldTextarea,
   row:        FieldRow,
+  section:    FieldSection,
   attributes: FieldAttributes,
 };
 
 export function renderFormFields(ui, entity, isEdit) {
   const fields = ui.state.settings?.systemConfig?.character_form?.fields;
   return dispatchSections(KINDS, fields, (config, i) => ({
-    key: i, ui, config, entity, isEdit,
+    key: i, ui, config, entity, isEdit, inSection: false,
   }));
 }

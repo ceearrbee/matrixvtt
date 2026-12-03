@@ -84,17 +84,16 @@ function ConfirmTypedDialog({ id, title, message, phrase, confirmText, cancelTex
 }
 
 /**
- * Wrap the openModal `close` so every dismissal that isn't an explicit
- * confirm runs `onCancel`. The confirm path flips `confirmed` first (the
- * dialog calls onConfirm before onClose), so cancel/X/Escape/overlay all
- * route to onCancel while confirm does not.
+ * Run `onCancel` whenever the modal goes away without a confirm. The confirm
+ * path flips `confirmed` first (the dialog calls onConfirm before onClose).
+ * Cancel, X, Escape, overlay and host teardown all reach `onDispose`, so an
+ * await-style caller always gets an answer.
  */
 function withCancel(onCancel, build) {
   let didConfirm = false;
-  return openModal((close) => {
-    const guardedClose = () => { close(); if (!didConfirm) onCancel?.(); };
-    const markConfirmed = () => { didConfirm = true; };
-    return build(guardedClose, markConfirmed);
+  const markConfirmed = () => { didConfirm = true; };
+  return openModal((close) => build(close, markConfirmed), {
+    onDispose: () => { if (!didConfirm) onCancel?.(); },
   });
 }
 
@@ -118,6 +117,33 @@ export function confirm(message, onConfirm, options = {}) {
 export function confirmed(message, options = {}) {
   return new Promise((resolve) => {
     confirm(message, () => resolve(true), { ...options, onCancel: () => resolve(false) });
+  });
+}
+
+function ChoiceDialog({ id, title, message, choices, onChoose, onClose }) {
+  return h(Modal, { id, title, maxWidth: '420px', onClose }, [
+    h('p', { style: 'margin-bottom: var(--space-3xl);' }, message),
+    h('div', { class: 'form-actions' }, choices.map((choice) => h('button', {
+      type: 'button', class: `dbt ${choice.className ?? ''}`, 'data-choice': choice.value,
+      onClick: () => { onChoose(choice.value); onClose?.(); },
+    }, choice.label))),
+  ]);
+}
+
+/**
+ * Two named outcomes instead of confirm and cancel. Resolves with the
+ * clicked choice's value, or null when the dialog is dismissed (X,
+ * Escape, overlay), so the caller can treat a dismissal as "not yet".
+ *
+ * @param {string} message
+ * @param {{ id?: string, title?: string, choices: {value: string, label: string, className?: string}[] }} options
+ * @returns {Promise<string|null>}
+ */
+export function chosen(message, { id = 'choice-modal', title = 'Choose', choices }) {
+  return new Promise((resolve) => {
+    openModal((close) => h(ChoiceDialog, { id, title, message, choices, onChoose: resolve, onClose: close }), {
+      onDispose: () => resolve(null),
+    });
   });
 }
 

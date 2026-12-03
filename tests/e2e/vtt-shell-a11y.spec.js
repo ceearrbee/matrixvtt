@@ -35,8 +35,8 @@ test.describe('VTT shell - accessibility', () => {
 
   test('header and global menu expose the expected controls', async ({ page }) => {
     await waitForVttShell(page);
-    // The room-list return lives in the header itself.
-    await expect(page.getByLabel(/return to room list/i)).toBeVisible({ timeout: 10_000 });
+    // The campaigns switcher return lives in the header itself.
+    await expect(page.getByLabel(/return to campaigns/i)).toBeVisible({ timeout: 10_000 });
 
     // Settings is consolidated into the lower-left global menu; theme is
     // the labelled select inside it, not a second blind cycler here.

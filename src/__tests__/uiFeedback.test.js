@@ -16,6 +16,11 @@ vi.mock('sonner', () => ({
 
 import { createMinimalUI } from '../ui/ui-methods.js';
 
+vi.mock('../ui/maps/upload-map-image.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  uploadMapImage: vi.fn(async () => { throw new Error('upload fail'); }),
+}));
+
 vi.mock('../map-renderer.js', () => ({
   MapRenderer: class {
     constructor() {}
@@ -24,9 +29,7 @@ vi.mock('../map-renderer.js', () => ({
   }
 }));
 
-vi.mock('../utils/ui-helpers.js', () => ({
-  getHPPercentage: vi.fn(() => 50),
-  getHPColor: vi.fn(() => '#1D9E75'),
+vi.mock('../utils/forms.js', () => ({
   FormReader: class {
     constructor() {}
     collect(schema) { return {}; }
@@ -39,15 +42,6 @@ vi.mock('../utils/ui-helpers.js', () => ({
     getCheckbox() { return false; }
   },
   applyFieldErrors: vi.fn(),
-  ModalFactory: {
-    create: vi.fn(({ body }) => {
-      const el = document.createElement('div');
-      el.innerHTML = body;
-      return el;
-    }),
-    confirm: vi.fn()
-  },
-  trapFocusIn: vi.fn(() => () => {})
 }));
 
 function makeUI(isGM = true) {
@@ -57,7 +51,7 @@ function makeUI(isGM = true) {
     isGM: vi.fn().mockReturnValue(isGM)
   };
   const widgetManager = {
-    isStandalone: true
+    isWidgetStub: true
   };
   return createMinimalUI(state, widgetManager, null);
 }
@@ -82,56 +76,31 @@ describe('UI feedback accessibility', () => {
     expect(sonnerSpy.success).toHaveBeenCalledWith('Saved', expect.any(Object));
   });
 
-  it('wires template picker actions without inline handlers', () => {
-    const ui = makeUI();
-    ui.applyCharacterTemplate = vi.fn();
-    ui.deleteCharacterTemplate = vi.fn();
-    document.body.innerHTML = `
-      <div>
-        <select id="template-select">
-          <option value="">- select template -</option>
-          <option value="1">Fighter</option>
-        </select>
-        <button id="delete-template-btn" type="button">Delete</button>
-      </div>
-    `;
-
-    ui._setupTemplatePickerHandlers(document);
-    const select = /** @type {HTMLSelectElement} */ (document.getElementById('template-select'));
-    select.value = '1';
-    select.dispatchEvent(new Event('change'));
-    document.getElementById('delete-template-btn')?.click();
-
-    expect(ui.applyCharacterTemplate).toHaveBeenCalledWith('1');
-    expect(ui.deleteCharacterTemplate).toHaveBeenCalledWith('1');
-  });
-
 });
 
-describe('UIController - map upload FileReader reject on error', () => {
+describe('UIController - map upload failure', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     vi.restoreAllMocks();
   });
 
-  it('rejects the Promise (does not hang) when FileReader errors during fallback data-URL read', async () => {
-    const { ModalFactory } = await import('../utils/ui-helpers.js');
+  it('toasts the upload failure and saves no map when the map image upload rejects', async () => {
+    expectConsoleError('[describeError] Upload failed Error: upload fail');
     const fakeModal = document.createElement('div');
     fakeModal.innerHTML = '<form id="map-form"><select id="map-source-type"><option value="upload" selected>upload</option></select><input id="map-upload" type="file"></form>';
     document.body.appendChild(fakeModal);
-    ModalFactory.create.mockReturnValue(fakeModal);
-    
+    const file = new File([new Uint8Array([1, 2, 3])], 'map.png', { type: 'image/png' });
+    Object.defineProperty(fakeModal.querySelector('#map-upload'), 'files', { value: [file] });
+
     const ui = makeUI();
-    
-    ui.widgetManager = {
-      isStandalone: false,
-      uploadMedia: vi.fn().mockRejectedValue(new Error('upload fail'))
-    };
+    ui.state.createMap = vi.fn().mockResolvedValue(undefined);
     const toastSpy = vi.spyOn(ui, '_toast');
 
-    await ui.submitMapForm(fakeModal).catch(() => {});
+    const saved = await ui.submitMapForm(fakeModal);
 
-    expect(toastSpy).toHaveBeenCalled();
+    expect(saved).toBe(false);
+    expect(ui.state.createMap).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('Upload failed. Try again.', 'error');
   });
 });
 
@@ -158,10 +127,11 @@ describe('UIController - markdown FileReader error feedback', () => {
     Object.defineProperty(fileInput, 'files', { value: [fakeFile] });
     fileInput.dispatchEvent(new Event('change', { bubbles: true }));
 
-    await new Promise(resolve => setTimeout(resolve, 20));
-    globalThis.FileReader = origFileReader;
-
-    expect(toastSpy).toHaveBeenCalled();
+    try {
+      await vi.waitFor(() => expect(toastSpy).toHaveBeenCalled());
+    } finally {
+      globalThis.FileReader = origFileReader;
+    }
   });
 });
 

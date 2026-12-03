@@ -1,6 +1,6 @@
 /**
  * The toolbar's GM group is the Scene group: one labeled home for the
- * scene-prep tools (walls, lights, templates) plus the add-token and
+ * scene-prep tools (walls, lights, pins) plus the add-token and
  * fog area actions, so none of them hide behind right-click only. It
  * rides the Prep axis, so these tests run with prep active.
  */
@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, h } from 'preact';
 import { fireEvent } from '@testing-library/preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal, tableModeSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
 
@@ -34,7 +34,6 @@ describe('map toolbar Scene group', () => {
   let host;
   beforeEach(() => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     activeToolGroupSignal.value = TOOL_GROUPS.GM;
     host = document.createElement('div');
     document.body.appendChild(host);
@@ -43,17 +42,16 @@ describe('map toolbar Scene group', () => {
     render(null, host);
     host.remove();
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
-    gmPrepActiveSignal.value = false;
   });
 
-  it('labels the GM group tab "Scene"', () => {
+  it('labels the GM group tab "Map setup"', () => {
     render(h(MapStrip, { ui: makeUi() }), host);
-    expect(host.querySelector('[data-tool-group="gm"]').textContent).toBe('Scene');
+    expect(host.querySelector('[data-tool-group="gm"]').textContent).toBe('Map setup');
   });
 
-  it('offers the light tool alongside walls and templates', () => {
+  it('offers the light tool alongside walls and pins', () => {
     render(h(MapStrip, { ui: makeUi() }), host);
-    for (const tool of ['wall', 'light', 'template-circle']) {
+    for (const tool of ['wall', 'light', 'pin']) {
       expect(host.querySelector(`.dtb-btn[data-tool="${tool}"]`), tool).not.toBeNull();
     }
   });
@@ -76,10 +74,9 @@ describe('map toolbar Scene group', () => {
     expect(host.querySelector('[data-scene-action]')).toBeNull();
   });
 
-  it('hides the Scene group tab when tableMode is live even for GM with prep active', () => {
-    tableModeSignal.value = 'live';
+  it('keeps the Scene group tab on a GM toolbar in every phase', () => {
+    tablePhaseSignal.value = UI_MODES.COMBAT;
     render(h(MapStrip, { ui: makeUi({ isGM: true }) }), host);
-    expect(host.querySelector('[data-tool-group="gm"]')).toBeNull();
-    tableModeSignal.value = 'prep';
+    expect(host.querySelector('[data-tool-group="gm"]')).not.toBeNull();
   });
 });

@@ -13,10 +13,10 @@ import { logger } from '../utils/logger.js';
 import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
 import { computeNewPowerLevels, RECEIVABLE_STATE_TYPES } from './capabilities.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
-import { assertJoinRule } from '../utils/join-rules.js';
+import { assertJoinRule, guestAccessStateEvents } from '../utils/join-rules.js';
 import { readRoomAccess } from '../utils/room-access.js';
+import { GM_POWER_LEVEL, powerLevelOf } from '../state/reader.js';
 
-const MOD_POWER_LEVEL = 50;
 
 function hasExplicitRoomId(wm) {
   return !!wm.roomId && wm.roomId.startsWith('!');
@@ -54,6 +54,12 @@ export async function getRoomState(wm) {
     withRoomIdFallback(wm, (opts) => wm.widgetApi.receiveStateEvents(type, opts))
   );
   const results = await Promise.all(reads);
+  // Callers such as delete-session treat the list as complete, so a
+  // missing type must fail the whole read.
+  const failed = results.find((r) => !r.ok);
+  if (failed) {
+    throw new VTTError(ErrorType.STATE_READ, `Room state read failed: ${failed.error?.message}`, failed.error);
+  }
   return results
     .flatMap((r) => (r.ok && Array.isArray(r.value) ? r.value : []))
     .map((e) => ({ type: e.type, state_key: e.state_key, content: e.content, event_id: e.event_id }));
@@ -74,18 +80,15 @@ export async function getUserPowerLevel(wm) {
   if (!wm.widgetApi) return 0;
 
   const fetcher = async (opts) => {
-    const events = await wm.widgetApi.receiveStateEvents('m.room.power_levels', opts);
+    const events = await wm.widgetApi.receiveStateEvents(EVENT_TYPES.POWER_LEVELS, opts);
     if (!events || events.length === 0) return null;
     const powerLevels = events[0].content;
-    return powerLevels?.users?.[wm.userId] ?? powerLevels?.users_default ?? 0;
+    return powerLevelOf(powerLevels, wm.userId);
   };
 
   const result = await withRoomIdFallback(wm, fetcher);
   if (!result.ok) {
-    showErrorNotification(
-      new VTTError(ErrorType.NETWORK, `Failed to get power level: ${result.error.message}`, result.error)
-    );
-    return 0;
+    throw new VTTError(ErrorType.NETWORK, `Failed to get power level: ${result.error.message}`, result.error);
   }
   if (result.value == null) {
     logger.warn('RoomAdapter', `power_levels read returned no events (room ${wm.roomId}, user ${wm.userId})`);
@@ -110,13 +113,13 @@ export async function canEditRoomState(wm) {
     return wm._canEditCache.value;
   }
   const level = await getUserPowerLevel(wm);
-  const value = level >= MOD_POWER_LEVEL;
+  const value = level >= GM_POWER_LEVEL;
   wm._canEditCache = { value, expiry: now + CAN_EDIT_TTL_MS };
   return value;
 }
 
 export async function setRoomPowerLevels(wm, gmUserIds = []) {
-  if (wm.isStandalone) return;
+  if (wm.isWidgetStub) return;
 
   try {
     await retryOnRateLimit(async () => {
@@ -148,8 +151,14 @@ export async function setJoinRule(wm, rule) {
   return wm.sendStateEvent(EVENT_TYPES.JOIN_RULES, '', { join_rule: rule });
 }
 
+export async function setGuestAccess(wm, enabled) {
+  for (const { type, content } of guestAccessStateEvents(enabled)) {
+    await wm.sendStateEvent(type, '', content);
+  }
+}
+
 export async function getPendingKnocks(wm) {
-  if (wm.isStandalone || !wm.widgetApi) return [];
+  if (wm.isWidgetStub || !wm.widgetApi) return [];
   const result = await withRoomIdFallback(wm, (opts) =>
     wm.widgetApi.receiveStateEvents(EVENT_TYPES.ROOM_MEMBER, opts)
   );
@@ -187,7 +196,7 @@ export async function banUser(wm, userId, reason = 'Banned by GM') {
 }
 
 export async function getRoomMembers(wm) {
-  if (wm.isStandalone || !wm.widgetApi) return [];
+  if (wm.isWidgetStub || !wm.widgetApi) return [];
 
   try {
     const { memberEvents, callEvents } = await fetchMemberData(wm);
@@ -215,7 +224,7 @@ export async function getRoomMembers(wm) {
 async function fetchMemberData(wm) {
   const fetcher = async (opts) => {
     const [memberEvents, callEvents] = await Promise.all([
-      wm.widgetApi.receiveStateEvents('m.room.member', opts),
+      wm.widgetApi.receiveStateEvents(EVENT_TYPES.ROOM_MEMBER, opts),
       wm.widgetApi.receiveStateEvents('org.matrix.msc3401.call.member', opts).catch(() => []),
     ]);
     // A joined room always has at least our own member event; an empty

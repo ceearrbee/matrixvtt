@@ -40,7 +40,7 @@ describe('LogPanel - no 🎲 / ⚔️ quick-react buttons', () => {
   });
 
   it('a chat entry with eventId renders no dice or sword quick-react button', () => {
-    const log = [{ eventId: 'evt-1', icon: '💬', text: 'hi', html: 'hi', ts: '12:00' }];
+    const log = [{ eventId: 'evt-1', kind: 'chat', text: 'hi', html: 'hi', ts: '12:00' }];
     render(h(LogPanel, { ui: makeUi(log) }), host);
     // The toolbar opens for the row you are on, so open it first.
     act(() => { host.querySelector('[data-log-actions-trigger]').click(); });
@@ -70,7 +70,7 @@ describe('LogPanel - synthesised dice/combat entries get no quick-react row', ()
     const log = [
       {
         eventId: 'evt-roll',
-        icon: '🎲',
+        kind: 'dice',
         text: 'Loot - Old Boot',
         html: 'Loot - Old Boot',
         ts: '12:00',
@@ -82,7 +82,7 @@ describe('LogPanel - synthesised dice/combat entries get no quick-react row', ()
   });
 
   it('a ⚔️ entry with eventId still renders no `+` reaction button', () => {
-    const log = [{ eventId: 'evt-atk', icon: '⚔️', text: 'attack', html: 'attack', ts: '12:00' }];
+    const log = [{ eventId: 'evt-atk', kind: 'combat', text: 'attack', html: 'attack', ts: '12:00' }];
     render(h(LogPanel, { ui: makeUi(log) }), host);
     expect(host.querySelector('.log-actions__more')).toBeNull();
   });

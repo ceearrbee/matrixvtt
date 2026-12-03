@@ -1,5 +1,5 @@
 /**
- * theme.js - re-apply the persisted theme on shell (re)mount.
+ * Re-apply the persisted theme on shell (re)mount.
  *
  * Choosing a theme is the labelled select in Settings > Appearance; the
  * lower-left menu used to carry a second, blind cycler through the same

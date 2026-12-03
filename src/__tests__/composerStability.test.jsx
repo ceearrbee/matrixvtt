@@ -45,7 +45,7 @@ describe('Composer stability & HelpIcon popover (Tasks 5 & 6)', () => {
     document.body.innerHTML = '';
   });
 
-  describe('Task 5: Stabilize Chat & Dice Composer (No predecessor layout shift)', () => {
+  describe('Stabilize Chat & Dice Composer (No predecessor layout shift)', () => {
     it('focusing #chat-input does not insert predecessor sibling elements in its parent row', () => {
       const { container } = render(h(DiceBar, { ui: mkUi() }));
       const chatInput = container.querySelector('#chat-input');
@@ -99,7 +99,7 @@ describe('Composer stability & HelpIcon popover (Tasks 5 & 6)', () => {
     });
   });
 
-  describe('Task 6: Replace blocking HelpIcon modal with lightweight popover', () => {
+  describe('Replace blocking HelpIcon modal with lightweight popover', () => {
     it('opens .help-popover[role="dialog"] without mounting a full-screen .modal-backdrop', () => {
       const { container } = render(h(HelpIcon, { term: 'fog' }));
       const btn = container.querySelector('button.help-icon');

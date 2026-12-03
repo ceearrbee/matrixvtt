@@ -1,49 +1,68 @@
 /**
- * CharacterSheet.jsx - PC sheet tab. Header + ownership controls are
+ * PC sheet tab. Header + ownership controls are
  * fixed; the body is composed from `ruleset.character_sheet.sections[]`
  * via the section dispatcher.
  */
 
 import { h } from 'preact';
-import { EditIcon, MapsIcon, SheetIcon, PersonIcon } from './icons/index.jsx';
-import { charactersSignal, tokensSignal, settingsSignal } from '../state/signals.js';
+import { EditIcon, MapsIcon, PersonIcon } from './icons/index.jsx';
+import { charactersSignal, tokensSignal, settingsSignal, roomMembersSignal } from '../state/signals.js';
 import {
   selectedCharacterIdSignal, selectedTokenSignal, tablePhaseSignal,
-  tableModeSignal, gmPrepActiveSignal,
 } from '../state/ui-signals.js';
-import { renderSectionList, renderPrivateNotesSection } from './characterSheetSections.js';
+import { renderSheetBody, usesLightSheets } from './sheet-light-mode.js';
 import { ENTITY_TYPES, LIBRARY_KIND } from '../utils/constants.js';
 import { CharacterSwitcher } from './CharacterSwitcher.jsx';
 import { SheetHeader } from './SheetHeader.jsx';
 import { EntityList } from './EntityList.jsx';
 import { SheetMissingSectionsWarning } from './sheet-missing-sections.jsx';
 import { SaveToLibraryButton } from './library/SaveToLibraryButton.jsx';
+import { ActAsButton } from './ActAsButton.jsx';
+import { isUnowned } from './entity/ownership.js';
+import { TokenHistory } from './TokenHistory.jsx';
 
 function Ownership({ ui, character, isGM, myUserId }) {
   const mine = character.player_user_id === myUserId || character.claimed_by_user_id === myUserId;
   const claimed = character.player_user_id || character.claimed_by_user_id;
+  const assignPicker = isGM && h('div', { class: 'npc-control' }, [
+    h('label', { class: 'npc-control__label', for: 'pc-owner-select' }, 'Assign to player'),
+    h('select', {
+      id: 'pc-owner-select',
+      class: 'form-select npc-control__select',
+      'data-pc-owner': character.id,
+      value: claimed ?? '',
+      'aria-label': `Assign owner of ${character.name}`,
+      onChange: (e) => {
+        const v = e.target.value;
+        ui.assignCharacterOwner?.(character.id, v || null);
+      },
+    }, [
+      h('option', { value: '' }, 'Unassigned'),
+      ...(ui.state?.roomMembers ?? []).map((m) =>
+        h('option', { key: m.userId, value: m.userId }, m.displayname || m.userId)),
+    ]),
+  ]);
+
+  let claimBlock = null;
   if ((mine || isGM) && claimed) {
-    return h('div', { class: 'section-header' }, [
-      mine ? 'Your Character' : `Claimed By ${claimed}`,
+    claimBlock = h('div', { class: 'section-header' }, [
+      mine ? 'Your character' : `Claimed by ${claimed}`,
       h('button', {
-        class: 'dbt dbt--sm', style: 'float:right;font-size:10px;',
+        class: 'dbt dbt--sm', style: 'float:right;font-size:var(--font-size-xs);',
         'aria-label': 'Release character', title: 'Release character ownership',
         onClick: () => ui.unclaimCharacter(character.id),
       }, 'Release'),
     ]);
-  }
-  if (claimed) {
-    return h('div', { style: 'display:contents' }, [
+  } else if (claimed) {
+    claimBlock = h('div', { style: 'display:contents' }, [
       h('div', { class: 'section-header' }, 'Claimed By'),
       h('div', { class: 'entity-subtitle' }, claimed),
     ]);
   }
-  return h('div', { style: 'margin-top: var(--space-xl);' },
-    h('button', {
-      class: 'dbt btn-primary', style: 'width: 100%;',
-      'aria-label': 'Claim this character', title: 'Claim character to take ownership',
-      onClick: () => ui.claimCharacter(character.id),
-    }, [h(PersonIcon, {}), ' Claim This Character']));
+
+  return assignPicker
+    ? h('div', null, [claimBlock, assignPicker])
+    : claimBlock;
 }
 
 export function CharacterSheet({ ui }) {
@@ -58,7 +77,7 @@ export function CharacterSheet({ ui }) {
   // helper so its read doesn't subscribe us.
   // Without this line, a phase change updates the signal but the sheet
   // stays in the prior layout.
-  charactersSignal.value; tokensSignal.value; selectedCharacterIdSignal.value; selectedTokenSignal.value; settingsSignal.value; tablePhaseSignal.value;
+  charactersSignal.value; tokensSignal.value; selectedCharacterIdSignal.value; selectedTokenSignal.value; settingsSignal.value; tablePhaseSignal.value; roomMembersSignal.value;
   const character = ui.state.getCurrentCharacter();
   const isGM = ui.state.isGM();
   const myUserId = ui.widgetManager?.userId;
@@ -73,8 +92,6 @@ export function CharacterSheet({ ui }) {
   const canEdit = typeof ui.state?.canEditEntity === 'function'
     ? ui.state.canEditEntity(character)
     : (ui.state?.isGM?.() ?? false);
-  const isPrep = gmPrepActiveSignal.value || tableModeSignal.value === 'prep';
-  const showAuthoring = canEdit && isPrep;
   const systemConfig = ui.state?.settings?.systemConfig;
   const rulesetLoaded = !!systemConfig && Object.keys(systemConfig).length > 0;
   const sectionsRaw = systemConfig?.character_sheet?.sections;
@@ -89,26 +106,28 @@ export function CharacterSheet({ ui }) {
       subtitle: `${character.class_level ?? ''} · ${character.species ?? ''}`,
       imageUrl: character.image_url,
       actions: [
-        showAuthoring && h('button', {
+        h(ActAsButton, { ui, sheetId: character.id }),
+        isUnowned(character) && !isGM && h('button', {
+          class: 'dbt dbt--sm btn-primary',
+          'aria-label': 'Claim this character', title: 'Claim character to take ownership',
+          onClick: () => ui.claimCharacter(character.id),
+        }, [h(PersonIcon, {}), ' Claim']),
+        canEdit && h('button', {
           class: 'dbt dbt--sm', 'aria-label': 'Edit character', title: 'Edit character',
           onClick: () => ui.showEditCharacterForm(character.id),
         }, [h(EditIcon, {}), ' Edit']),
-        showAuthoring && h('button', {
-          class: 'dbt dbt--sm', 'aria-label': 'Save as template', title: 'Save as character template',
-          onClick: () => ui.saveCharacterAsTemplate(character.id),
-        }, h(SheetIcon, {})),
-        isGM && isPrep && !ui.state.hasTokenForSheet(character.id) && h('button', {
+        isGM && !ui.state.hasTokenForSheet(character.id) && h('button', {
           class: 'dbt dbt--sm', 'aria-label': 'Place on map', title: 'Place token on map',
           onClick: () => ui.placeSheetOnMap(character.id, ENTITY_TYPES.PC),
         }, [h(MapsIcon, {}), ' Place']),
-        showAuthoring && h(SaveToLibraryButton, {
+        canEdit && h(SaveToLibraryButton, {
           ui, kind: LIBRARY_KIND.CHARACTER, entity: character, compact: false, label: 'Library',
         }),
       ],
     }),
     showMissingWarning && h(SheetMissingSectionsWarning, { entityKind: 'pc' }),
-    ...renderSectionList(ui, character, sections),
-    !sections.some((s) => s.kind === 'notes') && renderPrivateNotesSection(ui, character),
+    ...renderSheetBody(ui, character, sections, usesLightSheets(ui.state?.settings)),
+    h(TokenHistory, { key: '__token_history', ui, sheetId: character.id }),
     h(Ownership, { ui, character, isGM, myUserId }),
   ]);
 }

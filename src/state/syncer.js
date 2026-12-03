@@ -7,7 +7,6 @@
 
 import { EVENT_TYPES } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
-import { clearAllCollections } from './syncer-load.js';
 import { loadLatestSnapshot } from './yjsSnapshot.js';
 
 // VTT entity state lives in Yjs. The syncer's only remaining job for
@@ -87,22 +86,37 @@ export function subscribeToStateEvents(sm) {
   );
 }
 
+// Widget reads time out without a 429 shape, so every error retries here.
+const INITIAL_LOAD_RETRY_DELAYS_MS = [500, 2000, 8000];
+
+/**
+ * @returns {Promise<boolean|undefined>} true when loaded, false when every
+ *   attempt failed, undefined when skipped (no api, or a load in flight).
+ */
 export async function loadInitialState(sm) {
   const api = sm.widgetManager.getApi();
-  if (!api) return;
-  // Re-entrant calls (init + sync-recovered + refresh interval) could both
-  // clearAllCollections, wiping each other's state.
-  if (sm.refreshing) return;
+  if (!api) return undefined;
+  // Init, sync-recovered and the refresh interval can overlap.
+  if (sm.refreshing) return undefined;
 
   sm.refreshing = true;
   try {
-    await loadPowerLevels(sm, api);
-    const loaded = await loadLatestSnapshot(sm, api);
-    if (!loaded) {
-      clearAllCollections(sm);
+    // The snapshot filter needs power levels, so a failed read retries
+    // instead of loading the snapshot as a player.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await loadPowerLevels(sm, api);
+        break;
+      } catch (err) {
+        if (attempt >= INITIAL_LOAD_RETRY_DELAYS_MS.length) {
+          logger.warn('MatrixIO', 'initial state load failed', err);
+          return false;
+        }
+        await new Promise((resolve) => setTimeout(resolve, INITIAL_LOAD_RETRY_DELAYS_MS[attempt]));
+      }
     }
-  } catch (err) {
-    logger.warn('MatrixIO', 'initial state load aborted', err);
+    await loadLatestSnapshot(sm, api);
+    return true;
   } finally {
     sm.refreshing = false;
   }
@@ -111,14 +125,9 @@ export async function loadInitialState(sm) {
 // The live subscription only delivers power_levels *changes*; isGM needs the
 // current value at startup.
 async function loadPowerLevels(sm, api) {
-  try {
-    const events = await api.receiveStateEvents(EVENT_TYPES.POWER_LEVELS);
-    const event = Array.isArray(events) ? events[0] : null;
-    if (event) handleStateEvent(sm, event);
-  } catch (err) {
-    logger.warn('MatrixIO', 'power_levels read failed', err);
-    throw err;
-  }
+  const events = await api.receiveStateEvents(EVENT_TYPES.POWER_LEVELS);
+  const event = Array.isArray(events) ? events[0] : null;
+  if (event) handleStateEvent(sm, event);
 }
 
 // Re-exports so tests and callers can import queue helpers via syncer.js

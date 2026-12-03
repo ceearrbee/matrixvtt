@@ -1,13 +1,18 @@
 /**
- * skills-tab.js - Skills tab component and rendering.
+ * Skills tab component and rendering.
  */
 
 import { h } from 'preact';
+import { useRef } from 'preact/hooks';
+import * as v from 'valibot';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { confirm } from './confirm-dialogs.jsx';
 import { saveCharacterField } from './child-entity-crud.js';
-
+import { reqText, optInt } from '../utils/form-schemas.js';
+import { Field } from './form-kit/Field.jsx';
+import { FormFooter } from './form-kit/FormFooter.jsx';
+import { useFormSubmit } from './form-kit/useFormSubmit.js';
 
 export async function cycleSkillProficiency(ui, skillKey) {
   const character = ui.state.getCurrentCharacter();
@@ -27,38 +32,33 @@ export async function cycleSkillProficiency(ui, skillKey) {
   await saveCharacterField(ui, charId, updated, 'Failed to save skill proficiency');
 }
 
+const SKILL_FIELDS = { key: { id: 'skill-key' }, bonus: { id: 'skill-bonus', type: 'int' } };
+const skillSchema = v.object({ key: reqText('Skill name'), bonus: optInt('Bonus') });
+const skillKeyOf = (name) => name.trim().toLowerCase().replace(/\s+/g, '_');
+
 function SkillOverrideForm({ ui, character, existingKey, onClose }) {
   const isEdit = existingKey !== null;
   const existing = isEdit ? (character.skills ?? {})[existingKey] : 0;
+  const formRef = useRef(null);
 
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const key = form.querySelector('#skill-key').value.trim().toLowerCase().replace(/\s+/g, '_');
-    const bonus = parseInt(form.querySelector('#skill-bonus').value) || 0;
-    if (!key) return;
+  const save = ({ key, bonus }) => {
     const charId = ui.state.getCurrentCharacterId();
-    const updated = { ...character, skills: { ...character.skills, [key]: bonus } };
-    if (await saveCharacterField(ui, charId, updated, 'Failed to save skill override')) {
-      onClose();
-    }
+    const updated = { ...character, skills: { ...character.skills, [skillKeyOf(key)]: bonus ?? 0 } };
+    return saveCharacterField(ui, charId, updated, 'Failed to save skill override');
   };
+  const { onSubmit, busy } = useFormSubmit({
+    formRef, fields: SKILL_FIELDS, schema: skillSchema, save, onClose,
+    action: isEdit ? 'save the skill' : 'add the skill',
+  });
 
-  return h('form', { id: 'skill-override-form', onSubmit }, [
+  return h('form', { id: 'skill-override-form', ref: formRef, onSubmit, noValidate: true }, [
     h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'skill-key' }, ['Skill Name ', h('span', { 'aria-hidden': 'true' }, '*')]),
-        h('input', { type: 'text', class: 'form-input', id: 'skill-key', defaultValue: isEdit ? existingKey : '', readonly: isEdit, required: true, title: 'The name of the skill' }),
-      ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'skill-bonus' }, 'Bonus'),
-        h('input', { type: 'number', class: 'form-input', id: 'skill-bonus', defaultValue: existing, style: 'width:80px;', title: 'The total bonus for this skill' }),
-      ]),
+      h(Field, { id: 'skill-key', label: 'Skill name', required: true }, (attrs) =>
+        h('input', { ...attrs, type: 'text', defaultValue: isEdit ? existingKey : '', readOnly: isEdit })),
+      h(Field, { id: 'skill-bonus', label: 'Bonus' }, (attrs) =>
+        h('input', { ...attrs, type: 'number', defaultValue: existing })),
     ]),
-    h('div', { class: 'form-actions' }, [
-      h('button', { type: 'button', class: 'dbt', 'data-modal-close': true, 'aria-label': 'Cancel and close', title: 'Cancel changes' }, 'Cancel'),
-      h('button', { type: 'submit', class: 'dbt btn-primary', 'aria-label': isEdit ? 'Update skill' : 'Add skill', title: isEdit ? 'Save changes' : 'Add new skill' }, isEdit ? 'Update' : 'Add Skill'),
-    ]),
+    h(FormFooter, { submitLabel: isEdit ? 'Save skill' : 'Add skill', onCancel: onClose, busy }),
   ]);
 }
 
@@ -67,7 +67,7 @@ export function showAddSkillOverrideForm(ui, existingKey = null) {
   if (!character) return;
   const isEdit = existingKey !== null;
   openModal((close) =>
-    h(Modal, { id: 'skill-override-modal', title: isEdit ? 'Edit Skill' : 'Add Skill', maxWidth: '360px', autoFocusSelector: '#skill-key', onClose: close },
+    h(Modal, { id: 'skill-override-modal', title: isEdit ? 'Edit skill' : 'Add skill', maxWidth: '360px', autoFocusSelector: '#skill-key', guardUnsaved: true, onClose: close },
       h(SkillOverrideForm, { ui, character, existingKey, onClose: close }),
     ),
   );
@@ -86,6 +86,6 @@ export async function deleteSkillOverride(ui, skillKey) {
       const updated = { ...character, skills };
       await saveCharacterField(ui, charId, updated, 'Failed to save character');
     },
-    { title: 'Delete Skill Override', confirmText: 'Delete', confirmClass: 'dbt--danger' },
+    { title: 'Delete skill override', confirmText: 'Delete', confirmClass: 'dbt--danger' },
   );
 }

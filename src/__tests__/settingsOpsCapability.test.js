@@ -61,9 +61,7 @@ describe('Settings modal consumes a narrow ops capability', () => {
 
     document.querySelector('#settings-form')
       .dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    await new Promise((r) => setTimeout(r, 10));
-
-    expect(ops.saveSettings).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(ops.saveSettings).toHaveBeenCalledTimes(1));
     const arg = ops.saveSettings.mock.calls[0][0];
     expect(arg.settings).toMatchObject({ name: 'S', system: 'dnd5e', grid_px: 40 });
     expect(arg.announcements).toMatchObject({ damage: expect.any(Boolean) });

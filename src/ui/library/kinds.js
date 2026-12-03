@@ -84,8 +84,7 @@ export const LIBRARY_KINDS = {
     noun: 'map',
     summary: summaryOf,
     async insert(ui, entry) {
-      // eslint-disable-next-line no-unused-vars
-      const { id, ...config } = entry.data;
+      const { id: _id, ...config } = entry.data;
       await ui.state.createMap(config);
       return true;
     },

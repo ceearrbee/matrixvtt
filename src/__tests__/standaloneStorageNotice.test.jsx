@@ -56,14 +56,15 @@ describe('storage-blocked login notice', () => {
       displayName: 'U',
       client: {},
     });
-    await flush();
 
-    const notice = root.querySelector('#storage-notice');
-    expect(notice).toBeTruthy();
+    const notice = await vi.waitFor(() => {
+      const el = root.querySelector('#storage-notice');
+      expect(el).toBeTruthy();
+      return el;
+    });
     expect(notice.textContent).toMatch(/sign in again/i);
 
     notice.querySelector('button').click();
-    await flush();
-    expect(root.querySelector('#storage-notice')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('#storage-notice')).toBeNull());
   });
 });

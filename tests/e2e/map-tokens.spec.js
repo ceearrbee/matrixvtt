@@ -1,7 +1,7 @@
 /**
  * Map surface: the seeded map renders a Konva canvas, seeded tokens
- * hydrate from the Yjs snapshot, and keyboard movement (select, M,
- * arrows, Enter - documented in the map help) moves the token and
+ * hydrate from the Yjs snapshot, and keyboard movement (select, focus
+ * the map, arrows, Enter - documented in the map help) moves the token and
  * broadcasts the move as a com.matrixvtt.yjs.update timeline event
  * through the fake client.
  */
@@ -11,9 +11,8 @@ import { test, expect, waitForVttReady, openMapPane } from './fixtures/logged-in
  * Select a token through the renderer's public selection API. Konva
  * token groups carry no DOM-queryable id, so a synthetic mouse click
  * would need viewport-dependent coordinate math; the spec under test
- * is the keyboard movement path, not hit-testing. Also blurs any
- * focused form field, since the keyboard handler ignores keydowns
- * while an input has focus.
+ * is the keyboard movement path, not hit-testing. Focuses the map,
+ * since arrow keys only move a token while the map has focus.
  */
 async function selectToken(page, tokenId) {
   await page.waitForFunction(
@@ -21,8 +20,7 @@ async function selectToken(page, tokenId) {
     tokenId,
   );
   await page.evaluate((id) => {
-    const el = document.activeElement;
-    if (el && typeof el.blur === 'function') el.blur();
+    document.getElementById('map-canvas').focus();
     window.matrixVTTClient.ui.mapRenderer.setSelectedToken(id);
   }, tokenId);
 }
@@ -51,10 +49,10 @@ test.describe('map and tokens', () => {
 
   test('keyboard movement mode moves the selected token and broadcasts it', async ({ page }) => {
     await waitForVttReady(page);
+    await openMapPane(page);
     await selectToken(page, 'tok-aria');
     await page.waitForFunction(() => window.matrixVTTClient.ui.mapRenderer.selectedToken === 'tok-aria');
 
-    await page.keyboard.press('m');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
@@ -73,10 +71,10 @@ test.describe('map and tokens', () => {
 
   test('Escape cancels movement mode and restores the origin cell', async ({ page }) => {
     await waitForVttReady(page);
+    await openMapPane(page);
     await selectToken(page, 'tok-aria');
     await page.waitForFunction(() => window.matrixVTTClient.ui.mapRenderer.selectedToken === 'tok-aria');
 
-    await page.keyboard.press('m');
     await page.keyboard.press('ArrowLeft');
     await page.waitForFunction(
       () => window.matrixVTTClient.state.tokens.get('tok-aria').col === 4,

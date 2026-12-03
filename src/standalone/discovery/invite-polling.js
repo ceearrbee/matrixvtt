@@ -1,13 +1,15 @@
 /**
- * invite-polling.js - long-poll /sync for invite state so the Pending
+ * Long-poll /sync for invite state so the Pending
  * Invites section updates without the user reloading the discovery
  * screen. Seeded with the current sync token so we only see new
  * invites from the poll's start, not every existing one.
  */
 
+import { EVENT_TYPES } from '../../utils/constants.js';
+
 const INVITE_SYNC_FILTER = JSON.stringify({
   room: {
-    invite_state: { types: ['m.room.name', 'm.room.member', 'm.room.join_rules'] },
+    invite_state: { types: [EVENT_TYPES.ROOM_NAME, EVENT_TYPES.ROOM_MEMBER, EVENT_TYPES.JOIN_RULES] },
     timeline: { limit: 0 },
     state: { types: [] },
   },
@@ -24,6 +26,9 @@ const RETRY_BACKOFF_MS = 10000;
  * aborts and detaches.
  */
 export function startInvitePolling(app, client, onInvites) {
+  // Overwriting app.inviteAbort alone would leave the earlier poll
+  // running with nothing able to stop it.
+  stopInvitePolling(app);
   const controller = new AbortController();
   app.inviteAbort = controller;
 

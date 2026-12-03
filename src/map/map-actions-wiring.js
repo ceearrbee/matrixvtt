@@ -1,5 +1,5 @@
 /**
- * map-actions-wiring.js - attach token/fog/condition action forwards
+ * Attach token/fog/condition action forwards
  * to a MapRenderer instance. Each method is a thin forward to the
  * shared map action module; no logic lives here.
  */
@@ -20,16 +20,21 @@ import {
 import { showPinForm, showEditPinForm, removePin } from './actions/pins.js';
 import { showMapContextMenu, showTokenContextMenu, showPinContextMenu } from './context-menus.js';
 import { closeAllModals } from '../utils/modal-helpers.js';
+import { oneShotMapModeSignal } from '../state/ui-signals.js';
 
 function startFacingMode(mr, tokenId) {
   closeAllModals();
   mr._facingModeTokenId = tokenId;
+  oneShotMapModeSignal.value = { kind: 'facing', tokenId };
   const c = mr.stage?.container?.() ?? mr.canvas;
   if (c?.style) c.style.cursor = 'crosshair';
   mr._toast?.('Click map to set facing direction', 'info');
 }
 function exitFacingMode(mr) {
   mr._facingModeTokenId = null;
+  if (oneShotMapModeSignal.value?.kind === 'facing') {
+    oneShotMapModeSignal.value = null;
+  }
   const c = mr.stage?.container?.() ?? mr.canvas;
   if (c?.style) c.style.cursor = 'default';
 }
@@ -43,7 +48,7 @@ export function attachMapActions(mr) {
   mr.removeToken             = (id)     => removeToken(mr, id);
   mr._clearFacing            = (id)     => clearFacing(mr, id);
   mr.showDamageDialog        = (id, t)  => showDamageDialog(mr, id, t);
-  mr.applyDamage             = (id, a)  => applyDamage(mr, id, a);
+  mr.applyDamage             = (id, a, action) => applyDamage(mr, id, a, action);
   mr.applyHealing            = (id, a)  => applyHealing(mr, id, a);
   mr.showConditionDialog     = (id)     => showConditionDialog(mr, id);
   mr.showGroupDamageDialog   = (t)      => showGroupDamageDialog(mr, t);

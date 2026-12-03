@@ -25,7 +25,7 @@ function makeUi({ isGM = false } = {}) {
       items: new Map(),
       maps: new Map(),
       pages: new Map(),
-      settings: { systemConfig: {}, narrative_mode_override: null },
+      settings: { systemConfig: {} },
     },
     widgetManager: { userId: '@me:m', roomId: '!r:m' },
     activityLog: [],
@@ -46,6 +46,7 @@ describe('IconRail', () => {
     expect(ids).toContain(ICON_RAIL_DRAWERS.SCENES);
     expect(ids).toContain(ICON_RAIL_DRAWERS.JOURNAL);
     expect(ids).toContain(ICON_RAIL_DRAWERS.MENU);
+    expect(container.querySelector(`[data-drawer="${ICON_RAIL_DRAWERS.SCENES}"]`)?.getAttribute('aria-label')).toBe('Scenes');
     // NPCs and Items live in the right-rail tabs and the Maps manager is
     // a modal, so the rail declares no drawer for any of the three.
     expect(ids.length).toBe(3);

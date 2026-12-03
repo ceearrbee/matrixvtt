@@ -124,12 +124,13 @@ describe('YjsMatrixTransport', () => {
 
       transport.handleIncomingEvent({
         type: YJS_EVENT_TYPES.UPDATE,
+        sender: '@peer:hs',
         content: { seq: out.seq, idx: 0, total: 1, data: out.data },
         origin_server_ts: 12345,
       });
 
       expect(yjs.handleMatrixUpdate).toHaveBeenCalledWith({
-        sequenceId: out.seq,
+        sequenceId: `@peer:hs|${out.seq}`,
         index: 0,
         total: 1,
         data: expect.any(Uint8Array),
@@ -281,6 +282,25 @@ describe('YjsMatrixTransport', () => {
       expect(target.getMap('t').size).toBe(105);
       expect(target.getMap('t').get('k0')).toBe(0);
       expect(target.getMap('t').get('k104')).toBe(104);
+    });
+  });
+
+  describe('offline persistence cost', () => {
+    it('saves offline edits after the burst settles, not on every edit', async () => {
+      transport.destroy();
+      localStorage.clear();
+      yjs = makeYjsManager();
+      mc = makeMatrixClient('connecting');
+      transport = new YjsMatrixTransport(mc, yjs, '!r:id');
+      const saved = () => Object.keys(localStorage).filter((k) => k.startsWith('vtt:yjs-pending'));
+
+      for (let i = 0; i < 20; i++) {
+        yjs._trigger(realUpdate((d) => d.getMap('t').set(`k${i}`, i)));
+      }
+      expect(saved()).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(saved()).toHaveLength(1);
     });
   });
 });

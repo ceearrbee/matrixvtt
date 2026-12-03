@@ -1,5 +1,5 @@
 /**
- * loot-actions.js - surfaces the post-roll action prompt and the
+ * Surfaces the post-roll action prompt and the
  * helpers it dispatches to.
  *
  * The prompt opens on every roll - not just when an entry is linked
@@ -21,12 +21,13 @@
 import { h } from 'preact';
 import { Modal } from '../Modal.jsx';
 import { openModal } from '../modal-host.js';
-import { esc } from '../../utils/component.js';
-import { EVENT_TYPES } from '../../utils/constants.js';
+import { esc } from '../../utils/domHelpers.js';
+import { LOG_KINDS, EVENT_TYPES } from '../../utils/constants.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
 import { closeAllModals } from '../../utils/modal-helpers.js';
 import { saveChildEntity } from '../child-entity-crud.js';
 import { pendingPlacementSignal } from '../../state/signals.js';
+import { MAP_COLORS } from '../../utils/ui-constants.js';
 
 /**
  * Open the post-roll action prompt. Returns the modal element so callers
@@ -97,7 +98,7 @@ function showAwardPCPicker(ui, itemId) {
       if (ok) {
         const charName = ui.state.characters.get(charId)?.name || charId;
         const itemName = item?.name || itemId;
-        ui._log?.('🎁', `<b>${esc(itemName)}</b> awarded to <b>${esc(charName)}</b>`);
+        ui._log?.(LOG_KINDS.NOTE, `<b>${esc(itemName)}</b> awarded to <b>${esc(charName)}</b>`);
         ui._toast?.(`Awarded ${itemName} to ${charName}`, 'success');
       }
       close();
@@ -167,7 +168,7 @@ export async function spawnItemToken(ui, itemId, { col, row }) {
     // Link back to the originating item so the GM Items view can tell
     // "this token represents that item on the map".
     item_id: itemId,
-    color: '#a98b5d',
+    color: MAP_COLORS.LOOT_TOKEN,
     map_id,
     col: safeCol,
     row: safeRow,

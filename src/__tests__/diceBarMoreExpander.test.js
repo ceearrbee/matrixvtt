@@ -20,7 +20,7 @@ function mkUi() {
     sendChatMessage: vi.fn(),
     setSpeakAs: vi.fn(),
     rollDice: vi.fn(),
-    toggleSecretRoll: vi.fn(),
+    setRollVisibility: vi.fn(),
     rollMacro: vi.fn(),
     saveCurrentFormula: vi.fn(),
   };
@@ -40,7 +40,7 @@ describe('DiceBar - ▾ More expander', () => {
     openDiceStrip(container);
     expect(container.querySelector('#adv-roll-btn')).toBeNull();
     expect(container.querySelector('#dis-roll-btn')).toBeNull();
-    expect(container.querySelector('#secret-roll-btn')).toBeNull();
+    expect(container.querySelector('#roll-visibility-select')).toBeNull();
     expect(container.querySelector('#save-formula-btn')).toBeNull();
     expect(container.querySelector('#dice-macros-select')).toBeNull();
   });
@@ -57,7 +57,7 @@ describe('DiceBar - ▾ More expander', () => {
     fireEvent.click(container.querySelector('[data-dice-more]'));
     expect(container.querySelector('#adv-roll-btn')).not.toBeNull();
     expect(container.querySelector('#dis-roll-btn')).not.toBeNull();
-    expect(container.querySelector('#secret-roll-btn')).not.toBeNull();
+    expect(container.querySelector('#roll-visibility-select')).not.toBeNull();
     expect(container.querySelector('#save-formula-btn')).not.toBeNull();
     expect(container.querySelector('#dice-macros-select')).not.toBeNull();
   });

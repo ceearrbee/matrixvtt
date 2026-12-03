@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, h } from 'preact';
+import { act } from 'preact/test-utils';
 import { useStorageSubscription } from '../ui/hooks/use-storage.js';
 
 async function flush() { await Promise.resolve(); await Promise.resolve(); }
@@ -65,5 +66,19 @@ describe('useStorageSubscription', () => {
       serialize: (v) => (v ? '1' : '0'),
     }));
     expect(root.querySelector('[data-testid="value"]').textContent).toBe('false');
+  });
+
+  it('keeps two consumers of one key in step within a tab', () => {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    act(() => {
+      render(h('div', null, [
+        h(Display, { storageKey: 'shared-key' }),
+        h(Display, { storageKey: 'shared-key' }),
+      ]), root);
+    });
+    act(() => { root.querySelectorAll('[data-testid="set"]')[0].click(); });
+    const values = [...root.querySelectorAll('[data-testid="value"]')].map((n) => n.textContent);
+    expect(values).toEqual(['written-locally', 'written-locally']);
   });
 });

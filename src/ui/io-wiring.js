@@ -1,9 +1,8 @@
 /**
- * io-wiring.js - attaches import / export methods to the UI controller,
- * split out of ui-methods.js.
+ * Attaches import / export methods to the UI controller.
  *
  * Every method here is a thin adapter. Logic lives in:
- *   - `./import-export.js` - full-campaign archive, markdown, ruleset I/O
+ *   - `./markdown-io.js`, `./ruleset-io.js`, `../state/campaign-sync.js`
  *   - `./markdown-parsers.js` - per-section character / NPC markdown parse
  *   - `../utils/uvttImport.js` - UVTT wall import (loaded lazily to keep
  *     the parser out of the initial bundle)
@@ -13,27 +12,20 @@
  * dynamic import + toast plumbing is co-located with the other I/O.
  */
 
-import {
-  showImportMarkdownDialog as showImportMarkdownDialogFn,
-  exportCharactersMarkdown as exportCharactersMarkdownFn,
-  exportNPCsMarkdown as exportNPCsMarkdownFn,
-  characterToMarkdown as characterToMarkdownFn,
-  npcToMarkdown as npcToMarkdownFn,
-  exportRuleset as exportRulesetFn,
-  importRuleset as importRulesetFn,
-  importMarkdown as importMarkdownFn,
-  importCampaign as importCampaignFn,
-  syncCampaignToMatrix,
-} from './import-export.js';
+import { showImportMarkdownDialog as showImportMarkdownDialogFn, exportCharactersMarkdown as exportCharactersMarkdownFn, exportNPCsMarkdown as exportNPCsMarkdownFn, characterToMarkdown as characterToMarkdownFn, npcToMarkdown as npcToMarkdownFn, importMarkdown as importMarkdownFn } from './markdown-io.js';
+import { exportRuleset as exportRulesetFn, importRuleset as importRulesetFn } from './ruleset-io.js';
+import { importCampaign as importCampaignFn, syncCampaignToMatrix } from '../state/campaign-sync.js';
 import { runWithProgress } from './progress-modal.js';
+import { campaignImportError, confirmCampaignImport } from './campaign-import.js';
 import { importUvtt } from './maps/uvtt-import.js';
 // `exportState` lives under gm-ops because it's the GM-initiated bulk
 // serialisation action, not a pure import-export helper.
-import { exportState as exportStateFn } from './gm-ops.js';
+import { exportState as exportStateFn } from './gm/state-export.js';
 import {
   importCharacterFromMarkdown as importCharacterFromMarkdownFn,
   importNPCFromMarkdown as importNPCFromMarkdownFn,
 } from './markdown-parsers.js';
+import { describeError } from '../utils/errorHandling.js';
 
 export function attachIOMethods(ui) {
   // Full-campaign + markdown export
@@ -42,12 +34,18 @@ export function attachIOMethods(ui) {
     try {
       const text = await file.text();
       const data = JSON.parse(text);
+      const problem = campaignImportError(data);
+      if (problem) {
+        ui._toast(`Campaign import failed: ${problem}`, 'error');
+        return;
+      }
+      if (!(await confirmCampaignImport(ui.state))) return;
       importCampaignFn(ui.state, data);
 
       // syncCampaignToMatrix yields (step, label) callbacks; wrap once so
       // runWithProgress sees the (done, detail) shape it expects.
       await runWithProgress([{
-        title: 'Importing Campaign',
+        title: 'Importing campaign',
         total: 0, // updated dynamically; runWithProgress accepts setTotal()
         run: async (onUpdate, _setTotal) => {
           let step = 0;
@@ -65,7 +63,7 @@ export function attachIOMethods(ui) {
       ui.render();
       ui._toast?.('Campaign imported successfully', 'success');
     } catch (err) {
-      ui._toast?.(`Campaign import failed: ${err.message}`, 'error');
+      ui._toast?.(describeError('Campaign import failed', err), 'error');
     }
   };
   ui.exportCharactersMarkdown = () => exportCharactersMarkdownFn(ui);
@@ -87,7 +85,7 @@ export function attachIOMethods(ui) {
     try {
       await importUvtt(ui, file);
     } catch (err) {
-      ui._toast?.(`UVTT import failed: ${err.message}`, 'error');
+      ui._toast?.(describeError('Map file import failed', err), 'error');
     }
   };
 }

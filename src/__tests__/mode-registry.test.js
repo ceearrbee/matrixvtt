@@ -5,7 +5,7 @@ import {
   initStripIn, isNarrativeLog,
 } from '../ui/mode-registry.js';
 import { RightCompanion } from '../ui/RightCompanion.jsx';
-import { SheetIcon, CombatIcon, WrenchIcon } from '../ui/icons/index.jsx';
+import { SheetIcon, CombatIcon } from '../ui/icons/index.jsx';
 
 describe('mode-registry - intrinsic flags follow PHASE only', () => {
   it('narrative: no strip, narrative log', () => {
@@ -22,30 +22,20 @@ describe('mode-registry - intrinsic flags follow PHASE only', () => {
 });
 
 describe('mode-registry - right rail is the unified companion', () => {
-  it('every phase/prep combination resolves to RightCompanion', () => {
-    expect(railFor(UI_MODES.NARRATIVE, false, false)).toBe(RightCompanion);
-    expect(railFor(UI_MODES.COMBAT, false, false)).toBe(RightCompanion);
-    expect(railFor(UI_MODES.COMBAT, true, false)).toBe(RightCompanion);
-    expect(railFor(UI_MODES.NARRATIVE, true, true)).toBe(RightCompanion);
-    expect(railFor(UI_MODES.COMBAT, true, true)).toBe(RightCompanion);
-    expect(railFor(UI_MODES.NARRATIVE, false, true)).toBe(RightCompanion);
+  it('every phase resolves to RightCompanion', () => {
+    expect(railFor(UI_MODES.NARRATIVE)).toBe(RightCompanion);
+    expect(railFor(UI_MODES.COMBAT)).toBe(RightCompanion);
   });
 });
 
 describe('mode-registry - label / default tab / drawer', () => {
-  it('label still follows the resolved phase/prep (drives the mobile tab)', () => {
-    expect(labelFor(UI_MODES.COMBAT, false, false)).toEqual({ label: 'Combat', Icon: CombatIcon });
-    expect(labelFor(UI_MODES.NARRATIVE, true, true)).toEqual({ label: 'Prep', Icon: WrenchIcon });
-    expect(labelFor(UI_MODES.NARRATIVE, false, false)).toEqual({ label: 'Sheet', Icon: SheetIcon });
+  it('label follows the phase (drives the mobile tab)', () => {
+    expect(labelFor(UI_MODES.COMBAT)).toEqual({ label: 'Combat', Icon: CombatIcon });
+    expect(labelFor(UI_MODES.NARRATIVE)).toEqual({ label: 'Sheet', Icon: SheetIcon });
   });
-  it('defaults: narrative → SHEET/JOURNAL, combat → COMBAT tab, GM prep → PARTY/SCENES', () => {
-    expect(defaultTabFor(UI_MODES.NARRATIVE, false, false)).toBe(TABS.SHEET);
-    expect(defaultDrawerFor(UI_MODES.NARRATIVE, false, false)).toBe(ICON_RAIL_DRAWERS.JOURNAL);
-    expect(defaultTabFor(UI_MODES.COMBAT, false, false)).toBe(TABS.COMBAT);
-    expect(defaultTabFor(UI_MODES.NARRATIVE, true, true)).toBe(TABS.PARTY);
-    expect(defaultDrawerFor(UI_MODES.NARRATIVE, true, true)).toBe(ICON_RAIL_DRAWERS.SCENES);
-  });
-  it('non-GM prep flag ignored for defaults', () => {
-    expect(defaultTabFor(UI_MODES.NARRATIVE, false, true)).toBe(TABS.SHEET);
+  it('defaults: narrative → SHEET/JOURNAL, combat → COMBAT tab', () => {
+    expect(defaultTabFor(UI_MODES.NARRATIVE)).toBe(TABS.SHEET);
+    expect(defaultDrawerFor(UI_MODES.NARRATIVE)).toBe(ICON_RAIL_DRAWERS.JOURNAL);
+    expect(defaultTabFor(UI_MODES.COMBAT)).toBe(TABS.COMBAT);
   });
 });

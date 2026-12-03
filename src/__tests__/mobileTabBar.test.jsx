@@ -1,13 +1,13 @@
 /**
  * MobileTabBar - phone bottom navigation. Switches `mobilePaneSignal`
  * between the four shell surfaces; the Panel tab's label tracks the
- * active phase and prep state (mirroring the right-rail content swap).
+ * active phase.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { MobileTabBar } from '../ui/MobileTabBar.jsx';
-import { mobilePaneSignal, tablePhaseSignal, gmPrepActiveSignal } from '../state/ui-signals.js';
+import { mobilePaneSignal, mobilePaneChosenSignal, tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
 
 function makeUi(isGM = false) {
@@ -17,8 +17,8 @@ function makeUi(isGM = false) {
 afterEach(() => {
   cleanup();
   mobilePaneSignal.value = 'chat';
+  mobilePaneChosenSignal.value = false;
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
 });
 
 describe('MobileTabBar', () => {
@@ -36,6 +36,13 @@ describe('MobileTabBar', () => {
     expect(mobilePaneSignal.value).toBe('map');
   });
 
+  it('records that the user chose a pane', () => {
+    const { getByLabelText } = render(h(MobileTabBar, { ui: makeUi() }));
+    expect(mobilePaneChosenSignal.value).toBe(false);
+    fireEvent.click(getByLabelText('Chat'));
+    expect(mobilePaneChosenSignal.value).toBe(true);
+  });
+
   it('gives every pane a selector that survives the label swap', () => {
     const { container } = render(h(MobileTabBar, { ui: makeUi() }));
     const panes = [...container.querySelectorAll('[data-mobile-tab]')].map((b) =>
@@ -50,25 +57,17 @@ describe('MobileTabBar', () => {
     expect(combat.container.querySelector('[data-mobile-tab="panel"]')).toBeTruthy();
     cleanup();
 
-    gmPrepActiveSignal.value = true;
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    const prep = render(h(MobileTabBar, { ui: makeUi(true) }));
-    expect(prep.container.querySelector('[data-mobile-tab="panel"]')).toBeTruthy();
+    const narrative = render(h(MobileTabBar, { ui: makeUi(true) }));
+    expect(narrative.container.querySelector('[data-mobile-tab="panel"]')).toBeTruthy();
   });
 
-  it('Panel tab label tracks the phase and prep state', () => {
+  it('Panel tab label tracks the phase', () => {
     tablePhaseSignal.value = UI_MODES.COMBAT;
     const combat = render(h(MobileTabBar, { ui: makeUi(true) }));
     expect(combat.getByLabelText('Combat')).toBeTruthy();
     cleanup();
 
-    tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
-    const prep = render(h(MobileTabBar, { ui: makeUi(true) }));
-    expect(prep.getByLabelText('Prep')).toBeTruthy();
-    cleanup();
-
-    gmPrepActiveSignal.value = false;
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
     const sheet = render(h(MobileTabBar, { ui: makeUi() }));
     expect(sheet.getByLabelText('Sheet')).toBeTruthy();

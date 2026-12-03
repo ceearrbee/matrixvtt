@@ -22,7 +22,7 @@ test.describe('auth screen', () => {
     // The shell mounts asynchronously after the bootstrap import resolves.
     await expect(page.locator('#vtt-shell-root')).toBeVisible();
     // Auth form is the first interactive surface for a fresh visitor.
-    await expect(page.getByLabel(/homeserver/i)).toBeVisible();
+    await expect(page.getByLabel(/username/i)).toBeVisible();
 
     expect(errors, `unexpected console/page errors: ${errors.join(' | ')}`).toEqual([]);
   });

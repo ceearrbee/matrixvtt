@@ -1,48 +1,76 @@
 # MatrixVTT
 
-MatrixVTT is a virtual tabletop application utilizing Matrix room state for real-time multiplayer synchronization and persistent campaign storage.
+MatrixVTT is a virtual tabletop for running tabletop roleplaying games in a web browser. You get a shared map with
+tokens and fog of war, character sheets, dice, initiative and chat. It works with D&D 5e, Fate, Old-School
+Essentials, PbtA, GURPS and several other systems, or with a ruleset file you write yourself.
 
-## Architecture & Deployment
+There is nothing to install and no MatrixVTT account. Your game is stored in a room on
+[Matrix](https://matrix.org), the open chat network, using the Matrix account you already have or make for free.
 
-The application operates as a dual-mode static web client:
-- **Widget Mode (`index.html`)**: Executes within a compatible Matrix client (e.g., Element) using Matrix Widget APIs.
-- **Standalone Mode (`app.html`)**: Operates directly in the browser, authenticating against Matrix Client-Server APIs.
+**Open the app:** [ceearrbee.github.io/matrixvtt/app.html](https://ceearrbee.github.io/matrixvtt/app.html)
 
-Both modes read and write the identical Matrix event model. The Matrix room serves as the authoritative backend.
+## Running a game
 
-## Features
+1. Open the app and sign in with your Matrix account. If you don't have one, the sign-in page links to a free one.
+2. Create a room for the campaign. You made it, so you are the GM.
+3. Pick the game system.
+4. Open Invite players, copy the player link and send it to your group.
+5. Players open the link, sign in and claim a character.
 
-- **Matrix Sync**: Real-time state and timeline event synchronization.
-- **Rules Engine**: System-agnostic JSON ruleset processing.
-- **Map & Tactical**: Shared canvas supporting tokens, fog of war, and initiative.
-- **State Bounding**: Positional entity ID reuse (`tok-1`, etc.) to mitigate state bloat.
+The [GM quickstart](https://ceearrbee.github.io/matrixvtt/docs/guide/gm-quickstart) walks through each step,
+including maps, fog and combat.
 
-## Development
+If your group already uses Element, you can also add MatrixVTT to a room as a widget. The
+[setup guide](https://ceearrbee.github.io/matrixvtt/docs/SETUP) explains how.
+
+## Who can see what
+
+MatrixVTT has no server of its own. The campaign is kept in the Matrix room, on the same homeservers that carry
+any other Matrix chat. Your browser keeps your sign-in and preferences. There are no analytics.
+
+Everyone in the room receives the whole campaign. The app keeps hidden NPCs, invisible tokens, private pages and
+unrevealed handouts off players' screens, but a player can still read them with another Matrix app. Hidden means
+out of sight, not private. Asides to one player work the same way. For something that must stay private, use a direct message.
+
+Encrypted rooms are not supported. The [privacy page](https://ceearrbee.github.io/matrixvtt/docs/guide/privacy)
+has the details.
+
+## Help and bug reports
+
+- Questions and bugs: [open an issue](https://github.com/ceearrbee/matrixvtt/issues). Say what you did, what you
+  expected, and which browser you used.
+- Security problems: please report them privately. See [SECURITY.md](SECURITY.md).
+
+## For developers
+
+MatrixVTT is plain JavaScript with Preact for the interface, Konva for the map and Yjs for live sync. It builds to
+static files with Vite and is hosted on GitHub Pages. The same code runs as a standalone page (`app.html`) and as a
+Matrix widget (`index.html`).
+
+You need Node.js 22.
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:5173/app.html
 npm test
+npm run check:ci   # everything CI checks
+npm run build      # static site in dist/
 ```
 
-### Git Hooks
+`npm install` sets up git hooks. Before each commit they run lint, the type check and a scan for unsafe
+patterns; before each push they run the tests.
 
-Husky manages two hooks:
-- **pre-commit**: Executes `lint-staged`, type checks, and static analysis.
-- **pre-push**: Executes the complete test suite.
+More reading:
 
-### Production Build
-
-```bash
-npm run build
-```
-
-## Documentation
-
-- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Bridge Contract: [docs/BRIDGE-CONTRACT.md](docs/BRIDGE-CONTRACT.md)
-- Matrix Integration: [docs/MATRIX-INTEGRATION.md](docs/MATRIX-INTEGRATION.md)
+- [Local setup](docs/SETUP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Matrix integration](docs/MATRIX-INTEGRATION.md)
+- [Ruleset format](docs/RULESET-SPEC.md)
+- [Security notes](docs/SECURITY-NOTES.md)
+- [Roadmap](docs/ROADMAP.md)
 
 ## License
 
-GNU Affero General Public License v3.0 (AGPL-3.0-only). See [LICENSE](LICENSE).
+MatrixVTT is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See [LICENSE](LICENSE).
+Bundled game content and art carry their own licenses, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

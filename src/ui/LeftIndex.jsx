@@ -1,5 +1,5 @@
 /**
- * LeftIndex.jsx - the Almanac shell's left navigation, in one mount.
+ * The Almanac shell's left navigation, in one mount.
  *
  * Two variants, one of which renders: the roomy accordion shows every
  * section at once (Scenes / Journal), each collapsible, with a footer
@@ -30,7 +30,7 @@ import { MenuIcon } from './icons/index.jsx';
 // NPCs and Items are managed in the right-rail tabs; the left rail is the
 // story/navigation index (scenes + journal) to avoid duplicating them.
 const SECTIONS = [
-  { key: ICON_RAIL_DRAWERS.SCENES,  label: 'Scenes',  Body: ScenesDrawer,  gmOnly: false, open: true },
+  { key: ICON_RAIL_DRAWERS.SCENES,  label: 'Scenes', Body: ScenesDrawer,  gmOnly: false, open: true },
   { key: ICON_RAIL_DRAWERS.JOURNAL, label: 'Journal', Body: JournalDrawer, gmOnly: false, open: true },
 ];
 
@@ -111,6 +111,7 @@ export function LeftIndex({ ui }) {
         h('button', {
           type: 'button',
           class: 'dbt dbt--sm left-index__menu-btn',
+          'data-tour': 'menu',
           'aria-label': unread ? `Menu, ${unread} unread notifications` : 'Menu',
           onClick: () => openPopup('globalMenu'),
         }, [

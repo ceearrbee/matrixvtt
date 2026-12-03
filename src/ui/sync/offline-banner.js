@@ -1,5 +1,5 @@
 /**
- * offline-banner.js - persistent banner shown while the browser is
+ * Persistent banner shown while the browser is
  * offline (navigator.onLine === false). Distinct from the rate-limit
  * banner in `sync-banner.js`: rate-limit means Matrix is throttling
  * us, offline means the browser has no network at all.

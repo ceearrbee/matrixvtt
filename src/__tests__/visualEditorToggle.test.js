@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // Mock the markdown-editor wrapper before importing the toggle.
 vi.mock('../ui/markdown-editor.js', () => ({
-  mountMarkdownEditor: vi.fn(async (container, { initialValue }) => {
+  mountMarkdownEditor: vi.fn(async (container, { initialValue, onChange }) => {
     let md = initialValue ?? '';
     container.setAttribute('data-mounted', 'true');
+    container.typeInEditor = (v) => { md = v; onChange?.(); };
     return {
       getMarkdown: () => md,
       setMarkdown: (v) => { md = v; },
@@ -109,5 +110,14 @@ describe('bindVisualEditorToggle', () => {
     expect(t.mode).toBe('markdown');
     expect(ta.style.display).toBe('');
     expect(ta.value).toBe('keep me');
+  });
+
+  it('keeps the textarea in step with edits made in visual mode', async () => {
+    const { modal, ta } = makeModal('start');
+    bindVisualEditorToggle(modal, ta);
+    modal.querySelector('[data-editor-mode="visual"]').click();
+    await vi.waitFor(() => expect(modal.querySelector('.markdown-editor-host')).not.toBeNull());
+    modal.querySelector('.markdown-editor-host').typeInEditor('edited');
+    expect(ta.value).toBe('edited');
   });
 });

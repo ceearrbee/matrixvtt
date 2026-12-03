@@ -75,7 +75,7 @@ describe('getTokensInCone', () => {
   });
 });
 
-describe('getTokensInCone - hex grid (Phase 5K cone-on-hex)', () => {
+describe('getTokensInCone - hex grid', () => {
   it('counts a token at hex distance 6 as in range when cone direction matches', () => {
     const tokens = new Map([
       ['a', { col: 6, row: 0, size: 1 }],

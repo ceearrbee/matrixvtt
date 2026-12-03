@@ -1,5 +1,5 @@
 /**
- * src/map/layers/pins.js - Konva pins layer.
+ * Konva pins layer.
  *
  * Persistent named annotations placed by the GM via the right-click
  * context menu. Each pin renders as a tinted teardrop with a label
@@ -14,8 +14,10 @@ import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { pinsSignal, activeMapIdSignal } from '../../state/signals.js';
 import { destinationOf } from '../actions/pin-travel.js';
+import { TOKEN_COLORS, MAP_COLORS } from '../../utils/ui-constants.js';
+import { drawsGmView } from '../view-as-player.js';
+import { syncPinBadge } from './hidden-badge.js';
 
-const DEFAULT_COLOR = '#e6c84a';
 
 export function createPinsLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -28,18 +30,20 @@ export function createPinsLayer(stage, mr) {
   // the cache, every pin's children were reallocated each frame.
   const lastSig = new Map();
 
-  function isGM() { return !!mr.state?.isGM?.(); }
+  function isGM() { return drawsGmView(mr); }
 
   function build() {
     return new Konva.Group({ listening: false });
   }
 
   function update(group, pin) {
-    group.destroyChildren();
+    // The badge outlives the rebuild; syncPinBadge only moves it.
+    const badge = group.findOne('.hiddenBadge');
+    group.getChildren((node) => node !== badge).forEach((node) => node.destroy());
     const cellPx = mr.state?.map?.cell_px ?? 40;
     const cx = (pin.col + 0.5) * cellPx;
     const cy = (pin.row + 0.5) * cellPx;
-    const color = pin.color || DEFAULT_COLOR;
+    const color = pin.color || TOKEN_COLORS.PIN_DEFAULT;
     const zoom = mr.zoom || 1;
     const r = 8 / zoom;
 
@@ -47,13 +51,13 @@ export function createPinsLayer(stage, mr) {
     group.add(new Konva.Circle({
       name: 'marker',
       x: cx, y: cy, radius: r,
-      fill: color, stroke: '#000', strokeWidth: 1 / zoom,
+      fill: color, stroke: MAP_COLORS.OUTLINE, strokeWidth: 1 / zoom,
       listening: false,
     }));
     // Inner dot for visual punch.
     group.add(new Konva.Circle({
       x: cx, y: cy, radius: r * 0.35,
-      fill: '#000', listening: false,
+      fill: MAP_COLORS.OUTLINE, listening: false,
     }));
     // A door wears a ring, so a GM can tell at a glance which pins
     // lead somewhere and which are only notes to self.
@@ -75,13 +79,14 @@ export function createPinsLayer(stage, mr) {
         name: 'label',
         x: cx - 60, y: cy + r + 2 / zoom,
         width: 120, align: 'center', wrap: 'none', ellipsis: true,
-        text: pin.label, fill: mr._colors?.textInverse || '#ffffff',
+        text: pin.label, fill: mr._colors?.textInverse || MAP_COLORS.INK,
         fontSize: 12 / zoom, fontFamily: 'sans-serif',
-        stroke: '#000', strokeWidth: 2 / zoom,
+        stroke: MAP_COLORS.OUTLINE, strokeWidth: 2 / zoom,
         fillAfterStrokeEnabled: true,
         listening: false,
       }));
     }
+    syncPinBadge(group, pin, { x: cx + r * 1.5, y: cy - r * 1.5, zoom });
   }
 
   function visibleEntries() {

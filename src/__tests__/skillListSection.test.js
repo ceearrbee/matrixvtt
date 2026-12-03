@@ -76,4 +76,17 @@ describe('skill_list section', () => {
     const { container } = render(_kindsForTest.skill_list({ ui, character, config: { kind: 'skill_list' } }));
     expect(container.querySelectorAll('[data-skill-key]')).toHaveLength(0);
   });
+
+  it('draws proficiency dots only when the ruleset has a proficiency formula', () => {
+    const fate = makeUi({ skills: [{ key: 'lore', label: 'Lore' }], attributes: [] });
+    const { container } = render(_kindsForTest.skill_list({ ui: fate, character: { id: 'c1', skills: { lore: 3 } }, config: { kind: 'skill_list' } }));
+    expect(container.querySelector('.skill-full-row__prof-dot')).toBeNull();
+    expect(container.querySelector('[data-skill-key="lore"]').getAttribute('aria-label')).toBe('Lore: +3. Press Enter to roll.');
+
+    document.body.innerHTML = '';
+    const dnd = makeUi({ skills: rulesetSkills });
+    dnd.state.settings.systemConfig.formulas = { proficiency_bonus: 2 };
+    const dndRender = render(_kindsForTest.skill_list({ ui: dnd, character: { id: 'c2', attributes: {} }, config: { kind: 'skill_list' } }));
+    expect(dndRender.container.querySelectorAll('.skill-full-row__prof-dot')).toHaveLength(3);
+  });
 });

@@ -1,5 +1,5 @@
 /**
- * LogControls.jsx - filter/search popover for the chat log.
+ * Filter/search popover for the chat log.
  *
  * Replaces the always-visible `.log-controls` strip with a single
  * icon-button trigger; clicking opens a popover that hosts filter
@@ -12,11 +12,12 @@ import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 const FILTERS = [
-  ['all',    'All',    null],
-  ['chat',   'Chat',   '💬'],
-  ['dice',   'Dice',   '🎲'],
-  ['combat', 'Combat', '⚔️'],
-  ['map',    'Map',    '🗺️'],
+  ['all', 'All'],
+  ['chat', 'Chat'],
+  ['ooc', 'Out of character'],
+  ['dice', 'Dice'],
+  ['combat', 'Combat'],
+  ['map', 'Map'],
 ];
 
 function filterLabel(filter) {
@@ -42,7 +43,12 @@ export function LogControls({
       if (triggerRef.current?.contains(e.target)) return;
       setOpen(false);
     };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    popoverRef.current?.querySelector('input')?.focus();
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
     return () => {
@@ -55,9 +61,6 @@ export function LogControls({
   const isSearching = !!search;
   const hasActive = isFiltered || isSearching;
 
-  const triggerBadge = isFiltered
-    ? (FILTERS.find(([k]) => k === filter)?.[2] || '•')
-    : isSearching ? '•' : null;
 
   const clear = () => {
     onFilterChange('all');
@@ -78,7 +81,7 @@ export function LogControls({
       onClick: () => setOpen((v) => !v),
     }, [
       h('span', { 'aria-hidden': 'true' }, '⋯'),
-      triggerBadge && h('span', { class: 'log-controls__badge', 'aria-hidden': 'true' }, triggerBadge),
+      hasActive && h('span', { class: 'log-controls__badge', 'aria-hidden': 'true' }, '•'),
     ]),
     open && h('div', {
       ref: popoverRef,
@@ -94,14 +97,14 @@ export function LogControls({
       }),
       h('div', { class: 'log-controls__label' }, 'Filter'),
       h('div', { class: 'log-controls__filters', role: 'group' },
-        FILTERS.map(([k, label, glyph]) => h('button', {
+        FILTERS.map(([k, label]) => h('button', {
           key: k,
           type: 'button',
           class: `dbt dbt--sm${filter === k ? ' dbt--active' : ''}`,
           'data-log-filter': k,
           'aria-pressed': String(filter === k),
           onClick: () => onFilterChange(k),
-        }, glyph ? `${glyph} ${label}` : label)),
+        }, label)),
       ),
       h('div', { class: 'log-controls__actions' }, [
         canLoadMore && h('button', {

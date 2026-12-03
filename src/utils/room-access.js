@@ -12,7 +12,7 @@ export const ENCRYPTED_ROOM_MESSAGE =
 
 export const READABLE_ROOM_NOTICE =
   'Treat this room as public. Everyone in it can read everything MatrixVTT stores here, ' +
-  'including GM notes, private pages and whispers, from any Matrix app.';
+  'including GM notes, hidden pages and asides, from any Matrix app.';
 
 export const PUBLIC_ROOM_NOTICE = 'This is a public room: anyone can join and read it.';
 

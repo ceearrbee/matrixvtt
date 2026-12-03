@@ -3,7 +3,9 @@
  * handlers outside the component tree (map actions, command palette, GM
  * ops), so they open a modal by calling `openModal` with a render function
  * and get back a `close` disposer. The render function receives `close` so
- * footer buttons can tear the modal down.
+ * footer buttons can tear the modal down. `onDispose` runs once, after the
+ * modal is gone, however it was closed (button, closeAllOpenModals, or a
+ * newer modal that reuses the same id).
  */
 import { render } from 'preact';
 
@@ -13,7 +15,11 @@ import { render } from 'preact';
 // lets `closeAllOpenModals` tear every modal down through its real disposer.
 const openById = new Map();
 
-export function openModal(renderFn) {
+/**
+ * @param {(close: () => void) => any} renderFn
+ * @param {{ onDispose?: () => void }} [options]
+ */
+export function openModal(renderFn, { onDispose } = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   let closed = false;
@@ -24,6 +30,7 @@ export function openModal(renderFn) {
     if (id && openById.get(id) === close) openById.delete(id);
     render(null, container);
     container.remove();
+    onDispose?.();
   };
   render(renderFn(close), container);
 

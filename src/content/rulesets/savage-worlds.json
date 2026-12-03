@@ -1,6 +1,7 @@
 {
   "meta": {
     "name": "Savage Worlds (generic)",
+    "summary": "Fast, pulpy action with trait dice and a wild die on every roll.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -91,6 +92,7 @@
     "sections": [
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -106,10 +108,12 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
-        "kind": "wounds"
+        "kind": "wounds",
+        "light": true
       },
       {
         "kind": "conditions"
@@ -247,6 +251,52 @@
       "label": "Incapacitated",
       "abbr": "In",
       "description": "Out of the fight; rolling on the injury table."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 1,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Extra: one wound takes him out. Parry 5, Toughness 5.",
+      "fields": {
+        "attributes": {
+          "agility": 6,
+          "smarts": 4,
+          "spirit": 6,
+          "strength": 6,
+          "vigor": 6
+        },
+        "wounds": [],
+        "actions": [
+          {
+            "name": "Club",
+            "attack_bonus": 0,
+            "description": "Fighting d6. Damage Strength d6 plus d4."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 3,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Wild Card: three wounds. Parry 6, Toughness 7.",
+      "fields": {
+        "attributes": {
+          "agility": 8,
+          "smarts": 6,
+          "spirit": 6,
+          "strength": 8,
+          "vigor": 8
+        },
+        "wounds": [],
+        "actions": [
+          {
+            "name": "Shortsword",
+            "attack_bonus": 0,
+            "description": "Fighting d8. Damage Strength d8 plus d6."
+          }
+        ]
+      }
     }
   ]
 }

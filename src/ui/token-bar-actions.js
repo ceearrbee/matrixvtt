@@ -10,18 +10,22 @@
  * answer.
  */
 
+import { actAs } from './act-as.js';
+import { VTT_EVENTS } from '../utils/constants.js';
+
 export function buildTokenBarActions({ isGM, isOwner, token, selectionSize = 1 }) {
   if (selectionSize > 1) return buildGroupActions({ isGM, count: selectionSize });
   const actions = [{
     id: 'sheet',
     label: 'Sheet',
     run: (ui) => {
-      window.dispatchEvent(new CustomEvent('vtt:view-sheet', { detail: { tokenId: token.id } }));
+      window.dispatchEvent(new CustomEvent(VTT_EVENTS.VIEW_SHEET, { detail: { tokenId: token.id } }));
       void ui;
     },
   }];
   if (isGM || isOwner) {
     actions.push(
+      { id: 'edit', label: 'Edit token', run: (ui) => ui.showTokenForm?.(token.id) },
       { id: 'damage', label: 'Damage', run: (ui) => ui.mapRenderer?.showDamageDialog?.(token.id, 'damage') },
       { id: 'heal', label: 'Heal', run: (ui) => ui.mapRenderer?.showDamageDialog?.(token.id, 'heal') },
     );
@@ -34,6 +38,7 @@ export function buildTokenBarActions({ isGM, isOwner, token, selectionSize = 1 }
         label: token.visible === false ? 'Show' : 'Hide',
         run: (ui) => ui.mapRenderer?.toggleTokenVisibility?.(token.id),
       },
+      { id: 'act-as', label: 'Act as', run: (ui) => actAs(ui, token.id) },
     );
   }
   return actions;

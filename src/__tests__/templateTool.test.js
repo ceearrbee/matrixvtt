@@ -66,7 +66,6 @@ describe('buildTemplate', () => {
     expect(t.origin).toEqual({ col: 2, row: 2 });
     expect(t.radius).toBe(3);
     expect(t.color).toBe('#abcdef');
-    expect(t.creator_id).toBe('@gm:x');
   });
 
   it('clamps radius to at least 1 cell', () => {
@@ -80,7 +79,7 @@ describe('buildTemplate', () => {
   });
 });
 
-function makeRig({ activeTool, isGM = true, templates = [], walls = [], drawings = [] }) {
+function makeRig({ activeTool, isGM = true, canDraw = true, templates = [], walls = [], drawings = [] }) {
   const tplMap = new Map();
   for (const t of templates) tplMap.set(t.id, t);
   const wallMap = new Map();
@@ -100,6 +99,8 @@ function makeRig({ activeTool, isGM = true, templates = [], walls = [], drawings
       map: { id: 'map1', cell_px: 40 },
       widgetManager: { userId: '@gm:x' },
       isGM: () => isGM,
+      canDraw: () => canDraw,
+      canRemoveMark: (m) => isGM || m.author_id === '@gm:x',
       addTemplate: vi.fn().mockResolvedValue(undefined),
       addDrawing: vi.fn().mockResolvedValue(undefined),
       addWall: vi.fn().mockResolvedValue(undefined),
@@ -137,8 +138,8 @@ describe('template-circle finalize path', () => {
     expect(rig.mr.state.addDrawing).not.toHaveBeenCalled();
   });
 
-  it('does not create templates for non-GM users', async () => {
-    rig = makeRig({ activeTool: 'template-circle', isGM: false });
+  it('does not create templates while the user may not draw', async () => {
+    rig = makeRig({ activeTool: 'template-circle', isGM: false, canDraw: false });
     rig.stage._fire('mousedown', { evt: { button: 0, clientX: 80, clientY: 80 }, target: rig.stage });
     rig.stage._fire('mouseup', { evt: { button: 0, clientX: 200, clientY: 80 } });
     await Promise.resolve(); await Promise.resolve();
@@ -159,5 +160,13 @@ describe('erase tool removes templates', () => {
     rig.stage._fire('mousedown', { evt: { button: 0, clientX: 80, clientY: 80 }, target: rig.stage });
     await Promise.resolve(); await Promise.resolve();
     expect(rig.mr.state.removeTemplate).toHaveBeenCalledWith('tpl1');
+  });
+
+  it('skips a template another user placed when a player erases', async () => {
+    const template = { id: 'tpl1', shape: 'circle', origin: { col: 2, row: 2 }, radius: 3, author_id: '@other:x' };
+    rig = makeRig({ activeTool: 'erase', isGM: false, templates: [template] });
+    rig.stage._fire('mousedown', { evt: { button: 0, clientX: 80, clientY: 80 }, target: rig.stage });
+    await Promise.resolve(); await Promise.resolve();
+    expect(rig.mr.state.removeTemplate).not.toHaveBeenCalled();
   });
 });

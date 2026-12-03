@@ -7,8 +7,8 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { verifyCapabilities, buildCapabilities } from '../widget/capabilities.js';
-import { EVENT_TYPES, VTT_EVENTS } from '../utils/constants.js';
+import { verifyCapabilities, buildCapabilities, requiredSendCapabilities } from '../widget/capabilities.js';
+import { EVENT_TYPES, VTT_EVENTS, YJS_EVENT_TYPES } from '../utils/constants.js';
 
 function makeApi(grantedRaw) {
   return {
@@ -108,5 +108,25 @@ describe('buildCapabilities - Yjs transport', () => {
       expect(caps).toContain(`org.matrix.msc2762.receive.event:${type}`);
       expect(caps).toContain(`org.matrix.msc2762.send.event:${type}`);
     }
+  });
+});
+
+describe('requiredSendCapabilities', () => {
+  const editCaps = [
+    `org.matrix.msc2762.send.event:${YJS_EVENT_TYPES.UPDATE}`,
+    `org.matrix.msc2762.receive.event:${YJS_EVENT_TYPES.UPDATE}`,
+    `org.matrix.msc2762.send.state_event:${YJS_EVENT_TYPES.SNAPSHOT}`,
+    `org.matrix.msc2762.receive.state_event:${YJS_EVENT_TYPES.SNAPSHOT}`,
+  ];
+
+  it.each(editCaps)('reports %s as missing when the host denies it', (denied) => {
+    const api = { hasCapabilities: ([cap]) => cap !== denied };
+    expect(verifyCapabilities(api, requiredSendCapabilities())).toEqual([denied]);
+  });
+
+  it('does not probe the pre-Yjs entity state types', () => {
+    const required = requiredSendCapabilities();
+    expect(required.some((cap) => cap.endsWith(`:${EVENT_TYPES.TOKEN}`))).toBe(false);
+    expect(required.some((cap) => cap.endsWith(`:${EVENT_TYPES.SETTINGS}`))).toBe(false);
   });
 });

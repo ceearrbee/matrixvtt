@@ -92,7 +92,9 @@ export function saveAuthSession(auth, storage = window.localStorage, legacyStora
       homeserver: auth.homeserver,
       accessToken: auth.accessToken,
       userId: auth.userId,
-      displayName: auth.displayName
+      displayName: auth.displayName,
+      ...(auth.oidc ? { oidc: auth.oidc } : {}),
+      ...(auth.guest ? { guest: true } : {}),
     }));
     return true;
   } catch {

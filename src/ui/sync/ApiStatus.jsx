@@ -48,7 +48,7 @@ export function ApiStatus({ ui }) {
     row('Server-reported wait', lastRetryAfterMs != null
       ? [
           `${Math.ceil(lastRetryAfterMs / 1000)}s `,
-          h('span', { style: 'color:var(--color-text-tertiary);font-size:11px;' }, '(server-requested backoff)')
+          h('span', { style: 'color:var(--color-text-tertiary);font-size:var(--font-size-xs);' }, '(server-requested backoff)')
         ]
       : h('span', { style: 'color:var(--color-text-tertiary);' }, 'None recorded')
     ),

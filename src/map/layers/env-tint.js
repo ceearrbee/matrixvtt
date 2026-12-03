@@ -1,5 +1,5 @@
 /**
- * src/map/layers/env-tint.js - weather/time-of-day overlay tint.
+ * Weather/time-of-day overlay tint.
  *
  * Cosmetic only. Reads `settingsSignal.environment`; skips when the
  * computed tint is transparent (`environmentTint` returns null or

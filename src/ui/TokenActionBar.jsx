@@ -1,5 +1,5 @@
 /**
- * TokenActionBar.jsx - contextual actions for the selected token,
+ * Contextual actions for the selected token,
  * docked at the top of the map region (tldraw pattern). Renders only
  * while a token is selected; every action also exists in the token's
  * right-click menu or the sheet, so the bar is an accelerator, not
@@ -18,6 +18,8 @@ import {
 } from '../state/ui-signals.js';
 import { tokensSignal } from '../state/signals.js';
 import { buildTokenBarActions } from './token-bar-actions.js';
+import { TokenMoreButton } from './TokenMoreButton.jsx';
+import { TABS } from '../utils/constants.js';
 
 export function TokenActionBar({ ui }) {
   const selectedId = selectedTokenSignal.value;
@@ -27,9 +29,9 @@ export function TokenActionBar({ ui }) {
   // Mutual exclusion: when Right Companion is expanded and inspecting this token's sheet/NPC
   const isCompanionOpen = !companionCollapsedSignal.value;
   const tab = activeTabSignal.value;
-  const isInspectingTab = tab === 'npcs' || tab === 'npc' || tab === 'sheet';
+  const isInspectingTab = tab === TABS.NPC || tab === TABS.SHEET;
   const inspectingEntityId = selectedEntitySignal?.value
-    ?? (tab === 'sheet' ? selectedCharacterIdSignal.value : selectedNPCIdSignal.value);
+    ?? (tab === TABS.SHEET ? selectedCharacterIdSignal.value : selectedNPCIdSignal.value);
   const tokenEntityId = token.sheet_id || token.character_id || token.npc_id || token.id;
   const matchesEntity = inspectingEntityId && (
     inspectingEntityId === tokenEntityId ||
@@ -64,5 +66,6 @@ export function TokenActionBar({ ui }) {
       'data-bar-action': a.id,
       onClick: () => a.run(ui),
     }, a.label)),
+    selectionSize <= 1 && h(TokenMoreButton, { ui, token }),
   ]);
 }

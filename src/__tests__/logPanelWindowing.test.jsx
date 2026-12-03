@@ -23,7 +23,7 @@ function makeUi(n) {
   const activityLog = [];
   for (let i = 0; i < n; i++) {
     activityLog.push({
-      icon: '💬', html: `msg ${i}`, text: `msg ${i}`, ts: '12:00',
+      kind: 'chat', html: `msg ${i}`, text: `msg ${i}`, ts: '12:00',
       eventId: `$e${i}`, sender: `@u${i}:hs`, threadOf: null,
       isSceneRoot: false, sceneTitle: null, long: false, msgtype: 'm.text',
     });

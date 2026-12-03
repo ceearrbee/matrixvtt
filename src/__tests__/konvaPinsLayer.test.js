@@ -50,7 +50,7 @@ function makeMr(isGM = true, pins = new Map()) {
   };
 }
 
-describe('createPinsLayer - per-map scoping (Phase 1)', () => {
+describe('createPinsLayer - per-map scoping', () => {
   let stage, dispose, groups;
 
   beforeEach(() => {

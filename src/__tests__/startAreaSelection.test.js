@@ -1,9 +1,7 @@
 /**
- * `startAreaSelection(mode)` puts the renderer into marquee mode so
- * the next mousedown/move/up sweeps a rectangle and commits a fog
- * reveal/hide via `completeAreaSelection`. Pre-fix, this entry point
- * existed but had been dropped during the Konva phase 6/7 migration
- * and was unreachable from any UI surface.
+ * `startAreaSelection(mode)` puts the renderer into marquee mode so the
+ * next mousedown/move/up sweeps a rectangle and commits a fog reveal or
+ * hide via `completeAreaSelection`, and a UI surface can reach it.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { toggleSingleFogCell } from '../map/actions/fog.js';

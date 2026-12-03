@@ -25,14 +25,16 @@ function makeApp({ createRoomReturns = '!new:m.org' } = {}) {
   input.value = 'My Campaign';
   const btn = document.createElement('button');
   btn.id = 'create-room-btn';
-  const system = document.createElement('select');
+  const system = document.createElement('fieldset');
   system.id = 'create-room-system';
   for (const slug of ['dnd5e', 'fate']) {
-    const opt = document.createElement('option');
-    opt.value = slug;
-    system.appendChild(opt);
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'create-room-system';
+    radio.value = slug;
+    radio.checked = slug === 'fate';
+    system.appendChild(radio);
   }
-  system.value = 'fate';
   document.body.append(input, btn, system);
   return /** @type {any} */ ({
     doc: document,
@@ -64,10 +66,22 @@ describe('handleCreateRoom - seeds com.vtt.settings', () => {
     expect(content.system).toBe('fate');
   });
 
+  it('retries the seed write when the homeserver rate-limits it', async () => {
+    const app = makeApp();
+    const limited = Object.assign(new Error('slow down'), {
+      httpStatus: 429,
+      data: { retry_after_ms: 1 },
+    });
+    app.auth.client.sdk.sendStateEvent.mockRejectedValueOnce(limited);
+    await handleCreateRoom(app);
+    expect(app.auth.client.sdk.sendStateEvent).toHaveBeenCalledTimes(2);
+    expect(app.appLog.add).not.toHaveBeenCalledWith('warn', expect.anything());
+  });
+
   it('hands the name and system to the VTT client so the wizard stops asking twice', async () => {
     const app = makeApp();
     await handleCreateRoom(app);
-    expect(app.matrixVTTClient.pendingCampaign).toEqual({ name: 'My Campaign', system: 'fate' });
+    expect(app.matrixVTTClient.pendingCampaign).toEqual({ name: 'My Campaign', system: 'fate', starterScene: false });
   });
 
   it('falls back to the default system when the picker is absent', async () => {

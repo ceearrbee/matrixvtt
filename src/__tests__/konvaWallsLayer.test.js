@@ -1,5 +1,5 @@
 /**
- * Konva walls layer - phase 4 of the Konva migration.
+ * Konva walls layer.
  *
  * GM-only visual: one Konva.Line per wall segment, dashed for open
  * doors, solid for sight-blocking walls. Diffs against `wallsSignal`.
@@ -158,7 +158,7 @@ describe('createWallsLayer', () => {
   });
 });
 
-describe('createWallsLayer - per-map scoping (Phase 1)', () => {
+describe('createWallsLayer - per-map scoping', () => {
   let stage, dispose, lines, layer;
 
   beforeEach(() => {

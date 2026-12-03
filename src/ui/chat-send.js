@@ -1,5 +1,5 @@
 /**
- * chat-send.js - outbound chat message send + local echo.
+ * Outbound chat message send + local echo.
  * ChatIntegrator drops events sent by the local user on sync-echo,
  * so the local log entry has to happen here.
  *
@@ -17,14 +17,17 @@
  */
 
 import { esc } from '../utils/domHelpers.js';
-import { EVENT_TYPES } from '../utils/constants.js';
-import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
+import { LOG_KINDS, EVENT_TYPES } from '../utils/constants.js';
+import { VTTError, ErrorType, showErrorNotification, emitVttError } from '../utils/errorHandling.js';
+import { resolveWhisperRecipient } from './chat-helpers.js';
 import {
   speakAsSignal, replyContextSignal, chatModeSignal, chatToneSignal,
   activeSceneSignal,
 } from '../state/ui-signals.js';
 import { formatToneBody } from './chat-tones.js';
-import { prefixBodyWithPersona, formatSayLogBody, formatEmoteLogBody, renderChatBody } from './chat-log-format.js';
+import {
+  prefixBodyWithPersona, formatSayLogBody, formatEmoteLogBody, renderChatBody, isLongBody,
+} from './chat-log-format.js';
 import { renderMarkdown, hasMarkdown } from '../utils/renderMarkdown.js';
 import { parseSlash } from './slash-commands.js';
 
@@ -35,12 +38,37 @@ function _resolveMode() {
   return 'say';
 }
 
+/**
+ * A bare m.text line written by the app, not typed in the composer: no
+ * mode, tone, persona, thread or reply handling, and the composer's
+ * state is left alone. Echoed into the sender's own log like any send.
+ */
+export async function sendPlainChatMessage(ui, rawValue) {
+  const body = (rawValue ?? '').trim();
+  if (!body) return false;
+
+  let sendResult;
+  try {
+    sendResult = await ui.state.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, { msgtype: 'm.text', body });
+  } catch (err) {
+    showErrorNotification(new VTTError(ErrorType.NETWORK, `Chat send failed: ${err.message}`, err));
+    return false;
+  }
+
+  const myUserId = ui.widgetManager?.userId;
+  const displayName = myUserId?.split(':')[0]?.replace('@', '') ?? '?';
+  ui._log(LOG_KINDS.CHAT, formatSayLogBody(displayName, body), {
+    eventId: sendResult?.event_id ?? null,
+    sender: myUserId,
+    threadOf: null,
+    long: false,
+  });
+  return true;
+}
+
 export async function sendChatMessage(ui, rawValue) {
   const body = (rawValue ?? '').trim();
-  if (!body) return;
-
-  const input = document.getElementById('chat-input');
-  if (input) input.value = '';
+  if (!body) return false;
 
   // Slash-command grammar: /w, /as, /asd, /roll. Anything else falls
   // through to `kind: 'plain'` and behaves identically to the pre-
@@ -51,11 +79,19 @@ export async function sendChatMessage(ui, rawValue) {
   const slash = parseSlash(body);
 
   if (slash.kind === 'roll') {
-    ui.rollMacro?.(slash.formula);
-    return;
+    return ui.rollMacro?.(slash.formula) !== false;
   }
 
-  const whisperTo = slash.kind === 'whisper' ? slash.toUser : null;
+  let whisperTo = null;
+  if (slash.kind === 'whisper') {
+    const resolved = resolveWhisperRecipient(slash.toUser, ui.state?.roomMembers);
+    if (resolved.error) {
+      if (typeof ui._toast === 'function') ui._toast(resolved.error, 'error');
+      else emitVttError(resolved.error);
+      return false;
+    }
+    whisperTo = resolved.userId;
+  }
   const personaOverride = (slash.kind === 'as' || slash.kind === 'asd')
     ? slash.personaName
     : null;
@@ -103,7 +139,7 @@ export async function sendChatMessage(ui, rawValue) {
   // Whispers ALWAYS escape any thread: a public m.thread relation
   // would leak the "private" body to anyone reading the timeline.
   const scene = activeSceneSignal.value;
-  if (replyCtx) {
+  if (replyCtx && !whisperTo) {
     content['m.relates_to'] = {
       rel_type: 'm.thread',
       event_id: replyCtx.rootEventId,
@@ -126,7 +162,7 @@ export async function sendChatMessage(ui, rawValue) {
     sendResult = await ui.state.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, content);
   } catch (err) {
     showErrorNotification(new VTTError(ErrorType.NETWORK, `Chat send failed: ${err.message}`, err));
-    return;
+    return false;
   }
 
   if (replyCtx) replyContextSignal.value = null;
@@ -157,17 +193,25 @@ export async function sendChatMessage(ui, rawValue) {
     ? { format: content.format, formatted_body: content.formatted_body, resolveEntity }
     : { resolveEntity };
 
+  const logOpts = {
+    eventId,
+    sender: myUserId,
+    threadOf: content['m.relates_to']?.event_id ?? null,
+    long: isLongBody(finalBody),
+  };
+
   if (whisperTo) {
     const toDisplay = whisperTo.split(':')[0].replace('@', '');
-    ui._log('💬', `<b>${esc(displayName)}</b> whispers to <b>${esc(toDisplay)}</b> (not private): ${esc(finalBody)}`, { eventId, sender: myUserId });
+    ui._log(LOG_KINDS.CHAT, `<b>${esc(displayName)}</b>, aside to <b>${esc(toDisplay)}</b>: ${esc(finalBody)}`, logOpts);
   } else if (mode === 'describe') {
-    ui._log('💭', formatEmoteLogBody(displayName, finalBody, personaName, fmt, resolveEntity), { eventId, sender: myUserId, msgtype: 'm.emote' });
+    ui._log(LOG_KINDS.CHAT, formatEmoteLogBody(displayName, finalBody, personaName, fmt, resolveEntity), { ...logOpts, msgtype: 'm.emote' });
     if (tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, finalBody);
   } else if (mode === 'ooc') {
     const rendered = renderChatBody(finalBody, fmt);
-    ui._log('📢', `<span class="log-entry--ooc">((OOC)) <b>${esc(displayName)}</b>: ${rendered}</span>`, { eventId, sender: myUserId, msgtype: 'm.notice' });
+    ui._log(LOG_KINDS.CHAT, `<span class="log-entry--ooc">((OOC)) <b>${esc(displayName)}</b>: ${rendered}</span>`, { ...logOpts, msgtype: 'm.notice' });
   } else {
-    ui._log('💬', formatSayLogBody(displayName, finalBody, personaName, fmt, resolveEntity), { eventId, sender: myUserId });
+    ui._log(LOG_KINDS.CHAT, formatSayLogBody(displayName, finalBody, personaName, fmt, resolveEntity), logOpts);
     if (tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, finalBody);
   }
+  return true;
 }

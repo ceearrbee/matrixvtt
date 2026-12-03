@@ -1,17 +1,20 @@
 /**
- * combat-writers.js - initiative, damage audit log, and AoE templates.
+ * Initiative, damage audit log, and AoE templates.
  * All combat-shaped state writes live here.
  */
 
-import { isGM } from '../reader.js';
+import { isGM, canWriteInitiative, canDraw, canRemoveMark } from '../reader.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
+import { validateTemplate } from '../../utils/schemas/content.js';
 
 function requireGM(sm, action) {
   if (!isGM(sm)) throw new VTTError(ErrorType.PERMISSION, `Only the GM can ${action}.`);
 }
 
 export async function updateInitiative(sm, init) {
-  requireGM(sm, 'edit initiative');
+  if (!canWriteInitiative(sm, sm.initiative, init)) {
+    throw new VTTError(ErrorType.PERMISSION, 'Only the GM can change that. You can end your own turn and edit your own roll.');
+  }
   sm.yjs.initiativeMap.set('', init);
 }
 
@@ -41,28 +44,21 @@ export function recordDamage(sm, entry) {
 }
 
 export async function addTemplate(sm, template) {
-  requireGM(sm, 'add a template');
+  if (!canDraw(sm)) throw new VTTError(ErrorType.PERMISSION, 'The GM has turned off player drawing.');
   if (!template?.id) throw new Error('Template must have id');
-  sm.yjs.templatesMap.set(template.id, template);
-}
-
-export async function updateTemplate(sm, id, patch) {
-  requireGM(sm, 'edit a template');
-  const existing = sm.templates.get(id);
-  if (!existing) return;
-  sm.yjs.templatesMap.set(id, { ...existing, ...patch, id });
+  const existing = sm.yjs.templatesMap.get(template.id);
+  if (existing && !canRemoveMark(sm, existing)) {
+    throw new VTTError(ErrorType.PERMISSION, 'You can only overwrite your own templates.');
+  }
+  validateTemplate(template);
+  sm.yjs.templatesMap.set(template.id, { ...template, author_id: sm.widgetManager?.userId });
 }
 
 export async function removeTemplate(sm, id) {
-  requireGM(sm, 'remove a template');
-  if (!sm.templates.has(id)) return;
+  const existing = sm.yjs.templatesMap.get(id);
+  if (!existing) return;
+  if (!canRemoveMark(sm, existing)) {
+    throw new VTTError(ErrorType.PERMISSION, 'You can only remove your own templates.');
+  }
   sm.yjs.templatesMap.delete(id);
-}
-
-export async function clearTemplates(sm) {
-  requireGM(sm, 'clear templates');
-  const ids = [...sm.templates.keys()];
-  sm.yjs.templatesMap.doc.transact(() => {
-    for (const id of ids) sm.yjs.templatesMap.delete(id);
-  });
 }

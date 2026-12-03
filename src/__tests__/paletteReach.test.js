@@ -12,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { useKeyboardShortcuts } from '../ui/useKeyboardShortcuts.js';
 import { showCommandPalette } from '../ui/command-palette.js';
+import { showKeyboardHelp } from '../ui/keyboard-help.js';
+import { buildGlobalMenuItems } from '../ui/global-menu-items.js';
 
 vi.mock('../ui/command-palette.js', () => ({ showCommandPalette: vi.fn() }));
 
@@ -21,7 +23,7 @@ function HookHost({ ui }) { useKeyboardShortcuts(ui); return null; }
 
 function makeUi() {
   return /** @type {any} */ ({
-    mapRenderer: { setTool: vi.fn(), enablePingMode: vi.fn() },
+    mapRenderer: { setTool: vi.fn() },
     state: { isGM: () => true, undoDrawing: vi.fn(), redoDrawing: vi.fn() },
     undoDrawing: vi.fn(), redoDrawing: vi.fn(), toggleDebugMode: vi.fn(),
     widgetManager: { userId: '@me:m', roomId: '!r:m' },
@@ -63,12 +65,16 @@ describe('the palette is reachable', () => {
   });
 
   it('documents both keys, and says the palette runs commands', () => {
-    const help = read('src/ui/keyboard-help.js');
-    expect(help).toMatch(/Ctrl\+K|Cmd\+K|\$mod\+K/);
+    showKeyboardHelp();
+    const help = document.querySelector('#kbd-help-modal').textContent;
+    expect(help).toMatch(/Ctrl\+K|Cmd\+K/);
     expect(help.toLowerCase()).toMatch(/command/);
   });
 
   it('has a visible affordance, not only a key nobody was told about', () => {
-    expect(read('src/ui/global-menu-items.js')).toMatch(/showCommandPalette/);
+    const ui = /** @type {any} */ ({});
+    const item = buildGlobalMenuItems(ui, { isGM: false, canLeave: false }).find((i) => i.key === 'palette');
+    item.action();
+    expect(showCommandPalette).toHaveBeenCalledWith(ui);
   });
 });

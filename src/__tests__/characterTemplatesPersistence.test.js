@@ -1,18 +1,14 @@
 /**
- * Character templates persist at settings.character_templates.
- * updateSettings strips systemConfig for builtin systems, so anything
- * stored inside it (the old template location) vanished on the next
- * settings apply. Reads fall back to the legacy systemConfig location
- * for rooms holding old inline data.
+ * Legacy character templates persisted at settings.character_templates (or
+ * settings.systemConfig.character_templates) stay readable and surface in
+ * the unified Library browser without a separate template store.
  */
 import { describe, it, expect } from 'vitest';
-import {
-  getCharacterTemplates,
-  addTemplateToSettings,
-  removeTemplateFromSettings,
-} from '../ui/character-templates.js';
+import { getCharacterTemplates } from '../ui/character-templates.js';
+import { createRulesetTemplatesSource } from '../library/sources.js';
+import { LIBRARY_KIND } from '../utils/constants.js';
 
-const TPL = { name: 'Skirmisher', attributes: { dexterity: 14 } };
+const TPL = { name: 'Skirmisher', attributes: { dexterity: 14 }, hp_max: 18 };
 
 describe('getCharacterTemplates', () => {
   it('reads the top-level key', () => {
@@ -37,26 +33,22 @@ describe('getCharacterTemplates', () => {
   });
 });
 
-describe('addTemplateToSettings', () => {
-  it('appends at the top level and leaves systemConfig alone', () => {
-    const settings = { name: 'Table', system: 'dnd5e', systemConfig: { meta: { name: 'D&D 5e' } } };
-    const next = addTemplateToSettings(settings, TPL);
-    expect(next.character_templates).toEqual([TPL]);
-    expect(next.systemConfig).toBe(settings.systemConfig);
+describe('legacy character templates in unified Library', () => {
+  it('surfaces settings.character_templates as insertable character library entries', async () => {
+    const src = createRulesetTemplatesSource({ system: 'dnd5e', character_templates: [TPL] });
+    const chars = await src.listEntries(LIBRARY_KIND.CHARACTER);
+    expect(chars).toHaveLength(1);
+    expect(chars[0]).toMatchObject({
+      kind: LIBRARY_KIND.CHARACTER,
+      name: 'Skirmisher',
+      data: { name: 'Skirmisher', attributes: { dexterity: 14 }, hp_max: 18 },
+    });
+    expect(chars[0].system).toBeUndefined();
   });
 
-  it('carries legacy inline templates forward into the new key', () => {
-    const legacy = { name: 'old' };
-    const settings = { systemConfig: { character_templates: [legacy] } };
-    const next = addTemplateToSettings(settings, TPL);
-    expect(next.character_templates).toEqual([legacy, TPL]);
-  });
-});
-
-describe('removeTemplateFromSettings', () => {
-  it('removes by index from wherever the templates live', () => {
-    const settings = { character_templates: [TPL, { name: 'other' }] };
-    const next = removeTemplateFromSettings(settings, 0);
-    expect(next.character_templates).toEqual([{ name: 'other' }]);
+  it('surfaces legacy systemConfig.character_templates entries as well', async () => {
+    const src = createRulesetTemplatesSource({ systemConfig: { character_templates: [TPL] } });
+    const chars = await src.listEntries(LIBRARY_KIND.CHARACTER);
+    expect(chars.map((c) => c.name)).toEqual(['Skirmisher']);
   });
 });

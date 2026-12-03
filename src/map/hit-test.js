@@ -1,5 +1,5 @@
 /**
- * src/map/hit-test.js - pure geometry helpers for tools.
+ * Pure geometry helpers for tools.
  *
  * Extracted from `Interaction.js` so the tools module (and tests)
  * can call them without a MapRenderer. World-space coordinates only.
@@ -7,9 +7,10 @@
 import { ptSegDistSq } from '../utils/geometry.js';
 import { cellToPixel } from '../utils/grid-coords.js';
 
-export function tokenAt({ tokens, map, gridType, x, y, getRadius }) {
+export function tokenAt({ tokens, map, gridType, x, y, getRadius, skip = null }) {
   const px = map?.cell_px || 40;
   for (const [id, t] of tokens) {
+    if (skip?.(t)) continue;
     const size = t.size || 1;
     const { x: tx, y: ty } = size === 1
       ? cellToPixel(map, t.col, t.row, gridType)

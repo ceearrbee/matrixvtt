@@ -9,6 +9,7 @@
  */
 
 import { isGM } from './reader.js';
+import { writeFog } from './fog-store.js';
 
 const KEYED_FIELDS = ['wallsMap', 'lightsMap', 'pinsMap', 'templatesMap', 'tokensMap'];
 
@@ -42,8 +43,8 @@ export function migrateUnscopedEntities(sm) {
     // Fog: legacy singleton lived at key ''.
     if (sm.yjs.fogMap?.has?.('')) {
       const legacy = sm.yjs.fogMap.get('');
-      sm.yjs.fogMap.set(targetId, legacy);
       sm.yjs.fogMap.delete('');
+      writeFog(sm.yjs, targetId, legacy);
     }
-  });
+  }, 'migration');
 }

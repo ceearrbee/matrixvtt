@@ -59,9 +59,9 @@ export function SourceField({ ui, mapConfig, url, mapSize, mapId }) {
         onChange: (e) => setSourceType(e.target.value),
       }, [
         h('option', { value: 'background', selected: sourceType === 'background' }, 'Built-in background'),
-        ui.widgetManager?.canUploadMedia && h('option', { value: 'upload', selected: sourceType === 'upload' }, 'Upload File'),
+        ui.widgetManager?.canUploadMedia && h('option', { value: 'upload', selected: sourceType === 'upload' }, 'Upload file'),
         h('option', { value: 'url', selected: sourceType === 'url' }, 'Image URL'),
-        h('option', { value: 'none', selected: sourceType === 'none' }, 'Grid Only'),
+        h('option', { value: 'none', selected: sourceType === 'none' }, 'Grid only'),
       ]),
     ]),
     h('input', { type: 'hidden', id: 'map-background', value: background ? JSON.stringify(background) : '' }),

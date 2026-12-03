@@ -1,10 +1,6 @@
 /**
- * `computeCurrencyTotals` shipped with Track 4G and had no caller, so a
- * purse showed five editable counts and never what they were worth or
- * what they weighed. The totals row is that module's reader.
- *
- * The labelled stat grid is what lets a ruleset put a second grid on a
- * sheet without the two running together.
+ * The purse shows what its coins are worth and weigh, and a labelled
+ * stat grid keeps a second grid on a sheet from running into the first.
  */
 
 import { describe, it, expect } from 'vitest';

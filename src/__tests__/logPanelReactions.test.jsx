@@ -66,7 +66,7 @@ describe('<LogPanel> reaction badges', () => {
 
     const ui = makeUi([
       {
-        icon: '💬',
+        kind: 'chat',
         html: 'hello',
         text: 'hello',
         ts: '12:00',
@@ -90,7 +90,7 @@ describe('<LogPanel> reaction badges', () => {
 
     const ui = makeUi([
       {
-        icon: '🎲',
+        kind: 'dice',
         html: 'rolled 18',
         text: 'rolled 18',
         ts: '12:01',
@@ -109,7 +109,7 @@ describe('<LogPanel> reaction badges', () => {
 
     const ui = makeUi([
       {
-        icon: '💬',
+        kind: 'chat',
         html: 'no reactions',
         text: 'no reactions',
         ts: '12:02',
@@ -145,7 +145,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
     // 🎲 and ⚔️ were removed from QUICK_REACTS - they're action-shaped icons,
     // not reactions, and sat adjacent to the picker `+` causing misclicks.
     const ui = makeUi(
-      [{ icon: '💬', html: 'hello', text: 'hello', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
+      [{ kind: 'chat', html: 'hello', text: 'hello', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
       makeWidgetManager(),
     );
     render(h(LogPanel, { ui }), host);
@@ -156,7 +156,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
 
   it('does not render quick-react bar on synthesized log entries (no eventId)', () => {
     const ui = makeUi(
-      [{ icon: '🎲', html: 'roll', text: 'roll', ts: '12:00', eventId: null, sender: null }],
+      [{ kind: 'dice', html: 'roll', text: 'roll', ts: '12:00', eventId: null, sender: null }],
       makeWidgetManager(),
     );
     render(h(LogPanel, { ui }), host);
@@ -166,7 +166,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
   it('clicking 👍 sends m.reaction with correct shape', async () => {
     const wm = makeWidgetManager();
     const ui = makeUi(
-      [{ icon: '💬', html: 'hello', text: 'hello', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
+      [{ kind: 'chat', html: 'hello', text: 'hello', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
       wm,
     );
     render(h(LogPanel, { ui }), host);
@@ -185,7 +185,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
 
   it('renders a + button under chat rows with eventId', () => {
     const ui = makeUi(
-      [{ icon: '💬', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
+      [{ kind: 'chat', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
       makeWidgetManager(),
     );
     render(h(LogPanel, { ui }), host);
@@ -195,7 +195,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
 
   it('clicking + opens EmojiPicker', async () => {
     const ui = makeUi(
-      [{ icon: '💬', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
+      [{ kind: 'chat', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
       makeWidgetManager(),
     );
     render(h(LogPanel, { ui }), host);
@@ -208,7 +208,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
   it('picking an emoji from picker sends m.reaction and closes picker', async () => {
     const wm = makeWidgetManager();
     const ui = makeUi(
-      [{ icon: '💬', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
+      [{ kind: 'chat', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@a:m' }],
       wm,
     );
     render(h(LogPanel, { ui }), host);
@@ -249,7 +249,7 @@ describe('<LogPanel> badge toggle (C3-C4)', () => {
       ['$msg1', [{ key: '🔥', count: 1, senders: ['@me:m'], myReactionEventId: '$react1' }]],
     ]);
     const ui = makeUi(
-      [{ icon: '💬', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@other:m' }],
+      [{ kind: 'chat', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@other:m' }],
       wm,
     );
     render(h(LogPanel, { ui }), host);
@@ -268,7 +268,7 @@ describe('<LogPanel> badge toggle (C3-C4)', () => {
       ['$msg1', [{ key: '👍', count: 1, senders: ['@other:m'] }]],
     ]);
     const ui = makeUi(
-      [{ icon: '💬', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@other:m' }],
+      [{ kind: 'chat', html: 'hi', text: 'hi', ts: '12:00', eventId: '$msg1', sender: '@other:m' }],
       wm,
     );
     render(h(LogPanel, { ui }), host);

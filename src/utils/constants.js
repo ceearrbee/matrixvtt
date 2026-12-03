@@ -7,22 +7,26 @@
 export const BUILD_VERSION =
   typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
-export const STORAGE_KEYS = {
+export const STORAGE_KEYS = Object.freeze({
   DEBUG: 'vtt:debug',
   THEME: 'vtt-theme',
   ANNOUNCEMENTS: 'mvtt_announcements',
   RETRY_QUEUE: 'vtt:retry-queue',
+  INITIATIVE_MODE_OVERRIDE: 'vtt:initiative-mode-override',
   AUTH_SESSION: 'vtt-auth-session',
   RECENT_SESSIONS: 'vtt-recent-sessions',
   ACCESSIBILITY: 'vtt:accessibility',
+  // User-scoped: 'auto' | 'on' | 'off'.
+  TOOLBAR_LABELS: 'vtt:toolbar-labels',
+  // Base key; `${TOOL_HINT_SEEN}:${hint}` is then user-scoped.
+  TOOL_HINT_SEEN: 'vtt:tool-hint-seen',
   COMBAT_AUTOMATION: 'vtt:combat-automation',
-  HIDE_NEXT_STEPS: 'vtt:hide-next-steps',
   // Base key for "who can read this room" being acknowledged. Per-room:
   // `${READABLE_NOTICE_SEEN}:${roomId}`, then user-scoped.
   READABLE_NOTICE_SEEN: 'vtt:readable-notice-seen',
   ACTIVE_ROOM: 'vtt:active-room',
   PENDING_INVITE: 'vtt:pending-invite',
-  // Active UI mode (combat | narrative | gm-prep). Base key; per-room
+  // Active UI mode (combat | narrative). Base key; per-room
   // storage builds `${UI_MODE}:${roomId}` and then user-scopes via
   // readUserScoped, so final key is `vtt:ui-mode:${roomId}::${userId}`.
   UI_MODE: 'vtt:ui-mode',
@@ -38,22 +42,32 @@ export const STORAGE_KEYS = {
   LEFT_INDEX_SECTIONS: 'vtt:left-index-sections',
   // Saved dice formulas. Personal, device-local, user-scoped.
   DICE_MACROS: 'vtt:dice-macros',
+  ROLL_VISIBILITY: 'vtt:roll-visibility',
   // Per-user chrome layout preference (text | icon). User-scoped via
   // readUserScoped; a personal viewing choice, never synced to the room.
   LAYOUT_MODE: 'vtt:layout-mode',
+  // Set once the reader answered the "take a tour?" offer. User-scoped.
+  TOUR_SEEN: 'vtt:tour-seen',
   // Unsent Yjs updates awaiting retry; room-scoped as `${key}:${roomId}`.
   YJS_PENDING: 'vtt:yjs-pending'
-};
+});
 
 // Canonical UI mode names. The shell reads `tablePhaseSignal` and sets
 // `data-ui-mode="<value>"` on the .shell root; CSS selectors keyed off
 // that attribute drive per-mode layout, widths, and visibility.
-// GM_PREP is a legacy value used only for migration (hydratePhase); the
-// prep workspace is its own axis now, not a phase.
+// What a chat-log entry records. Filters and the system-row icon key on it.
+export const LOG_KINDS = Object.freeze({
+  CHAT: 'chat',
+  DICE: 'dice',
+  COMBAT: 'combat',
+  MAP: 'map',
+  SCENE: 'scene',
+  NOTE: 'note',
+});
+
 export const UI_MODES = Object.freeze({
   COMBAT: 'combat',
   NARRATIVE: 'narrative',
-  GM_PREP: 'gm-prep',
 });
 
 
@@ -85,8 +99,9 @@ export const STORAGE_KEY_PREFIXES = Object.freeze({
   SHEET_PANEL: 'vtt-sheet-panel:',
   ICON_RAIL_DRAWER: 'vtt-icon-rail-drawer:',
   TOOL_GROUP: 'vtt-tool-group:',
-  GM_PREP: 'vtt-gm-prep:',
   FOCUS_MODE: 'vtt-focus-mode:',
+  // Unsent chat text, in sessionStorage, keyed by room id only.
+  CHAT_DRAFT: 'vtt:chat-draft:',
 });
 
 // IconRail drawer identifiers - values written to per-(user, room)
@@ -120,10 +135,10 @@ export const CHANNEL_KEYS = Object.freeze({
 // is already `EVENT_TYPES.ROOM_MESSAGE`.
 export const ROOM_MESSAGE_MSGTYPE_TEXT = 'm.text';
 
-export const ENTITY_TYPES = {
+export const ENTITY_TYPES = Object.freeze({
   PC: 'pc',
   NPC: 'npc'
-};
+});
 
 /**
  * Canonical toast levels.
@@ -139,20 +154,26 @@ export const TOAST_LEVEL = Object.freeze({
 
 
 // Initiative resolution modes configurable per ruleset / per session.
-export const INITIATIVE_MODES = {
+export const INITIATIVE_MODES = Object.freeze({
   INDIVIDUAL: 'individual', // each combatant rolls (classic d20)
   SIDE:       'side',       // one roll per side; tokens on same side share init
   STATIC:     'static'      // sort by tie_break_stat, no roll
-};
+});
+
+export const DEFAULT_ACTION_ECONOMY = Object.freeze([
+  { key: 'action_used', label: 'A', title: 'Action' },
+  { key: 'bonus_action_used', label: 'B', title: 'Bonus Action' },
+  { key: 'reaction_used', label: 'R', title: 'Reaction' },
+]);
 
 // Token side for side-based initiative and visual tagging.
-export const DISPOSITIONS = {
+export const DISPOSITIONS = Object.freeze({
   FRIENDLY: 'friendly',
   HOSTILE:  'hostile',
   NEUTRAL:  'neutral'
-};
+});
 
-export const EVENT_TYPES = {
+export const EVENT_TYPES = Object.freeze({
   SETTINGS: 'com.vtt.settings',
   MAP: 'com.vtt.map',
   FOG: 'com.vtt.fog',
@@ -168,6 +189,7 @@ export const EVENT_TYPES = {
   TABLE: 'com.vtt.table',
   PIN: 'com.vtt.pin',
   PING: 'com.vtt.ping',
+  MEASURE: 'com.vtt.measure',
   TEMPLATE: 'com.vtt.template',
   WALL: 'com.vtt.wall',
   LIGHT: 'com.vtt.light',
@@ -176,7 +198,12 @@ export const EVENT_TYPES = {
   ROOM_MESSAGE: 'm.room.message',
   POWER_LEVELS: 'm.room.power_levels',
   JOIN_RULES: 'm.room.join_rules',
+  GUEST_ACCESS: 'm.room.guest_access',
   ROOM_ENCRYPTION: 'm.room.encryption',
+  ROOM_CREATE: 'm.room.create',
+  ROOM_TOPIC: 'm.room.topic',
+  REDACTION: 'm.room.redaction',
+  REACTION: 'm.reaction',
   CANONICAL_ALIAS: 'm.room.canonical_alias',
   TOMBSTONE: 'm.room.tombstone',
   SPEAK_AS_TOKEN: 'com.vtt.speak_as_token',
@@ -186,15 +213,44 @@ export const EVENT_TYPES = {
   // so clients can colour-tint the entry.
   TONE: 'com.vtt.tone',
   DAMAGE_EVENT: 'com.vtt.damage_event',
-  // GM-suggested UI mode broadcast. Empty state_key (one per room).
-  // Content: { mode: 'combat' | 'narrative' | 'gm-prep' }.
-  // The local GM's own broadcast is echo-suppressed on the receive path.
+  // A combat action sent with chat announcements off. Content: { body, vtt_action }.
+  // Foreign clients ignore the type, so no chat line shows there.
+  ACTION_EVENT: 'com.vtt.action',
   // Personal content library. LIBRARY_MARKER (empty state_key) tags a room
   // as a user's library; LIBRARY_ENTRY holds one reusable entry per
   // state_key. Both live in a dedicated library room, never a campaign room.
   LIBRARY_MARKER: 'com.vtt.library',
   LIBRARY_ENTRY: 'com.vtt.library_entry',
-};
+});
+
+// Structured payload that rides on game announcements next to the text
+// body. The log reads it to build turn blocks and result cards.
+export const VTT_ACTION_FIELD = 'vtt_action';
+export const VTT_ACTION_VERSION = 1;
+// A live action the server created longer ago than this (its `unsigned.age`)
+// arrived late (reconnect, sync gap), so it logs without a float or spotlight.
+export const STALE_ACTION_MS = 5000;
+
+// Pause after a 429 that names no retry_after_ms.
+export const RATE_LIMIT_DEFAULT_WAIT_MS = 5000;
+
+export const ACTION_TYPES = Object.freeze({
+  ROLL:         'roll',
+  ATTACK:       'attack',
+  DAMAGE:       'damage',
+  HEAL:         'heal',
+  TURN:         'turn',
+  ROUND:        'round',
+  COMBAT_START: 'combat_start',
+  COMBAT_END:   'combat_end',
+});
+
+export const ATTACK_OUTCOMES = Object.freeze({
+  HIT:    'hit',
+  MISS:   'miss',
+  CRIT:   'crit',
+  FUMBLE: 'fumble',
+});
 
 // Content kinds a library entry can hold. Values match the entity noun used
 // by the insert/save flows; do not reuse EVENT_TYPES strings here.
@@ -227,11 +283,11 @@ export const ASSET_LIBRARY_MAX_ENTRIES = 200;
 
 // Yjs CRDT transport: UPDATE and SYNC_VECTOR are timeline events,
 // SNAPSHOT is a chunked state event (GM-only, PL 50).
-export const YJS_EVENT_TYPES = {
+export const YJS_EVENT_TYPES = Object.freeze({
   UPDATE: 'com.matrixvtt.yjs.update',
   SNAPSHOT: 'com.matrixvtt.yjs.snapshot',
   SYNC_VECTOR: 'com.matrixvtt.yjs.sync_vector',
-};
+});
 
 export const PAGE_KINDS = Object.freeze({
   JOURNAL: 'journal',
@@ -246,16 +302,13 @@ export const PAGE_VISIBILITY = Object.freeze({
   PLAYERS: 'players',
 });
 
-export const VTT_EVENTS = {
-  UPDATE: 'vtt:update',
-  FULL: 'full',
+export const VTT_EVENTS = Object.freeze({
   DICE_ROLL_RESULT: 'vtt:dice-roll-result',
   DAMAGE: 'vtt:damage',
   HEAL: 'vtt:heal',
   VIEW_SHEET: 'vtt:view-sheet',
   ERROR: 'vtt:error',
   CHAT_MESSAGE: 'vtt:chat-message',
-  SESSION_RESET: 'vtt:session-reset',
   RATE_LIMITED: 'vtt:rate-limited',
   QUEUE_PENDING: 'vtt:queue-pending',
   QUEUE_EMPTY: 'vtt:queue-empty',
@@ -266,10 +319,13 @@ export const VTT_EVENTS = {
   RETURN_TO_ROOMS: 'vtt:return-to-rooms',
   DELETE_SESSION: 'vtt:delete-session',
   CAPABILITIES_DENIED: 'vtt:capabilities-denied',
-  ROOM_UPGRADED: 'vtt:room-upgraded'
-};
+  ROOM_UPGRADED: 'vtt:room-upgraded',
+  ANNOUNCE: 'vtt:announce',
+  THEME_CHANGE: 'vtt:theme-change',
+  TIMELINE_EVENT: 'matrix:timeline-event',
+});
 
-export const TABS = {
+export const TABS = Object.freeze({
   NPC: 'npc',
   SHEET: 'sheet',
   ITEMS: 'items',
@@ -278,14 +334,19 @@ export const TABS = {
   COMBAT: 'combat',
   PARTY: 'party',
   GM: 'gm'
-};
+});
 
-export const DEFAULTS = {
+// The widget API's stand-in when the host never reports who the user is.
+export const UNRESOLVED_USER_ID = '@unknown:server';
+
+export const DEFAULTS = Object.freeze({
   GRID_PX: 40,
+  MAP_TILE: 'stone-floor',
   SYSTEM: 'generic',
   DEBOUNCE_DELAY: 400,
   // Becomes the Matrix room's display name when the GM leaves the
   // field blank, so it keeps the product prefix to stay findable in
   // Element's room list.
-  CAMPAIGN_NAME: 'MatrixVTT Campaign'
-};
+  CAMPAIGN_NAME: 'MatrixVTT Campaign',
+  HP_ZONES: Object.freeze({ HEALTHY: 0.5, WOUNDED: 0.25 }),
+});

@@ -23,18 +23,22 @@ export const PEER_TTL_MS = 3 * 60_000;
  * @param {Uint8Array} remoteVector
  */
 export function classifyVectors(localVector, remoteVector) {
-  const local = Y.decodeStateVector(localVector);
-  const remote = Y.decodeStateVector(remoteVector);
+  try {
+    const local = Y.decodeStateVector(localVector);
+    const remote = Y.decodeStateVector(remoteVector);
 
-  let peerBehind = false;
-  let peerAhead = false;
-  for (const [client, clock] of local.entries()) {
-    if ((remote.get(client) ?? 0) < clock) peerBehind = true;
+    let peerBehind = false;
+    let peerAhead = false;
+    for (const [client, clock] of local.entries()) {
+      if ((remote.get(client) ?? 0) < clock) peerBehind = true;
+    }
+    for (const [client, clock] of remote.entries()) {
+      if ((local.get(client) ?? 0) < clock) peerAhead = true;
+    }
+    return { peerBehind, peerAhead };
+  } catch {
+    return { peerBehind: false, peerAhead: false };
   }
-  for (const [client, clock] of remote.entries()) {
-    if ((local.get(client) ?? 0) < clock) peerAhead = true;
-  }
-  return { peerBehind, peerAhead };
 }
 
 /**

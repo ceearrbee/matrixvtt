@@ -1,5 +1,5 @@
 /**
- * Items.jsx - inventory tab.
+ * Inventory tab.
  *
  * Two surfaces share the file:
  *   - `Items` (player-facing): renders the active character's inventory
@@ -30,6 +30,7 @@ import { NoCharacterSelected } from './NoCharacterSelected.jsx';
  * Lock-in tests in src/__tests__/itemCardEscaping.test.js.
  */
 function TrustedMarkup({ html }) {
+  // eslint-disable-next-line vtt/no-raw-html-interpolation -- renderItemCardSections escapes every field (itemCardEscaping.test.js)
   return h('div', { class: 'item-card__body', dangerouslySetInnerHTML: { __html: html } });
 }
 

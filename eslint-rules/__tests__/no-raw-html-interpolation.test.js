@@ -5,7 +5,7 @@ const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType
 
 tester.run('no-raw-html-interpolation', rule, {
   valid: [
-    // Pure literal — no interpolation.
+    // Pure literal - no interpolation.
     `h('div', { dangerouslySetInnerHTML: { __html: '<b>fixed</b>' } });`,
     // All-safe interpolation (escape + sanitised markdown).
     `h('div', { dangerouslySetInnerHTML: { __html: \`<b>\${esc(name)}</b> \${renderMarkdown(body)}\` } });`,
@@ -18,6 +18,11 @@ tester.run('no-raw-html-interpolation', rule, {
     `obj.value = \`hello \${name}\`;`,
     // Coercion via String/Number.
     `el.innerHTML = \`<i>\${String(n)}</i>\`;`,
+    // A const built from safe parts.
+    `const html = \`<b>\${esc(name)}</b>\`; el.innerHTML = html;`,
+    `const a = esc(x); const b = '<p>' + a + '</p>'; el.innerHTML = b;`,
+    `el.insertAdjacentHTML('beforeend', '<hr>');`,
+    `el.innerHTML = '';`,
   ],
   invalid: [
     // The real bug: raw identifier.
@@ -25,7 +30,7 @@ tester.run('no-raw-html-interpolation', rule, {
       code: `h('div', { dangerouslySetInnerHTML: { __html: \`<b>\${action.damage}</b>\` } });`,
       errors: [{ messageId: 'rawInterpolation' }],
     },
-    // Mixed safe + unsafe — still flagged.
+    // Mixed safe + unsafe - still flagged.
     {
       code: `h('div', { dangerouslySetInnerHTML: { __html: \`\${renderMarkdown(x)} \${user.note}\` } });`,
       errors: [{ messageId: 'rawInterpolation' }],
@@ -35,5 +40,22 @@ tester.run('no-raw-html-interpolation', rule, {
       code: `el.innerHTML = \`<p>\${msg}</p>\`;`,
       errors: [{ messageId: 'rawInterpolation' }],
     },
+    ...[
+      `el.innerHTML = '<b>' + name + '</b>';`,
+      `el.innerHTML += \`<b>\${name}</b>\`;`,
+      `el['innerHTML'] = \`<b>\${name}</b>\`;`,
+      `const html = \`<b>\${name}</b>\`; el.innerHTML = html;`,
+      `let html = esc(name); el.innerHTML = html;`,
+      `function f(html) { el.innerHTML = html; }`,
+      `el.insertAdjacentHTML('beforeend', \`<b>\${name}</b>\`);`,
+      `Object.assign(el, { innerHTML: \`\${name}\` });`,
+      `document.write(\`\${name}\`);`,
+      `new DOMParser().parseFromString(\`\${name}\`, 'text/html');`,
+      `h('div', { dangerouslySetInnerHTML: { __html: html } });`,
+      `h('div', { dangerouslySetInnerHTML: { __html: '<b>' + name + '</b>' } });`,
+      `el.innerHTML = \`\${other.render(name)}\`;`,
+      `el.innerHTML = other.sanitize(name);`,
+      `el.innerHTML = buildHtml(items);`,
+    ].map((code) => ({ code, errors: [{ messageId: 'rawInterpolation' }] })),
   ],
 });

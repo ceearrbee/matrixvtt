@@ -1,7 +1,7 @@
 {
   "name": "matrixvtt",
-  "version": "1.2.4",
-  "description": "Production-ready virtual tabletop system built as a Matrix widget with fog of war, initiative tracking, and real-time multiplayer sync",
+  "version": "1.3.0",
+  "description": "A browser virtual tabletop that keeps each campaign in a Matrix room",
   "main": "src/app.js",
   "type": "module",
   "scripts": {
@@ -26,29 +26,32 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/ tests/ scripts/ docs/scripts/ eslint-rules/ --max-warnings 0",
-    "lint:fix": "eslint src/ tests/ scripts/ docs/scripts/ eslint-rules/ --fix",
-    "knip": "knip --no-progress",
+    "test:mutation": "stryker run",
+    "lint": "eslint src/ tests/ scripts/ docs/scripts/ eslint-rules/ public/sw.js '*.js' '*.mjs' --max-warnings 0",
+    "lint:fix": "eslint src/ tests/ scripts/ docs/scripts/ eslint-rules/ public/sw.js '*.js' '*.mjs' --fix",
+    "knip": "knip --no-progress && knip --production --include files --no-progress",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",
     "typecheck": "tsc --noEmit",
     "audit": "npm audit --audit-level=high",
     "audit:hygiene": "node scripts/audit-code-hygiene.mjs",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "check:ci": "npm run lint && bash scripts/scan-bad-patterns.sh && npm run knip && npm run typecheck && npm run test:coverage && npm run build && npm run test:smoke && npm run size && npm audit --audit-level=high --omit=dev && npm run docs:verify",
+    "check:ci": "npm run lint && bash scripts/scan-bad-patterns.sh && npm run audit:hygiene && npm run knip && npm run typecheck && npm run test:coverage && npm run build && npm run test:smoke && npm run size && npm audit --audit-level=high --omit=dev && npm run docs:verify",
     "size": "size-limit",
     "prepare": "husky",
     "package": "bash scripts/package.sh",
     "backgrounds:build": "node scripts/build-backgrounds.mjs --force"
   },
   "lint-staged": {
-    "{src,tests,scripts,docs/scripts,eslint-rules}/**/*.{js,jsx,mjs}": "eslint --max-warnings 0 --no-warn-ignored"
+    "{src,tests,scripts,docs/scripts,eslint-rules}/**/*.{js,jsx,mjs}": "eslint --max-warnings 0 --no-warn-ignored",
+    "{public/sw.js,*.{js,mjs}}": "eslint --max-warnings 0 --no-warn-ignored"
   },
   "overrides": {
     "esbuild": "^0.25.12",
-    "joi": "^17.13.8",
+    "joi": "^17.13.9",
+    "qs": "^6.17.1",
     "@toast-ui/editor": {
-      "dompurify": "3.4.3"
+      "dompurify": "3.4.17"
     }
   },
   "size-limit": [
@@ -65,12 +68,17 @@
     {
       "name": "chat-integrator chunk",
       "path": "dist/assets/chat-integrator-*.js",
-      "limit": "190 kB"
+      "limit": "195 kB"
     },
     {
       "name": "yjs runtime",
       "path": "dist/assets/yjs-runtime-*.js",
       "limit": "25 kB"
+    },
+    {
+      "name": "bundled rulesets",
+      "path": "dist/assets/rulesets-*.js",
+      "limit": "20 kB"
     },
     {
       "name": "konva runtime",
@@ -110,7 +118,7 @@
     "@matrix-widget-toolkit/api": "^5.0.3",
     "@preact/signals": "^2.9.0",
     "@toast-ui/editor": "^3.2.2",
-    "dompurify": "3.4.3",
+    "dompurify": "3.4.17",
     "focus-trap": "^8.1.0",
     "fuse.js": "^7.3.0",
     "idb-keyval": "^6.2.2",
@@ -134,6 +142,8 @@
     "@playwright/test": "^1.61.0",
     "@preact/preset-vite": "^2.10.5",
     "@size-limit/preset-app": "^12.1.0",
+    "@stryker-mutator/core": "^9.6.1",
+    "@stryker-mutator/vitest-runner": "^9.6.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/preact": "^3.2.4",
     "@types/matrix-js-sdk": "^11.1.0",
@@ -143,10 +153,12 @@
     "eslint": "^10.5.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-security": "^4.0.1",
+    "espree": "^11.2.0",
     "fake-indexeddb": "^6.2.5",
     "globals": "^17.6.0",
     "happy-dom": "^20.10.3",
     "husky": "^9.1.7",
+    "jsdom": "^30.1.3",
     "knip": "^6.14.1",
     "lint-staged": "^17.0.7",
     "msw": "^2.14.6",

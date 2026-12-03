@@ -5,7 +5,7 @@ const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType
 
 tester.run('no-tombstone-or-fallback', rule, {
   valid: [
-    // ?? is fine — only fires for null/undefined.
+    // ?? is fine - only fires for null/undefined.
     `const x = content ?? {};`,
     `const x = event.content ?? { mode: 'hidden' };`,
     // LHS is not content-shaped.
@@ -34,5 +34,11 @@ tester.run('no-tombstone-or-fallback', rule, {
       code: `const x = events?.[0]?.content || {};`,
       errors: [{ messageId: 'tombstoneTrap' }],
     },
+    ...[
+      `const x = ev.getContent() || {};`,
+      `const x = room.currentState.getStateEvents(t, '')?.getContent() || {};`,
+      `const x = ev.getPrevContent() || { mode: 'hidden' };`,
+      `const x = prevContent || {};`,
+    ].map((code) => ({ code, errors: [{ messageId: 'tombstoneTrap' }] })),
   ],
 });

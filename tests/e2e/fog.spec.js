@@ -8,12 +8,9 @@
 import { test, expect, waitForVttReady } from './fixtures/logged-in.js';
 
 async function openFogPanel(page) {
-  // GM tools ride the Prep axis: they are disclosed on intent rather
-  // than sitting in the header all session.
-  await page.locator('#gm-prep-btn').click();
-  await page.locator('#gm-controls-btn').click();
-  await page.locator('[data-gm-subnav-id="fog"]').click();
-  await expect(page.locator('.gm-panel--fog')).toBeVisible();
+  // Every fog action is in the Map setup group of the map toolbar.
+  await page.locator('[data-tool-group="gm"]').click();
+  await expect(page.locator('[data-scene-action="toggle-fog"]')).toBeVisible();
 }
 
 function fogLayerVisible(page) {
@@ -32,7 +29,7 @@ test.describe('fog of war', () => {
   test('GM turning fog off reveals the map and broadcasts the change', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: /Turn off fog of war/ }).click();
+    await page.getByRole('button', { name: 'Fog', exact: true }).click();
 
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.mode === 'visible');
     expect(await fogLayerVisible(page)).toBe(false);
@@ -44,10 +41,10 @@ test.describe('fog of war', () => {
   test('GM turning fog back on hides the map again', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: /Turn off fog of war/ }).click();
+    await page.getByRole('button', { name: 'Fog', exact: true }).click();
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.mode === 'visible');
 
-    await page.getByRole('button', { name: /Turn on fog of war/ }).click();
+    await page.getByRole('button', { name: 'Fog', exact: true }).click();
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.mode === 'hidden');
     expect(await fogLayerVisible(page)).toBe(true);
   });
@@ -55,8 +52,8 @@ test.describe('fog of war', () => {
   test('Reveal All marks every map cell revealed', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: 'Reveal entire map to players' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Reveal All', exact: true }).click();
+    await page.getByRole('button', { name: 'Reveal all', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reveal all fog', exact: true }).click();
 
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.revealed.length === 20 * 20);
     const fog = await page.evaluate(() => window.matrixVTTClient.state.fog);
@@ -66,12 +63,12 @@ test.describe('fog of war', () => {
   test('Hide All clears revealed cells', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: 'Reveal entire map to players' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Reveal All', exact: true }).click();
+    await page.getByRole('button', { name: 'Reveal all', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reveal all fog', exact: true }).click();
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.revealed.length === 20 * 20);
 
-    await page.getByRole('button', { name: 'Hide entire map with fog' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Hide All', exact: true }).click();
+    await page.getByRole('button', { name: 'Hide all', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Hide all fog', exact: true }).click();
 
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.revealed.length === 0);
   });

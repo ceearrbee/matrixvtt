@@ -1,24 +1,46 @@
+const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
+
+function subtitleLine(first, second) {
+  if (first == null && second == null) return '';
+  return `**${first ?? ''}** · **${second ?? ''}**\n\n`;
+}
+
+function statsSection(lines) {
+  const present = lines.filter(([, value]) => value != null);
+  if (present.length === 0) return '';
+  return `### Stats\n\n${present.map(([label, value]) => `- **${label}:** ${value}\n`).join('')}\n`;
+}
+
+function hpValue(entity) {
+  return entity.hp_max == null ? null : `${entity.hp_current ?? entity.hp_max}/${entity.hp_max}`;
+}
+
+function attributesTable(attrs, values = {}) {
+  if (attrs.length === 0) return '';
+  let md = `### Attributes\n\n`;
+  md += `| ${attrs.map((a) => a.label).join(' | ')} |\n`;
+  md += `| ${attrs.map(() => '---').join(' | ')} |\n`;
+  md += `| ${attrs.map((a) => values[a.key] ?? a.default ?? 10).join(' | ')} |\n\n`;
+  return md;
+}
+
 export function characterToMarkdown(ui, char, id) {
   let md = `## ${char.name}\n\n`;
   md += `*ID: \`${id}\`*\n\n`;
-  md += `**${char.class_level}** · **${char.species}**\n\n`;
+  md += subtitleLine(char.class_level, char.species);
+  md += statsSection([
+    ['HP', hpValue(char)],
+    ['AC', char.ac],
+    ['Speed', char.speed],
+    ['Initiative', char.initiative_bonus == null ? null : signed(char.initiative_bonus)],
+  ]);
+  md += attributesTable(ui._getSystemAttrs(), char.attributes);
 
-  md += `### Stats\n\n`;
-  md += `- **HP:** ${char.hp_current}/${char.hp_max}\n`;
-  md += `- **AC:** ${char.ac}\n`;
-  md += `- **Speed:** ${char.speed}\n`;
-  md += `- **Initiative:** +${char.initiative_bonus}\n\n`;
-
-  md += `### Attributes\n\n`;
-  const charAttrs = ui._getSystemAttrs();
-  md += `| ${charAttrs.map((a) => a.label).join(' | ')} |\n`;
-  md += `| ${charAttrs.map(() => '---').join(' | ')} |\n`;
-  md += `| ${charAttrs.map((a) => char.attributes[a.key] ?? a.default ?? 10).join(' | ')} |\n\n`;
-
-  if (Object.keys(char.skills).length > 0) {
+  const skills = Object.entries(char.skills ?? {});
+  if (skills.length > 0) {
     md += `### Skills\n\n`;
-    for (const [skill, bonus] of Object.entries(char.skills)) {
-      md += `- **${skill.replace('_', ' ')}:** +${bonus}\n`;
+    for (const [skill, bonus] of skills) {
+      md += `- **${skill.replace('_', ' ')}:** ${signed(bonus)}\n`;
     }
     md += `\n`;
   }
@@ -65,18 +87,13 @@ export function characterToMarkdown(ui, char, id) {
 export function npcToMarkdown(ui, npc, id) {
   let md = `## ${npc.name}\n\n`;
   md += `*ID: \`${id}\`*\n\n`;
-  md += `**CR ${npc.cr}** · **${npc.size_category}**\n\n`;
-
-  md += `### Stats\n\n`;
-  md += `- **HP:** ${npc.hp_current}/${npc.hp_max}\n`;
-  md += `- **AC:** ${npc.ac}\n`;
-  md += `- **Speed:** ${npc.speed}\n\n`;
-
-  md += `### Attributes\n\n`;
-  const npcAttrs = ui._getSystemAttrs();
-  md += `| ${npcAttrs.map((a) => a.label).join(' | ')} |\n`;
-  md += `| ${npcAttrs.map(() => '---').join(' | ')} |\n`;
-  md += `| ${npcAttrs.map((a) => npc.attributes[a.key] ?? a.default ?? 10).join(' | ')} |\n\n`;
+  md += subtitleLine(npc.cr == null ? null : `CR ${npc.cr}`, npc.size_category);
+  md += statsSection([
+    ['HP', hpValue(npc)],
+    ['AC', npc.ac],
+    ['Speed', npc.speed],
+  ]);
+  md += attributesTable(ui._getSystemAttrs(), npc.attributes);
 
   const sections = [
     ['Actions', npc.actions],

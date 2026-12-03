@@ -24,27 +24,18 @@ const highContrast = read('../themes/high-contrast.css');
 const nondescript = read('../themes/nondescript.css');
 
 describe('design-token conformance', () => {
-  it('defines --color-accent and the four --color-kind-* tokens in the theme fallback (dark.css)', () => {
-    for (const token of [
-      '--color-accent:',
-      '--color-kind-journal:',
-      '--color-kind-lore:',
-      '--color-kind-fiction:',
-      '--color-kind-prep:',
-    ]) {
-      expect(dark, `dark.css missing ${token}`).toContain(token);
+  it('defines --color-accent in the theme fallback (dark.css)', () => {
+    expect(dark).toContain('--color-accent:');
+  });
+
+  it('keeps one accent: no theme defines a second accent hue', () => {
+    for (const theme of [dark, light, highContrast, nondescript]) {
+      expect(theme).not.toMatch(/--color-kind-/);
     }
   });
 
-  it('overrides the literal fiction hue per theme (the others alias semantic tokens)', () => {
-    expect(light).toContain('--color-kind-fiction:');
-    expect(highContrast).toContain('--color-kind-fiction:');
-    expect(nondescript).toContain('--color-kind-fiction:');
-  });
-
-  it('has no hex fallbacks on accent/kind token uses in styles.css', () => {
+  it('has no hex fallbacks on accent token uses in styles.css', () => {
     expect(styles).not.toMatch(/var\(--color-accent\s*,\s*#/);
-    expect(styles).not.toMatch(/var\(--color-kind-[a-z]+\s*,/);
   });
 
   it('does not hardcode status hexes in styles.css (theme files own them)', () => {
@@ -180,6 +171,23 @@ describe('shadow system', () => {
       }
     });
     expect(offenders).toEqual([]);
+  });
+
+  it('docked surfaces stay flat: no shadow on tabs, the current turn row or sheet buttons', () => {
+    const components = read('../themes/components.css');
+    const docked = [
+      [styles, '.sheet-tabs .ctab.on'],
+      [styles, '.almanac-map .initiative-panel .ie.cur'],
+      [styles, '.npc-sheet .action-btn:hover'],
+      [styles, '.ab[data-roll-attribute-label]:hover'],
+      [components, '.ctabs--sub .ctab.on'],
+    ];
+    const shadowed = docked.filter(([css, sel]) => {
+      const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const block = css.match(new RegExp(`${escaped}[^{]*\\{([^}]*)\\}`));
+      return block && /box-shadow:/.test(block[1]);
+    }).map(([, sel]) => sel);
+    expect(shadowed).toEqual([]);
   });
 });
 

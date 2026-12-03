@@ -52,7 +52,9 @@ describe('header room-list button', () => {
   it('is not styled as destructive and names the destination', () => {
     render(h(Header, { ui: makeUi() }), host);
     const btn = host.querySelector('#back-to-rooms-btn-header');
-    expect(btn.getAttribute('aria-label')).toBe('Return to room list');
+    expect(btn.getAttribute('aria-label')).toBe('Return to campaigns');
+    expect(btn.getAttribute('title')).toBe('Return to campaigns');
+    expect(btn.textContent).toContain('Campaigns');
     expect(btn.classList.contains('dbt--danger')).toBe(false);
   });
 });

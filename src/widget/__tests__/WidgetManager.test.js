@@ -25,7 +25,7 @@ async function getManager(widgetApiOverrides = {}) {
   manager.widgetApi = widgetApi;
   manager.roomId = '!room:example.com';
   manager.userId = '@gm:example.com';
-  manager.isStandalone = false;
+  manager.isWidgetStub = false;
   manager._roomIdsSupported = false; // skip roomIds probe path
   return { manager, widgetApi };
 }
@@ -95,6 +95,38 @@ describe('WidgetManager.redactEvent', () => {
     expect(widgetApi.sendRoomEvent).toHaveBeenCalledWith('m.room.redaction', {
       redacts: '$target1',
     });
+  });
+});
+
+describe('WidgetManager.redactEvent rate limits', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+
+  const limited = (ms) => Object.assign(new Error('slow down'), {
+    errcode: 'M_LIMIT_EXCEEDED', data: { retry_after_ms: ms },
+  });
+
+  it('retries after a 429 and then succeeds', async () => {
+    const { manager, widgetApi } = await getManager();
+    widgetApi.sendRoomEvent = vi.fn()
+      .mockRejectedValueOnce(limited(1))
+      .mockResolvedValue({ event_id: '$r1' });
+
+    await expect(manager.redactEvent('$target')).resolves.toEqual({ event_id: '$r1' });
+    expect(widgetApi.sendRoomEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('records the wait the server asked for, so queued writes back off too', async () => {
+    const { manager, widgetApi } = await getManager();
+    widgetApi.sendRoomEvent = vi.fn()
+      .mockRejectedValueOnce(limited(1))
+      .mockResolvedValue({ event_id: '$r1' });
+    const note = vi.spyOn(manager, '_noteRateLimit');
+
+    await manager.redactEvent('$target');
+    expect(note).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -25,3 +25,13 @@ export async function gotoLogin(page) {
   await page.goto('app.html');
   await expect(page.locator('#login-form')).toBeVisible({ timeout: 15_000 });
 }
+
+// The fake account has a joined room, so Start a new campaign folds shut
+// once the room scan lands. Wait for the scan, then open the fold.
+export async function openCreateCampaign(page) {
+  const fold = page.locator('details.discovery-create');
+  await expect(fold).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#active-loading')).toBeHidden({ timeout: 15_000 });
+  if (!(await fold.evaluate((el) => el.open))) await fold.locator('summary').click();
+  await expect(page.locator('#create-room-input')).toBeVisible();
+}

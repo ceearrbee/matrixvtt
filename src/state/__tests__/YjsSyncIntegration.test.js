@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { writeFog, addFogCells, readFog } from '../fog-store.js';
 import * as Y from 'yjs';
 import { YjsManager } from '../YjsManager.js';
 import { YjsMatrixTransport } from '../../client/YjsMatrixTransport.js';
@@ -226,14 +227,11 @@ describe('Distributed Sync Integration (Yjs + Matrix)', () => {
   });
 
   it('concurrent fog reveals from two clients converge to the union', async () => {
-    // A reveals one set of cells
-    managerA.fogMap.set('', { mode: 'hidden', revealed: ['1,1', '2,2'] });
+    writeFog(managerA, 'm1', { mode: 'hidden', revealed: ['1,1', '2,2'] });
+    addFogCells(managerB, 'm1', ['3,3', '4,4']);
     await vi.advanceTimersByTimeAsync(300);
-    // B then reveals more (post-sync, building on what they received)
-    const bView = managerB.fog.get('').value;
-    managerB.fogMap.set('', { mode: 'hidden', revealed: [...bView.revealed, '3,3', '4,4'] });
-    await vi.advanceTimersByTimeAsync(300);
-    expect(managerA.fog.get('').value.revealed.sort()).toEqual(['1,1', '2,2', '3,3', '4,4']);
+    expect(readFog(managerA).get('m1').revealed.sort()).toEqual(['1,1', '2,2', '3,3', '4,4']);
+    expect(readFog(managerB).get('m1').revealed.sort()).toEqual(['1,1', '2,2', '3,3', '4,4']);
   });
 
   it('initiative current_index advances converge under last-write-wins on the singleton key', async () => {

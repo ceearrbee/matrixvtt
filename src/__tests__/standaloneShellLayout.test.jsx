@@ -114,6 +114,25 @@ describe('StandaloneShell - sidebar + main layout', () => {
     expect(sidebar.querySelector('#factory-reset-btn')).toBeTruthy();
   });
 
+  it('offers Clear this browser on the login screen, without Sign out', async () => {
+    const root = document.createElement('div');
+    const app = makeApp();
+    render(h(StandaloneShell, { app }), root);
+    await settle(root);
+    const sidebar = root.querySelector('.standalone-sidebar');
+    expect(sidebar.textContent).toContain('Trouble signing in?');
+    expect(sidebar.querySelector('#factory-reset-btn')?.textContent).toBe('Clear this browser');
+    expect(sidebar.querySelector('#signout-btn')).toBeNull();
+  });
+
+  it('login help says what is stored in plain words', async () => {
+    const root = document.createElement('div');
+    render(h(StandaloneShell, { app: makeApp() }), root);
+    await settle(root);
+    const text = root.querySelector('.standalone-sidebar').textContent;
+    expect(text).not.toMatch(/homeserver/i);
+  });
+
   it('main pane carries the auth-card on login', async () => {
     const root = document.createElement('div');
     const app = makeApp();
@@ -144,5 +163,20 @@ describe('StandaloneShell - sidebar + main layout', () => {
     const card = root.querySelector('.discovery-card');
     expect(card.querySelector('#signout-btn')).toBeNull();
     expect(card.querySelector('#factory-reset-btn')).toBeNull();
+  });
+
+  it('main pane carries the waiting view after a join request', async () => {
+    const root = document.createElement('div');
+    const app = makeApp();
+    render(h(StandaloneShell, { app }), root);
+    await settle(root);
+    app.auth = { client: { getInvitedRooms: async () => [], sync: () => new Promise(() => {}) } };
+    app.knockedRoom = { roomId: '!r:hs', name: 'Lich Campaign', target: '!r:hs' };
+    app.showScreen('knock-wait');
+    await flush();
+    const main = root.querySelector('.standalone-main');
+    expect(main.querySelector('.knock-waiting')?.textContent).toContain('"Lich Campaign"');
+    expect(main.querySelector('#new-session-input')).toBeNull();
+    app.inviteAbort?.abort();
   });
 });

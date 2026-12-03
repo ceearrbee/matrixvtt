@@ -7,56 +7,16 @@
  */
 
 import { h } from 'preact';
-import { useState, useRef } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
 import { getConditions } from '../../state/rulesets.js';
-import {
-  applyDamageToTokens, applyHealing, addCondition, removeCondition,
-} from './combat.js';
+import { openDamageModal, addCondition, removeCondition } from './combat.js';
 
-/**
- * Damage or heal every selected token at once. The amount applies to
- * each, which is what a fireball does; a split is the GM's arithmetic,
- * not ours to guess.
- */
 export function showGroupDamageDialog(mr, type = 'damage') {
   const ids = [...(mr.selectedTokenIds ?? [])];
   if (ids.length === 0) return;
-  const isHeal = type === 'heal';
-  openModal((close) =>
-    h(Modal, {
-      id: 'dmg-modal',
-      title: `${isHeal ? 'Heal' : 'Damage'} ${ids.length} tokens`,
-      maxWidth: '300px', autoFocusSelector: '#dmg-amount', onClose: close,
-    }, h(GroupDamageDialog, { mr, ids, isHeal, onClose: close })),
-  );
-}
-
-function GroupDamageDialog({ mr, ids, isHeal, onClose }) {
-  const [error, setError] = useState('');
-  const rootRef = useRef(null);
-  const apply = async () => {
-    const input = rootRef.current.querySelector('#dmg-amount');
-    const amt = parseInt(input.value) || 0;
-    if (amt <= 0) { setError('Enter a positive number.'); input.focus(); return; }
-    onClose();
-    if (isHeal) for (const id of ids) await applyHealing(mr, id, amt);
-    else await applyDamageToTokens(mr, ids, amt);
-  };
-  return h('div', { ref: rootRef }, [
-    h('p', { class: 'form-help', style: 'margin-top:0;' },
-      `Applies to each of the ${ids.length} selected tokens.`),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'dmg-amount' }, 'Amount'),
-      h('input', { type: 'number', class: 'form-input', id: 'dmg-amount', defaultValue: 0, min: '1' }),
-      error && h('p', { class: 'form-error', role: 'alert' }, error),
-    ]),
-    h('div', { class: 'form-actions' }, [
-      h('button', { class: 'dbt', 'data-modal-close': true }, 'Cancel'),
-      h('button', { class: 'dbt btn-primary', onClick: apply }, isHeal ? 'Heal' : 'Apply'),
-    ]),
-  ]);
+  openDamageModal(mr, ids, type === 'heal', `${ids.length} tokens`);
 }
 
 /** Apply one condition change to every selected token. */

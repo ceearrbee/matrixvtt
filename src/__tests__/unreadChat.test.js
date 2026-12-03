@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { signal } from '@preact/signals';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { unreadChatSignal, startUnreadChat } from '../ui/notify/unread-chat.js';
 import { resetTabSignal } from '../ui/notify/tab-signal.js';
@@ -70,6 +71,26 @@ describe('unread chat count', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(unreadChatSignal.value).toBe(0);
     expect(document.title).toBe(BASE);
+  });
+
+  it('clears the moment chat comes into view, with no focus or visibility event', () => {
+    const visible = signal(false);
+    stop = startUnreadChat({ isChatVisible: () => visible.value });
+    incoming();
+    expect(unreadChatSignal.value).toBe(1);
+    visible.value = true;
+    expect(unreadChatSignal.value).toBe(0);
+    expect(document.title).toBe(BASE);
+  });
+
+  it('keeps the count when something else changes and chat stays out of view', () => {
+    const visible = signal(false);
+    const noise = signal(0);
+    stop = startUnreadChat({ isChatVisible: () => { noise.value; return visible.value; } });
+    incoming();
+    noise.value += 1;
+    expect(unreadChatSignal.value).toBe(1);
+    expect(document.title).toBe(`(1) ${BASE}`);
   });
 
   it('stops counting once disposed', () => {

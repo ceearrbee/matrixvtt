@@ -1,5 +1,5 @@
 /**
- * NextSteps.jsx - the shell's first-run surface: one row of chips that
+ * The shell's first-run surface: one row of chips that
  * tick themselves from room state, each chip a live CTA.
  *
  * Replaces the transient "you are the GM" toast at the end of setup,
@@ -14,19 +14,24 @@
  */
 
 import { h } from 'preact';
+import { useState } from 'preact/hooks';
 import {
   mapsSignal, tokensSignal, charactersSignal, initiativeSignal, roomMembersSignal,
   settingsSignal,
 } from '../state/signals.js';
-import { useStorageSubscription } from './hooks/use-storage.js';
-import { STORAGE_KEYS, TABS } from '../utils/constants.js';
-import { nextStepsFor, NEXT_STEP_KEYS } from './next-steps.js';
+import { TABS } from '../utils/constants.js';
+import { NEXT_STEP_KEYS } from './next-steps.js';
+import { nextStepsView } from './next-steps-view.js';
+import { useCampaignStatus } from './use-campaign-status.js';
+import { sendPlainChatMessage } from './chat-send.js';
+import {
+  dismissNextSteps, hasAskedGm, markAskedGm,
+} from './next-steps-session.js';
 import { showInvitePlayerModal } from './InvitePlayerModal.jsx';
 import { CheckIcon } from './icons/index.jsx';
 
 function runKey(ui, step) {
   const key = step.key;
-  if (key === NEXT_STEP_KEYS.SETUP) return ui.showFirstTimeSetup?.();
   if (key === NEXT_STEP_KEYS.MAP) return ui.openMapsPanel?.();
   if (key === NEXT_STEP_KEYS.INVITE) return showInvitePlayerModal(ui);
   if (key === NEXT_STEP_KEYS.TOKEN) return ui.beginTokenPlacement?.();
@@ -44,12 +49,26 @@ function runStep(ui, step) {
   return runKey(ui, step.blockedBy ? { key: step.blockedBy } : step);
 }
 
-// Campaign settings live in the room's Yjs document. A room that never
-// ran setup has none and is treated as plain chat.
-function roomHasCampaign(state) {
-  const settings = state?.yjs?.settingsMap;
-  if (!settings) return true;
-  return settings.size > 0;
+const ASK_GM_MESSAGE = 'Could you set up a campaign in this room so we can play?';
+
+// One request per session: the GM reads it in chat, and a second one
+// would only nag. It is a plain line, whatever the composer is set to.
+function AskGmButton({ ui, userId }) {
+  const roomId = ui.widgetManager?.roomId ?? null;
+  const asked = hasAskedGm(userId, roomId);
+  const [sending, setSending] = useState(false);
+  const ask = async () => {
+    if (asked || sending) return;
+    setSending(true);
+    try {
+      if ((await sendPlainChatMessage(ui, ASK_GM_MESSAGE)) === true) markAskedGm(userId, roomId);
+    } finally {
+      setSending(false);
+    }
+  };
+  return h('button', {
+    type: 'button', class: 'dbt dbt--sm', disabled: asked || sending, onClick: ask,
+  }, asked ? 'Asked the GM' : 'Ask the GM');
 }
 
 function DismissButton({ onClick }) {
@@ -60,41 +79,32 @@ function DismissButton({ onClick }) {
   }, 'Dismiss');
 }
 
-export function NextSteps({ ui }) {
+export function NextSteps({ ui, show = true, campaignStatus = undefined }) {
   const myUserId = ui.widgetManager?.userId ?? null;
-  const [dismissed, setDismissed] = useStorageSubscription(
-    STORAGE_KEYS.HIDE_NEXT_STEPS, { userId: myUserId },
-  );
   // Subscribe to every collection a step reads, so a step ticks the
   // moment the room state that completes it lands.
   mapsSignal.value; tokensSignal.value; charactersSignal.value;
   initiativeSignal.value; roomMembersSignal.value; settingsSignal.value;
 
-  if (dismissed === '1') return null;
-  if (ui.state?.initiative?.active === true) return null;
-
   const isGM = ui.state?.isGM?.() === true;
-  const hasCampaign = roomHasCampaign(ui.state);
-  if (!hasCampaign && !isGM) {
+  // The arrival queue already asked the server; a lone row asks for itself.
+  const ownStatus = useCampaignStatus(ui, campaignStatus === undefined);
+  const status = campaignStatus ?? ownStatus;
+
+  const view = nextStepsView({ ui, isGM, status, myUserId });
+  if (!show || view.kind === 'none') return null;
+  if (view.kind === 'note') {
     return h('section', { class: 'next-steps', 'aria-label': 'Room status' }, [
       h('span', { class: 'next-steps__note' }, 'No campaign in this room yet. Chat works as normal.'),
-      h(DismissButton, { onClick: () => setDismissed('1') }),
+      h(AskGmButton, { ui, userId: myUserId }),
+      h(DismissButton, { onClick: () => dismissNextSteps(myUserId) }),
     ]);
   }
+  const { steps } = view;
 
-  const steps = nextStepsFor({
-    isGM,
-    hasCampaign,
-    memberCount: ui.state?.roomMembers?.length ?? 0,
-    maps: ui.state?.maps,
-    tokens: ui.state?.tokens,
-    characters: ui.state?.characters,
-    initiative: ui.state?.initiative,
-    myUserId,
-  });
-  if (steps.every((s) => s.done)) return null;
-
-  return h('section', { class: 'next-steps', 'aria-labelledby': 'next-steps-title' }, [
+  return h('section', {
+    class: 'next-steps', 'aria-labelledby': 'next-steps-title', 'data-tour': 'next-steps',
+  }, [
     h('h2', { id: 'next-steps-title', class: 'next-steps__title' }, 'Next steps'),
     ...steps.map((step) => h('button', {
       key: step.key,
@@ -116,6 +126,6 @@ export function NextSteps({ ui }) {
       step.done && h('span', { class: 'next-steps__mark', 'aria-hidden': 'true' }, h(CheckIcon, {})),
       h('span', { class: 'next-steps__label' }, step.label),
     ])),
-    h(DismissButton, { onClick: () => setDismissed('1') }),
+    h(DismissButton, { onClick: () => dismissNextSteps(myUserId) }),
   ]);
 }

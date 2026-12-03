@@ -15,7 +15,7 @@ export const HELP_TERMS = {
     long: 'A ruleset configures the math and content of your campaign: ability scores, ' +
       'skills, conditions, dice expressions, and which fields appear on character sheets. ' +
       'Roll20 calls this a "character sheet template," Foundry calls it a "game system." ' +
-      'You can switch the built-in system at setup or import a custom .vttruleset.json file.',
+      'You can switch the built-in system at setup or import a ruleset file of your own.',
     docPath: 'RULESET-SPEC',
   },
   fog: {
@@ -29,25 +29,26 @@ export const HELP_TERMS = {
   initiative: {
     title: 'Initiative',
     short: 'The combat turn order. Tokens act from highest initiative roll to lowest.',
-    long: 'Initiative tracks whose turn it is in combat. Click "Roll Initiative" to roll ' +
+    long: 'Initiative tracks whose turn it is in combat. Click "Start combat" to roll ' +
       'for every token on the map; the tracker then steps through them in order using ' +
-      'Prev / Next. Drag entries to reorder, or use the keyboard arrows when an entry is ' +
+      'Previous turn / End turn. Drag entries to reorder, or use the keyboard arrows when an entry is ' +
       'focused. Each round all action pips reset.',
   },
   ooc: {
     title: 'Out of character',
     short: 'Out of character: speak as yourself, not as your character.',
-    long: 'OOC (out of character) messages are table talk: scheduling, rules questions, ' +
+    long: 'Out of character messages are table talk: scheduling, rules questions, ' +
       'jokes. They appear in the chat log styled differently from in-character speech ' +
-      'so the story stays readable. Use the OOC pill in the composer, or the OOC chip ' +
-      'in the header for a side panel.',
+      'so the story stays readable. Pick Out of character above the chat box, and the ' +
+      'log filter can show or hide these lines.',
   },
   scene: {
     title: 'Scenes',
     short: 'A scene groups chat under a story beat, like a chapter heading.',
-    long: 'Starting a scene ("The throne room confrontation") threads the conversation ' +
-      'under that beat, so it can be reread on its own later. Scenes live in the ' +
-      'Scenes section of the left index; the GM starts and ends them.',
+    long: 'Starting a scene ("The throne room confrontation") groups the conversation ' +
+      'under that beat, so it can be reread on its own later. Scenes are listed in the ' +
+      'Scenes section of the left index. Start one from the chat box, and leave it from ' +
+      'the banner above the chat box.',
   },
   persona: {
     title: 'Speaking as someone else',
@@ -56,38 +57,57 @@ export const HELP_TERMS = {
       "composer and messages are labeled with the NPC's name and portrait until you " +
       'switch back to speaking as yourself.',
   },
-  prep: {
-    title: 'The prep workspace',
-    short: 'The GM workspace: authoring tools that stay out of the way during play.',
-    long: 'Prep is a GM-only workspace layer, separate from whether the table is in ' +
-      'narrative or combat. Turning it on (Alt+P, or the Prep button in the header) ' +
-      'brings out the scene-building tools - walls, lights, templates, the party ' +
-      'roster - so they are not fanned out permanently while the table is playing.',
+  personaPlayer: {
+    title: 'Speaking as your character',
+    short: "Speak as your character: your messages appear under that character's name.",
+    long: 'Pick one of your characters in the chat box and your messages carry its name ' +
+      'and portrait until you switch back to speaking as yourself. You can only pick ' +
+      'characters you own. Out of character lines always post as you.',
   },
   msgtype: {
-    title: 'Say, Describe and Notice',
-    short: 'How Matrix labels a chat line: ordinary speech, an action, or a system note.',
-    long: 'Matrix tags every message with a type. m.text is ordinary speech, what the ' +
-      'composer sends by default. m.emote is an action in the third person, the ' +
-      '"/me draws her sword" form. m.notice is a system or bot line, which most ' +
-      'Matrix clients render dimmer and never notify on - MatrixVTT uses it for dice ' +
-      'results and automated announcements so they do not read as someone talking.',
+    title: 'Say, Describe and Out of character',
+    short: 'Three ways to post a line: in character, as an action, or as yourself.',
+    long: 'Say posts your line as speech, in character. Describe posts an action in the ' +
+      'third person, such as "Mira draws her sword." Out of character posts as yourself, ' +
+      'for table talk, and ignores any character you are speaking as. Dice results and ' +
+      'automatic announcements post as system lines, so they do not read as someone talking.',
   },
   tone: {
     title: 'Tone',
-    short: 'A colour and a name for how a line is delivered, shown beside your message.',
-    long: 'A tone tags a chat line with how it is said: whispered, shouted, wary. ' +
-      'It renders as a small coloured label beside the message so the table can ' +
-      'read delivery at a glance. Tone is about how you say something; speaking ' +
-      'as a character is about who is saying it, and the two combine freely.',
+    short: 'Adds a label such as [Whispered] to the start of your line.',
+    long: 'A tone puts its name in square brackets at the start of your message, for ' +
+      'example "[Whispered] Keep your voice down." Everyone reads how you said it, in any ' +
+      'chat app. Tone only applies to Say. Speaking as a character is about who is ' +
+      'saying it, and the two combine freely.',
   },
-  tombstone: {
-    title: 'How deleting works here',
-    short: 'An empty event that marks something as deleted, because Matrix keeps history.',
-    long: 'A Matrix room is an append-only log: nothing is ever really removed. To delete ' +
-      'an entity, MatrixVTT writes an empty event over it - a tombstone - and every ' +
-      'client treats that as "gone". This is why a deleted token can reappear if an ' +
-      'older client replays stale state, and why wiping a room writes one tombstone ' +
-      'per entity rather than issuing a single delete.',
+  dice: {
+    title: 'Rolling dice',
+    short: 'A d20 is one 20-sided die. Click a die to roll it, or type /roll 2d6+3 in chat.',
+    long: 'Dice are written as a count, the letter d and the number of sides: 1d20 is one ' +
+      'twenty-sided die, 2d6 is two six-sided dice added together. Click a die to roll ' +
+      'it at once with your modifier added. For anything else, type /roll in the chat ' +
+      'box, for example /roll 2d6+3. The star saves your last roll as a macro you can repeat.',
+  },
+  modifier: {
+    title: 'Dice modifier',
+    short: 'A number added to your next roll, such as 3 or -1.',
+    long: 'The modifier is added to the total of the next roll you make with a die, Roll, ' +
+      'Adv or Dis. Type a negative number to subtract. Set it before you click a die, ' +
+      'because a die rolls the moment you click it.',
+  },
+  advantage: {
+    title: 'Advantage and disadvantage',
+    short: 'Adv rolls twice and keeps the higher result. Dis keeps the lower.',
+    long: 'Advantage rolls twice and keeps the higher result. Disadvantage keeps the ' +
+      'lower one. Both add your modifier once. The exact dice come from your game ' +
+      'system, and a system without these rolls hides the buttons.',
+  },
+  rollVisibility: {
+    title: 'Who sees your rolls',
+    short: 'Choose whether everyone, only the GM, or only you sees your dice results.',
+    long: 'Everyone posts the roll to the chat for the whole table. GM only hides it ' +
+      'from other players in this app, but other chat apps in the same room still show ' +
+      'it. GM only, private room sends it to the GM\'s private room. Only me shows the ' +
+      'result to you and posts nothing to the chat.',
   },
 };

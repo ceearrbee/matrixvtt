@@ -1,5 +1,5 @@
 /**
- * sheet-renderers.js - entity-form helpers.
+ * Entity-form helpers.
  *
  * The legacy string-HTML renderers (`renderCharacterList`, `renderNPCList`,
  * `renderCharacterSwitcher`, `renderEntityCard`, `renderNPCSheet`,
@@ -9,7 +9,7 @@
  * `CharacterSwitcher.jsx` / `DynamicAttributes.jsx` / `AttributeInputs.jsx`.
  *
  * What survives here: the two pure DOM-read helpers invoked by the form
- * submit path in entity-manager.js. They read values from an already-open
+ * submit path in entity/forms.js. They read values from an already-open
  * modal; they don't render.
  */
 

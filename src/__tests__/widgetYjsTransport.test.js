@@ -76,6 +76,25 @@ describe('attachWidgetYjs', () => {
     transport.destroy();
   });
 
+  it('keys chunk reassembly by sender so one member cannot splice into another sequence', () => {
+    const wm = makeWm();
+    const yjs = makeYjsManager();
+    const transport = attachWidgetYjs(/** @type {any} */ (wm), /** @type {any} */ (yjs));
+
+    for (const sender of ['@a:example.org', '@b:example.org']) {
+      wm._emit(YJS_EVENT_TYPES.UPDATE, {
+        type: YJS_EVENT_TYPES.UPDATE,
+        sender,
+        content: { seq: 'same', idx: 0, total: 2, data: btoa('x') },
+        origin_server_ts: 123,
+      });
+    }
+
+    const ids = yjs.handleMatrixUpdate.mock.calls.map(([payload]) => payload.sequenceId);
+    expect(new Set(ids).size).toBe(2);
+    transport.destroy();
+  });
+
   it('routes incoming sync vectors into divergence detection', () => {
     const wm = makeWm();
     const yjs = makeYjsManager();

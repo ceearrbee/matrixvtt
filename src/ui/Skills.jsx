@@ -1,5 +1,5 @@
 /**
- * Skills.jsx - skills tab. Renders ruleset-defined skills (D&D-style with
+ * Skills tab. Renders ruleset-defined skills (D&D-style with
  * attribute modifiers + proficiency dots) or a generic override-only list.
  */
 
@@ -11,57 +11,56 @@ import { computeDerived } from '../engine/computeDerived.js';
 import { EmptyState } from './EmptyState.jsx';
 import { calcSkillBonus as calcBonus } from './skill-bonus.js';
 import { NoCharacterSelected } from './NoCharacterSelected.jsx';
+import { Card } from './Card.jsx';
 
-function SkillFullRow({ ui, skillDef, bonus, attrLabel, canEdit, character }) {
+const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
+
+function ProficiencyDot({ ui, skillDef, canEdit, character }) {
   const isProf = (character.skill_proficiencies ?? []).includes(skillDef.key);
   const isExpert = (character.skill_expertise ?? []).includes(skillDef.key);
   const dotState = isExpert ? 'expertise' : isProf ? 'proficient' : 'none';
+  if (!canEdit) {
+    return h('span', { class: `skill-full-row__prof-dot skill-full-row__prof-dot--${dotState}`, 'aria-label': dotState });
+  }
+  return h('button', {
+    class: `skill-full-row__prof-btn skill-full-row__prof-btn--${dotState}`,
+    'aria-label': `Proficiency: ${dotState}. Click to cycle.`,
+    title: 'none → proficient → expertise',
+    onClick: (e) => { e.stopPropagation(); ui.cycleSkillProficiency(skillDef.key); },
+  });
+}
 
-  const onRoll = (e) => {
-    if (e.target.closest('button')) return;
-    ui.rollSkillCheck(skillDef.label, bonus);
-  };
-  const onKey = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRoll(e); }
-  };
-
-  return h('div', {
-    class: 'skill-full-row', role: 'button', tabindex: 0,
-    'aria-label': `${skillDef.label} (${attrLabel}): ${bonus >= 0 ? '+' : ''}${bonus}. Press Enter to roll.`,
-    onClick: onRoll, onKeyDown: onKey,
+function SkillFullRow({ ui, skillDef, bonus, attrLabel, canEdit, character, usesProficiency }) {
+  const rollLabel = attrLabel ? `${skillDef.label} (${attrLabel})` : skillDef.label;
+  return h(Card, {
+    class: 'skill-full-row',
+    ariaLabel: `Roll ${rollLabel}: ${signed(bonus)}`,
+    onActivate: () => ui.rollSkillCheck(skillDef.label, bonus),
+    extraProps: { role: 'listitem' },
   }, [
-    canEdit
-      ? h('button', {
-          class: `skill-full-row__prof-btn skill-full-row__prof-btn--${dotState}`,
-          'aria-label': `Proficiency: ${dotState}. Click to cycle.`,
-          title: 'none → proficient → expertise',
-          onClick: (e) => { e.stopPropagation(); ui.cycleSkillProficiency(skillDef.key); },
-        })
-      : h('span', { class: `skill-full-row__prof-dot skill-full-row__prof-dot--${dotState}`, 'aria-label': dotState }),
+    usesProficiency && h(ProficiencyDot, { ui, skillDef, canEdit, character }),
     h('span', { class: 'skill-full-row__name' }, skillDef.label),
     h('span', { class: 'skill-full-row__attr' }, attrLabel),
-    h('span', { class: 'skill-full-row__bonus' }, `${bonus >= 0 ? '+' : ''}${bonus}`),
+    h('span', { class: 'skill-full-row__bonus' }, signed(bonus)),
+    !usesProficiency && canEdit && h('button', {
+      class: 'dbt dbt--compact',
+      'aria-label': `Edit ${skillDef.label}`, title: 'Edit rating',
+      onClick: (e) => { e.stopPropagation(); ui.showAddSkillOverrideForm(skillDef.key); },
+    }, h(EditIcon, {})),
     h('span', { class: 'skill-full-row__roll-hint', 'aria-hidden': 'true' }, h(DiceIcon, {})),
   ]);
 }
 
 function GenericSkillRow({ ui, skillKey, bonus, canEdit }) {
-  const onRoll = (e) => {
-    if (e.target.closest('button')) return;
-    ui.rollSkillCheck(skillKey, bonus);
-  };
-  const onKey = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRoll(e); }
-  };
-  return h('div', {
-    class: 'skill-full-row', role: 'button', tabindex: 0,
-    'aria-label': `${skillKey}: ${bonus >= 0 ? '+' : ''}${bonus}. Press Enter to roll.`,
-    title: `Click to roll ${skillKey} check`,
-    onClick: onRoll, onKeyDown: onKey,
+  return h(Card, {
+    class: 'skill-full-row',
+    ariaLabel: `Roll ${skillKey}: ${signed(bonus)}`,
+    onActivate: () => ui.rollSkillCheck(skillKey, bonus),
+    extraProps: { role: 'listitem' },
   }, [
     h('span', { class: 'skill-full-row__name' }, skillKey.replace(/_/g, ' ')),
     h('span', { class: 'skill-full-row__attr' }),
-    h('span', { class: 'skill-full-row__bonus' }, `${bonus >= 0 ? '+' : ''}${bonus}`),
+    h('span', { class: 'skill-full-row__bonus' }, signed(bonus)),
     canEdit && h('button', {
       class: 'dbt dbt--compact',
       'aria-label': `Edit ${skillKey}`, title: 'Edit skill',
@@ -109,6 +108,7 @@ export function Skills({ ui }) {
     ]);
   }
 
+  const usesProficiency = ruleset?.formulas?.proficiency_bonus !== undefined;
   const profBonus =
     computeDerived(ruleset, 'proficiency_bonus', { level: character.level ?? 1 }) ?? 0;
   const attrLabels = {};
@@ -117,14 +117,14 @@ export function Skills({ ui }) {
   return h('div', { class: 'skills-tab-wrapper' }, [
     h('div', { class: 'tab-toolbar' }, [
       h('span', { class: 'tab-toolbar__title' }, 'Skills'),
-      canEdit && h('span', { class: 'tab-toolbar__hint' }, 'Click ○ to toggle proficiency'),
+      canEdit && usesProficiency && h('span', { class: 'tab-toolbar__hint' }, 'Click ○ to toggle proficiency'),
     ]),
     h('div', { class: 'skills-tab-list', role: 'list' },
       rulesetSkills.map(skillDef => {
         const bonus = calcBonus(ui, character, skillDef, profBonus);
-        const attrLabel = attrLabels[skillDef.attribute] || skillDef.attribute.toUpperCase().slice(0, 3);
+        const attrLabel = attrLabels[skillDef.attribute] || (skillDef.attribute ?? '').toUpperCase().slice(0, 3);
         return h(SkillFullRow, {
-          key: skillDef.key, ui, skillDef, bonus, attrLabel, canEdit, character,
+          key: skillDef.key, ui, skillDef, bonus, attrLabel, canEdit, character, usesProficiency,
         });
       })),
   ]);

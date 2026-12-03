@@ -16,7 +16,7 @@ describe('renderWikilinks - map references', () => {
   it('resolves a known map reference to a data-map-id anchor', () => {
     const html = renderWikilinks('Head to [[map:map-1]].', new Map(), null, { maps });
     expect(html).toBe(
-      'Head to <a href="#" data-map-id="map-1" class="wikilink wikilink--map">🗺️ Goblin Camp</a>.',
+      'Head to <a href="#" data-map-id="map-1" class="wikilink wikilink--map">Goblin Camp</a>.',
     );
   });
 
@@ -55,6 +55,8 @@ describe('dispatchMapWikilink', () => {
   });
 
   it('surfaces a rejected switchMap without throwing', async () => {
+    expectConsoleError('[ErrorNotification] [state_write] Failed to switch maps');
+    expectConsoleError('[ErrorNotification] Original error: Error: Only the GM can switch maps.');
     const switchMap = vi.fn().mockRejectedValue(new Error('Only the GM can switch maps.'));
     const ui = { state: { switchMap } };
     expect(() => dispatchMapWikilink(ui, makeLink('map-1'))).not.toThrow();

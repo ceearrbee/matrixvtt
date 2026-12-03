@@ -1,5 +1,5 @@
 /**
- * state-effects.js - signal-driven side-effect registrations.
+ * Signal-driven side-effect registrations.
  *
  * Replaces the old `StateManager.notifyUpdate → globalBus →
  * window 'vtt:update' → handleUpdate` chain. Each effect reads a
@@ -15,11 +15,15 @@ import { effect } from '@preact/signals';
 import { logger } from '../utils/logger.js';
 import { setTurnFlag } from './notify/tab-signal.js';
 import { announceMyTurn } from './notify/announce-turn.js';
+import { watchKnocks } from './notify/knock-notice.js';
 import { esc } from '../utils/domHelpers.js';
 import {
   settingsSignal, initiativeSignal, charactersSignal, activeMapIdSignal,
 } from '../state/signals.js';
-import { selectedTokenIdsSignal } from '../state/ui-signals.js';
+import { selectedTokenIdsSignal, latestActionSignal } from '../state/ui-signals.js';
+import { isCombatEntryVisible } from './combat/combat-visibility.js';
+import { LOG_KINDS, ACTION_TYPES } from '../utils/constants.js';
+import { buildVttAction } from '../chat/vtt-action.js';
 
 /**
  * Token selection is per-map, but it lived in a signal nobody reset, so
@@ -42,6 +46,7 @@ export function registerStateEffects(ui) {
     _charactersEffect(ui),
     _initiativeEffect(ui),
     _clearSelectionOnMapChange(),
+    watchKnocks(ui),
   ];
   return () => disposers.forEach((d) => d());
 }
@@ -59,7 +64,7 @@ function _settingsEffect(ui) {
       if (slug && !ui._missingRulesetToasted) {
         ui._missingRulesetToasted = true;
         ui._toast?.(
-          `Ruleset "${slug}" is no longer built in. Open Settings to pick a new system or import a .vttruleset.json.`,
+          `Ruleset "${slug}" is no longer built in. Open Settings to pick a new system or import a ruleset file.`,
           'error',
         );
       }
@@ -84,10 +89,9 @@ function _charactersEffect(ui) {
 
 function _initiativeEffect(ui) {
   let primed = false;
-  // Track the last announced (active, round, current_index) so we don't
-  // re-announce the same turn when the homeserver redelivers an
-  // identical initiative event after a sync reconnect.
-  let prev = { active: null, round: -1, idx: -1 };
+  // A redelivered event or a re-sort keeps the same combatant current;
+  // only a different current entry, round or active flag is a new turn.
+  let prev = { active: null, round: -1, currentId: null };
   let wasMyTurn = false;
   return effect(() => {
     initiativeSignal.value;
@@ -95,16 +99,28 @@ function _initiativeEffect(ui) {
     try {
       if (ui.state.loaded && !ui.state.refreshing) {
         const init = ui.state.initiative;
+        const currentId = init.order[init.current_index]?.id ?? null;
         const turnChanged = init.active !== prev.active
           || init.round !== prev.round
-          || init.current_index !== prev.idx;
+          || currentId !== prev.currentId;
         if (init.active && init.order.length > 0) {
           if (turnChanged) {
+            // The last result belongs to the turn that just ended, whether or
+            // not this viewer sees the next combatant (no turn row is logged then).
+            latestActionSignal.value = null;
             const cur = init.order[init.current_index];
-            ui._log('⚔️', `Round ${init.round} - <b>${esc(cur?.name || '?')}</b>'s turn`);
-            ui._announce(`${cur?.name || '?'}'s turn`);
+            const isGM = typeof ui.state.isGM === 'function' ? ui.state.isGM() : false;
+            const canSeeCur = isCombatEntryVisible(ui.state, cur, isGM);
+            if (canSeeCur) {
+              // The turn payload makes this row a turn header. The log drops
+              // it when the room echoes the announcement for the same turn.
+              ui._log(LOG_KINDS.COMBAT, `Round ${init.round} - <b>${esc(cur?.name || '?')}</b>'s turn`, {
+                action: buildVttAction(ACTION_TYPES.TURN, { round: init.round, turn_token_id: cur?.token_id }),
+              });
+              ui._announce(`${cur?.name || '?'}'s turn`);
+            }
             ui._startTurnTimer();
-            if (cur?.token_id) ui.mapRenderer?.panToToken(cur.token_id);
+            if (canSeeCur && cur?.token_id) ui.mapRenderer?.panToToken(cur.token_id);
             const mine = !!ui._isMyCombatTurn?.();
             setTurnFlag(mine);
             if (mine && !wasMyTurn) announceMyTurn(ui, cur?.name);
@@ -117,7 +133,7 @@ function _initiativeEffect(ui) {
           setTurnFlag(false);
           wasMyTurn = false;
         }
-        prev = { active: init.active, round: init.round, idx: init.current_index };
+        prev = { active: init.active, round: init.round, currentId };
       }
       // No auto-switch to the combat tab on turn transition: yanking the
       // active tab away from whatever the user is reading is the same

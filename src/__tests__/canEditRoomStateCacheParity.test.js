@@ -17,7 +17,7 @@ function makeWm({ powerLevel }) {
         content: { users: { '@me:hs': powerLevel }, users_default: 0 },
       }]),
     },
-    isStandalone: false,
+    isWidgetStub: false,
     userId: '@me:hs',
     roomId: '!room:hs',
   };

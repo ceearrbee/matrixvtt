@@ -85,8 +85,9 @@ describe('enableTokenDrag rebinding', () => {
     group.y = () => 200;
 
     enableTokenDrag(group, mr, 't1');
-    const dragmove = group.on.mock.calls.find(([ev]) => ev.startsWith('dragmove'))[1];
-    dragmove();
+    const handler = (name) => group.on.mock.calls.find(([ev]) => ev.startsWith(name))[1];
+    handler('dragstart')();
+    handler('dragmove')();
 
     expect(mr.requestDragFrame).toHaveBeenCalled();
     expect(mr.render).not.toHaveBeenCalled();

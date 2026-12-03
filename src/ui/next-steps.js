@@ -1,5 +1,5 @@
 /**
- * next-steps.js - what the checklist should show, derived from room
+ * What the checklist should show, derived from room
  * state. Pure and DOM-free so the panel stays a thin renderer.
  *
  * Each step ticks itself from state the room already carries, so the
@@ -12,9 +12,10 @@
  * an action that could only fail. A step that is already done is never
  * blocked - progress reads even if its prerequisite later went away.
  */
+import { resolveBackgroundSource } from '../map/background-source.js';
+import { DEFAULTS } from '../utils/constants.js';
 
 export const NEXT_STEP_KEYS = Object.freeze({
-  SETUP: 'setup',
   MAP: 'map',
   INVITE: 'invite',
   TOKEN: 'token',
@@ -22,11 +23,17 @@ export const NEXT_STEP_KEYS = Object.freeze({
   CHARACTER: 'character',
 });
 
-// A blank campaign seeds one placeholder map with no image, so a map
-// only counts once it has artwork on it.
+// A blank campaign seeds a map on the default tile. That map and one on the
+// plain floor are placeholders: a map counts once it has an image, another
+// texture or a generated background.
+function isPlaceholderFill(fill) {
+  return fill.kind === 'floor' || (fill.kind === 'tile' && fill.tile === DEFAULTS.MAP_TILE);
+}
+
 function hasRealMap(maps) {
   for (const map of maps?.values?.() ?? []) {
-    if (map?.image_url) return true;
+    const { fill, layers } = resolveBackgroundSource(map);
+    if (map?.image_url || layers.length > 0 || !isPlaceholderFill(fill)) return true;
   }
   return false;
 }
@@ -48,14 +55,46 @@ function hasUnclaimedCharacter(characters) {
   return false;
 }
 
+// Campaign settings live in the room's Yjs document. Empty settings only
+// say that none are loaded here: the snapshot fetch can fail and leave a
+// real campaign looking empty, so this alone never means "plain chat".
+export function roomHasCampaign(state) {
+  const settings = state?.yjs?.settingsMap;
+  if (!settings) return true;
+  return settings.size > 0;
+}
+
+export const CAMPAIGN_STATUS = Object.freeze({
+  PRESENT: 'campaign',
+  NONE: 'none',
+  PENDING: 'pending',
+});
+
 /**
- * A room with no campaign is a plain chat room. The GM is offered setup
- * and nothing else; a player is offered nothing, since every player
- * step would write campaign data into the room.
+ * Plain chat needs a positive answer. Local settings settle "has a
+ * campaign"; otherwise only a server probe that found no snapshot says
+ * "none". Anything else (still asking, probe failed, snapshot exists but
+ * is not loaded here) stays pending, and the surfaces show nothing.
+ *
+ * @param {{ local: boolean, snapshot: 'present' | 'absent' | 'unknown' }} args
+ */
+export function campaignStatusFor({ local, snapshot }) {
+  if (local) return CAMPAIGN_STATUS.PRESENT;
+  return snapshot === 'absent' ? CAMPAIGN_STATUS.NONE : CAMPAIGN_STATUS.PENDING;
+}
+
+/** A GM in a confirmed plain chat room is offered the setup card instead of a checklist. */
+export function needsCampaignSetup({ isGM, status }) {
+  return isGM === true && status === CAMPAIGN_STATUS.NONE;
+}
+
+/**
+ * The checklist for a room that has a campaign. A room with none has no
+ * checklist: the GM gets the setup card, and a player is offered
+ * nothing, since every player step would write campaign data into it.
  *
  * @param {object} room
  * @param {boolean} room.isGM
- * @param {boolean} [room.hasCampaign]
  * @param {number} room.memberCount
  * @param {Map<string, any>} room.maps
  * @param {Map<string, any>} room.tokens
@@ -65,25 +104,14 @@ function hasUnclaimedCharacter(characters) {
  * @returns {{key: string, label: string, hint: string, done: boolean, blockedBy: string|null, action?: string}[]}
  */
 export function nextStepsFor({
-  isGM, hasCampaign = true, memberCount = 1, maps, tokens, characters, initiative, myUserId,
+  isGM, memberCount = 1, maps, tokens, characters, initiative, myUserId,
 }) {
-  if (!hasCampaign) {
-    if (!isGM) return [];
-    return [{
-      key: NEXT_STEP_KEYS.SETUP,
-      label: 'Set up a campaign',
-      hint: 'Pick a game system and start a map. Until then this room stays plain chat.',
-      done: false,
-      blockedBy: null,
-    }];
-  }
-
   if (!isGM) {
     const canClaim = hasUnclaimedCharacter(characters);
     return [{
       key: NEXT_STEP_KEYS.CHARACTER,
       action: canClaim ? 'claim' : 'create',
-      label: canClaim ? 'Claim your character' : 'Make your character',
+      label: canClaim ? 'Claim your character' : 'Create your character',
       hint: canClaim
         ? 'Open the party roster and take the sheet your GM prepared for you.'
         : 'Nobody has left you a sheet yet, so build one of your own.',
@@ -122,7 +150,7 @@ export function nextStepsFor({
     step({
       key: NEXT_STEP_KEYS.COMBAT,
       label: 'Start combat',
-      hint: 'Roll initiative when the first fight breaks out.',
+      hint: 'Start combat when the first fight breaks out.',
       done: combatDone,
       blockedBy: tokenDone ? null : NEXT_STEP_KEYS.TOKEN,
     }),

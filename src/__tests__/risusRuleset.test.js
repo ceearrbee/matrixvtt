@@ -9,7 +9,6 @@ import risus from '../content/rulesets/risus.json';
 import { getGameSystemPresets } from '../state/rulesets.js';
 import { validateRuleset } from '../engine/validateRuleset.js';
 import { rollNotation } from '../engine/roll.js';
-import { applyHarm } from '../engine/applyHarm.js';
 
 describe('Risus ruleset', () => {
   it('is registered in the built-in presets under the risus slug', () => {
@@ -31,8 +30,6 @@ describe('Risus ruleset', () => {
 
   it('combat damage is lost dice: six one-point stress boxes', () => {
     expect(risus.harm_model).toEqual({ type: 'stress', boxes: [1, 1, 1, 1, 1, 1] });
-    const hit = applyHarm(risus.harm_model, { stress: [false, false, false, false, false, false] }, 1);
-    expect(hit.stress.filter(Boolean)).toHaveLength(1);
   });
 
   it('sheet pairs cliché name slots with cliché dice attributes', () => {

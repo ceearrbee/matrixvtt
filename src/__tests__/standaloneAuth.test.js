@@ -53,4 +53,18 @@ describe('startSSOLogin', () => {
     expect(app.setLoginError).toHaveBeenCalledWith(expect.stringMatching(/required/i));
     expect(app.MatrixClient.getSSORedirectURL).not.toHaveBeenCalled();
   });
+
+  it('resolves the homeserver from a full Matrix ID even when default hs-url was probed', () => {
+    const app = makeApp();
+    app._fields['hs-url'].value = 'https://matrix.org';
+    app._fields.username = makeField('@alice:other.org');
+    app.resolvedHs = 'https://matrix.org';
+    startSSOLogin(app);
+    expect(app.resolvedHs).toBe('https://other.org');
+    expect(sessionStorage.getItem('mxvtt:sso-in-flight-hs')).toBe('https://other.org');
+    expect(app.MatrixClient.getSSORedirectURL).toHaveBeenCalledWith(
+      'https://other.org',
+      'https://app.example.org/vtt/?hs=https%3A%2F%2Fother.org',
+    );
+  });
 });

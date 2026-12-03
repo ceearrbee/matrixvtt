@@ -93,10 +93,10 @@ describe('<EntityList type=PC> - cards', () => {
       handlers: { selectCharacter, showEditCharacter, deleteCharacter },
     }), ENTITY_TYPES.PC);
     const card = host.querySelector('[data-character-card="c-a"]');
-    card.querySelector('button[aria-label="Edit"]').click();
+    card.querySelector('button[aria-label^="Edit "]').click();
     expect(showEditCharacter).toHaveBeenCalledWith('c-a');
     expect(selectCharacter).not.toHaveBeenCalled();
-    card.querySelector('button[aria-label="Delete"]').click();
+    card.querySelector('button[aria-label^="Delete "]').click();
     expect(deleteCharacter).toHaveBeenCalledWith('c-a');
   });
 });

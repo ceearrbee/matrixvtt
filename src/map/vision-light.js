@@ -1,5 +1,5 @@
 /**
- * vision-light.js - pure helpers for "is this point lit?" queries.
+ * Pure helpers for "is this point lit?" queries.
  *
  * The fog/vision Konva layer carves bright regions out of the darkness
  * mask using these helpers. Kept side-effect-free so it can be unit

@@ -9,9 +9,15 @@
  * is that an edit made in one page reaches the other and lands in its
  * runtime state.
  */
-import { test, expect, seedPage, waitForVttReady } from './fixtures/logged-in.js';
+import { test, expect, seedPage, waitForVttReady, openMapPane, showMobilePane } from './fixtures/logged-in.js';
 
 const SECOND_USER = '@playwright-two:fake.matrix.test';
+const THIRD_USER = '@bystander:fake.matrix.test';
+const SHARED_MEMBERS = [
+  { userId: '@playwright:fake.matrix.test', displayname: 'Playwright User' },
+  { userId: SECOND_USER, displayname: 'Playwright Two' },
+  { userId: THIRD_USER, displayname: 'Bystander' },
+];
 
 async function selectToken(page, tokenId) {
   await page.waitForFunction(
@@ -20,7 +26,7 @@ async function selectToken(page, tokenId) {
     tokenId,
   );
   await page.evaluate((id) => {
-    document.activeElement?.blur?.();
+    document.getElementById('map-canvas').focus();
     window.matrixVTTClient.ui.mapRenderer.setSelectedToken(id);
   }, tokenId);
 }
@@ -37,11 +43,11 @@ test.describe('two browsers converge', () => {
       () => window.matrixVTTClient.state.tokens.get('tok-aria')?.col,
     )).toBe(5);
 
+    await openMapPane(page);
     await selectToken(page, 'tok-aria');
     await page.waitForFunction(
       () => window.matrixVTTClient.ui.mapRenderer.selectedToken === 'tok-aria',
     );
-    await page.keyboard.press('m');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
@@ -61,6 +67,16 @@ test.describe('two browsers converge', () => {
     await waitForVttReady(page);
     await waitForVttReady(other);
 
+    await page.evaluate(async (owner) => {
+      const sm = window.matrixVTTClient.state;
+      await sm.updateToken('tok-orc', { ...sm.tokens.get('tok-orc'), owner_user_id: owner });
+    }, SECOND_USER);
+    await other.waitForFunction(
+      (owner) => window.matrixVTTClient.state.tokens.get('tok-orc')?.owner_user_id === owner,
+      SECOND_USER,
+      { timeout: 15_000 },
+    );
+
     await other.evaluate(async () => {
       const sm = window.matrixVTTClient.state;
       const token = sm.tokens.get('tok-orc');
@@ -72,6 +88,73 @@ test.describe('two browsers converge', () => {
       return t?.col === 2 && t?.row === 3;
     }, null, { timeout: 15_000 });
 
+    await other.close();
+  });
+
+  test('a /w whisper reaches the named recipient and stays hidden from third parties', async ({ page, context, isMobile }) => {
+    await page.addInitScript((members) => {
+      window.__VTT_E2E_CONFIG = Object.assign(window.__VTT_E2E_CONFIG || {}, {
+        roomMembers: members,
+      });
+    }, SHARED_MEMBERS);
+    await waitForVttReady(page);
+    await page.waitForFunction(
+      (id) => (window.matrixVTTClient?.state?.roomMembers || []).some((m) => m.userId === id)
+        && window.matrixVTTClient?.clientManager?._client?.status === 'connected',
+      SECOND_USER,
+      { timeout: 10_000 },
+    );
+
+    const other = await context.newPage();
+    await seedPage(other, {
+      userId: SECOND_USER,
+      displayName: 'Playwright Two',
+      powerLevel: 0,
+      roomMembers: SHARED_MEMBERS,
+    });
+    await waitForVttReady(other);
+    await other.waitForFunction(
+      (id) => window.matrixVTTClient?.clientManager?.userId === id
+        && window.matrixVTTClient?.clientManager?._client?.status === 'connected',
+      SECOND_USER,
+      { timeout: 10_000 },
+    );
+
+    const bystander = await context.newPage();
+    await seedPage(bystander, {
+      userId: THIRD_USER,
+      displayName: 'Bystander',
+      powerLevel: 0,
+      roomMembers: SHARED_MEMBERS,
+    });
+    await waitForVttReady(bystander);
+    await bystander.waitForFunction(
+      (id) => window.matrixVTTClient?.clientManager?.userId === id
+        && window.matrixVTTClient?.clientManager?._client?.status === 'connected',
+      THIRD_USER,
+      { timeout: 10_000 },
+    );
+
+    if (isMobile) {
+      await showMobilePane(page, 'chat');
+      await showMobilePane(other, 'chat');
+      await showMobilePane(bystander, 'chat');
+    }
+
+    await page.fill('#chat-input', '/w @playwright-two Secret rendezvous');
+    await page.click('#chat-send');
+
+    await expect(page.locator('.log-panel__feed')).toContainText('Secret rendezvous', { timeout: 10_000 });
+    await expect(other.locator('.log-panel__feed')).toContainText('Secret rendezvous', { timeout: 10_000 });
+
+    // Send a public message afterwards so we know bystander's relay is active before asserting absence.
+    await page.fill('#chat-input', 'Public tavern chatter');
+    await page.click('#chat-send');
+
+    await expect(bystander.locator('.log-panel__feed')).toContainText('Public tavern chatter', { timeout: 10_000 });
+    await expect(bystander.locator('.log-panel__feed')).not.toContainText('Secret rendezvous');
+
+    await bystander.close();
     await other.close();
   });
 });

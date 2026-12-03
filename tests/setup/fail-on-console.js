@@ -1,24 +1,19 @@
 /**
  * Vitest setup: fail tests on unexpected console.error / console.warn.
  *
- * Design: the gate is CHANNEL-AWARE. Anything routed through
- * `src/utils/logger.js` produces a `[Channel] message` prefix; those
- * are intentional production-error signals (network failures, state
- * write errors, migration warnings) and tests that exercise the
- * corresponding error path will fire them legitimately. The gate
- * ignores them by default.
+ * console.error fails the test unless the test allowed it with
+ * `expectConsoleError(/pattern/)`. That includes `[Channel]` output from
+ * `src/utils/logger.js`: a logger.error in a test is either the behaviour
+ * under test, and then the test says so, or a bug.
  *
- * What the gate catches:
- *   - Raw `console.error('foo')` / `console.warn('foo')` with no
- *     channel prefix - the emoji-picker-storm bug class.
- *   - Preact / framework warnings about state updates on unmounted
- *     components, key collisions, hook order changes, etc.
- *   - Anything else not on the recognized-channels allow list below.
+ * console.warn is CHANNEL-AWARE: `[Channel] message` warnings from the
+ * logger are expected degradation signals and pass by default. Raw
+ * warnings (framework warnings, unprefixed console.warn) fail unless
+ * allowed with `expectConsoleWarning(/pattern/)`.
  *
- * Per-spec opt-in: call `expectConsoleError(/pattern/)` /
- * `expectConsoleWarning(/pattern/)` to whitelist a SPECIFIC message
- * for the current test (regex or substring match). Cleared after
- * the test.
+ * An allowance matches by regex or substring and covers every matching
+ * message, but it must match at least once: an allowance the test never
+ * uses fails it, so stale allowances cannot pile up.
  *
  * Escape hatch: `VTT_ALLOW_CONSOLE=1` disables the gate entirely
  * (useful while triaging a noisy spec).
@@ -28,26 +23,16 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 const DISABLED = process.env.VTT_ALLOW_CONSOLE === '1';
 
-// Intentional channel prefixes - emitted by `src/utils/logger.js` and
-// well-known third-party libraries that produce stable warning shapes.
-// Output matching any of these is allowed without per-test whitelisting.
-//
-// To suppress a NEW channel at source rather than allow-list it, edit
-// the offending call site to use `logger.debug(...)` or remove the log.
-const INTENTIONAL_CHANNELS = [
-  // Logger output: `[<word>] ...`
-  /^\[[A-Za-z][\w]*\]\s/,
-  // Konva itself emits these from real prod-Konva - separate cleanup
-  // to silence at the layer-tree level if we ever care.
-  /^Konva warning:\s/,
-];
+const LOGGER_CHANNEL = /^\[[A-Za-z][\w]*\]\s/;
+const KONVA_WARNING = /^Konva warning:\s/;
 
-let allowed = [];
+let allowed = { error: [], warn: [] };
 let unexpected = [];
 
 function format(args) {
   return args.map((a) => {
     if (typeof a === 'string') return a;
+    if (a instanceof Error) return `${a.name}: ${a.message}`;
     try { return JSON.stringify(a); } catch { return String(a); }
   }).join(' ');
 }
@@ -58,34 +43,46 @@ function matches(message, pattern) {
   return false;
 }
 
-function isIntentional(message) {
-  return INTENTIONAL_CHANNELS.some((re) => re.test(message));
+function passesWithoutAllowance(kind, message) {
+  if (KONVA_WARNING.test(message)) return true;
+  return kind === 'warn' && LOGGER_CHANNEL.test(message);
+}
+
+function consumeAllowance(kind, message) {
+  const candidates = allowed[kind].filter((entry) => matches(message, entry.pattern));
+  if (candidates.length === 0) return false;
+  const fresh = candidates.find((entry) => !entry.used) ?? candidates[0];
+  fresh.used = true;
+  return true;
 }
 
 globalThis.expectConsoleError = (pattern) => {
-  allowed.push(pattern);
+  allowed.error.push({ pattern, used: false });
 };
 globalThis.expectConsoleWarning = (pattern) => {
-  allowed.push(pattern);
+  allowed.warn.push({ pattern, used: false });
 };
 
-function captureIfUnexpected(...args) {
+function capture(kind, args) {
   const message = format(args);
-  if (isIntentional(message)) return;
-  const idx = allowed.findIndex((p) => matches(message, p));
-  if (idx === -1) {
-    unexpected.push(message);
-  } else {
-    allowed.splice(idx, 1);
-  }
+  if (consumeAllowance(kind, message)) return;
+  if (passesWithoutAllowance(kind, message)) return;
+  unexpected.push(`console.${kind}: ${message}`);
+}
+
+function unusedAllowances() {
+  return [
+    ...allowed.error.filter((e) => !e.used).map((e) => `expectConsoleError(${String(e.pattern)})`),
+    ...allowed.warn.filter((e) => !e.used).map((e) => `expectConsoleWarning(${String(e.pattern)})`),
+  ];
 }
 
 beforeEach(() => {
   if (DISABLED) return;
-  allowed = [];
+  allowed = { error: [], warn: [] };
   unexpected = [];
-  vi.spyOn(console, 'error').mockImplementation(captureIfUnexpected);
-  vi.spyOn(console, 'warn').mockImplementation(captureIfUnexpected);
+  vi.spyOn(console, 'error').mockImplementation((...args) => capture('error', args));
+  vi.spyOn(console, 'warn').mockImplementation((...args) => capture('warn', args));
 });
 
 afterEach((ctx) => {
@@ -95,13 +92,21 @@ afterEach((ctx) => {
   const alreadyFailed = ctx?.task?.result?.state === 'fail';
   vi.restoreAllMocks();
   const captured = unexpected;
+  const unused = unusedAllowances();
   unexpected = [];
-  allowed = [];
-  if (alreadyFailed || captured.length === 0) return;
-  throw new Error(
-    `Test emitted ${captured.length} unexpected console.error/warn call(s):\n` +
-    captured.map((m, i) => `  [${i + 1}] ${m}`).join('\n') +
-    `\n(Whitelist with expectConsoleError(/pattern/) if intentional, ` +
-    `or set VTT_ALLOW_CONSOLE=1 while triaging.)`
-  );
+  allowed = { error: [], warn: [] };
+  if (alreadyFailed) return;
+  const problems = [];
+  if (captured.length > 0) {
+    problems.push(
+      `Test emitted ${captured.length} unexpected console call(s):\n` +
+      captured.map((m, i) => `  [${i + 1}] ${m}`).join('\n') +
+      '\n(Allow with expectConsoleError(/pattern/) if intentional, ' +
+      'or set VTT_ALLOW_CONSOLE=1 while triaging.)',
+    );
+  }
+  if (unused.length > 0) {
+    problems.push(`Console allowance(s) never matched:\n  ${unused.join('\n  ')}`);
+  }
+  if (problems.length > 0) throw new Error(problems.join('\n'));
 });

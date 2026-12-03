@@ -1,5 +1,5 @@
 /**
- * patch.js - inline sheet-edit write path. Sections patch a few fields
+ * Inline sheet-edit write path. Sections patch a few fields
  * at a time (a cliché slot, a stress box, a resource pool); the state
  * writer replaces records wholesale, so the patch merges over the
  * stored entity first. Routes PC vs NPC by collection so the same

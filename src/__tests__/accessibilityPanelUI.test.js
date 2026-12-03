@@ -18,6 +18,15 @@ afterEach(() => {
 });
 
 describe('AccessibilityPanel', () => {
+  it('offers a switch for single-key shortcuts, on by default', () => {
+    render(h(AccessibilityPanel, {}));
+    const box = screen.getByLabelText(/Single-key shortcuts/i);
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.ACCESSIBILITY) ?? '{}');
+    expect(stored.single_key_shortcuts).toBe(false);
+  });
+
   it('renders the reduced-motion checkbox and theme selector, with no redundant high-contrast checkbox', () => {
     render(h(AccessibilityPanel, {}));
 

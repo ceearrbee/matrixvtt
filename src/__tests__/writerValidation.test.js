@@ -25,7 +25,7 @@ function makeSm() {
     activeMapId: 'map-1',
     settings: {},
     powerLevels: { users: { '@me:hs': 50 } },
-    widgetManager: { userId: '@me:hs', isStandalone: true },
+    widgetManager: { userId: '@me:hs', isWidgetStub: true },
   };
 }
 

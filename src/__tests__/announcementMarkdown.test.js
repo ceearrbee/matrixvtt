@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ChatIntegrator } from '../chat-integrator.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 
-const widgetManager = { userId: '@gm:server', isStandalone: true, sendRoomEvent: vi.fn() };
+const widgetManager = { userId: '@gm:server', isWidgetStub: true, sendRoomEvent: vi.fn() };
 
 let chat;
 let state;

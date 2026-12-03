@@ -8,7 +8,7 @@
 
 import { MatrixClient } from '../client/MatrixClient.js';
 import { VTT_EVENTS } from '../utils/constants.js';
-import { removeRecentSession } from './sessionStore.js';
+import { removeRecentSession, saveActiveRoom } from './sessionStore.js';
 import { createAppLog } from './app-log.js';
 import {
   finishSSOLogin,
@@ -17,6 +17,8 @@ import {
   resolveSSOHomeserver,
 } from './auth.js';
 import { describeAuthError } from './auth-errors.js';
+import { finishOidcLogin } from './oidc-login.js';
+import { dropAbandonedFlight, hasFlight, parseOidcCallback } from '../client/oidc-helpers.js';
 import { loadDiscovery } from './room-discovery.js';
 import {
   enterRoom,
@@ -28,6 +30,7 @@ import {
 } from './session.js';
 import { readInviteFromUrl, savePendingInvite } from './pending-invite.js';
 import { mountStandaloneShell } from './StandaloneShell.jsx';
+import { roomUpgradedHandler } from '../ui/room-upgraded.js';
 
 export class StandaloneApp {
   constructor({
@@ -51,6 +54,7 @@ export class StandaloneApp {
     this.currentSession = null;
     this.scanCancelled = false;
     this.inviteAbort = null;
+    this.knockedRoom = null;
     this.resolvedHs = null;
     this.appLog = createAppLog(doc, win);
 
@@ -58,7 +62,7 @@ export class StandaloneApp {
     this._disposers = [];
     this.heldErrors = new Map();
 
-    this.leaveRoom = () => leaveRoom(this);
+    this.leaveRoom = (ev) => leaveRoom(this, { skipConfirm: Boolean(ev?.detail?.skipConfirm) });
     this.returnToRoomList = () => returnToRoomList(this);
   }
 
@@ -75,9 +79,22 @@ export class StandaloneApp {
 
     mountStandaloneShell(this.container, this);
 
-    // A link whose target won't parse used to drop the player on a
-    // plain login screen with no clue the invite had been discarded.
     if (inviteError) this.setLoginError(inviteError);
+
+    // A code in the URL is a one-use secret: clear it from the address bar
+    // whether or not this tab can use it. Only the tab that started the
+    // sign-in holds the state to finish it.
+    const oidcCallback = parseOidcCallback(this.location.search);
+    if (oidcCallback) {
+      this.history.replaceState({}, '', this.location.pathname);
+      if (hasFlight()) {
+        await finishOidcLogin(this, oidcCallback);
+      } else {
+        this.setLoginError('Finish signing in in the tab that started it. You can close this one.');
+      }
+      return;
+    }
+    dropAbandonedFlight();
 
     const urlParams = new URLSearchParams(this.location.search);
     const loginToken = urlParams.get('loginToken');
@@ -95,7 +112,7 @@ export class StandaloneApp {
       }
       this.showScreen('login');
       this.setLoginError(
-        'Could not finish single sign-on: the homeserver wasn\'t saved before redirect. Please sign in again.',
+        'Could not finish single sign-on: the server address wasn\'t saved before the redirect. Please sign in again.',
       );
       return;
     }
@@ -127,6 +144,7 @@ export class StandaloneApp {
     }
     el.textContent = msg;
     el.classList.toggle('visible', !!msg);
+    if (msg) el.scrollIntoView?.({ block: 'nearest' });
   }
 
   takeHeldError(elId) {
@@ -146,6 +164,17 @@ export class StandaloneApp {
 
     on(this.win, VTT_EVENTS.LEAVE_ROOM, this.leaveRoom);
     on(this.win, VTT_EVENTS.RETURN_TO_ROOMS, this.returnToRoomList);
+    on(this.win, VTT_EVENTS.ROOM_UPGRADED, roomUpgradedHandler(
+      () => this.container,
+      {
+        hint: 'This campaign moved to a new room.',
+        actionLabel: 'Open the new room',
+        onAction: (roomId) => {
+          saveActiveRoom({ roomId, roomName: this.currentSession?.roomName ?? '' });
+          this.win.location.reload();
+        },
+      },
+    ));
 
     const onDeleteSession = async () => {
       try { await this.matrixVTTClient?.state?.awaitQueueDrain?.(5000); } catch { /* ignore */ }

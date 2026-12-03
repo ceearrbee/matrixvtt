@@ -1,8 +1,9 @@
 /**
- * ruleset-io.js - export / import active ruleset as a `.vttruleset.json` file.
+ * Export / import active ruleset as a `.vttruleset.json` file.
  */
 
 import { validateRuleset } from '../engine/validateRuleset.js';
+import { describeError } from '../utils/errorHandling.js';
 
 export function exportRuleset(ui) {
   const systemConfig = ui.state.settings.systemConfig;
@@ -54,11 +55,10 @@ export async function importRuleset(ui, file) {
       return;
     }
 
-    // eslint-disable-next-line no-unused-vars
-    const { vtt_export_type, vtt_version, system: importedSystem, ...systemConfig } = data;
+    const { vtt_export_type: _exportType, vtt_version: _version, system: importedSystem, ...systemConfig } = data;
     const system = importedSystem || 'custom';
     await applyRulesetConfig(ui, system, systemConfig);
   } catch (err) {
-    ui._toast('Import failed: ' + err.message, 'error');
+    ui._toast(describeError('Ruleset import failed', err), 'error');
   }
 }

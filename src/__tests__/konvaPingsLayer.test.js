@@ -1,5 +1,5 @@
 /**
- * Konva pings layer - phase 5 of the Konva migration.
+ * Konva pings layer.
  *
  * `createPingsLayer(stage, mr)` exposes `addPing(x, y, color)`. Each
  * ping is a Konva.Circle animated by Konva.Tween (radius grows,

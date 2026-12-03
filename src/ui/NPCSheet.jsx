@@ -1,5 +1,5 @@
 /**
- * NPCSheet.jsx - NPC tab. Shows selected NPC sheet or list of NPCs.
+ * NPC tab. Shows selected NPC sheet or list of NPCs.
  *
  * Body sections come from `ruleset.npc_sheet.sections` via the section
  * dispatcher (same one the PC sheet uses). Header metadata (CR, size,
@@ -9,13 +9,15 @@
 import { h } from 'preact';
 import { EditIcon, MapsIcon } from './icons/index.jsx';
 import { npcsSignal, tokensSignal, settingsSignal, roomMembersSignal } from '../state/signals.js';
-import { selectedNPCIdSignal, selectedTokenSignal, tablePhaseSignal, tableModeSignal } from '../state/ui-signals.js';
-import { renderSectionList, renderPrivateNotesSection } from './characterSheetSections.js';
+import { selectedNPCIdSignal, selectedTokenSignal, tablePhaseSignal } from '../state/ui-signals.js';
+import { renderSheetBody, usesLightSheets } from './sheet-light-mode.js';
 import { ENTITY_TYPES, LIBRARY_KIND } from '../utils/constants.js';
 import { SheetHeader } from './SheetHeader.jsx';
 import { EntityList } from './EntityList.jsx';
 import { SheetMissingSectionsWarning } from './sheet-missing-sections.jsx';
 import { SaveToLibraryButton } from './library/SaveToLibraryButton.jsx';
+import { ActAsButton } from './ActAsButton.jsx';
+import { TokenHistory } from './TokenHistory.jsx';
 
 export function NPCSheet({ ui }) {
   // Auto-subscribe to NPC + token + selection + settings signals.
@@ -24,7 +26,7 @@ export function NPCSheet({ ui }) {
   // tablePhaseSignal must be dereferenced here - renderSectionList reads it
   // internally to switch section layout by phase, but that's a non-component
   // helper whose read does not subscribe us.
-  npcsSignal.value; tokensSignal.value; selectedNPCIdSignal.value; selectedTokenSignal.value; settingsSignal.value; tablePhaseSignal.value; roomMembersSignal.value; tableModeSignal.value;
+  npcsSignal.value; tokensSignal.value; selectedNPCIdSignal.value; selectedTokenSignal.value; settingsSignal.value; tablePhaseSignal.value; roomMembersSignal.value;
   const npcId = ui.state.selectedNPCId;
   const npc = npcId ? ui.state.npcs.get(npcId) : null;
 
@@ -32,7 +34,6 @@ export function NPCSheet({ ui }) {
     return h(EntityList, { ui, type: ENTITY_TYPES.NPC });
   }
 
-  const isLive = tableModeSignal.value === 'live';
   const isGM = ui.state.isGM();
   const ruleset = ui.state.settings.systemConfig;
   const rulesetLoaded = !!ruleset && Object.keys(ruleset).length > 0;
@@ -53,20 +54,21 @@ export function NPCSheet({ ui }) {
       imageUrl: npc.image_url,
       onBack: () => ui.clearSelectedNPC(),
       actions: [
+        h(ActAsButton, { ui, sheetId: npc.id }),
         isGM && h('button', {
           class: 'dbt dbt--sm',
           'aria-label': 'Edit NPC', title: 'Edit NPC',
           onClick: () => ui.showEntityForm(ENTITY_TYPES.NPC, npc.id),
         }, h(EditIcon, {})),
-        !isLive && h('button', {
+        isGM && h('button', {
           id: 'npc-place-btn',
           class: 'dbt dbt--sm', title: 'Place on map', 'aria-label': 'Place on map',
           onClick: () => ui.placeSheetOnMap(npc.id, ENTITY_TYPES.NPC),
         }, [h(MapsIcon, {}), ' Place']),
-        isGM && !isLive && h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.NPC, entity: npc }),
+        isGM && h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.NPC, entity: npc }),
       ].filter(Boolean),
     }),
-    isGM && !isLive && h('div', { class: 'npc-control' }, [
+    isGM && h('div', { class: 'npc-control' }, [
       h('label', { class: 'npc-control__label', for: 'npc-control-select' }, 'Controlled by'),
       h('select', {
         id: 'npc-control-select',
@@ -86,7 +88,7 @@ export function NPCSheet({ ui }) {
       ]),
     ]),
     showMissingWarning && h(SheetMissingSectionsWarning, { entityKind: 'npc' }),
-    ...renderSectionList(ui, npc, sections),
-    renderPrivateNotesSection(ui, npc),
+    ...renderSheetBody(ui, npc, sections, usesLightSheets(ui.state.settings)),
+    h(TokenHistory, { key: '__token_history', ui, sheetId: npc.id }),
   ]);
 }

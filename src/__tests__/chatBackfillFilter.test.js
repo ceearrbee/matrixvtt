@@ -63,6 +63,15 @@ describe('MatrixApiAdapter.getChatMessages', () => {
     expect(sdk.createMessagesRequest.mock.calls[1][1]).toBe('tok-1'); // continues from end token
     expect(adapter.hasMoreChatHistory).toBe(false);
   });
+
+  it('rejects a failed request and keeps older chat available', async () => {
+    const sdk = makeSdk([]);
+    sdk.createMessagesRequest.mockRejectedValueOnce(Object.assign(new Error('Too Many Requests'), { httpStatus: 429 }));
+    const adapter = new MatrixApiAdapter({ sdk }, '!r:hs');
+
+    await expect(adapter.getChatMessages(50)).rejects.toMatchObject({ name: 'VTTError' });
+    expect(adapter.hasMoreChatHistory).toBe(true);
+  });
 });
 
 describe('backfillRecentHistory - filtered path', () => {

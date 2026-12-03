@@ -30,6 +30,7 @@
         powerLevel: 100,
         loginFlows: [{ type: 'm.login.password' }],
         knocks: [],
+        roomMembers: null,
       },
       window.__VTT_E2E_CONFIG || {},
     );
@@ -42,27 +43,67 @@
     window.__VTT_E2E_CONFIG = Object.assign({}, window.__VTT_E2E_CONFIG || {}, patch);
   }
 
-  // The snapshot scheduler republishes com.matrixvtt.yjs.snapshot chunks
-  // under a fresh `${marker}-${idx}` state key after every edit burst, so
-  // an unbounded Map grows for the lifetime of a spec. Mirror production
-  // semantics instead: tombstones (empty content) clear the key, and the
-  // map is LRU-bounded so stale snapshot generations age out.
-  const MAX_STATE_EVENTS_PER_ROOM = 500;
-
-  function isTombstone(content) {
-    return !content || (typeof content === 'object' && Object.keys(content).length === 0);
+  // Like a homeserver, a tombstone (empty content) is a state event in
+  // its own right: it replaces the previous content and stays readable.
+  function putStateEvent(roomMap, key, event) {
+    roomMap.set(key, event);
   }
 
-  function putStateEvent(roomMap, key, event) {
-    if (isTombstone(event.content)) {
-      roomMap.delete(key);
-      return;
+  // Failure injection. A spec sets window.__VTT_E2E_FAIL_NEXT to a list
+  // of failures; each send (timeline or state) takes the first entry
+  // whose optional `type` matches the event type. Entry shapes:
+  //   { status: 429, retry_after_ms: 1500 }  rate limit
+  //   { status: 403 }                        M_FORBIDDEN
+  //   { network: true }                      fetch-level TypeError
+  function takeInjectedFailure(type) {
+    const queue = window.__VTT_E2E_FAIL_NEXT;
+    if (!Array.isArray(queue)) return null;
+    const idx = queue.findIndex((f) => !f.type || f.type === type);
+    if (idx === -1) return null;
+    const [failure] = queue.splice(idx, 1);
+    recordSend({ kind: 'injected-failure', type, failure });
+    return failure;
+  }
+
+  function matrixError(status, errcode, message, data = {}) {
+    return Object.assign(new Error(message), {
+      httpStatus: status,
+      errcode,
+      data: Object.assign({ errcode, error: message }, data),
+    });
+  }
+
+  function errorFor(failure) {
+    if (failure.network) return new TypeError('Failed to fetch');
+    const status = failure.status || 500;
+    const errcode = failure.errcode
+      || (status === 429 ? 'M_LIMIT_EXCEEDED' : status === 403 ? 'M_FORBIDDEN' : 'M_UNKNOWN');
+    const data = failure.retry_after_ms != null ? { retry_after_ms: failure.retry_after_ms } : {};
+    return matrixError(status, errcode, `${errcode} (injected by the e2e fake)`, data);
+  }
+
+  function throwInjectedFailure(type) {
+    const failure = takeInjectedFailure(type);
+    if (failure) throw errorFor(failure);
+  }
+
+  // The power-level check a homeserver applies to a state event, read
+  // from the room's own m.room.power_levels event.
+  function assertMaySendState(roomMap, type, userId) {
+    const pl = roomMap?.get('m.room.power_levels::')?.content;
+    if (!pl || Object.keys(pl).length === 0) return;
+    const needed = pl.events?.[type] ?? pl.state_default ?? 50;
+    const have = pl.users?.[userId] ?? pl.users_default ?? 0;
+    if (have < needed) {
+      throw matrixError(403, 'M_FORBIDDEN',
+        `${userId} needs power level ${needed} to send ${type}, has ${have}`);
     }
-    if (roomMap.has(key)) roomMap.delete(key);
-    roomMap.set(key, event);
-    while (roomMap.size > MAX_STATE_EVENTS_PER_ROOM) {
-      roomMap.delete(roomMap.keys().next().value);
-    }
+  }
+
+  // Own-event echo, as a homeserver delivers your sends back down /sync.
+  // On by default; a spec opts out with __VTT_E2E_CONFIG.localEcho = false.
+  function echoEnabled() {
+    return cfg().localEcho !== false;
   }
 
   // Cross-page relay. Two Playwright pages on one origin each build
@@ -193,6 +234,16 @@
       timeline: [],
       getLiveTimeline: () => ({ getEvents: () => [] }),
       getMember: () => ({ powerLevel: cfg().powerLevel }),
+      getJoinedMembers: () => {
+        const members = cfg().roomMembers;
+        if (Array.isArray(members) && members.length > 0) {
+          return members.map((m) => ({
+            userId: m.userId,
+            name: m.displayname || m.name || m.userId,
+          }));
+        }
+        return [{ userId: cfg().userId, name: cfg().displayName || cfg().userId }];
+      },
       getMembersWithMembership: (membership) => membership === 'knock'
         ? cfg().knocks.map((k) => ({
             userId: k.userId,
@@ -216,12 +267,18 @@
       stopClient: async () => { stopRelay?.(); stopRelay = null; },
       getCapabilities: async () => ({ 'm.room_versions': { default: '11', available: { 11: 'stable' } } }),
       getRoom: () => fakeRoom,
+      // The fake keeps no history, so paging back adds nothing, which the
+      // app reads as the start of the room.
+      scrollback: async (room) => room,
       roomState: async (roomId) => {
         const m = stateEventsByRoom.get(roomId) || new Map();
         return Array.from(m.values());
       },
       sendStateEvent: async (roomId, type, content, stateKey = '') => {
+        throwInjectedFailure(type);
         if (!stateEventsByRoom.has(roomId)) stateEventsByRoom.set(roomId, new Map());
+        const roomMap = stateEventsByRoom.get(roomId);
+        assertMaySendState(roomMap, type, cfg().userId);
         const key = `${type}::${stateKey ?? ''}`;
         const event = {
           type,
@@ -232,11 +289,18 @@
           sender: cfg().userId,
           room_id: roomId,
         };
-        putStateEvent(stateEventsByRoom.get(roomId), key, event);
+        putStateEvent(roomMap, key, event);
         recordSend({ kind: 'state', room_id: roomId, type, state_key: event.state_key, content });
+        if (echoEnabled() && roomId === fakeRoom.roomId) {
+          setTimeout(() => {
+            emitter.emit('RoomState.events', sdkShapedEvent(event));
+            emitter.emit('Room.timeline', sdkShapedEvent(event), fakeRoom, false);
+          }, 0);
+        }
         return { event_id: event.event_id };
       },
       sendEvent: async (roomId, type, content) => {
+        throwInjectedFailure(type);
         const event = {
           type,
           content,
@@ -247,6 +311,9 @@
         };
         recordSend({ kind: 'room', room_id: roomId, type, content });
         broadcastToOtherPages({ kind: 'room', event });
+        if (echoEnabled() && roomId === fakeRoom.roomId) {
+          setTimeout(() => emitter.emit('Room.timeline', sdkShapedTimelineEvent(event), fakeRoom, false), 0);
+        }
         return { event_id: event.event_id };
       },
       redactEvent: async () => ({ event_id: `$fake-redact-${Date.now()}` }),
@@ -274,6 +341,7 @@
   }
 
   function relayRemoteTimelineEvents(emitter, fakeRoom) {
+    crossPage();
     const onRemote = (message) => {
       if (message.kind !== 'room') return;
       if (message.event.room_id !== fakeRoom.roomId) return;
@@ -419,6 +487,10 @@
         }
         this.sdk._emit('RoomState.events', memberStateEvent(userId, membership, extra));
       };
+      // Drive the sync loop the way matrix-js-sdk reports it: 'ERROR'
+      // and 'RECONNECTING' take the connection down, 'SYNCING' and
+      // 'CATCHUP' bring it back.
+      window.__VTT_E2E_SYNC_STATE = (state) => this.sdk._emit('sync', state);
     }
 
     onStatusUpdate(cb) {
@@ -427,14 +499,22 @@
       return () => this._statusListeners.delete(cb);
     }
     _setStatus(s) {
+      if (this.status === s) return;
       this.status = s;
       for (const cb of this._statusListeners) cb(s);
     }
 
     async start() {
       this._setStatus('connecting');
+      // Same sync-state mapping as src/client/MatrixClient.js, so a spec
+      // can drop and restore the connection through the sdk's 'sync'
+      // event (see __VTT_E2E_SYNC_STATE).
+      this.sdk.on('sync', (state) => {
+        if (state === 'PREPARED' || state === 'SYNCING' || state === 'CATCHUP') this._setStatus('connected');
+        else if (state === 'ERROR') this._setStatus('offline');
+        else if (state === 'RECONNECTING') this._setStatus('connecting');
+      });
       await this.sdk.startClient();
-      // Mimic the real client's sync -> connected flip.
       this._setStatus('connected');
     }
     async stop() {
@@ -443,6 +523,10 @@
     }
 
     async sendVTTEvent(roomId, type, stateKey, content) {
+      // The real client refuses to send while sync is down.
+      if (this.status !== 'connected') {
+        throw new Error(`Cannot send event in status: ${this.status}`);
+      }
       if (stateKey === null || stateKey === undefined) {
         return this.sdk.sendEvent(roomId, type, content);
       }
@@ -470,7 +554,13 @@
     async getStateEventContent(roomId, type, stateKey = '') {
       return this._stateByRoom.get(roomId)?.get(`${type}::${stateKey}`)?.content ?? null;
     }
-    async getRoomMembers() { return [{ userId: cfg().userId, displayname: cfg().displayName, membership: 'join' }]; }
+    async getRoomMembers() {
+      const members = cfg().roomMembers;
+      if (Array.isArray(members) && members.length > 0) {
+        return members.map((m) => ({ membership: 'join', ...m }));
+      }
+      return [{ userId: cfg().userId, displayname: cfg().displayName, membership: 'join' }];
+    }
     async resolveRoomAlias(alias) { return alias.startsWith('#') ? cfg().roomId : alias; }
     async joinRoom(idOrAlias) { return idOrAlias.startsWith('#') ? cfg().roomId : idOrAlias; }
     async leaveRoom() { return {}; }

@@ -30,7 +30,7 @@ function makeUi(entryCount = 3) {
   const activityLog = [];
   for (let i = 0; i < entryCount; i++) {
     activityLog.push({
-      icon: '💬', eventId: `e${i}`, sender: `@u${i}:s`,
+      kind: 'chat', eventId: `e${i}`, sender: `@u${i}:s`,
       text: `msg ${i}`, html: `msg ${i}`, ts: '10:00',
     });
   }
@@ -80,7 +80,7 @@ describe('<LogPanel> grouping memoization', () => {
     expect(buildSpy).toHaveBeenCalledTimes(1);
 
     ui.activityLog.unshift({
-      icon: '💬', eventId: 'new', sender: '@new:s',
+      kind: 'chat', eventId: 'new', sender: '@new:s',
       text: 'fresh', html: 'fresh', ts: '10:05',
     });
     await act(async () => { logVersionSignal.value = logVersionSignal.value + 1; });

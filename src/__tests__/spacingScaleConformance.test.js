@@ -1,8 +1,7 @@
 /**
- * The `--space-*` and `--border-radius-*` scales exist so spacing has
- * one vocabulary. They landed in Phase L and the tree kept writing raw
- * px beside them, which is how `border-radius: 2px` came to ignore the
- * Nondescript theme, whose whole job is to flatten every radius to 3px.
+ * The `--space-*` and `--border-radius-*` scales give spacing one
+ * vocabulary; a raw `border-radius: 2px` would ignore the Nondescript
+ * theme, whose job is to flatten every radius to 3px.
  *
  * The rule is narrow on purpose: if the scale already carries a value,
  * a spacing property must name the token rather than repeat the number.
@@ -14,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const SRC = join(process.cwd(), 'src');
 
@@ -24,7 +24,7 @@ const SPACE_TOKENS = {
 };
 const RADIUS_TOKENS = {
   2: '--border-radius-sm', 3: '--border-radius-md', 4: '--border-radius-lg',
-  999: '--radius-pill',
+  999: '--border-radius-pill',
 };
 
 const SPACING_PROPERTY =
@@ -33,18 +33,7 @@ const RADIUS_PROPERTY = 'border-radius';
 const DECLARATION = new RegExp(`\\b(${SPACING_PROPERTY}|${RADIUS_PROPERTY})\\s*:\\s*([^;}\n"'\`]+)`, 'g');
 const PIXELS = /(?<![\w-])(\d+)px/g;
 
-function sourceFiles(dir = SRC, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name === '__tests__' || name === 'node_modules') continue;
-      sourceFiles(full, out);
-    } else if (/\.(css|jsx?)$/.test(name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
+const sourceFiles = (dir = SRC) => listSourceFiles(dir, /\.(css|jsx?)$/);
 
 function offScale(rel, text) {
   const found = [];

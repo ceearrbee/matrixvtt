@@ -1,5 +1,5 @@
 /**
- * reactive-map.js - Map-shaped wrapper around a `@preact/signals`
+ * Map-shaped wrapper around a `@preact/signals`
  * signal. Mutations (`set`, `delete`, `clear`) reassign the signal
  * with a fresh Map reference, so any component or effect subscribed
  * to the signal re-runs automatically.

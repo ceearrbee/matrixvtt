@@ -16,7 +16,7 @@ tester.run('no-bare-bool-form-schema', rule, {
     `export function getItemFormSchema() {
       return { name: 'item-name', equipped: { id: 'item-equipped', type: 'bool' } };
     }`,
-    // Function name doesn't match — rule does not fire
+    // Function name doesn't match - rule does not fire
     `function unrelated() { return { equipped: 'item-equipped' }; }`,
     // Field name is not bool-leaning
     `export function _getItemSchema() { return { name: 'item-name' }; }`,
@@ -50,5 +50,15 @@ tester.run('no-bare-bool-form-schema', rule, {
       }`,
       errors: [{ messageId: 'mustDeclareBool', data: { key: 'is_hidden' } }],
     },
+    ...[
+      `function getItemFormSchema() { const schema = { equipped: 'item-equipped' }; return schema; }`,
+      `class F { getFormSchema() { return { equipped: 'item-equipped' }; } }`,
+      `function getItemFormSchema(x) { if (x) { return { equipped: 'item-equipped' }; } return {}; }`,
+      `function getItemFormSchema() { return { attuned: 'item-attuned' }; }`,
+      `function getSkillFormSchema() { return { proficient: 'skill-prof' }; }`,
+      `function getDoorFormSchema() { return { locked: 'door-locked' }; }`,
+      `function getOptFormSchema() { return { checked: 'opt-checked' }; }`,
+      `const getItemFormSchema = () => ({ equipped: 'item-equipped' });`,
+    ].map((code) => ({ code, errors: [{ messageId: 'mustDeclareBool' }] })),
   ],
 });

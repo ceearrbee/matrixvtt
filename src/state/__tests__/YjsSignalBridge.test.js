@@ -92,51 +92,6 @@ describe('YjsSignalBridge', () => {
     expect(idsCalls).toBe(2);
     expect(bridge.ids.value).toHaveLength(3);
   });
-
-  describe('rebind', () => {
-    it('replaces the underlying Y.Map and notifies subscribers via the same ids signal', () => {
-      yMap.set('a', { v: 1 });
-      const bridge = new YjsSignalBridge(yMap);
-      const seen = [];
-      effect(() => { seen.push([...bridge.ids.value]); });
-
-      const newDoc = new Y.Doc();
-      const newMap = newDoc.getMap('test');
-      newMap.set('x', { v: 99 });
-      newMap.set('y', { v: 100 });
-
-      bridge.rebind(newMap);
-
-      expect(bridge.ids.value).toEqual(['x', 'y']);
-      // The same ids Signal received the rebind notification - subscribers
-      // bound before rebind keep working without re-subscribing.
-      expect(seen.at(-1)).toEqual(['x', 'y']);
-      expect(bridge.get('x').value).toEqual({ v: 99 });
-      newDoc.destroy();
-    });
-
-    it('observes the new collection so subsequent mutations propagate', () => {
-      const bridge = new YjsSignalBridge(yMap);
-      const newDoc = new Y.Doc();
-      const newMap = newDoc.getMap('test');
-      bridge.rebind(newMap);
-      newMap.set('z', { v: 5 });
-      expect(bridge.ids.value).toContain('z');
-      expect(bridge.get('z').value).toEqual({ v: 5 });
-      newDoc.destroy();
-    });
-
-    it('stops observing the old collection after rebind', () => {
-      const bridge = new YjsSignalBridge(yMap);
-      const newDoc = new Y.Doc();
-      const newMap = newDoc.getMap('test');
-      bridge.rebind(newMap);
-      // Mutating the original map must not leak into the rebound bridge.
-      yMap.set('ghost', { v: -1 });
-      expect(bridge.ids.value).not.toContain('ghost');
-      newDoc.destroy();
-    });
-  });
 });
 
 describe('FrameBatcher', () => {
@@ -157,5 +112,22 @@ describe('FrameBatcher', () => {
     // unless mocked properly, but we can assume it works if we use 
     // vi.stubGlobal or similar if needed.
     // In many environments, vi.useFakeTimers() handles it.
+  });
+});
+
+describe('FrameBatcher.cancel', () => {
+  it('drops a requested frame so the callback never runs', () => {
+    const frames = [];
+    vi.stubGlobal('requestAnimationFrame', (cb) => { frames.push(cb); return frames.length; });
+    vi.stubGlobal('cancelAnimationFrame', (id) => { frames[id - 1] = null; });
+    const callback = vi.fn();
+    const batcher = new FrameBatcher(callback);
+
+    batcher.request();
+    batcher.cancel();
+    frames.forEach((cb) => cb?.());
+
+    expect(callback).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

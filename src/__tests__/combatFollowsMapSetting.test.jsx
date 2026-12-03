@@ -36,7 +36,7 @@ describe('combat-follows-map control', () => {
   });
 
   it('explains what turning it off does', () => {
-    const hint = render1().querySelector('[data-hint-for="combat-follows-map"]');
+    const hint = render1().querySelector('[data-hint-for="settings-combat-follows-map"]');
     expect(hint.textContent).toMatch(/end/i);
   });
 });
@@ -54,5 +54,11 @@ describe('max map dimension control', () => {
 
   it('shows what the GM chose', () => {
     expect(render1({ max_map_dim: 1024 }).querySelector('#settings-max-map-dim').value).toBe('1024');
+  });
+});
+
+describe('narrative mode control', () => {
+  it('is gone, since nothing reads the override it saved', () => {
+    expect(render1().querySelector('#settings-narrative-mode')).toBeNull();
   });
 });

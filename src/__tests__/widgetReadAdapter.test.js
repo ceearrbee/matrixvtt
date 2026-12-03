@@ -28,10 +28,16 @@ function makeWidgetApi(stub = {}) {
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+// History comes from two reads: chat messages and action events. These
+// fixtures hold chat messages only.
+function messagesOnly(events) {
+  return vi.fn(async (type) => (type === 'm.room.message' ? events : []));
+}
+
 describe('createWidgetReadAdapter', () => {
   it('shapes receiveRoomEvents results like MatrixApiAdapter.getMessages chunks', async () => {
     const widgetApi = makeWidgetApi({
-      receiveRoomEvents: vi.fn().mockResolvedValue([
+      receiveRoomEvents: messagesOnly([
         { event_id: '$a', type: 'm.room.message', sender: '@a:s', content: { msgtype: 'm.text', body: 'hi' }, origin_server_ts: 1 },
         { event_id: '$b', type: 'm.room.message', sender: '@b:s', content: { msgtype: 'm.text', body: 'ho' }, origin_server_ts: 2 },
       ]),
@@ -55,7 +61,7 @@ describe('createWidgetReadAdapter', () => {
       sender: '@a:s', content: { msgtype: 'm.text', body: String(i) },
       origin_server_ts: i,
     }));
-    const widgetApi = makeWidgetApi({ receiveRoomEvents: vi.fn().mockResolvedValue(events) });
+    const widgetApi = makeWidgetApi({ receiveRoomEvents: messagesOnly(events) });
     const adapter = createWidgetReadAdapter(widgetApi);
 
     const result = await adapter.getMessages(5);
@@ -80,20 +86,21 @@ describe('createWidgetReadAdapter', () => {
     await adapter.getMessages(100);
     await adapter.getMessages(100);
 
-    expect(widgetApi.receiveRoomEvents).toHaveBeenCalledTimes(1);
+    expect(widgetApi.receiveRoomEvents).toHaveBeenCalledTimes(2);
   });
 
-  it('swallows receiveRoomEvents errors and stops paginating', async () => {
+  it('rejects a receiveRoomEvents error and lets the next call try again', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const widgetApi = makeWidgetApi({
-      receiveRoomEvents: vi.fn().mockRejectedValue(new Error('boom')),
-    });
-    const adapter = createWidgetReadAdapter(widgetApi);
+    const receiveRoomEvents = vi.fn()
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue([]);
+    const adapter = createWidgetReadAdapter(makeWidgetApi({ receiveRoomEvents }));
 
-    const result = await adapter.getMessages(100);
+    await expect(adapter.getMessages(100)).rejects.toMatchObject({ name: 'VTTError' });
+    expect(adapter.hasMoreHistory).toBe(true);
 
-    expect(result).toEqual({ chunk: [], end: null });
-    expect(adapter.hasMoreHistory).toBe(false);
+    await adapter.getMessages(100);
+    expect(receiveRoomEvents).toHaveBeenCalledTimes(4);
     warnSpy.mockRestore();
   });
 

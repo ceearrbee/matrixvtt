@@ -52,6 +52,7 @@ describe('inline-style ceilings (worst offenders)', () => {
     'src/ui/character-sheet-sections/display.js': 1,
     'src/ui/SetupWizard.jsx': 1,
     'src/ui/character-sheet-sections/lists.js': 0,
+    'src/ui/character-sheet-sections/actions.js': 0,
     'src/ui/WelcomeModals.jsx': 0,
   };
   for (const [file, ceiling] of Object.entries(CEILINGS)) {

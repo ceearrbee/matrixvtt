@@ -41,7 +41,7 @@ describe('Logger Utility', () => {
   });
 });
 
-describe('Logger - error counter and vtt:debug-refresh', () => {
+describe('Logger - error counter', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     logger.resetErrorCount();
@@ -73,21 +73,6 @@ describe('Logger - error counter and vtt:debug-refresh', () => {
     expect(logger.getErrorCount()).toBe(0);
   });
 
-  it('error() dispatches vtt:debug-refresh carrying the new count', () => {
-    const events = [];
-    const handler = (e) => events.push(e.detail);
-    window.addEventListener('vtt:debug-refresh', handler);
-    try {
-      logger.error('Test', 'boom');
-      expect(events).toHaveLength(1);
-      expect(events[0].count).toBe(1);
-      logger.error('Test', 'again');
-      expect(events).toHaveLength(2);
-      expect(events[1].count).toBe(2);
-    } finally {
-      window.removeEventListener('vtt:debug-refresh', handler);
-    }
-  });
 });
 
 describe('Logger - sink fanout', () => {

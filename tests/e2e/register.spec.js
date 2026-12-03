@@ -27,7 +27,7 @@ test.describe('in-app registration', () => {
     await page.locator('#register-terms').check();
     await page.getByRole('button', { name: /create account/i }).click();
 
-    await expect(page.locator('#create-room-input')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#new-session-input')).toBeVisible({ timeout: 10_000 });
 
     const registered = await page.evaluate(() =>
       (window.__VTT_E2E_SENT_EVENTS || []).filter((e) => e.kind === 'register'));
@@ -35,7 +35,7 @@ test.describe('in-app registration', () => {
     expect(registered[0].username).toBe('newbie');
   });
 
-  test('a wrong registration token keeps the form with a clear error', async ({ page }) => {
+  test('a wrong invite code keeps the form with a clear error', async ({ page }) => {
     await page.goto('app.html');
     await page.locator('#show-register-btn').click();
     await expect(page.locator('#register-form')).toBeVisible();
@@ -46,20 +46,19 @@ test.describe('in-app registration', () => {
     await page.locator('#register-terms').check();
     await page.getByRole('button', { name: /create account/i }).click();
 
-    await expect(page.getByText(/token was not accepted/i)).toBeVisible();
+    await expect(page.getByText(/invite code was not accepted/i)).toBeVisible();
     await expect(page.locator('#register-form')).toBeVisible();
   });
 
-  test('recaptcha-gated servers keep the element.io exit', async ({ page }) => {
+  test('servers needing a phone number keep the element.io exit', async ({ page }) => {
     await page.addInitScript(() => {
       window.__VTT_E2E_CONFIG = Object.assign(window.__VTT_E2E_CONFIG || {}, {
-        register: { flows: [{ stages: ['m.login.recaptcha', 'm.login.dummy'] }], params: {}, token: '' },
+        register: { flows: [{ stages: ['m.login.msisdn', 'm.login.dummy'] }], params: {}, token: '' },
       });
     });
     await page.goto('app.html');
-    await page.locator('#show-register-btn').click();
 
-    await expect(page.getByText(/element\.io/i)).toBeVisible();
-    await expect(page.locator('#register-username')).toHaveCount(0);
+    await expect(page.locator('#register-unsupported-hint a[href*="element.io"]')).toBeVisible();
+    await expect(page.locator('#show-register-btn')).toHaveCount(0);
   });
 });

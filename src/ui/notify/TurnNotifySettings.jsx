@@ -42,8 +42,8 @@ export function TurnNotifySettings({ ui }) {
   };
 
   const blocked = permission === 'denied';
-  return h('div', { class: 'form-group' }, [
-    h('label', { class: 'form-label' }, 'When it is your turn'),
+  return h('fieldset', { class: 'form-group form-fieldset' }, [
+    h('legend', { class: 'form-label' }, 'When it is your turn'),
     notificationsAvailable() && h('label', { class: 'settings-toggle' }, [
       h('input', {
         type: 'checkbox', id: 'notify-turn-desktop',

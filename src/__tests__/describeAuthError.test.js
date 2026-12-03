@@ -38,7 +38,7 @@ describe('describeAuthError', () => {
       new Error('NetworkError when attempting to fetch resource'),
     ];
     for (const e of shapes) {
-      expect(describeAuthError(e, { context: 'login' })).toMatch(/could not reach the homeserver/i);
+      expect(describeAuthError(e, { context: 'login' })).toMatch(/could not reach the server/i);
     }
   });
 
@@ -65,6 +65,27 @@ describe('describeAuthError', () => {
   it('contextualises join errors when {context: "join"} is given', () => {
     expect(describeAuthError(err('M_FORBIDDEN'), { context: 'join', target: '!r:hs' }))
       .toMatch(/private and you have no invite/i);
+  });
+
+  it('uses plain words for the server and the link in every errcode message', () => {
+    const codes = [
+      'M_FORBIDDEN', 'M_LIMIT_EXCEEDED', 'M_USER_DEACTIVATED', 'M_UNKNOWN_TOKEN', 'M_INVALID_USERNAME',
+      'M_USER_IN_USE', 'M_EXCLUSIVE', 'M_WEAK_PASSWORD', 'M_THREEPID_IN_USE', 'M_THREEPID_DENIED',
+      'M_NOT_FOUND', 'M_UNKNOWN',
+    ];
+    const messages = [];
+    for (const context of ['login', 'register', 'join']) {
+      for (const code of codes) messages.push(describeAuthError(err(code), { context, target: '!r:hs' }));
+    }
+    messages.push(describeAuthError(new TypeError('fetch failed')));
+    for (const message of messages) {
+      expect(message).not.toMatch(/homeserver|ID\/alias/i);
+    }
+  });
+
+  it('says a missing room was not found and points to the link', () => {
+    expect(describeAuthError(err('M_NOT_FOUND'), { context: 'join', target: '!r:hs' }))
+      .toMatch(/not found.*check the link/i);
   });
 });
 

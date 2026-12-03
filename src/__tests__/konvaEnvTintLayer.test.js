@@ -1,5 +1,5 @@
 /**
- * Konva environment-tint layer - phase 7.
+ * Konva environment-tint layer.
  *
  * Cosmetic tint derived from settings.environment via
  * utils/environmentTint. Rect covers the whole map; no-op when tint

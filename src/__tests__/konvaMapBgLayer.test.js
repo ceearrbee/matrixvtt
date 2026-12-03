@@ -1,5 +1,5 @@
 /**
- * Konva map-background layer - phase 7.
+ * Konva map-background layer.
  *
  * Image-layer stack driven by state.map.layers[]; fallback solid
  * floor when no layers are present. One Konva.Image per visible
@@ -232,5 +232,100 @@ describe('createMapBgLayer', () => {
     dispose();
     activeMapIdSignal.value = null;
     expect(layer.find('Rect').length).toBe(1); // no further rebuild
+  });
+});
+
+describe('createMapBgLayer grid offset', () => {
+  let stage;
+  let api;
+
+  beforeEach(() => {
+    mapsSignal.value = new Map();
+    activeMapIdSignal.value = null;
+    stage = makeStage();
+    api = createMapBgLayer(stage, makeMr());
+  });
+
+  afterEach(() => {
+    api.dispose();
+    stage.destroy();
+    stage.container()?.remove();
+    mapsSignal.value = new Map();
+    activeMapIdSignal.value = null;
+  });
+
+  const map = (extra) => ({
+    id: 'm1', width_cells: 4, height_cells: 4, cell_px: 40,
+    layers: [{ id: 'a', image_url: 'https://x/a.png', visible: true, opacity: 1 }],
+    ...extra,
+  });
+
+  it('slides the image back by the offset so its own grid lands on the cell lines', () => {
+    mapsSignal.value = new Map([['m1', map({ grid_offset_x: 12, grid_offset_y: 5 })]]);
+    activeMapIdSignal.value = 'm1';
+    const [image] = api.layer.find('Image');
+    expect(image.x()).toBe(-12);
+    expect(image.y()).toBe(-5);
+  });
+
+  it('leaves the image at the corner when the map has no offset', () => {
+    mapsSignal.value = new Map([['m1', map()]]);
+    activeMapIdSignal.value = 'm1';
+    const [image] = api.layer.find('Image');
+    expect(image.x()).toBe(0);
+    expect(image.y()).toBe(0);
+  });
+
+  it('repaints when the offset changes', () => {
+    mapsSignal.value = new Map([['m1', map({ grid_offset_x: 12 })]]);
+    activeMapIdSignal.value = 'm1';
+    mapsSignal.value = new Map([['m1', map({ grid_offset_x: 20 })]]);
+    expect(api.layer.find('Image')[0].x()).toBe(-20);
+  });
+});
+
+describe('createMapBgLayer clip', () => {
+  let stage;
+  let api;
+
+  beforeEach(() => {
+    mapsSignal.value = new Map();
+    activeMapIdSignal.value = null;
+    stage = makeStage();
+    api = createMapBgLayer(stage, makeMr());
+  });
+
+  afterEach(() => {
+    api.dispose();
+    stage.destroy();
+    stage.container()?.remove();
+    mapsSignal.value = new Map();
+    activeMapIdSignal.value = null;
+  });
+
+  const rectOf = () => {
+    const rect = [];
+    api.layer.clipFunc()({ rect: (...args) => rect.push(...args) });
+    return rect;
+  };
+
+  it('clips to the map box, so a shifted image cannot leak past it into the fog', () => {
+    mapsSignal.value = new Map([['m1', {
+      id: 'm1', width_cells: 4, height_cells: 3, cell_px: 40, grid_offset_x: 12, grid_offset_y: 5,
+      layers: [{ id: 'a', image_url: 'https://x/a.png', visible: true, opacity: 1 }],
+    }]]);
+    activeMapIdSignal.value = 'm1';
+    expect(rectOf()).toEqual([0, 0, 160, 120]);
+  });
+
+  it('follows a resize of the map', () => {
+    mapsSignal.value = new Map([['m1', { id: 'm1', width_cells: 4, height_cells: 3, cell_px: 40 }]]);
+    activeMapIdSignal.value = 'm1';
+    mapsSignal.value = new Map([['m1', { id: 'm1', width_cells: 6, height_cells: 3, cell_px: 40 }]]);
+    expect(rectOf()).toEqual([0, 0, 240, 120]);
+  });
+
+  it('has no clip when there is no map', () => {
+    expect(api.layer.clipFunc()).toBeFalsy();
   });
 });

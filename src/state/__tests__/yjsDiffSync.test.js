@@ -31,6 +31,13 @@ describe('classifyVectors', () => {
     const res = classifyVectors(vectorOf(doc), vectorOf(doc));
     expect(res).toEqual({ peerBehind: false, peerAhead: false });
   });
+
+  it('returns false flags and does not throw on invalid binary vectors', () => {
+    const valid = vectorOf(docWith());
+    const invalid = new Uint8Array([255, 255, 255]);
+    expect(classifyVectors(valid, invalid)).toEqual({ peerBehind: false, peerAhead: false });
+    expect(classifyVectors(invalid, valid)).toEqual({ peerBehind: false, peerAhead: false });
+  });
 });
 
 describe('electResponder', () => {

@@ -101,9 +101,8 @@ describe('renderInspectorPanel', () => {
     renderInspectorPanel(app, container);
     container.querySelector('#inspect-room-input').value = '!abc:server';
     container.querySelector('#inspect-btn').click();
-    await new Promise((r) => setTimeout(r, 10));
     const results = container.querySelector('#inspect-results');
-    expect(results.textContent).toContain('My Room');
+    await vi.waitFor(() => expect(results.textContent).toContain('My Room'));
     expect(results.textContent).toContain('com.vtt.token');
   });
 
@@ -114,9 +113,8 @@ describe('renderInspectorPanel', () => {
     renderInspectorPanel(app, container);
     container.querySelector('#inspect-room-input').value = '!abc:server';
     container.querySelector('#inspect-btn').click();
-    await new Promise((r) => setTimeout(r, 10));
     const err = container.querySelector('#inspect-error');
-    expect(err.classList.contains('visible')).toBe(true);
+    await vi.waitFor(() => expect(err.classList.contains('visible')).toBe(true));
     expect(err.textContent).toContain('M_FORBIDDEN');
   });
 });

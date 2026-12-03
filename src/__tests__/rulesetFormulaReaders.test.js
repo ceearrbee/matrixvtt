@@ -10,22 +10,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const SRC = join(process.cwd(), 'src');
 const RULESETS = join(SRC, 'content/rulesets');
 
-function sourceFiles(dir = SRC, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name === '__tests__') continue;
-      sourceFiles(full, out);
-    } else if (/\.jsx?$/.test(name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
+const sourceFiles = (dir = SRC) => listSourceFiles(dir, /\.jsx?$/);
 
 function namesCalledInSource() {
   const names = new Set();

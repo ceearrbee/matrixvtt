@@ -12,5 +12,5 @@ export function deleteTable(ui, id) {
   const scope = entryCount > 0 ? ` (${entryCount} entr${entryCount === 1 ? 'y' : 'ies'})` : '';
   confirm(h('span', null, ['Delete table ', h('strong', null, name), `${scope}?`]), async () => {
     await ui.state.removeTable(id);
-  });
+  }, { title: 'Delete table', confirmText: 'Delete table', confirmClass: 'dbt--danger' });
 }

@@ -1,18 +1,23 @@
 /**
- * items-tab.js - Items tab component and rendering.
+ * Items tab component and rendering.
  */
 
 import { h } from 'preact';
 import { useRef, useLayoutEffect } from 'preact/hooks';
 import * as v from 'valibot';
-import { FormReader, applyFieldErrors } from '../utils/ui-helpers.js';
+import { FormReader, applyFieldErrors } from '../utils/forms.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { reqText, optInt, optFloat } from '../utils/form-schemas.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { saveChildEntity, confirmDeleteChildEntity } from './child-entity-crud.js';
 import { allocateEntityId } from '../utils/stable-id.js';
-import { showIconPicker } from './icon-picker/IconPickerModal.jsx';
+import { Section } from './form-kit/Section.jsx';
+import { Field } from './form-kit/Field.jsx';
+import { FormFooter } from './form-kit/FormFooter.jsx';
+import { ChipList } from './form-kit/ChipList.jsx';
+import { IconField } from './entity-form/IconField.jsx';
+import { getItemFormConfig } from './entity-form/system-fields.js';
 
 export function showEditItemForm(ui, itemId) {
   ui.showItemForm(itemId);
@@ -25,20 +30,26 @@ function isWeaponShaped(type) {
   return WEAPON_SHAPED_TYPES.has(String(type ?? '').trim().toLowerCase());
 }
 
+const textInput = (defaultValue, placeholder = '') => (attrs) =>
+  h('input', { type: 'text', ...attrs, placeholder, defaultValue });
+const numberInput = (defaultValue, extra = {}) => (attrs) =>
+  h('input', { type: 'number', ...attrs, ...extra, defaultValue });
+
 function ItemForm({ ui, itemId, onClose }) {
   const isEdit = itemId !== null;
   const item = isEdit ? ui.state.items.get(itemId) : null;
   const formRef = useRef(null);
+  const { showRarity, showWeight, showCost, costLabel, showWeaponStats } = getItemFormConfig(
+    ui.state?.settings?.systemConfig,
+  );
 
   // CSS hides `.weapon-properties` unless the modal body is marked
-  // weapon-shaped. Toggle the marker imperatively (synchronously) so the
-  // form stays coherent the instant the user changes the type, matching
-  // the legacy behavior the tests pin. useLayoutEffect runs on mount
-  // before paint so the initial marker is set without a flash.
+  // weapon-shaped. The marker follows the type input as the user types.
   useLayoutEffect(() => {
+    if (!showWeaponStats) return undefined;
     const form = formRef.current;
     const modalBody = form?.closest('.modal-body');
-    if (!modalBody) return;
+    if (!modalBody) return undefined;
     const setWeaponShape = (type) => {
       if (isWeaponShaped(type)) modalBody.setAttribute('data-weapon-shaped', '');
       else modalBody.removeAttribute('data-weapon-shaped');
@@ -48,14 +59,7 @@ function ItemForm({ ui, itemId, onClose }) {
     const onTypeInput = () => setWeaponShape(typeInput.value);
     typeInput?.addEventListener('input', onTypeInput);
     return () => typeInput?.removeEventListener('input', onTypeInput);
-  }, []);
-
-  const pickIcon = () => showIconPicker({
-    onSelect: (url) => {
-      const input = formRef.current?.querySelector('#item-image-url');
-      if (input) input.value = url;
-    },
-  });
+  }, [showWeaponStats]);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -64,103 +68,61 @@ function ItemForm({ ui, itemId, onClose }) {
     if (ok !== false) onClose();
   };
 
-  const opt = (value, labelText) =>
-    h('option', { value, selected: isEdit ? item.rarity === value : value === 'common' }, labelText);
+  /** @type {(key: string, fallback?: any) => any} */
+  const value = (key, fallback = '') => (isEdit && item[key] != null ? item[key] : fallback);
+  const rarity = isEdit ? item.rarity : 'common';
 
   return h('form', { id: 'item-form', ref: formRef, onSubmit }, [
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'item-name' }, ['Item Name ', h('span', { 'aria-hidden': 'true' }, '*')]),
-      h('input', {
-        type: 'text', class: 'form-input', id: 'item-name', placeholder: 'e.g., Longsword',
-        defaultValue: isEdit ? item.name : '', required: true, 'aria-required': 'true', title: 'The name of the item',
-      }),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'item-image-url' }, 'Icon (optional)'),
-      h('div', { style: 'display:flex;gap:var(--space-sm);align-items:center;' }, [
-        isEdit && item.image_url && h('img', {
-          src: item.image_url, alt: '',
-          style: 'width:32px;height:32px;object-fit:contain;border:1px solid var(--color-border-secondary);border-radius:var(--border-radius-sm);',
-        }),
-        h('input', {
-          type: 'text', class: 'form-input', id: 'item-image-url', placeholder: 'Paste a URL or browse the library…',
-          defaultValue: isEdit && item.image_url ? item.image_url : '', style: 'flex:1;',
-        }),
-        h('button', { type: 'button', class: 'dbt dbt--sm', id: 'item-pick-icon', title: 'Browse the built-in icon library', onClick: pickIcon }, 'Library'),
-      ]),
-    ]),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-type' }, 'Type'),
-        h('input', { type: 'text', class: 'form-input', id: 'item-type', placeholder: 'e.g., Weapon', defaultValue: isEdit ? item.type : '', title: 'The category or type of item' }),
-      ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-quantity' }, 'Quantity'),
-        h('input', { type: 'number', class: 'form-input', id: 'item-quantity', defaultValue: isEdit ? item.quantity : 1, min: '1', title: 'How many of this item are held' }),
-      ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-rarity' }, 'Rarity'),
-        h('select', { class: 'form-select', id: 'item-rarity', title: 'The scarcity or power level of the item' }, [
-          opt('common', 'Common'), opt('uncommon', 'Uncommon'), opt('rare', 'Rare'),
-          opt('very rare', 'Very Rare'), opt('legendary', 'Legendary'),
-        ]),
-      ]),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'item-description' }, 'Description'),
-      h('textarea', { class: 'form-textarea', id: 'item-description', placeholder: 'Item description...', title: "Details about the item's effects and lore", defaultValue: isEdit ? item.description : '' }),
-    ]),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-weight' }, 'Weight (lb)'),
-        h('input', { type: 'number', class: 'form-input', id: 'item-weight', min: '0', step: '0.5', placeholder: 'e.g., 3', defaultValue: isEdit && item.weight != null ? item.weight : '', title: 'Weight per unit in pounds' }),
-      ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-cost' }, 'Cost (gp)'),
-        h('input', { type: 'number', class: 'form-input', id: 'item-cost', min: '0', placeholder: 'e.g., 15', defaultValue: isEdit && item.cost_gp != null ? item.cost_gp : '', title: 'Value per unit in gold pieces' }),
-      ]),
-    ]),
-    h('div', { class: 'weapon-properties' }, [
-      h('div', { class: 'section-header' }, 'Weapon Properties (Optional)'),
+    h(Section, { title: 'Basics' }, [
+      h(Field, { id: 'item-name', label: 'Name', required: true }, textInput(value('name'), 'e.g., Longsword')),
+      h(IconField, { prefix: 'item', initial: value('image_url') }),
       h('div', { class: 'form-row' }, [
-        h('div', { class: 'form-group' }, [
-          h('label', { class: 'form-label', for: 'item-attack' }, 'Attack Bonus'),
-          h('input', { type: 'number', class: 'form-input', id: 'item-attack', placeholder: '+5', defaultValue: isEdit && item.attack_bonus ? item.attack_bonus : '', title: 'Bonus added to attack rolls' }),
-        ]),
-        h('div', { class: 'form-group' }, [
-          h('label', { class: 'form-label', for: 'item-damage' }, 'Damage'),
-          h('input', { type: 'text', class: 'form-input', id: 'item-damage', placeholder: '1d8+3', defaultValue: isEdit && item.damage ? item.damage : '', title: 'Dice formula for damage (e.g. 1d8+3)' }),
-        ]),
-        h('div', { class: 'form-group' }, [
-          h('label', { class: 'form-label', for: 'item-damage-type' }, 'Damage Type'),
-          h('input', { type: 'text', class: 'form-input', id: 'item-damage-type', placeholder: 'slashing', defaultValue: isEdit && item.damage_type ? item.damage_type : '', title: 'Type of damage (e.g. fire, piercing)' }),
-        ]),
+        h(Field, { id: 'item-type', label: 'Type' }, textInput(value('type'), 'e.g., Weapon')),
+        h(Field, { id: 'item-quantity', label: 'Quantity' }, numberInput(value('quantity', 1), { min: '1' })),
+        showRarity && h(Field, { id: 'item-rarity', label: 'Rarity' }, (attrs) =>
+          h('select', { ...attrs, class: 'form-select', defaultValue: rarity }, RARITIES.map(([key, label]) =>
+            h('option', { value: key }, label)))),
       ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'item-properties' }, 'Properties (comma-separated)'),
-        h('input', { type: 'text', class: 'form-input', id: 'item-properties', placeholder: 'e.g., Versatile, Finesse', defaultValue: isEdit && item.properties ? item.properties : '', title: 'Additional weapon keywords' }),
-      ]),
+      h(Field, { id: 'item-description', label: 'Description' }, (attrs) =>
+        h('textarea', { ...attrs, class: 'form-textarea', defaultValue: value('description') })),
       h('div', { class: 'form-group' },
-        h('label', { class: 'form-check-row', title: 'Whether the item is currently in use or worn' }, [
-          h('input', { type: 'checkbox', id: 'item-equipped', defaultChecked: isEdit && !!item.equipped, 'aria-label': 'Item is equipped' }),
+        h('label', { class: 'form-check-row' }, [
+          h('input', { type: 'checkbox', id: 'item-equipped', defaultChecked: isEdit && !!item.equipped }),
           'Equipped',
         ])),
     ]),
-    h('div', { class: 'form-actions' }, [
-      h('button', { type: 'button', class: 'dbt', 'data-modal-close': true, 'aria-label': 'Cancel and close', title: 'Cancel changes' }, 'Cancel'),
-      h('button', { type: 'submit', class: 'dbt btn-primary', 'aria-label': isEdit ? 'Save item' : 'Add item', title: isEdit ? 'Save changes' : 'Add a new item' }, isEdit ? 'Save Item' : 'Add Item'),
-    ]),
+    (showWeight || showCost) && h(Section, { title: 'Weight and cost', advanced: true }, h('div', { class: 'form-row' }, [
+      showWeight && h(Field, { id: 'item-weight', label: 'Weight (lb)', help: 'Per unit.' },
+        numberInput(value('weight'), { min: '0', step: '0.5' })),
+      showCost && h(Field, { id: 'item-cost', label: costLabel, help: 'Per unit.' },
+        numberInput(value('cost_gp'), { min: '0' })),
+    ])),
+    showWeaponStats && h('div', { class: 'weapon-properties' }, h(Section, { title: 'Weapon details', advanced: true }, [
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'item-attack', label: 'Attack bonus' }, numberInput(value('attack_bonus') || '')),
+        h(Field, { id: 'item-damage', label: 'Damage', help: 'Dice, e.g. 1d8+3.' }, textInput(value('damage'))),
+        h(Field, { id: 'item-damage-type', label: 'Damage type' }, textInput(value('damage_type'), 'e.g., slashing')),
+      ]),
+      h(ChipList, { id: 'item-properties', label: 'Properties', initial: value('properties'), help: 'Press Enter after each one.' }),
+    ])),
+    h(FormFooter, { submitLabel: isEdit ? 'Save item' : 'Add item', onCancel: onClose }),
   ]);
 }
+
+const RARITIES = [
+  ['common', 'Common'], ['uncommon', 'Uncommon'], ['rare', 'Rare'],
+  ['very rare', 'Very rare'], ['legendary', 'Legendary'],
+];
 
 export function showItemForm(ui, itemId = null) {
   const isEdit = itemId !== null;
   openModal((close) =>
     h(Modal, {
       id: 'item-form-modal',
-      title: isEdit ? 'Edit Item' : 'Add Item',
+      title: isEdit ? 'Edit item' : 'Add item',
       maxWidth: '500px',
       autoFocusSelector: '#item-name',
+      guardUnsaved: true,
       onClose: close,
     }, h(ItemForm, { ui, itemId, onClose: close })),
   );
@@ -197,7 +159,8 @@ export function getItemFormSchema() {
 
 export async function createItem(ui, modal) {
   const character = ui.state.getCurrentCharacter();
-  if (!character) { ui._toast('No character selected', 'info'); return false; }
+  const isGM = typeof ui.state?.isGM === 'function' ? ui.state.isGM() : false;
+  if (!character && !isGM) { ui._toast('No character selected', 'info'); return false; }
 
   const { fields, schema } = getItemFormSchema();
   const { values: item, errors } = new FormReader(modal).validate(fields, schema);
@@ -206,15 +169,18 @@ export async function createItem(ui, modal) {
     return false;
   }
   const itemId = await allocateEntityId('itm', ui.state.items);
-  const charId = ui.state.getCurrentCharacterId();
-  const updatedChar = { ...character, inventory_ids: [...(character.inventory_ids ?? []), itemId] };
+  const parentUpdate = character
+    ? {
+        charId: ui.state.getCurrentCharacterId(),
+        updated: { ...character, inventory_ids: [...(character.inventory_ids ?? []), itemId] },
+      }
+    : null;
 
-  await saveChildEntity(ui, {
+  return saveChildEntity(ui, {
     eventType: EVENT_TYPES.ITEM,
     id: itemId, entity: item, noun: 'item', verb: 'create',
-    parentUpdate: { charId, updated: updatedChar },
+    parentUpdate,
   });
-  return true;
 }
 
 export async function updateItem(ui, modal, itemId) {

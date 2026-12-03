@@ -1,5 +1,5 @@
 /**
- * feedback.js - in-app feedback channel for the public beta.
+ * In-app feedback channel for the public beta.
  *
  * No public repo yet, so testers can't file GitHub issues. This surfaces a
  * "Send feedback" modal with the owner's contact (Matrix / Mastodon) plus a
@@ -62,7 +62,7 @@ export function showFeedbackModal(ui) {
         h('li', null, h('a', { href: mastodonUrl(MASTODON), target: '_blank', rel: 'noopener noreferrer' }, `Mastodon · ${MASTODON}`)),
       ]),
       h('p', { class: 'editorial-body' },
-        'For bugs, copy the diagnostics below and paste them into your message. It includes the app version and recent log (no homeserver credentials).'),
+        'For bugs, copy the diagnostics below and paste them into your message. It includes the app version and recent log (no sign-in details).'),
       h('div', { class: 'form-actions', style: 'display:flex;justify-content:space-between;gap:var(--space-md);' }, [
         h('button', { class: 'dbt', type: 'button', onClick: copyDiagnostics }, 'Copy diagnostics'),
         h('button', { class: 'dbt btn-primary', 'data-modal-close': true }, 'Close'),

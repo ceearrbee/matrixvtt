@@ -1,5 +1,5 @@
 /**
- * markdown-io.js - character/NPC markdown import/export.
+ * Character/NPC markdown import/export.
  * Campaign JSON lives in `src/state/campaign-sync.js`;
  * ruleset JSON in `./ruleset-io.js`.
  */
@@ -10,6 +10,7 @@ import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { MODAL_WIDTHS } from '../utils/ui-constants.js';
 import { characterToMarkdown, npcToMarkdown } from './markdown-format.js';
+import { describeError } from '../utils/errorHandling.js';
 
 export function exportCharactersMarkdown(ui) {
   const characters = Array.from(ui.state.characters.entries());
@@ -69,7 +70,7 @@ function ImportMarkdownBody({ ui, onClose }) {
   const submit = async () => {
     const content = rootRef.current.querySelector('#md-text-input').value;
     if (!content.trim()) {
-      ui._toast('Please upload a file or paste markdown content', 'info');
+      ui._toast('Please upload a file or paste the exported text', 'info');
       return;
     }
     await ui.importMarkdown(content);
@@ -78,14 +79,14 @@ function ImportMarkdownBody({ ui, onClose }) {
 
   return h('div', { ref: rootRef }, [
     h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'md-file-input' }, 'Upload Markdown File'),
+      h('label', { class: 'form-label', for: 'md-file-input' }, 'Upload a text file'),
       h('input', { type: 'file', class: 'form-input', id: 'md-file-input', accept: '.md,.markdown,.txt', onChange: onFileChange }),
-      h('small', { style: 'font-size: 11px; color: var(--color-text-tertiary);' },
-        'Upload a markdown file exported from MatrixVTT (characters.md or npcs.md)'),
+      h('small', { style: 'font-size: var(--font-size-xs); color: var(--color-text-tertiary);' },
+        'Upload a text file exported from MatrixVTT (characters.md or npcs.md)'),
     ]),
     h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label' }, 'Or Paste Markdown'),
-      h('textarea', { class: 'form-textarea', id: 'md-text-input', placeholder: 'Paste markdown content here...', style: 'min-height: 200px; font-family: monospace; font-size: 12px;' }),
+      h('label', { class: 'form-label', for: 'md-text-input' }, 'Or paste the text'),
+      h('textarea', { class: 'form-textarea', id: 'md-text-input', placeholder: 'Paste exported text here...', style: 'min-height: 200px; font-family: monospace; font-size: 12px;' }),
     ]),
     h('div', { class: 'form-actions' }, [
       h('button', { type: 'button', class: 'dbt', 'data-modal-close': true }, 'Cancel'),
@@ -96,7 +97,7 @@ function ImportMarkdownBody({ ui, onClose }) {
 
 export function showImportMarkdownDialog(ui) {
   openModal((close) =>
-    h(Modal, { id: 'import-md-modal', title: 'Import from Markdown', maxWidth: MODAL_WIDTHS.LARGE, onClose: close },
+    h(Modal, { id: 'import-md-modal', title: 'Import characters and NPCs', maxWidth: MODAL_WIDTHS.LARGE, onClose: close },
       h(ImportMarkdownBody, { ui, onClose: close }),
     ),
   );
@@ -107,7 +108,7 @@ export async function importMarkdown(ui, content) {
     const isCharacters = content.includes('# Characters');
     const isNPCs = content.includes('# NPCs');
     if (!isCharacters && !isNPCs) {
-      ui._toast('Invalid markdown format. File must start with "# Characters" or "# NPCs"');
+      ui._toast('This text is not a MatrixVTT export. It must start with "# Characters" or "# NPCs"');
       return;
     }
 
@@ -124,6 +125,6 @@ export async function importMarkdown(ui, content) {
 
     ui._toast(`Import complete - ${imported} imported, ${errors} errors`, errors > 0 ? 'error' : 'success');
   } catch (err) {
-    ui._toast('Import failed: ' + err.message);
+    ui._toast(describeError('Import failed', err), 'error');
   }
 }

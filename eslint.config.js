@@ -54,13 +54,55 @@ export default [
       'vtt/yjs-bridge-must-route-through-apply': 'error',
       'vtt/no-direct-modal-remove': 'error',
       'vtt/no-raw-html-interpolation': 'error',
+
+      // Formulas go through the AST evaluator in src/engine/evaluate.js.
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      // Logging goes through src/utils/logger.js.
+      'no-console': 'error',
+
+      // No god files: split a module before it passes this.
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
+
+      // Entity types come from ENTITY_TYPES in src/utils/constants.js.
+      'no-restricted-syntax': ['error',
+        {
+          selector: "BinaryExpression[operator=/^[!=]==?$/] > Literal[value=/^(npc|pc)$/]",
+          message: 'Compare against ENTITY_TYPES from src/utils/constants.js, not a raw entity-type string.',
+        },
+        {
+          selector: "Property[key.name='type'] > Literal.value[value=/^(npc|pc)$/]",
+          message: 'Use ENTITY_TYPES from src/utils/constants.js for an entity type.',
+        },
+      ],
     }
   },
 
-  // Reactivity guardrails - only apply to JSX render bodies.
+  {
+    files: ['src/utils/logger.js', 'src/utils/remoteLogger.js'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
+
+  // Tests stub the console and tear down fixtures, modals included.
+  {
+    files: ['src/**/__tests__/**', 'src/**/*.test.{js,jsx}'],
+    rules: {
+      'no-console': 'off',
+      'vtt/no-direct-modal-remove': 'off',
+      'no-restricted-syntax': 'off',
+      'max-lines': 'off',
+    },
+  },
+
+  // Reactivity guardrails for render bodies: .jsx files and .js modules
+  // that render with Preact (each rule checks the preact import itself).
   // See commonissues.md §1.
   {
-    files: ['src/**/*.jsx'],
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/**/__tests__/**', 'src/**/*.test.{js,jsx}'],
     rules: {
       'vtt/no-dom-attr-read-in-jsx': 'error',
       'vtt/no-direct-localstorage-in-jsx': 'error',
@@ -70,7 +112,7 @@ export default [
 
   // Relax rules in test files - mocks legitimately use things like object injection
   {
-    files: ['**/*.test.js', '**/*.test.jsx', '**/*.spec.js', 'tests/**/*.js'],
+    files: ['**/*.test.js', '**/*.test.jsx', '**/*.spec.js', 'tests/**/*.js', 'src/**/__tests__/helpers/**'],
     languageOptions: {
       globals: {
         ...globals.browser,
@@ -155,7 +197,7 @@ export default [
       '*.config.js',
       '*.config.mjs',
       'vite.chunks.js',
-      'dev-https.js',
+      'vite.csp.js',
       'docs/.vitepress/config.mjs',
     ],
     languageOptions: {

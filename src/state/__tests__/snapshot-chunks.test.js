@@ -125,4 +125,12 @@ describe('chooseLatestCompleteSnapshot', () => {
     const got = chooseLatestCompleteSnapshot(events);
     expect(got.chunks[0].data).toBe('second');
   });
+
+  it('drops a newer complete snapshot from a sender below power level 50', () => {
+    const gm = { ...ev(1, 0, 1, 'gm'), sender: '@gm:example.org' };
+    const player = { ...ev(9, 0, 1, 'player'), sender: '@player:example.org' };
+    const powerLevels = { users: { '@gm:example.org': 100 }, users_default: 0 };
+    const got = chooseLatestCompleteSnapshot([gm, player], { powerLevels });
+    expect(got).toEqual({ marker: 1, chunks: [{ idx: 0, data: 'gm' }] });
+  });
 });

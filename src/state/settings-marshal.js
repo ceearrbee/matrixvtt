@@ -1,5 +1,5 @@
 /**
- * settings-marshal.js - strip half of the SETTINGS write/read symmetry.
+ * Strip half of the SETTINGS write/read symmetry.
  *
  * `systemConfig` is the resolved ruleset preset (potentially tens of KB,
  * a function of `settings.system` + optional inline overrides). On

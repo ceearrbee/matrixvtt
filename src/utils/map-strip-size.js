@@ -1,5 +1,5 @@
 /**
- * map-strip-size.js - per-(user, room) localStorage stamp for the
+ * Per-(user, room) localStorage stamp for the
  * conversation-first map-strip height.
  *
  * The map strip in the chat column is drag-resizable. A clamp keeps

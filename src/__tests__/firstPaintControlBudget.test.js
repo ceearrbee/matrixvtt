@@ -38,16 +38,30 @@ vi.mock('@dnd-kit/sortable', async (importOriginal) => ({
 }));
 
 const { mountApp } = await import('../ui/App.jsx');
-const { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal, layoutModeSignal } =
-  await import('../state/ui-signals.js');
+const {
+  tablePhaseSignal, activeToolGroupSignal, layoutModeSignal,
+  mobilePaneSignal, mobilePaneChosenSignal, phoneDockExpandedSignal,
+} = await import('../state/ui-signals.js');
 const { UI_MODES, TOOL_GROUPS, LAYOUT_MODES } = await import('../utils/constants.js');
+const { loadTestMap } = await import('./helpers/loadedMap.js');
+const { activeMapIdSignal } = await import('../state/signals.js');
 
-// A GM not in Prep, and a player: the two first-paint states the
-// budget is about. Both land on a blank campaign, the worst case -
+// A GM and a player: the two first-paint states the budget is about. Both land on a blank campaign, the worst case -
 // which is also the case with no map, so the drawing toolbar and the
 // zoom controls are not on screen to be counted.
 // Sidebar collapse buttons add 1 control each to left rail and desktop companion bar.
-const CEILING = { gm: 31, player: 26 };
+// One arrival surface shows at a time (arrival-queue.js), so a first visit
+// is measured twice: with the privacy notice up, and after it is answered,
+// when Next steps takes the slot. The tour offer waits behind both.
+const NOTICE_SEEN = 'vtt:readable-notice-seen:!r:m::@me:m';
+// The map toolbar (group tabs, collapse toggle and the Nav group) once a map
+// is loaded. Undo, Redo and zoom sit behind the More button, so a GM has
+// 3 tabs + toggle + Select, Measure, Ping, View as player, More.
+const TOOLBAR_CEILING = { gm: 9, player: 7 };
+const STATES = {
+  'with the privacy notice up': { seen: false, ceiling: { gm: 25, player: 23 } },
+  'after the notice is answered': { seen: true, ceiling: { gm: 29, player: 24 } },
+};
 
 function makeUi(isGM) {
   return /** @type {any} */ ({
@@ -90,20 +104,52 @@ describe('first-paint control budget', () => {
   beforeEach(() => {
     localStorage.clear();
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = false;
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
     layoutModeSignal.value = LAYOUT_MODES.TEXT;
     host = document.createElement('div');
     document.body.appendChild(host);
   });
-  afterEach(() => { host.remove(); });
+  afterEach(() => {
+    host.remove();
+    activeMapIdSignal.value = null;
+  });
+
+  for (const [state, { seen, ceiling }] of Object.entries(STATES)) {
+    for (const [role, isGM] of [['gm', true], ['player', false]]) {
+      it(`a ${role} sees at most ${ceiling[role]} controls ${state}`, () => {
+        if (seen) localStorage.setItem(NOTICE_SEEN, '1');
+        mountApp(host, makeUi(isGM));
+        const controls = countControls(host);
+        const names = controls.map((el) => el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName);
+        expect(controls.length, `over budget:\n${names.join('\n')}`).toBeLessThanOrEqual(ceiling[role]);
+      });
+    }
+  }
+
+  it('stacks at most one arrival surface above the map', () => {
+    for (const [, { seen }] of Object.entries(STATES)) {
+      for (const isGM of [true, false]) {
+        localStorage.clear();
+        if (seen) localStorage.setItem(NOTICE_SEEN, '1');
+        const scratch = document.createElement('div');
+        document.body.appendChild(scratch);
+        mountApp(scratch, makeUi(isGM));
+        expect(scratch.querySelectorAll('.room-notice, .next-steps, .tour-offer').length).toBe(1);
+        scratch.remove();
+      }
+    }
+  });
 
   for (const [role, isGM] of [['gm', true], ['player', false]]) {
-    it(`a ${role} sees at most ${CEILING[role]} controls at first paint`, () => {
-      mountApp(host, makeUi(isGM));
-      const controls = countControls(host);
+    it(`a ${role} sees at most ${TOOLBAR_CEILING[role]} toolbar controls once a map is loaded`, () => {
+      const ui = makeUi(isGM);
+      ui.state.map = loadTestMap();
+      mountApp(host, ui);
+      const toolbar = host.querySelector('.draw-toolbar');
+      expect(toolbar).not.toBeNull();
+      const controls = countControls(toolbar);
       const names = controls.map((el) => el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName);
-      expect(controls.length, `over budget:\n${names.join('\n')}`).toBeLessThanOrEqual(CEILING[role]);
+      expect(controls.length, `over budget:\n${names.join('\n')}`).toBeLessThanOrEqual(TOOLBAR_CEILING[role]);
     });
   }
 
@@ -125,6 +171,7 @@ describe('first-paint control budget', () => {
   // of the shell height sat on the map. Persistent chrome is measured by
   // the rows it costs as well as the controls it carries.
   it('spends at most one row of the shell on the first-run surface', () => {
+    localStorage.setItem(NOTICE_SEEN, '1');
     mountApp(host, makeUi(true));
     const firstRun = host.querySelector('.next-steps');
     expect(firstRun).not.toBeNull();
@@ -145,11 +192,52 @@ describe('first-paint control budget', () => {
       .filter((text) => /\p{Extended_Pictographic}/u.test(text));
     expect(offenders).toEqual([]);
   });
-
-  it('turning Prep on is what adds the GM authoring controls', () => {
-    const resting = countFresh(true);
-    gmPrepActiveSignal.value = true;
-    expect(countFresh(true)).toBeGreaterThan(resting);
-  });
 });
 
+// A GM on a phone lands on the map under the same bottom dock as a player.
+// The dock reuses the log and composer already in the shell, so the only
+// control it may add is its handle.
+describe('GM phone first paint', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    tablePhaseSignal.value = UI_MODES.NARRATIVE;
+    activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
+    layoutModeSignal.value = LAYOUT_MODES.TEXT;
+    mobilePaneSignal.value = 'chat';
+    mobilePaneChosenSignal.value = false;
+    phoneDockExpandedSignal.value = false;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    activeMapIdSignal.value = null;
+  });
+
+  function countWithMap(isGM, phone) {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: phone, addEventListener() {}, removeEventListener() {},
+    }));
+    mobilePaneSignal.value = 'chat';
+    mobilePaneChosenSignal.value = false;
+    const scratch = document.createElement('div');
+    document.body.appendChild(scratch);
+    const ui = makeUi(isGM);
+    ui.state.map = loadTestMap();
+    mountApp(scratch, ui);
+    const n = countControls(scratch).length;
+    const dock = scratch.querySelector('[data-phone-dock-handle]') !== null;
+    scratch.remove();
+    return { n, dock };
+  }
+
+  it('adds at most the dock handle to what the same GM sees on desktop', () => {
+    const desktop = countWithMap(true, false);
+    const phone = countWithMap(true, true);
+    expect(desktop.dock).toBe(false);
+    expect(phone.dock).toBe(true);
+    expect(phone.n).toBeLessThanOrEqual(desktop.n + 1);
+  });
+
+  it('never shows a player on a phone more than a GM', () => {
+    expect(countWithMap(false, true).n).toBeLessThanOrEqual(countWithMap(true, true).n);
+  });
+});

@@ -105,7 +105,7 @@ describe('loadInitialState snapshot wiring', () => {
       }),
     };
     const sm = makeSm(api);
-    await expect(loadInitialState(sm)).resolves.toBeUndefined();
+    await expect(loadInitialState(sm)).resolves.toBe(true);
     // Only power levels and the SNAPSHOT type are fetched.
     const types = api.receiveStateEvents.mock.calls.map((c) => c[0]);
     expect(types).toEqual([EVENT_TYPES.POWER_LEVELS, YJS_EVENT_TYPES.SNAPSHOT]);
@@ -124,7 +124,7 @@ describe('loadInitialState snapshot wiring', () => {
       }),
     };
     const sm = makeSm(api);
-    await expect(loadInitialState(sm)).resolves.toBeUndefined();
+    await expect(loadInitialState(sm)).resolves.toBe(true);
   });
 });
 
@@ -151,7 +151,7 @@ describe('loadInitialState - snapshot survives clearAllCollections', () => {
       }),
       observeStateEvents: vi.fn().mockReturnValue({ subscribe: vi.fn() }),
     };
-    const wm = createMockWidgetManager({ isStandalone: true });
+    const wm = createMockWidgetManager({ isWidgetStub: true });
     wm.getApi = () => api;
     const sm = new StateManager(wm, new SubscriptionManager());
 
@@ -178,7 +178,7 @@ describe('loadInitialState - snapshot survives clearAllCollections', () => {
       }),
       observeStateEvents: vi.fn().mockReturnValue({ subscribe: vi.fn() }),
     };
-    const wm = createMockWidgetManager({ isStandalone: true });
+    const wm = createMockWidgetManager({ isWidgetStub: true });
     wm.getApi = () => api;
     const sm = new StateManager(wm, new SubscriptionManager());
 

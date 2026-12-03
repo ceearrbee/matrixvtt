@@ -1,10 +1,8 @@
 /**
- * IconRail.jsx - left-rail navigation.
+ * Left-rail navigation.
  *
- * Replaces the verbose ChannelsRail "file-explorer" feel with a slim
- * icon-only column that expands one of five content drawers on click.
- * Editorial vocabulary: 56px wide collapsed, ~280px drawer, 0.5px
- * borders, restrained typography (matches mockups/matrix_vtt_mockup.html).
+ * A slim icon-only column that expands one of five content drawers on
+ * click: 56px wide collapsed, ~280px drawer.
  *
  *   Menu     - consolidated global menu (actions only)
  *   Scenes   - list of scene-root events; routes the centre column
@@ -102,6 +100,7 @@ export function IconRail({ ui }) {
         type: 'button',
         class: `icon-rail__btn icon-rail__btn--menu${open === ICON_RAIL_DRAWERS.MENU ? ' icon-rail__btn--active' : ''}`,
         'data-drawer': ICON_RAIL_DRAWERS.MENU,
+        'data-tour': 'menu',
         'aria-current': String(open === ICON_RAIL_DRAWERS.MENU),
         'aria-label': unread ? `Menu, ${unread} unread notifications` : 'Menu',
         title: 'Menu',

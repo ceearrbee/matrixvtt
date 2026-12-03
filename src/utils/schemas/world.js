@@ -26,7 +26,15 @@ const settingsSchema = v.object({
 export const MAP_BOUNDS = Object.freeze({
   cells: Object.freeze({ min: 1, max: 100 }),
   cellPx: Object.freeze({ min: 10, max: 100 }),
+  // An offset wraps inside one cell, so it never needs to exceed the largest cell.
+  gridOffset: Object.freeze({ min: 0, max: 100 }),
 });
+
+const gridOffset = v.optional(v.pipe(
+  v.number(),
+  v.minValue(MAP_BOUNDS.gridOffset.min),
+  v.maxValue(MAP_BOUNDS.gridOffset.max),
+));
 
 /**
  * A map can carry a `background` descriptor instead of an image: a few
@@ -50,6 +58,8 @@ const mapSchema = v.object({
   width_cells: v.pipe(v.number(), v.minValue(MAP_BOUNDS.cells.min), v.maxValue(MAP_BOUNDS.cells.max)),
   height_cells: v.pipe(v.number(), v.minValue(MAP_BOUNDS.cells.min), v.maxValue(MAP_BOUNDS.cells.max)),
   cell_px: v.pipe(v.number(), v.minValue(MAP_BOUNDS.cellPx.min), v.maxValue(MAP_BOUNDS.cellPx.max)),
+  grid_offset_x: gridOffset,
+  grid_offset_y: gridOffset,
   image_url: v.optional(v.nullable(v.string())),
   background: v.optional(v.nullable(backgroundSchema)),
 });
@@ -77,6 +87,9 @@ export function validateMap(content) {
     if (path === 'width_cells') return 'Map width_cells must be between 1 and 100';
     if (path === 'height_cells') return 'Map height_cells must be between 1 and 100';
     if (path === 'cell_px') return 'Cell size must be between 10 and 100';
+    if (path === 'grid_offset_x' || path === 'grid_offset_y') {
+      return `Grid offset must be between ${MAP_BOUNDS.gridOffset.min} and ${MAP_BOUNDS.gridOffset.max} pixels`;
+    }
     if (path === 'image_url') return 'Map image_url must be a string';
     if (path.startsWith('background')) {
       return 'Map background must be an object with a kind; a tile background names a tile, a generated one names a generator and a seed';

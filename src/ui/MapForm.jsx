@@ -8,110 +8,121 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { autoFitCellSize } from '../utils/image-fit.js';
 import { SourceField } from './map-form/SourceField.jsx';
+import { LayerFieldset } from './map-form/LayerFieldset.jsx';
+import { Field } from './form-kit/Field.jsx';
+import { Section } from './form-kit/Section.jsx';
+import { FormFooter } from './form-kit/FormFooter.jsx';
+import { FOG_START } from '../utils/ui-constants.js';
+import { EmptyPane } from './map-form/EmptyPane.jsx';
 
-function LayerFieldset({ layer, index, onRemove }) {
-  return h('fieldset', {
-    class: 'map-layer-card',
-    'data-layer-index': index,
-  }, [
-    h('input', { type: 'text', class: 'form-input layer-name', placeholder: 'Layer Name', value: layer.name || '' }),
-    h('input', { type: 'text', class: 'form-input layer-url', placeholder: 'Image URL', value: layer.image_url || '' }),
-    h('div', { class: 'form-row map-layer-card__row' }, [
-      h('input', { type: 'number', class: 'form-input layer-opacity', value: layer.opacity ?? 1, min: 0, max: 1, step: 0.1 }),
-      h('label', null, [h('input', { type: 'checkbox', class: 'layer-visible', checked: layer.visible !== false }), ' Show']),
-      h('label', null, [h('input', { type: 'checkbox', class: 'layer-gm-only', checked: !!layer.gm_only }), ' GM']),
-      h('button', { type: 'button', class: 'dbt dbt--compact push-right map-layer-card__delete', onClick: onRemove }, 'Delete'),
-    ]),
-  ]);
-}
+const FOG_STARTS = [[FOG_START.HIDDEN, 'Hidden'], [FOG_START.REVEALED, 'Revealed']];
+const TINTS = [
+  ['', 'None'], ['daylight', 'Daylight'], ['dawn', 'Dawn'], ['dusk', 'Dusk'], ['night', 'Night'],
+  ['cave', 'Cave'], ['underwater', 'Underwater'], ['hellscape', 'Hellscape'],
+];
 
-function MapForm({ ui, mapConfig, isNewMode, selectedId, onSaved, submit }) {
+const numberInput = (value, min) => (attrs) => h('input', { type: 'number', ...attrs, value, min });
+const select = (value, options) => (attrs) =>
+  h('select', { ...attrs, class: 'form-select', value },
+    options.map(([v, label]) => h('option', { value: v }, label)));
+
+function MapForm({ ui, mapConfig, isNewMode, selectedId, onSaved, onCancel, onCalibrate, submit }) {
   const def = {
-    name: mapConfig?.name || (isNewMode ? 'New Map' : 'Untitled'),
+    name: mapConfig?.name || (isNewMode ? 'New map' : 'Untitled'),
     w: mapConfig?.width_cells || 20,
     h: mapConfig?.height_cells || 15,
     px: mapConfig?.cell_px || 40,
     url: mapConfig?.image_url || '',
-    grid: mapConfig?.grid_type || 'square',
+    offsetX: mapConfig?.grid_offset_x || 0,
+    offsetY: mapConfig?.grid_offset_y || 0,
     tint: mapConfig?.env_tint || '',
   };
   const [layers, setLayers] = useState((mapConfig?.layers || []).map((l, i) => ({ ...l, _k: i })));
+  const [busy, setBusy] = useState(false);
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    const modal = e.currentTarget.closest('.modal-content').parentElement;
-    if (await submit(ui, modal, selectedId)) onSaved();
+    if (busy) return;
+    const modal = e.currentTarget.closest('.modal-content')?.parentElement ?? e.currentTarget;
+    setBusy(true);
+    try {
+      if (await submit(ui, modal, selectedId)) onSaved();
+    } finally {
+      setBusy(false);
+    }
   };
 
-  return h('div', { class: 'map-form-pane' }, h('form', { id: 'map-form', onSubmit }, [
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'map-name' }, 'Map Name'),
-      h('input', { type: 'text', class: 'form-input', id: 'map-name', value: def.name, required: true, autofocus: true }),
+  return h('div', { class: 'map-form-pane' }, h('form', { id: 'map-form', onSubmit, noValidate: true }, [
+    h(Section, { title: 'Map' }, [
+      h(Field, { id: 'map-name', label: 'Map name', required: true }, (attrs) =>
+        h('input', { type: 'text', ...attrs, value: def.name, autofocus: true })),
+      h(SourceField, { ui, mapConfig, url: def.url, mapId: selectedId, mapSize: { width_cells: def.w, height_cells: def.h, cell_px: def.px } }),
+      h(Field, { id: 'map-env-tint', label: 'Lighting', help: 'Tints the whole map for time of day or setting.' },
+        select(def.tint, TINTS)),
+      isNewMode && h(Field, {
+        id: 'map-fog-start', label: 'Fog at start',
+        help: 'Hidden covers the whole map until you reveal it. Revealed shows all of it to players.',
+      }, select(FOG_START.HIDDEN, FOG_STARTS)),
     ]),
-    h(SourceField, { ui, mapConfig, url: def.url, mapId: selectedId, mapSize: { width_cells: def.w, height_cells: def.h, cell_px: def.px } }),
-    h('div', { class: 'section-header' }, [
-      'Layers ',
+    h(Section, { title: 'Grid' }, [
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'map-width', label: 'Width (squares)' }, numberInput(def.w, 5)),
+        h(Field, { id: 'map-height', label: 'Height (squares)' }, numberInput(def.h, 5)),
+      ]),
+      h(Field, {
+        id: 'map-cell-px', label: 'Grid cell size (pixels)',
+        help: 'Pixels per grid square in the image. Auto-fit uses the width and height of the image.',
+      }, (attrs) => h('div', { class: 'row-sm' }, [
+        h('input', { type: 'number', ...attrs, class: 'form-input flex-1', value: def.px, min: 20 }),
+        h('button', {
+          type: 'button', class: 'dbt dbt--sm',
+          onClick: (e) => autoFitCellSize(e.currentTarget, ui),
+        }, 'Auto-fit'),
+      ])),
+      h('div', { class: 'form-row' }, [
+        h(Field, {
+          id: 'map-grid-offset-x', label: 'Grid offset X (pixels)',
+          help: 'How far the image\'s own grid starts from the left edge.',
+        }, numberInput(def.offsetX, 0)),
+        h(Field, {
+          id: 'map-grid-offset-y', label: 'Grid offset Y (pixels)',
+          help: 'How far the image\'s own grid starts from the top edge.',
+        }, numberInput(def.offsetY, 0)),
+      ]),
+      !isNewMode && h('div', { class: 'form-group' }, [
+        h('button', {
+          type: 'button', class: 'dbt dbt--sm', id: 'calibrate-grid-btn',
+          'aria-describedby': 'calibrate-grid-help',
+          onClick: () => onCalibrate?.(selectedId),
+        }, 'Calibrate grid'),
+        h('p', { id: 'calibrate-grid-help', class: 'form-hint' },
+          'Drag a box over one grid square on the map to set the square size and offset.'),
+      ]),
+    ]),
+    h(Section, { title: 'Layers', advanced: true }, [
+      h('p', { class: 'form-hint' }, 'Extra images drawn over the map, such as a roof the GM can hide.'),
+      h('div', { id: 'map-layers-list' },
+        layers.map((l, i) => h(LayerFieldset, {
+          key: l._k, layer: l, index: i,
+          onRemove: () => setLayers(ls => ls.filter((_, j) => j !== i)),
+        }))),
       h('button', {
         type: 'button', class: 'dbt dbt--sm', id: 'add-layer-btn',
         onClick: () => setLayers(ls => [...ls, { _k: Date.now() }]),
-      }, '+ Add'),
+      }, 'Add layer'),
     ]),
-    h('div', { id: 'map-layers-list' },
-      layers.map((l, i) => h(LayerFieldset, {
-        key: l._k, layer: l, index: i,
-        onRemove: () => setLayers(ls => ls.filter((_, j) => j !== i)),
-      }))),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' }, [h('label', { class: 'form-label', for: 'map-width' }, 'Width'), h('input', { type: 'number', class: 'form-input', id: 'map-width', value: def.w, min: 5 })]),
-      h('div', { class: 'form-group' }, [h('label', { class: 'form-label', for: 'map-height' }, 'Height'), h('input', { type: 'number', class: 'form-input', id: 'map-height', value: def.h, min: 5 })]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'map-cell-px' }, 'Cell PX'),
-        h('div', { class: 'row-sm' }, [
-          h('input', { type: 'number', class: 'form-input flex-1', id: 'map-cell-px', value: def.px, min: 20 }),
-          h('button', {
-            type: 'button',
-            class: 'dbt dbt--sm',
-            title: 'Compute cell size from the image width and the column count',
-            'aria-label': 'Auto-fit cell size from image dimensions',
-            onClick: (e) => autoFitCellSize(e.currentTarget, ui),
-          }, 'Auto-fit'),
-        ]),
-      ]),
-    ]),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group flex-1' }, [
-        h('label', { class: 'form-label', for: 'map-grid-type' }, 'Grid'),
-        h('select', { class: 'form-select', id: 'map-grid-type' }, [
-          h('option', { value: 'square',     selected: def.grid === 'square'     }, 'Square'),
-          h('option', { value: 'hex_pointy', selected: def.grid === 'hex_pointy' }, 'Hex (pointy-top)'),
-          h('option', { value: 'hex_flat',   selected: def.grid === 'hex_flat'   }, 'Hex (flat-top)'),
-        ]),
-      ]),
-      h('div', { class: 'form-group flex-1' }, [
-        h('label', { class: 'form-label', for: 'map-env-tint' }, 'Lighting'),
-        h('select', { class: 'form-select', id: 'map-env-tint' }, [
-          h('option', { value: '',           selected: !def.tint               }, 'None'),
-          h('option', { value: 'daylight',   selected: def.tint === 'daylight' }, 'Daylight'),
-          h('option', { value: 'dawn',       selected: def.tint === 'dawn'     }, 'Dawn'),
-          h('option', { value: 'dusk',       selected: def.tint === 'dusk'     }, 'Dusk'),
-          h('option', { value: 'night',      selected: def.tint === 'night'    }, 'Night'),
-          h('option', { value: 'cave',       selected: def.tint === 'cave'     }, 'Cave'),
-          h('option', { value: 'underwater', selected: def.tint === 'underwater' }, 'Underwater'),
-          h('option', { value: 'hellscape',  selected: def.tint === 'hellscape'  }, 'Hellscape'),
-        ]),
-      ]),
-    ]),
-    h('div', { class: 'form-actions map-form-actions' },
-      h('button', { type: 'submit', class: 'dbt btn-primary w-full' }, '✓ Save Map')),
+    h(FormFooter, { submitLabel: 'Save map', onCancel, busy }),
   ]));
 }
 
-export function MapFormPanel({ ui, selectedMap, isNewMode, selectedId, onSaved, submit }) {
+export function MapFormPanel({
+  ui, selectedMap, isNewMode, selectedId, hasMaps = false, onSaved, onCancel, onCalibrate, onNew, submit,
+}) {
   if (!ui.state.isGM()) return h('div', { class: 'map-form-empty' }, h('p', null, 'View only'));
-  if (!selectedMap && !isNewMode) return h('div', { class: 'map-form-empty' }, h('p', null, 'Select a map to edit'));
+  if (!selectedMap && !isNewMode) return h(EmptyPane, { ui, hasMaps, onNew });
   return h('div', null, [
     h('div', { class: 'map-form-header' },
-      h('h3', null, isNewMode ? 'Create New Map' : 'Edit Map')),
-    h(MapForm, { ui, mapConfig: selectedMap, isNewMode, selectedId, onSaved, submit }),
+      h('h3', null, isNewMode ? 'Create map' : 'Edit map')),
+    h(MapForm, { ui, mapConfig: selectedMap, isNewMode, selectedId, onSaved, onCancel, onCalibrate, submit }),
   ]);
 }

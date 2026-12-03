@@ -18,6 +18,8 @@ export function HelpIcon({ term, label = '' }) {
     const popover = containerRef.current?.querySelector('.help-popover');
     const cleanupTrap = popover ? trapFocusIn(popover) : undefined;
 
+    // Window capture runs before Modal's document capture listener, so
+    // Escape closes only this popover.
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -29,10 +31,10 @@ export function HelpIcon({ term, label = '' }) {
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, { capture: true });
     document.addEventListener('mousedown', onMouseDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
       document.removeEventListener('mousedown', onMouseDown);
       cleanupTrap?.();
       const prev = previouslyFocusedRef.current;

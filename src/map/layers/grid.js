@@ -1,16 +1,20 @@
 /**
- * src/map/layers/grid.js - Konva grid layer.
+ * Konva grid layer.
  *
  * Single Konva.Shape whose sceneFunc draws either a square or hex
  * grid via the underlying Canvas2D context. Dependencies:
- * `mapsSignal`, `activeMapIdSignal`, `settingsSignal` - a change to
- * any of those rebuilds the path. Zoom-dependent stroke width is
+ * `mapsSignal`, `activeMapIdSignal`, `settingsSignal`,
+ * `gridCalibrationSignal` - a change to any of those rebuilds the path. Zoom-dependent stroke width is
  * applied inside the sceneFunc, so per-frame resync from
  * `MapRenderer.render()` is enough.
  */
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { activeMapIdSignal, mapsSignal, settingsSignal } from '../../state/signals.js';
+import { gridCalibrationSignal } from '../../state/ui-signals.js';
+import { gridTypeOf } from '../../utils/grid-coords.js';
+import { boxToGrid } from '../grid-calibration.js';
+import { MARQUEE_MODES, TOKEN_COLORS } from '../../utils/ui-constants.js';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -37,6 +41,7 @@ export function createGridLayer(stage, mr) {
     activeMapIdSignal.value;
     mapsSignal.value;
     settingsSignal.value;
+    gridCalibrationSignal.value;
     sync();
   });
 
@@ -57,7 +62,7 @@ export function paintGrid(ctx, mr) {
   if (!map) return;
   const zoom = mr.zoom || 1;
 
-  const gridType = mr.state?.settings?.grid_type;
+  const gridType = gridTypeOf(mr.state);
   if (gridType === 'hex_pointy' || gridType === 'hex_flat') buildHexGrid(ctx, map, gridType);
   else buildSquareGrid(ctx, map);
 
@@ -67,6 +72,41 @@ export function paintGrid(ctx, mr) {
 
   ctx.strokeStyle = mr._colors?.gridLine || 'rgba(255, 255, 255, 0.08)';
   ctx.lineWidth = 1 / zoom;
+  ctx.stroke();
+
+  paintCalibrationPreview(ctx, mr, map);
+}
+
+// The box being dragged, else the last one recorded.
+function calibrationBox(mr) {
+  if (mr.areaSelectionMode === MARQUEE_MODES.CALIBRATE && mr.areaSelectionStart && mr.areaSelectionCurrent) {
+    return {
+      x1: mr.areaSelectionStart.x, y1: mr.areaSelectionStart.y,
+      x2: mr.areaSelectionCurrent.x, y2: mr.areaSelectionCurrent.y,
+    };
+  }
+  const recorded = gridCalibrationSignal.value;
+  return recorded?.mapId === activeMapIdSignal.value ? recorded.box : null;
+}
+
+// The grid the box would make, drawn over the map as it is now.
+function paintCalibrationPreview(ctx, mr, map) {
+  const box = calibrationBox(mr);
+  if (!box) return;
+  const { cellPx, offsetX, offsetY } = boxToGrid(box);
+  const width = map.width_cells * map.cell_px;
+  const height = map.height_cells * map.cell_px;
+  ctx.strokeStyle = TOKEN_COLORS.AREA_SELECT;
+  ctx.lineWidth = 1.5 / (mr.zoom || 1);
+  ctx.beginPath();
+  for (let x = offsetX; x <= width; x += cellPx) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+  }
+  for (let y = offsetY; y <= height; y += cellPx) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+  }
   ctx.stroke();
 }
 

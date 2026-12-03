@@ -10,19 +10,14 @@ import { VTT_EVENTS } from '../utils/constants.js';
 const ui = { openSettings() {}, toggleTheme() {}, openMapsPanel() {} };
 
 describe('buildGlobalMenuItems', () => {
-  it('always includes Notifications, Settings, Shortcuts, Feedback', () => {
+  it('always includes Notifications, Settings, Feedback', () => {
     const keys = buildGlobalMenuItems(ui, { isGM: false, canLeave: false }).map((i) => i.key);
     expect(keys).toEqual(
-      expect.arrayContaining(['notifications', 'settings', 'keys', 'feedback']),
+      expect.arrayContaining(['notifications', 'settings', 'feedback']),
     );
-    for (const gone of ['tour', 'theme', 'debug', 'chatHelpers']) {
+    for (const gone of ['tour', 'theme', 'debug', 'chatHelpers', 'keys']) {
       expect(keys, gone).not.toContain(gone);
     }
-  });
-
-  it('carries the folded chat-tool popups: browse log and the OOC panel', () => {
-    const keys = buildGlobalMenuItems(ui, { isGM: false, canLeave: false }).map((i) => i.key);
-    expect(keys).toEqual(expect.arrayContaining(['browse', 'ooc']));
   });
 
   it('includes a Documentation link that opens the docs site under the deploy base', () => {

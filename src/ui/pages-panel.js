@@ -1,5 +1,5 @@
 /**
- * pages-panel.js - Pages tab create/edit modal with live markdown preview.
+ * Pages tab create/edit modal with live markdown preview.
  */
 
 import { h } from 'preact';
@@ -84,7 +84,7 @@ function PageForm({ ui, id, existing, myId, onClose }) {
     h('div', { class: 'form-group' }, [
       h('label', { for: 'page-visibility' }, 'Visibility'),
       h('select', { id: 'page-visibility', class: 'form-input', 'aria-describedby': 'page-visibility-hint' }, [
-        h('option', { value: PAGE_VISIBILITY.PRIVATE, selected: visibility === PAGE_VISIBILITY.PRIVATE }, 'Private (you only)'),
+        h('option', { value: PAGE_VISIBILITY.PRIVATE, selected: visibility === PAGE_VISIBILITY.PRIVATE }, 'Only me (hidden, not secret)'),
         h('option', { value: PAGE_VISIBILITY.GM, selected: visibility === PAGE_VISIBILITY.GM }, 'GM-visible'),
         h('option', { value: PAGE_VISIBILITY.PLAYERS, selected: visibility === PAGE_VISIBILITY.PLAYERS }, 'Visible to all players'),
       ]),
@@ -115,7 +115,7 @@ export async function showPageForm(ui, editId = null) {
   const id = existing?.id ?? await allocateEntityId('page', ui.state.pages);
 
   openModal((close) =>
-    h(Modal, { id: 'page-form-modal', title: isEdit ? 'Edit Page' : 'Add Page', autoFocusSelector: '#page-title', onClose: close },
+    h(Modal, { id: 'page-form-modal', title: isEdit ? 'Edit page' : 'Add page', autoFocusSelector: '#page-title', guardUnsaved: true, onClose: close },
       h(PageForm, { ui, id, existing, myId, onClose: close }),
     ),
   );

@@ -4,6 +4,7 @@
   "system": "gurps",
   "meta": {
     "name": "GURPS (minimal)",
+    "summary": "Roll three six-sided dice and try to land at or under your skill.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -102,6 +103,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "hp",
         "label": "HP",
         "current_field": "hp_current",
@@ -116,6 +118,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -131,6 +134,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -280,6 +284,54 @@
       "label": "Shock",
       "abbr": "Sk",
       "description": "Penalty from damage taken since the last turn."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 10,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Dodge 8.",
+      "fields": {
+        "attributes": {
+          "st": 10,
+          "dx": 11,
+          "iq": 10,
+          "ht": 10
+        },
+        "fp_current": 10,
+        "fp_max": 10,
+        "actions": [
+          {
+            "name": "Club",
+            "damage": "1d6+1",
+            "damage_type": "crushing",
+            "description": "Skill 11. Roll 3d6, hit on 11 or less."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 12,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Dodge 8, Parry 9.",
+      "fields": {
+        "attributes": {
+          "st": 12,
+          "dx": 11,
+          "iq": 11,
+          "ht": 11
+        },
+        "fp_current": 11,
+        "fp_max": 11,
+        "actions": [
+          {
+            "name": "Shortsword",
+            "damage": "1d6+2",
+            "damage_type": "cutting",
+            "description": "Skill 12. Roll 3d6, hit on 12 or less."
+          }
+        ]
+      }
     }
   ]
 }

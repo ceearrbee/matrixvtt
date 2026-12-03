@@ -1,5 +1,5 @@
 /**
- * chat-integrator.js - Matrix chat <-> VTT bridge.
+ * Matrix chat <-> VTT bridge.
  *
  * Owns the announcement-setting state (persisted to localStorage)
  * and the `matrix:timeline-event` listener. Incoming events are
@@ -10,7 +10,7 @@
 import { VTTError, ErrorType, showErrorNotification } from './utils/errorHandling.js';
 import { logger } from './utils/logger.js';
 import { renderMarkdown, hasMarkdown } from './utils/renderMarkdown.js';
-import { STORAGE_KEYS, EVENT_TYPES } from './utils/constants.js';
+import { STORAGE_KEYS, EVENT_TYPES, VTT_EVENTS } from './utils/constants.js';
 import { handleTimelineEvent } from './chat/timeline-intake.js';
 import { backfillRecentHistory } from './ui/log-panel.js';
 import {
@@ -32,6 +32,16 @@ function _loadAnnouncements(userId) {
   }
 }
 
+function messageContent(body, extra) {
+  /** @type {Record<string, any>} */
+  const content = { msgtype: 'm.text', body, ...extra };
+  if (hasMarkdown(body)) {
+    content.format = 'org.matrix.custom.html';
+    content.formatted_body = renderMarkdown(body);
+  }
+  return content;
+}
+
 export class ChatIntegrator {
   constructor(clientManager, state) {
     this.clientManager = clientManager;
@@ -45,7 +55,9 @@ export class ChatIntegrator {
         showErrorNotification(new VTTError(ErrorType.UNKNOWN, `Chat event error: ${err.message}`, err)),
       );
     };
-    window.addEventListener('matrix:timeline-event', this._onTimelineEvent);
+    window.addEventListener(VTT_EVENTS.TIMELINE_EVENT, this._onTimelineEvent);
+    this._onAnnounce = (e) => this.announceMessage(/** @type {CustomEvent} */ (e).detail.message);
+    window.addEventListener(VTT_EVENTS.ANNOUNCE, this._onAnnounce);
     // NB: don't replayLiveTimeline / scrollback here - at this point in
     // boot, ui._onChat hasn't been attached yet (lifecycle-init runs
     // later). Dispatched CHAT_MESSAGE events would land in a window with
@@ -86,33 +98,44 @@ export class ChatIntegrator {
 
   destroy() {
     if (this._onTimelineEvent) {
-      window.removeEventListener('matrix:timeline-event', this._onTimelineEvent);
+      window.removeEventListener(VTT_EVENTS.TIMELINE_EVENT, this._onTimelineEvent);
       this._onTimelineEvent = null;
+    }
+    if (this._onAnnounce) {
+      window.removeEventListener(VTT_EVENTS.ANNOUNCE, this._onAnnounce);
+      this._onAnnounce = null;
     }
   }
 
   handleTimelineEvent(event)          { return handleTimelineEvent(this, event); }
 
-  async _send(body) {
-    const content = { msgtype: 'm.text', body };
-    if (hasMarkdown(body)) {
-      content.format = 'org.matrix.custom.html';
-      content.formatted_body = renderMarkdown(body);
-    }
+  /** Resolves true when the room accepted the event, false after a failed send. */
+  async _send(body, extra = {}, eventType = EVENT_TYPES.ROOM_MESSAGE) {
     try {
-      await this.state.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, content);
+      await this.state.sendRoomEvent(eventType, messageContent(body, extra));
+      return true;
     } catch (err) {
       showErrorNotification(new VTTError(ErrorType.NETWORK, `Chat send failed: ${err.message}`, err));
+      return false;
+    }
+  }
+
+  async _sendToGmRoom(body, extra = {}) {
+    try {
+      await this.state.sendGmRoomEvent(EVENT_TYPES.ROOM_MESSAGE, messageContent(body, extra));
+    } catch (err) {
+      const type = err instanceof VTTError ? err.type : ErrorType.NETWORK;
+      showErrorNotification(new VTTError(type, `Could not send the roll to the GM room: ${err.message}`, err));
     }
   }
 
   postDiceRollToChat(rollData)                        { return postDiceRollToChat(this, rollData); }
-  announceDamage(tokenName, damage, newHp, maxHp)     { return announceDamage(this, tokenName, damage, newHp, maxHp); }
-  announceHeal(tokenName, heal, newHp, maxHp)         { return announceHeal(this, tokenName, heal, newHp, maxHp); }
-  announceCombat(message)                             { return announceCombat(this, message); }
+  announceDamage(tokenName, damage, newHp, maxHp, opts) { return announceDamage(this, tokenName, damage, newHp, maxHp, opts); }
+  announceHeal(tokenName, heal, newHp, maxHp, opts)     { return announceHeal(this, tokenName, heal, newHp, maxHp, opts); }
+  announceCombat(message, actionType)                 { return announceCombat(this, message, actionType); }
   announceMapChange(mapName)                          { return announceMapChange(this, mapName); }
   announceInitiativeOrder(order)                      { return announceInitiativeOrder(this, order); }
-  announceTurn(round, name)                           { return announceTurn(this, round, name); }
+  announceTurn(round, name, tokenId)                  { return announceTurn(this, round, name, tokenId); }
   announceMessage(message, assertive = false)         { return announceMessage(this, message, assertive); }
 
   saveAnnouncements() {

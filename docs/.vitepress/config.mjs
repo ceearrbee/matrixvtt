@@ -27,6 +27,7 @@ export default defineConfig({
         items: [
           { text: 'Running Your First Game', link: '/guide/gm-quickstart' },
           { text: 'Map Backgrounds', link: '/guide/map-backgrounds' },
+          { text: 'Privacy', link: '/guide/privacy' },
           { text: 'Live Playtest Checklist', link: '/guide/live-playtest' },
         ],
       },

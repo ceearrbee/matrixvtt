@@ -1,5 +1,5 @@
 /**
- * MapCanvas.jsx - Preact wrapper for the Konva MapRenderer.
+ * Preact wrapper for the Konva MapRenderer.
  * Ensures strict lifecycle management of the canvas stage and
  * implements frame-based batching for reactive updates.
  */

@@ -1,5 +1,5 @@
 /**
- * widgetReadAdapter.js - wrap a raw matrix-widget-toolkit API with a
+ * Wrap a raw matrix-widget-toolkit API with a
  * `getMessages` method so widget-mode users see the same chat-history
  * seed standalone users get.
  *
@@ -21,8 +21,12 @@
  *     end: string|null }
  */
 
-import { logger } from '../utils/logger.js';
+import { VTTError, ErrorType } from '../utils/errorHandling.js';
 import { EVENT_TYPES, ROOM_MESSAGE_MSGTYPE_TEXT } from '../utils/constants.js';
+
+function asList(events) {
+  return Array.isArray(events) ? events : [];
+}
 
 /**
  * @param {object} widgetApi  The toolkit-backed WidgetApi instance.
@@ -49,12 +53,14 @@ export function createWidgetReadAdapter(widgetApi) {
     async getMessages(limit = 100) {
       if (exhausted) return { chunk: [], end: null };
       try {
-        const events = await widgetApi.receiveRoomEvents(EVENT_TYPES.ROOM_MESSAGE, {
-          messageType: ROOM_MESSAGE_MSGTYPE_TEXT,
-        });
+        const [messages, actions] = await Promise.all([
+          widgetApi.receiveRoomEvents(EVENT_TYPES.ROOM_MESSAGE, { messageType: ROOM_MESSAGE_MSGTYPE_TEXT }),
+          widgetApi.receiveRoomEvents(EVENT_TYPES.ACTION_EVENT),
+        ]);
         exhausted = true;
         overrides.hasMoreHistory = false;
-        const list = Array.isArray(events) ? events : [];
+        const list = [...asList(messages), ...asList(actions)]
+          .sort((a, b) => (a.origin_server_ts ?? 0) - (b.origin_server_ts ?? 0));
         // receiveRoomEvents returns events in the widget's
         // visibility window. Honour the caller's limit but keep the
         // *most recent* limit events - older ones are less likely to
@@ -68,10 +74,7 @@ export function createWidgetReadAdapter(widgetApi) {
         }));
         return { chunk, end: null };
       } catch (err) {
-        logger.warn('[widgetReadAdapter] receiveRoomEvents failed', err);
-        exhausted = true;
-        overrides.hasMoreHistory = false;
-        return { chunk: [], end: null };
+        throw new VTTError(ErrorType.NETWORK, 'Could not load older messages', err);
       }
     },
   };

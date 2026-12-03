@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, h } from 'preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
 import { activeMapIdSignal, tokensSignal } from '../state/signals.js';
-import { tablePhaseSignal, gmPrepActiveSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
 
 const MAP = { id: 'map-1', cell_px: 40, width_cells: 20, height_cells: 20 };
@@ -31,7 +31,6 @@ describe('map token teaching hint', () => {
   let host;
   beforeEach(() => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = false;
     activeMapIdSignal.value = MAP.id;
     tokensSignal.value = new Map();
     host = document.createElement('div');

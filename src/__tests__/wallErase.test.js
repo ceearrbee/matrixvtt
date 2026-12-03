@@ -44,6 +44,7 @@ function makeRig({ isGM = true, walls = [], drawings = [] } = {}) {
       tokens: new Map(),
       map: { cell_px: 40 },
       isGM: () => isGM,
+      canRemoveMark: (s) => isGM || s.author_id === '@me:s',
       removeDrawing: vi.fn().mockResolvedValue(undefined),
       removeWall: vi.fn().mockResolvedValue(undefined),
       removeTemplate: vi.fn().mockResolvedValue(undefined),
@@ -89,5 +90,28 @@ describe('erase tool + walls', () => {
     await Promise.resolve(); await Promise.resolve();
     expect(rig.mr.state.removeDrawing).toHaveBeenCalledWith('d1');
     expect(rig.mr.state.removeWall).not.toHaveBeenCalled();
+  });
+});
+
+describe('erase tool as a player', () => {
+  let rig;
+  afterEach(() => { rig?.dispose(); rig?.stage.destroy(); rig?.container.remove(); });
+
+  const line = (id, author_id) => ({ id, author_id, type: 'line', width: 3, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] });
+  const click = async () => {
+    rig.stage._fire('mousedown', { evt: { button: 0, clientX: 50, clientY: 1 }, target: rig.stage });
+    await Promise.resolve(); await Promise.resolve();
+  };
+
+  it('erases the player\'s own stroke under another user\'s', async () => {
+    rig = makeRig({ isGM: false, drawings: [line('theirs', '@other:s'), line('mine', '@me:s')] });
+    await click();
+    expect(rig.mr.state.removeDrawing).toHaveBeenCalledWith('mine');
+  });
+
+  it('leaves another user\'s stroke alone', async () => {
+    rig = makeRig({ isGM: false, drawings: [line('theirs', '@other:s')] });
+    await click();
+    expect(rig.mr.state.removeDrawing).not.toHaveBeenCalled();
   });
 });

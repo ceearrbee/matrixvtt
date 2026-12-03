@@ -1,5 +1,5 @@
 
-import { importCampaign } from '../import-export.js';
+import { importCampaign } from '../../state/campaign-sync.js';
 import { runWithProgress, waitForQueueDrain } from '../progress-modal.js';
 import { bumpLogVersion } from '../../state/ui-signals.js';
 import {
@@ -8,13 +8,21 @@ import {
 import {
   saveInitialState, verifyInitialSave, countInitialSaveSteps,
 } from '../setup-persistence.js';
-import { STORAGE_KEYS } from '../../utils/constants.js';
+import { publishListedSettings } from '../../state/campaign-listing.js';
+import { showNextStepsAgain } from '../next-steps-session.js';
+import { showInvitePlayerModal } from '../InvitePlayerModal.jsx';
+import { requestTourOffer } from '../tour/tour-state.js';
+import { setupInviteOpenSignal } from '../arrival-queue.js';
+import { describeError, VTTError, ErrorType } from '../../utils/errorHandling.js';
+import { validateRuleset } from '../../engine/validateRuleset.js';
+import { formatEntityTypeLabel } from '../../utils/format.js';
 
 /**
  * @typedef {Object} WizardChoice
  * @property {'blank'} kind
  * @property {string} [campaignName]
  * @property {string} [gameSystem]
+ * @property {boolean} [starterScene]
  * @property {{campaign?: File, ruleset?: File, characters?: File, npcs?: File}} [imports]
  */
 
@@ -23,7 +31,9 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
   try {
     const stale = await _fetchStaleVttEvents(ui);
 
-    ui.state.initBlankCampaign(choice.campaignName || 'New Campaign', choice.gameSystem);
+    ui.state.initBlankCampaign(choice.campaignName || 'New campaign', choice.gameSystem, {
+      starterScene: choice.starterScene === true,
+    });
     await _applyImports(ui, choice.imports ?? {});
 
     await runWithProgress([
@@ -41,7 +51,7 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
             : `${result.discrepancies.length} discrepanc${result.discrepancies.length === 1 ? 'y' : 'ies'}`);
           if (!result.verified) {
             const sample = result.discrepancies.slice(0, 3)
-              .map((d) => `${d.type}#${d.id}: ${d.issue}`).join('; ');
+              .map((d) => `${formatEntityTypeLabel(d.type)}: ${d.issue}`).join('; ');
             throw new Error(
               `${result.discrepancies.length} write(s) didn't land on the server (e.g. ${sample}). Reload and try again, or export a backup first.`,
             );
@@ -62,7 +72,7 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
           onProgress(1, published ? 'snapshot saved' : 'failed');
           if (!published) {
             throw new Error(
-              "The campaign didn't finish saving. This is usually the homeserver " +
+              "The campaign didn't finish saving. This is usually the server " +
               'asking us to slow down. Wait a few seconds, then press Create campaign again.',
             );
           }
@@ -74,6 +84,7 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
 
   // Only reached when every phase above (including the snapshot publish)
   // succeeded - so finalizing here can't strand a half-saved room.
+  await _listCampaign(ui);
   ui.activityLog = [];
   ui._seenLogEventIds = new Set();
   onDone();
@@ -84,7 +95,19 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
   // here: it names what is left to do and carries the invite link,
   // where the old toast said "you are the GM" and then vanished. Clear
   // any earlier dismissal so a fresh campaign gets the list back.
-  try { localStorage.removeItem(STORAGE_KEYS.HIDE_NEXT_STEPS); } catch { /* storage blocked */ }
+  showNextStepsAgain(ui.widgetManager?.userId);
+  requestTourOffer(ui.widgetManager?.roomId);
+  setupInviteOpenSignal.value = true;
+  showInvitePlayerModal(ui);
+}
+
+// Without this the room keeps the pending_setup flag and discovery hides it.
+async function _listCampaign(ui) {
+  try {
+    await publishListedSettings(ui.state);
+  } catch (err) {
+    ui._toast(describeError("The campaign was saved but may not appear in your campaign list", err), 'error');
+  }
 }
 
 async function _applyImports(ui, files) {
@@ -96,7 +119,7 @@ async function _applyImports(ui, files) {
       importCampaign(ui.state, data);
       ui._toast(`Imported campaign "${data.settings?.name ?? 'unnamed'}"`, 'success');
     } catch (err) {
-      ui._toast(`Campaign import failed: ${err.message}`, 'error');
+      ui._toast(describeError('Campaign import failed', err), 'error');
     }
     return;
   }
@@ -104,27 +127,30 @@ async function _applyImports(ui, files) {
   if (files.ruleset) {
     try {
       const data = JSON.parse(await files.ruleset.text());
-      if (data.vtt_export_type !== 'ruleset' || !Array.isArray(data.attributes)) {
+      if (data.vtt_export_type !== 'ruleset') {
         throw new Error('not a valid ruleset file');
       }
-      // eslint-disable-next-line no-unused-vars
-      const { vtt_export_type, vtt_version, system: importedSystem, ...systemConfig } = data;
+      const { vtt_export_type: _exportType, vtt_version: _version, system: importedSystem, ...systemConfig } = data;
+      const check = validateRuleset(systemConfig);
+      if (!check.valid) {
+        throw new VTTError(ErrorType.VALIDATION, `The ruleset has a problem: ${check.errors[0]}.`);
+      }
       ui.state.settings = {
         ...ui.state.settings,
         system: importedSystem || 'custom',
         systemConfig,
       };
     } catch (err) {
-      ui._toast(`Ruleset import failed: ${err.message}`, 'error');
+      ui._toast(describeError('Ruleset import failed', err), 'error');
     }
   }
 
   if (files.characters) {
     try { await ui.importMarkdown(await files.characters.text()); }
-    catch (err) { ui._toast(`Characters import failed: ${err.message}`, 'error'); }
+    catch (err) { ui._toast(describeError('Characters import failed', err), 'error'); }
   }
   if (files.npcs) {
     try { await ui.importMarkdown(await files.npcs.text()); }
-    catch (err) { ui._toast(`NPCs import failed: ${err.message}`, 'error'); }
+    catch (err) { ui._toast(describeError('NPCs import failed', err), 'error'); }
   }
 }

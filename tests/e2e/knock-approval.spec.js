@@ -77,4 +77,20 @@ test.describe('GM knock approval', () => {
       (window.matrixVTTClient?.state?.roomMembers || [])
         .some((m) => m.userId === '@kay:fake.matrix.test'));
   });
+
+  test('GM sees a live knock toast and Party tab badge even before opening Party', async ({ page }) => {
+    await waitForVttShell(page);
+    await page.locator('#sonner-root section[aria-label*="Notifications"]').waitFor({ state: 'attached', timeout: 10_000 });
+    await page.waitForFunction(() => typeof window.__VTT_E2E_EMIT_MEMBER_EVENT === 'function'
+      && !!window.matrixVTTClient?.state?.isGM?.());
+
+    await page.evaluate(() => {
+      window.__VTT_E2E_EMIT_MEMBER_EVENT('@newcomer:fake.matrix.test', 'knock', { displayname: 'Newcomer' });
+    });
+
+    await expect(page.locator('.vtt-sonner'))
+      .toContainText('Newcomer asked to join. Let them in from the Party tab.', { timeout: 10_000 });
+    await expect(page.locator('.right-companion .ctab[data-tab="party"] .ctab__badge'))
+      .toHaveText('1', { timeout: 10_000 });
+  });
 });

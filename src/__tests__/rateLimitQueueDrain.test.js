@@ -94,8 +94,8 @@ describe('drainRetryQueue', () => {
     expect(events.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('drops an entry and continues when a non-429 error occurs', async () => {
-    const send = vi.fn().mockRejectedValue(new Error('Server error'));
+  it('drops an entry and continues when the homeserver refuses it for good', async () => {
+    const send = vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden'), { httpStatus: 403 }));
     const sm = makeSm(send);
     sm._retryQueue.set('type:key1', { type: EVENT_TYPES.TOKEN, stateKey: 'tok-1', content: {} });
 

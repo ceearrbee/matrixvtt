@@ -44,8 +44,12 @@ jobs:
         # stray console.log, eval/new Function).
         run: bash scripts/scan-bad-patterns.sh
 
+      - name: Code hygiene
+        # Narration-comment phrases and dash characters the house style bans.
+        run: npm run audit:hygiene
+
       - name: Dead-code (knip)
-        # Fails on unused exports, files, or devDependencies — keeps
+        # Fails on unused exports, files, or devDependencies; keeps
         # the codebase pruned as features come and go.
         run: npm run knip
 
@@ -147,5 +151,5 @@ jobs:
       - name: Build (root-base) + Lighthouse audits
         # `test:lhci` rebuilds with VITE_BASE=/ so the LHCI static
         # server can serve dist/app.html at /app.html. Restores nothing
-        # — CI artifacts are ephemeral.
+        # because CI artifacts are ephemeral.
         run: npm run test:lhci

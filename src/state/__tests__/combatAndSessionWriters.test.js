@@ -9,13 +9,10 @@ import {
   clearInitiative,
   recordDamage,
   addTemplate,
-  updateTemplate,
   removeTemplate,
-  clearTemplates,
 } from '../writers/combat-writers.js';
 import {
   updateSettings,
-  setActiveMap,
 } from '../writers/session-writers.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
 
@@ -106,32 +103,17 @@ describe('template writers (Yjs-routed)', () => {
 
   it('addTemplate writes through yjs.templatesMap', async () => {
     const sm = makeSm();
-    await addTemplate(sm, { id: 't1', shape: 'circle' });
-    expect(sm.yjs.templatesMap.set).toHaveBeenCalledWith('t1', { id: 't1', shape: 'circle' });
-  });
-
-  it('updateTemplate merges the patch and writes the merged template', async () => {
-    const sm = makeSm();
-    sm.templates.set('t1', { id: 't1', shape: 'circle', radius: 10 });
-    await updateTemplate(sm, 't1', { radius: 20 });
-    const stored = sm.yjs.templatesMap.set.mock.calls[0][1];
-    expect(stored.radius).toBe(20);
+    await addTemplate(sm, { id: 't1', shape: 'circle', map_id: 'm1', origin: { col: 0, row: 0 } });
+    expect(sm.yjs.templatesMap.set).toHaveBeenCalledWith('t1', expect.objectContaining({ id: 't1', shape: 'circle' }));
   });
 
   it('removeTemplate deletes via yjs.templatesMap', async () => {
     const sm = makeSm();
-    sm.templates.set('t1', { id: 't1' });
+    sm.yjs.templatesMap.set('t1', { id: 't1' });
     await removeTemplate(sm, 't1');
     expect(sm.yjs.templatesMap.delete).toHaveBeenCalledWith('t1');
   });
 
-  it('clearTemplates deletes every template via the Y.Doc transaction', async () => {
-    const sm = makeSm();
-    sm.templates.set('t1', { id: 't1' });
-    sm.templates.set('t2', { id: 't2' });
-    await clearTemplates(sm);
-    expect(sm.yjs.templatesMap.delete).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe('session writers (Yjs-routed)', () => {
@@ -142,15 +124,6 @@ describe('session writers (Yjs-routed)', () => {
     const persisted = sm.yjs.settingsMap.set.mock.calls[0][1];
     expect(persisted.systemConfig).toBeUndefined();
     expect(persisted.gm_user_ids).toEqual(['@gm:m']);
-  });
-
-  it('setActiveMap merges active_map_id into existing settings via Yjs', async () => {
-    const sm = makeSm();
-    sm.settings = { gm_user_ids: ['@gm:m'], active_map_id: 'm0' };
-    await setActiveMap(sm, 'm5');
-    expect(sm.yjs.settingsMap.set.mock.calls[0][1]).toEqual(
-      { gm_user_ids: ['@gm:m'], active_map_id: 'm5' }
-    );
   });
 
 });

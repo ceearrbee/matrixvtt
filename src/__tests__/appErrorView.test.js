@@ -58,3 +58,25 @@ describe('renderFatalError', () => {
     }
   });
 });
+
+describe('widget start failure', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('keeps technical details behind a disclosure and styles the retry', () => {
+    const app = document.createElement('div');
+    renderFatalError(app, { title: "MatrixVTT couldn't start", hint: 'Try again.', details: 'TypeError: x is undefined' });
+    const details = app.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain('TypeError: x is undefined');
+    expect(app.querySelector('[data-reload-app]').className).toContain('dbt');
+    expect(app.querySelector('[data-reload-app]').textContent).toBe('Try again');
+  });
+
+  it('app.js shows friendly copy, not the raw error, on init failure', async () => {
+    const fs = await import('node:fs');
+    const src = fs.readFileSync(`${process.cwd()}/src/app.js`, 'utf8');
+    expect(src).not.toMatch(/'Failed to initialize: ' \+ error\.message/);
+    expect(src).toMatch(/details: String\(error/);
+  });
+});

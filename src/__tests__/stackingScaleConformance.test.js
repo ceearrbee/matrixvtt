@@ -12,22 +12,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const SRC = join(process.cwd(), 'src');
 const LOCAL_STACKING_CEILING = 10;
 
-function cssFiles(dir = SRC, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name === '__tests__' || name === 'node_modules') continue;
-      cssFiles(full, out);
-    } else if (name.endsWith('.css')) {
-      out.push(full);
-    }
-  }
-  return out;
-}
+const cssFiles = (dir = SRC) => listSourceFiles(dir, /\.css$/);
 
 const files = cssFiles();
 const scale = new Set();

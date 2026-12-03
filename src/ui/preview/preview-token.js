@@ -1,5 +1,5 @@
 /**
- * preview-token.js - token-level "view this token's entity" entry point.
+ * Token-level "view this token's entity" entry point.
  *
  * The map's "View Sheet" context-menu action, the token action bar, the
  * command palette, the initiative row, and double-clicking a token all

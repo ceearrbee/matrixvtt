@@ -1,5 +1,5 @@
 /**
- * child-entity-crud.js - shared CRUD helpers for child-entity tabs (Items,
+ * Shared CRUD helpers for child-entity tabs (Items,
  * Spells, Skills, Handouts, Tables). The tab describes *what* to
  * save; this file handles the send/try/catch/toast boilerplate.
  */

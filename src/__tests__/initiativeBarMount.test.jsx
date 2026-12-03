@@ -22,7 +22,7 @@ vi.mock('../ui/DiceBar.jsx', () => ({ DiceBar: () => h('div', { 'data-stub': 'di
 vi.mock('../ui/RightCompanion.jsx', () => ({ RightCompanion: () => h('div', { 'data-stub': 'companion' }) }));
 vi.mock('../ui/LeftIndex.jsx', () => ({ LeftIndex: () => h('div', { 'data-stub': 'left-index' }) }));
 vi.mock('../ui/SuggestedModeBanner.jsx', () => ({ SuggestedModeBanner: () => null }));
-vi.mock('../ui/MapStrip.jsx', () => ({ MapStrip: () => h('div', { 'data-stub': 'map' }), TOOLS: [], GM_TOOLS: [] }));
+vi.mock('../ui/MapStrip.jsx', () => ({ MapStrip: () => h('div', { 'data-stub': 'map' }) }));
 vi.mock('../ui/LogContainer.jsx', () => ({ LogContainer: () => h('div', { 'data-stub': 'log' }) }));
 vi.mock('../ui/ChannelsRail.jsx', () => ({ ChannelsRail: () => h('div', { 'data-stub': 'channels' }) }));
 vi.mock('../ui/sync/DebugBar.jsx', () => ({ DebugBar: () => h('div', { 'data-stub': 'debug' }) }));
@@ -45,6 +45,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: (props) => h('div', null, props.children),
   sortableKeyboardCoordinates: vi.fn(),
   verticalListSortingStrategy: vi.fn(),
+  horizontalListSortingStrategy: vi.fn(),
 }));
 
 const { App } = await import('../ui/App.jsx');
@@ -81,10 +82,11 @@ describe('InitiativeBar mount gating', () => {
   });
   afterEach(() => { render(null, host); host.remove(); });
 
-  it('Combat mode unmounts the chat-column InitiativeBar', () => {
+  it('Combat mode mounts CombatInitiativeStrip without legacy .initiative-panel', () => {
     tablePhaseSignal.value = UI_MODES.COMBAT;
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [] };
     render(h(App, { ui: makeUi({ combatActive: true, isGM: true }) }), host);
+    expect(host.querySelector('.combat-init-strip')).not.toBeNull();
     expect(host.querySelector('.initiative-panel')).toBeNull();
   });
 
@@ -96,10 +98,11 @@ describe('InitiativeBar mount gating', () => {
     expect(host.querySelector('.initiative-panel')).toBeNull();
   });
 
-  it('Narrative mode also mounts the bar (visible per mount logic)', () => {
+  it('Narrative mode with active combat also renders CombatInitiativeStrip, not .initiative-panel', () => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [] };
     render(h(App, { ui: makeUi({ combatActive: true, isGM: true }) }), host);
-    expect(host.querySelector('.initiative-panel')).not.toBeNull();
+    expect(host.querySelector('.combat-init-strip')).not.toBeNull();
+    expect(host.querySelector('.initiative-panel')).toBeNull();
   });
 });

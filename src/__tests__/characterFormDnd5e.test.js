@@ -38,7 +38,7 @@ describe('getPCSchema picks up every new field', () => {
 function collectFieldIds(fields, out = []) {
   if (!Array.isArray(fields)) return out;
   for (const f of fields) {
-    if (f?.kind === 'row') collectFieldIds(f.fields, out);
+    if (Array.isArray(f?.fields)) collectFieldIds(f.fields, out);
     else if (f?.id) out.push(f.id);
   }
   return out;

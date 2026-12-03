@@ -3,7 +3,7 @@ import { h, render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { settingsSignal, initiativeSignal } from '../state/signals.js';
 import {
-  tablePhaseSignal, gmPrepActiveSignal, openIconRailDrawerSignal, mobilePaneSignal,
+  tablePhaseSignal, openIconRailDrawerSignal,
   debugModeSignal, layoutModeSignal, sheetPanelWidthSignal, focusModeSignal,
   companionCollapsedSignal, selectedCharacterIdSignal, selectedTokenSignal,
 } from '../state/ui-signals.js';
@@ -12,23 +12,36 @@ import { DEFAULT_SHEET_WIDTH } from '../utils/sheet-panel-size.js';
 import { Header } from './Header.jsx';
 import { DiceBar } from './DiceBar.jsx';
 import { InitiativeBar } from './InitiativeBar.jsx';
+import { YourTurnBanner } from './YourTurnBanner.jsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { MapStrip } from './MapStrip.jsx';
 import { LogContainer } from './LogContainer.jsx';
 import { LeftIndex } from './LeftIndex.jsx';
-import { initStripIn, railFor } from './mode-registry.js';
+import { railFor } from './mode-registry.js';
 import { MobileTabBar } from './MobileTabBar.jsx';
+import { PhoneDockHandle } from './PhoneDockHandle.jsx';
+import { phoneLayout } from './phone-layout.js';
+import { useIsMobile } from './useIsMobile.js';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts.js';
 import { DebugBar } from './sync/DebugBar.jsx';
 import { FloatingDocs } from './FloatingDoc.jsx';
 import { LegacyChatPopups } from './LegacyChatPopups.jsx';
 import { SyncProgress } from './sync/SyncProgress.jsx';
-import { NextSteps } from './NextSteps.jsx';
-import { RoomReadableNotice } from './RoomReadableNotice.jsx';
+import { ArrivalSurfaces } from './ArrivalSurfaces.jsx';
+import { TourHost } from './tour/Tour.jsx';
+import { FirstUseHints } from './FirstUseHints.jsx';
+import { ensureToasterMounted } from './notifications.js';
 
 export function App({ ui }) {
   useKeyboardShortcuts(ui);
-  const mobilePane = mobilePaneSignal.value;
+  const isMobile = useIsMobile();
+  const { dock, pane: mobilePane, expanded: dockExpanded } = phoneLayout(ui, isMobile);
+
+  // Mount Sonner before the first toast fires so its useEffect subscription
+  // is active when an initial knock notice or error arrives.
+  useEffect(() => {
+    ensureToasterMounted();
+  }, []);
 
   // One-shot cleanup: the conversation-first shell retired the
   // per-room layout dichotomy, so any leftover `vtt-layout:*`
@@ -49,8 +62,6 @@ export function App({ ui }) {
   settingsSignal.value;
   initiativeSignal.value;
   const phase = tablePhaseSignal.value;
-  const prepActive = gmPrepActiveSignal.value;
-  const isGM = ui.state.isGM();
   const iconRailDrawer = openIconRailDrawerSignal.value;
   const layoutMode = layoutModeSignal.value;
   const sheetWidth = sheetPanelWidthSignal.value ?? DEFAULT_SHEET_WIDTH;
@@ -141,6 +152,7 @@ export function App({ ui }) {
       'data-ui-mode': phase,
       'data-layout': layoutMode,
       'data-mobile-pane': mobilePane,
+      'data-phone-dock': dock ? (dockExpanded ? 'expanded' : 'collapsed') : null,
       'data-icon-rail-open': iconRailDrawer || null,
       'data-focus': focusMode ? 'on' : null,
       'data-companion-collapsed': companionCollapsedSignal.value ? 'true' : undefined,
@@ -154,21 +166,21 @@ export function App({ ui }) {
         id: 'shell-channels-drawer',
       }, h(LeftIndex, { ui, key: 'left-index' })),
       h('section', { class: 'shell__chat', key: 'chat' }, [
-        // First-run checklist above the map, not inside it: the
-        // initiative tracker overlays the map's top edge.
-        h(RoomReadableNotice, { ui, key: 'room-notice' }),
-        h(NextSteps, { ui, key: 'next-steps' }),
-        // Map region - the "page". The initiative strip overlays the top of
-        // the map in Combat; other phases use the older InitiativeBar. The
-        // split is map-dominant by design; the strip collapses but does
-        // not drag.
-        h('div', { class: 'almanac-map', key: 'map-region' }, [
+        // First-arrival surfaces above the map, one at a time, not inside
+        // it: the initiative tracker overlays the map's top edge.
+        h(ArrivalSurfaces, { ui, key: 'arrival' }),
+        // Map region - the "page". Active combat renders the slim
+        // initiative strip across the top of the map; idle GMs get
+        // the Start combat chip.
+        h('div', { class: 'almanac-map', key: 'map-region', tabindex: -1, 'data-tour': 'map' }, [
           h(MapStrip, { ui, key: 'map' }),
-          h(InitiativeBar, { ui, compact: initStripIn(phase), key: 'init' }),
+          h(InitiativeBar, { ui, key: 'init' }),
+          h(YourTurnBanner, { ui, key: 'your-turn' }),
         ]),
         // Chronicle - the chat/system feed with the composer docked at the
         // bottom. Mounted in every phase so conversation is always reachable.
         h('div', { class: 'chronicle', key: 'chronicle' }, [
+          dock && mobilePane === 'map' ? h(PhoneDockHandle, { key: 'dock-handle' }) : null,
           h(LogContainer, { ui, key: 'log' }),
           h(DiceBar, { ui, key: 'dice' }),
         ]),
@@ -176,7 +188,7 @@ export function App({ ui }) {
       h('div', {
         class: 'shell__sheet', key: 'sheet',
         id: 'shell-sheet-drawer',
-      }, h(railFor(phase, isGM, prepActive), { ui })),
+      }, h(railFor(phase), { ui })),
       h('button', {
         key: 'scrim',
         type: 'button',
@@ -201,6 +213,8 @@ export function App({ ui }) {
       }),
     ]),
     h(FloatingDocs, { ui, key: 'floating-docs' }),
+    h(TourHost, { key: 'tour' }),
+    h(FirstUseHints, { ui, key: 'first-use-hints' }),
     h(LegacyChatPopups, { ui, key: 'legacy-chat-popups' }),
   ]);
 }

@@ -1,5 +1,5 @@
 /**
- * place-map-labels.js - deconflict pin + token name labels together.
+ * Deconflict pin + token name labels together.
  *
  * Pins and tokens live on separate Konva layers, so neither layer's own
  * label pass can see the other's. This collects label "entries" from both,

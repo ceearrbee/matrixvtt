@@ -10,19 +10,20 @@ import * as Y from 'yjs';
 import { YJS_EVENT_TYPES } from '../YjsManager.js';
 import { loadLatestSnapshot } from '../yjsSnapshot.js';
 
-function snapshotEvent(marker = Date.now()) {
+function snapshotEvent(marker = Date.now(), sender = undefined) {
   const doc = new Y.Doc();
   doc.getMap('tokens').set('t1', { id: 't1' });
   const update = Y.encodeStateAsUpdate(doc);
   return {
     type: YJS_EVENT_TYPES.SNAPSHOT,
     state_key: '',
+    sender,
     content: { data: btoa(String.fromCharCode(...update)), marker },
   };
 }
 
 function makeSm() {
-  return { yjs: { loadSnapshot: vi.fn() } };
+  return { yjs: { loadSnapshot: vi.fn(() => true) } };
 }
 
 describe('loadLatestSnapshot', () => {
@@ -97,5 +98,18 @@ describe('loadLatestSnapshot', () => {
     expect(ok).toBe(true);
     expect(sm.yjs.loadSnapshot).toHaveBeenCalledTimes(1);
     expect(sm.yjs.loadSnapshot.mock.calls[0][1]).toBe(2000);
+  });
+
+  it('ignores a newer snapshot from a sender below power level 50 in favour of the older GM one', async () => {
+    const gm = snapshotEvent(1000, '@gm:example.org');
+    const player = snapshotEvent(5000, '@player:example.org');
+    const api = { receiveStateEvents: vi.fn().mockResolvedValue([gm, player]) };
+    const sm = makeSm();
+    sm.powerLevels = { users: { '@gm:example.org': 100 }, users_default: 0 };
+
+    const ok = await loadLatestSnapshot(sm, api);
+
+    expect(ok).toBe(true);
+    expect(sm.yjs.loadSnapshot.mock.calls[0][1]).toBe(1000);
   });
 });

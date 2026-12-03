@@ -11,6 +11,8 @@ describe('SubscriptionManager - error dispatch', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
   it('dispatches vtt:error when subscription permanently fails after retries', async () => {
+    expectConsoleError('[ErrorNotification] [subscription] test-sub subscription failed after retries');
+    expectConsoleError('[ErrorNotification] Original error: Error: permanent failure');
     const sm = new SubscriptionManager();
     const errors = [];
     window.addEventListener('vtt:error', (e) => errors.push(e.detail));

@@ -16,7 +16,7 @@ function makeSm({ order }) {
     _debounceTimers: new Map(),
     subscriptionManager: { destroy: vi.fn() },
     widgetManager: {
-      isStandalone: true,
+      isWidgetStub: true,
       getYjsTransport: () => ({
         restorePersistedPending: vi.fn(() => { order.push('restore'); }),
       }),
@@ -55,5 +55,22 @@ describe('lifecycle yjs restore + pagehide flush', () => {
     localStorage.removeItem(key);
     window.dispatchEvent(new Event('pagehide'));
     expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('populates roomMembers during init instead of waiting for the 2-minute refresh interval', async () => {
+    const members = [{ userId: '@a:hs', displayname: 'Alice' }];
+    const sm = {
+      ...makeSm({ order: [] }),
+      roomMembers: [],
+      widgetManager: {
+        isWidgetStub: false,
+        getYjsTransport: () => ({ restorePersistedPending: vi.fn() }),
+        getRoomMembers: vi.fn(async () => members),
+      },
+    };
+    await init(sm);
+    destroy(sm);
+    expect(sm.widgetManager.getRoomMembers).toHaveBeenCalledOnce();
+    expect(sm.roomMembers).toEqual(members);
   });
 });

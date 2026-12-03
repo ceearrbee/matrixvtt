@@ -55,6 +55,8 @@ describe('LeftIndex - multi-section index', () => {
     for (const s of ['scenes', 'journal']) {
       expect(head(container, s)).not.toBeNull();
     }
+    expect(head(container, 'scenes').textContent).toContain('Scenes');
+    expect(head(container, 'journal').textContent).toContain('Journal');
   });
 
   it('does not duplicate NPCs / Items here (they live in the right-rail tabs)', () => {

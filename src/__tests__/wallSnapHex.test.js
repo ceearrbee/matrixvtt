@@ -100,4 +100,13 @@ describe('buildWall snaps hex grid endpoints to vertices', () => {
     expect(wall.p1.x).toBeCloseTo(v0.x, 6);
     expect(wall.p1.y).toBeCloseTo(v0.y, 6);
   });
+
+  it('ignores a grid shape saved on the map, so old maps keep the room shape', () => {
+    const mr = { state: { map: { cell_px: SIZE, grid_type: 'square' }, settings: { grid_type: 'hex_pointy' } } };
+    const center = hexToPixel({ q: 0, r: 0 }, { size: SIZE });
+    const v0 = pointyVertices(center, SIZE)[0];
+    const wall = buildWall(mr, { x: v0.x + 1, y: v0.y + 1 }, { x: v0.x + 200, y: v0.y + 200 });
+    expect(wall.p1.x).toBeCloseTo(v0.x, 6);
+    expect(wall.p1.y).toBeCloseTo(v0.y, 6);
+  });
 });

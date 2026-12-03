@@ -34,7 +34,6 @@
   --color-map-bg: #F4F4F4;
   --color-map-floor: #E8E8E8;
   --color-focus: #005FCC;
-  --color-kind-fiction: var(--color-text-primary);
 
   --color-grid-line: rgba(17, 17, 17, 0.22);
   --color-grid-halo: rgba(255, 255, 255, 0.30);
@@ -100,7 +99,6 @@
     --color-map-bg: #050505;
     --color-map-floor: #121212;
     --color-focus: #4DA6FF;
-    --color-kind-fiction: var(--color-text-primary);
 
     --color-grid-line: rgba(238, 238, 238, 0.22);
     --color-grid-halo: rgba(0, 0, 0, 0.28);

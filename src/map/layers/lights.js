@@ -1,5 +1,5 @@
 /**
- * src/map/layers/lights.js - Konva lights layer.
+ * Konva lights layer.
  *
  * Renders each light source as a Konva.Circle filled with a radial
  * gradient - bright at the centre, transparent at the radius. Visible
@@ -10,8 +10,9 @@
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { lightsSignal, activeMapIdSignal, mapsSignal } from '../../state/signals.js';
+import { MAP_COLORS } from '../../utils/ui-constants.js';
 
-const DEFAULT_COLOR = '#ffe8a8';
+const DEFAULT_COLOR = MAP_COLORS.LIGHT_DEFAULT;
 const DEFAULT_INTENSITY = 0.6;
 
 function parseColor(raw) {

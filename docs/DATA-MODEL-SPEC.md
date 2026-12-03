@@ -103,8 +103,11 @@ system depend on; each schema file is the full answer.
   (`map | portrait | handout | other`), `uploaded_by`, `ts`. A record of
   what has been uploaded into this room, so an image can be reused
   instead of re-uploaded. References only, never bytes.
-- **Fog:** `mode` (`visible` or `hidden`) and `revealed`, an array of
-  `"col,row"` strings. One fog record per map.
+- **Fog:** each map's `mode` (`visible` or `hidden`) lives in the `fog`
+  Y.Map under the map id. Revealed cells live in the `fogCells` Y.Map,
+  one key per cell (`"<mapId>|<col>,<row>"`), so a reveal sends only the
+  cells it changes. The app reads both back as one record per map with
+  `revealed` as an array of `"col,row"` strings.
 - **Handout:** `visible_to_players`, a boolean. Visibility is all
   players or none; there is no per-player targeting.
 - **Page:** `kind` (journal, lore, fiction, prep) and `visibility`
@@ -115,8 +118,7 @@ system depend on; each schema file is the full answer.
 Game mechanics come from JSON conforming to `RULESET-SPEC.md`.
 `settings.system` names the active ruleset and `settings.systemConfig`
 holds the hydrated object. Engine entry points live in `src/engine/`:
-`evaluate`, `computeDerived`, `lookupTable`, `rollNotation`,
-`applyHarm`, `runStateMachine`.
+`evaluate` (including the `lookup` operator over ruleset tables), `computeDerived`, `rollNotation`.
 
 ## 5. Limits worth knowing
 

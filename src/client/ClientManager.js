@@ -8,20 +8,25 @@ import { MatrixClient } from './MatrixClient.js';
 import { MatrixApiAdapter } from './MatrixApiAdapter.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { computeNewPowerLevels } from '../widget/capabilities.js';
-import { assertJoinRule } from '../utils/join-rules.js';
+import { assertJoinRule, guestAccessStateEvents } from '../utils/join-rules.js';
+import { getRefresherFor } from './token-refresh.js';
 import { roomAccessFor } from '../utils/room-access.js';
 import { logger } from '../utils/logger.js';
+import { VTTError, ErrorType } from '../utils/errorHandling.js';
+import { retryOnRateLimit } from '../utils/matrixRetry.js';
+import { ensureGmRoom } from './gm-room.js';
+import { canSendToDevice, sendToDeviceMembers } from './client-ephemeral.js';
 import { accessTokenSignal, homeserverSignal, mediaDownloaderSignal } from '../state/ui-signals.js';
+import { GM_POWER_LEVEL, powerLevelOf } from '../state/reader.js';
 
 export class ClientManager {
   constructor({ matrixClientClass = MatrixClient } = {}) {
     this._matrixClientClass = matrixClientClass;
     this.userId = null;
     this.roomId = null;
-    this.isStandalone = false;
+    this.isWidgetStub = false;
     this.isAppClient = true;
     this.canLeave = true;
-    this.canSetDisplayName = true;
     this.canUploadMedia = true;
     this.userIdResolved = true;
     this.widgetApi = null;
@@ -39,13 +44,23 @@ export class ClientManager {
    */
   async downloadMedia(mxc) {
     if (typeof mxc !== 'string' || !mxc.startsWith('mxc://')) return null;
-    const token = this.accessToken;
+    const token = this._client?.accessToken;
     if (!token) return null;
     const path = mxc.slice(6);
     const base = this.homeserver || `https://${path.split('/')[0]}`;
-    const res = await fetch(`${base}/_matrix/client/v1/media/download/${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+    const get = (bearer) => fetch(`${base}/_matrix/client/v1/media/download/${path}`, {
+      headers: { Authorization: `Bearer ${bearer}` },
     });
+    const refresher = getRefresherFor(this.userId);
+    const spentRefreshToken = refresher?.refreshToken();
+    let res = await get(token);
+    // An OIDC access token lasts minutes. Refresh once and retry, so an
+    // expired token is not mistaken for a server without authenticated media.
+    // The refresher skips the exchange when another caller already did it.
+    if (res.status === 401 && refresher) {
+      await refresher.refresh(spentRefreshToken);
+      res = await get(refresher.accessToken());
+    }
     if (!res.ok) throw new Error(`media fetch failed: ${res.status}`);
     return res.blob();
   }
@@ -56,8 +71,6 @@ export class ClientManager {
   }
 
   get homeserver() { return this._client?.homeserver ?? null; }
-  get accessToken() { return this._client?.accessToken ?? null; }
-  get roomIdsSupported() { return true; }
   getEarliestRetryTime() { return 0; }
 
   /**
@@ -68,7 +81,7 @@ export class ClientManager {
     this.userId = userId;
     this.roomId = roomId;
     homeserverSignal.value = this.homeserver;
-    accessTokenSignal.value = this.accessToken;
+    accessTokenSignal.value = accessToken;
     this.publishMediaDownloader();
   }
 
@@ -152,9 +165,27 @@ export class ClientManager {
     return this._client.sendVTTEvent(this.roomId, type, null, content);
   }
 
-  async redactEvent(eventId) {
-    return this._client.sdk.redactEvent(this.roomId, eventId);
+  canUseGmRoom() {
+    return true;
   }
+
+  async sendGmRoomEvent(type, content, gmUserIds) {
+    const roomId = await ensureGmRoom(this._client, {
+      campaignRoomId: this.roomId,
+      campaignName: this._client.sdk.getRoom(this.roomId)?.name,
+      myUserId: this.userId,
+      gmUserIds,
+    });
+    return this._client.sendVTTEvent(roomId, type, null, content);
+  }
+
+  async redactEvent(eventId) {
+    return retryOnRateLimit(() => this._client.sdk.redactEvent(this.roomId, eventId));
+  }
+
+  canSendEphemeral(type) { return canSendToDevice(this, type); }
+
+  sendEphemeral(type, content) { return sendToDeviceMembers(this, type, content); }
 
   async getUserPowerLevel() {
     const sdk = this._client.sdk;
@@ -165,21 +196,22 @@ export class ClientManager {
     // SDK store. Read power levels straight off the homeserver via the
     // SDK's roomState so the creator sees the GM wizard instead of
     // "Waiting for GM".
+    let state;
     try {
-      const state = await sdk.roomState(this.roomId);
-      const pl = Array.isArray(state)
-        ? state.find(e => e.type === 'm.room.power_levels')?.content
-        : null;
-      return pl?.users?.[this.userId] ?? pl?.users_default ?? 0;
-    } catch {
-      return 0;
+      state = await retryOnRateLimit(() => sdk.roomState(this.roomId));
+    } catch (err) {
+      throw new VTTError(ErrorType.NETWORK, `Failed to get power level: ${err?.message}`, err);
     }
+    const pl = Array.isArray(state)
+      ? state.find(e => e.type === EVENT_TYPES.POWER_LEVELS)?.content
+      : null;
+    return powerLevelOf(pl, this.userId);
   }
 
   async canEditRoomState() {
     const now = Date.now();
     if (now < this._canEditCache.expiry) return this._canEditCache.value;
-    const result = (await this.getUserPowerLevel()) >= 50;
+    const result = (await this.getUserPowerLevel()) >= GM_POWER_LEVEL;
     this._canEditCache = { value: result, expiry: now + 30000 };
     return result;
   }
@@ -190,7 +222,7 @@ export class ClientManager {
   async setRoomPowerLevels(gmUserIds = []) {
     const sdk = this._client.sdk;
     const room = sdk.getRoom(this.roomId);
-    const current = room?.currentState.getStateEvents('m.room.power_levels', '')?.getContent() || {};
+    const current = room?.currentState.getStateEvents(EVENT_TYPES.POWER_LEVELS, '')?.getContent() ?? {};
     const newPowerLevels = computeNewPowerLevels(current, gmUserIds);
     await this.sendStateEvent(EVENT_TYPES.POWER_LEVELS, '', newPowerLevels);
     this._canEditCache = { value: null, expiry: 0 };
@@ -225,6 +257,12 @@ export class ClientManager {
   async setJoinRule(rule) {
     assertJoinRule(rule);
     return this.sendStateEvent(EVENT_TYPES.JOIN_RULES, '', { join_rule: rule });
+  }
+
+  async setGuestAccess(enabled) {
+    for (const { type, content } of guestAccessStateEvents(enabled)) {
+      await this.sendStateEvent(type, '', content);
+    }
   }
 
   getRoomAccess() {

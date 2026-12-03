@@ -15,10 +15,15 @@ function makeMR(initialToken = { id: 't1', col: 5, row: 5 }) {
   const mr = {
     selectedToken: initialToken.id,
     state: {
+      map: { cell_px: 40, width_cells: 20, height_cells: 20 },
       tokens,
+      canMoveToken: () => true,
       updateToken: vi.fn(async (id, patch) => {
         const cur = tokens.get(id);
         if (cur) tokens.set(id, { ...cur, ...patch });
+      }),
+      updateTokenPosition: vi.fn(async (id, col, row) => {
+        tokens.set(id, { ...tokens.get(id), col, row });
       }),
     },
     stage: { container: () => document.body },
@@ -67,11 +72,11 @@ describe('map keyboard move-mode', () => {
   it('arrow keys move the token by one grid cell', async () => {
     dispatchKey('ArrowRight');
     await Promise.resolve();
-    expect(mr.state.updateToken).toHaveBeenCalledWith('t1', expect.objectContaining({ col: 6, row: 5 }));
+    expect(mr.state.updateTokenPosition).toHaveBeenCalledWith('t1', 6, 5);
 
     dispatchKey('ArrowDown');
     await Promise.resolve();
-    expect(mr.state.updateToken).toHaveBeenLastCalledWith('t1', expect.objectContaining({ col: 6, row: 6 }));
+    expect(mr.state.updateTokenPosition).toHaveBeenLastCalledWith('t1', 6, 6);
   });
 
   it('Escape exits move-mode', () => {
@@ -90,5 +95,20 @@ describe('map keyboard move-mode', () => {
     expect(mr._moveMode).toBeFalsy();
     expect(mr.state.updateToken).not.toHaveBeenCalled();
     input.remove();
+  });
+
+  it('arrow keys leave the token alone when focus is outside the map', async () => {
+    dispose();
+    const map = document.createElement('div');
+    const button = document.createElement('button');
+    document.body.append(map, button);
+    mr.stage = { container: () => map };
+    dispose = setupKeyboard(mr);
+    button.focus();
+    dispatchKey('ArrowRight', { target: button });
+    await Promise.resolve();
+    expect(mr.state.updateToken).not.toHaveBeenCalled();
+    map.remove();
+    button.remove();
   });
 });

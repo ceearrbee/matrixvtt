@@ -25,6 +25,19 @@ export function isRateLimitError(error) {
       || error.errcode === 'M_LIMIT_EXCEEDED';
 }
 
+/**
+ * Whether a failed send is worth sending again later: a rate limit, a
+ * server error, or a failure that never reached the server (offline, a
+ * dropped connection), which carries no HTTP status. Any other status is
+ * the homeserver refusing the write for good.
+ */
+export function isRetriableSendError(error) {
+  if (isRateLimitError(error)) return true;
+  const status = error?.httpStatus ?? error?.status;
+  if (status == null) return true;
+  return status >= 500 && status < 600;
+}
+
 function retryDelayMs(error, attempt, baseDelay) {
   const server = Number(error?.data?.retry_after_ms ?? error?.retry_after_ms);
   if (Number.isFinite(server) && server > 0) return server;

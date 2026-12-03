@@ -14,15 +14,31 @@ import { libraryAvailable } from './availability.js';
 
 export { libraryAvailable };
 
-export function openLibraryBrowser(ui) {
-  const client = ui.widgetManager.getMatrixClient();
-  const manager = new LibraryManager(client);
-  const sources = getLibrarySources(manager);
+export function librarySources(ui) {
+  const client = ui.widgetManager?.isAppClient ? ui.widgetManager?.getMatrixClient?.() : null;
+  const manager = client ? new LibraryManager(client) : null;
+  return getLibrarySources(manager, ui.state?.settings);
+}
+
+export function openLibraryBrowser(ui, {
+  initialSource = null,
+  initialKind = '',
+  initialSystem = null,
+  onInserted = null,
+} = {}) {
+  const sources = librarySources(ui);
   openModal((close) => h(Modal, {
     id: 'library-modal',
     title: 'Content library',
     maxWidth: '860px',
     autoFocusSelector: '#library-search',
     onClose: close,
-  }, h(LibraryBrowser, { ui, sources })));
+  }, h(LibraryBrowser, {
+    ui,
+    sources,
+    initialSource,
+    initialKind,
+    initialSystem,
+    onInserted: onInserted ? () => { close(); onInserted(); } : null,
+  })));
 }

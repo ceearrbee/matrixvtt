@@ -1,5 +1,5 @@
 /**
- * src/map/layers/pings.js - Konva ping layer.
+ * Konva ping layer.
  *
  * `createPingsLayer(stage, mr)` owns a
  * Konva.Layer and exposes an `addPing(x, y, color)` call. Each ping is
@@ -18,15 +18,35 @@ import { prefersReducedMotion } from '../../utils/reduced-motion.js';
 const PING_LIFETIME_MS = 2000;
 const PING_MAX_RADIUS = 40;
 const PING_STROKE_WIDTH = 3;
+export const MAX_ACTIVE_PINGS = 20;
 
 export function createPingsLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
   stage.add(layer);
 
-  const activeTimers = new Set();
-  const activeTweens = new Set();
+  const activeTimers = new Map();
+  const activeTweens = new Map();
+
+  function evictOldestIfNeeded() {
+    while ((activeTweens.size + activeTimers.size) >= MAX_ACTIVE_PINGS) {
+      if (activeTweens.size > 0) {
+        const [oldestTween, oldestCircle] = activeTweens.entries().next().value;
+        activeTweens.delete(oldestTween);
+        oldestTween.destroy();
+        oldestCircle?.destroy();
+      } else if (activeTimers.size > 0) {
+        const [oldestTimer, oldestCircle] = activeTimers.entries().next().value;
+        clearTimeout(oldestTimer);
+        activeTimers.delete(oldestTimer);
+        oldestCircle?.destroy();
+      }
+    }
+  }
 
   function addPing(x, y, color) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    evictOldestIfNeeded();
+
     const circle = new Konva.Circle({
       x, y,
       radius: 0,
@@ -45,7 +65,7 @@ export function createPingsLayer(stage, mr) {
         circle.destroy();
         layer.batchDraw();
       }, PING_LIFETIME_MS);
-      activeTimers.add(timerId);
+      activeTimers.set(timerId, circle);
       layer.batchDraw();
       return;
     }
@@ -62,15 +82,21 @@ export function createPingsLayer(stage, mr) {
         layer.batchDraw();
       },
     });
-    activeTweens.add(tween);
+    activeTweens.set(tween, circle);
     tween.play();
     layer.batchDraw();
   }
 
   function destroy() {
-    for (const t of activeTimers) clearTimeout(t);
+    for (const [t, circle] of activeTimers) {
+      clearTimeout(t);
+      circle?.destroy();
+    }
     activeTimers.clear();
-    for (const tw of activeTweens) tw.destroy();
+    for (const [tw, circle] of activeTweens) {
+      tw.destroy();
+      circle?.destroy();
+    }
     activeTweens.clear();
     layer.destroy();
   }

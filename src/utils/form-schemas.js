@@ -8,7 +8,7 @@
 import * as v from 'valibot';
 
 export function reqText(label) {
-  return v.pipe(v.string(), v.minLength(1, `${label} is required`));
+  return v.pipe(v.string(), v.trim(), v.minLength(1, `${label} is required`));
 }
 
 /**

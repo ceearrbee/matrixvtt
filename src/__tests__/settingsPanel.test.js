@@ -40,9 +40,15 @@ function makeState(isGM = true) {
       performance: { enable_chat_announcements: true },
     },
     initiative: { active: false, round: 0, current_index: 0, order: [] },
+    roomMembers: [],
     constructor: {
-      getGameSystemPresets: () => ({ dnd5e: { meta: { name: 'D&D 5e' } } }),
+      getGameSystemPresets: () => ({
+        dnd5e: { meta: { name: 'D&D 5e' } },
+        risus: { meta: { name: 'Risus' } },
+      }),
     },
+    characters: new Map(),
+    npcs: new Map(),
     sendStateEvent: vi.fn().mockResolvedValue({}),
   });
 }
@@ -154,12 +160,11 @@ describe('Settings modal (Preact)', () => {
       openSettingsModal(ui);
       const form = document.querySelector('#settings-form');
       form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 10));
+      await vi.waitFor(() => expect(ui.chat.setAnnouncementSettings).toHaveBeenCalled());
 
       expect(state.sendStateEvent).toHaveBeenCalledWith(
         EVENT_TYPES.SETTINGS, '', expect.any(Object),
       );
-      expect(ui.chat.setAnnouncementSettings).toHaveBeenCalled();
     });
 
     it('player save updates chat settings but never touches SETTINGS state', async () => {
@@ -167,10 +172,65 @@ describe('Settings modal (Preact)', () => {
       openSettingsModal(ui);
       const form = document.querySelector('#settings-form');
       form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 10));
+      await vi.waitFor(() => expect(ui.chat.setAnnouncementSettings).toHaveBeenCalled());
 
       expect(state.sendStateEvent).not.toHaveBeenCalled();
-      expect(ui.chat.setAnnouncementSettings).toHaveBeenCalled();
+    });
+
+    it('warns and confirms before switching ruleset when characters or NPCs exist', async () => {
+      const { ui, state } = makeUI(true);
+      state.characters.set('chr-1', { id: 'chr-1', name: 'Aria' });
+      openSettingsModal(ui);
+
+      const sysInput = document.querySelector('#settings-system');
+      sysInput.value = 'risus';
+      const form = document.querySelector('#settings-form');
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await Promise.resolve();
+
+      const confirmModal = document.querySelector('#confirm-ruleset-switch-modal');
+      expect(confirmModal).not.toBeNull();
+      expect(confirmModal.textContent).toMatch(/previous ruleset/i);
+      expect(state.sendStateEvent).not.toHaveBeenCalled();
+
+      confirmModal.querySelector('[data-cancel]').click();
+      await Promise.resolve();
+      expect(document.querySelector('#confirm-ruleset-switch-modal')).toBeNull();
+      expect(document.querySelector('#settings-modal')).not.toBeNull();
+      expect(state.sendStateEvent).not.toHaveBeenCalled();
+
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await Promise.resolve();
+      const confirmModal2 = document.querySelector('#confirm-ruleset-switch-modal');
+      expect(confirmModal2).not.toBeNull();
+      confirmModal2.querySelector('[data-confirm]').click();
+
+      await vi.waitFor(() => {
+        expect(state.sendStateEvent).toHaveBeenCalledWith(
+          EVENT_TYPES.SETTINGS, '', expect.objectContaining({ system: 'risus' }),
+        );
+        expect(document.querySelector('#confirm-ruleset-switch-modal')).toBeNull();
+        expect(document.querySelector('#settings-modal')).toBeNull();
+      });
+    });
+
+    it('skips ruleset switch warning when no characters or NPCs exist or system is unchanged', async () => {
+      const { ui, state } = makeUI(true);
+      openSettingsModal(ui);
+      document.querySelector('#settings-system').value = 'risus';
+      document.querySelector('#settings-form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await vi.waitFor(() => expect(state.sendStateEvent).toHaveBeenCalledWith(
+        EVENT_TYPES.SETTINGS, '', expect.objectContaining({ system: 'risus' }),
+      ));
+      expect(document.querySelector('#confirm-ruleset-switch-modal')).toBeNull();
+
+      state.sendStateEvent.mockClear();
+      state.settings.system = 'dnd5e';
+      state.npcs.set('npc-1', { id: 'npc-1', name: 'Goblin' });
+      openSettingsModal(ui);
+      document.querySelector('#settings-form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      await vi.waitFor(() => expect(state.sendStateEvent).toHaveBeenCalled());
+      expect(document.querySelector('#confirm-ruleset-switch-modal')).toBeNull();
     });
   });
 });

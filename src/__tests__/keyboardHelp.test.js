@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { showKeyboardHelp } from '../ui/keyboard-help.js';
+import { showKeyboardHelp, shortcutRowsFor } from '../ui/keyboard-help.js';
 
 function makeUi() {
   return { _toast: vi.fn() };
@@ -39,9 +39,11 @@ describe('showKeyboardHelp', () => {
     expect(document.body.innerHTML.toLowerCase()).toMatch(/pencil|draw/);
   });
 
-  it('modal lists undo shortcut', () => {
+  it('modal lists undo and redo map action shortcuts', () => {
     showKeyboardHelp();
-    expect(document.body.innerHTML.toLowerCase()).toMatch(/undo/);
+    expect(document.body.textContent).toContain('Undo last map action');
+    expect(document.body.textContent).toContain('Redo map action');
+    expect(document.body.textContent).not.toMatch(/drawing stroke/i);
   });
 
   it('lists the cone template key, which was registered but documented nowhere', () => {
@@ -63,6 +65,13 @@ describe('showKeyboardHelp', () => {
     const close = document.querySelector('[data-modal-close], button[aria-label*="lose"]');
     expect(close).not.toBeNull();
   });
+
+  it('documents the [ and ] combat turn shortcuts', () => {
+    showKeyboardHelp({ isGM: true });
+    const keys = [...document.querySelectorAll('kbd')].map((k) => k.textContent);
+    expect(keys).toContain(']');
+    expect(keys).toContain('[');
+  });
 });
 
 describe('chat command reference', () => {
@@ -77,5 +86,47 @@ describe('chat command reference', () => {
     } finally {
       document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
     }
+  });
+
+  it('says /w is readable by other room members instead of promising privacy', () => {
+    showKeyboardHelp(/** @type {any} */ ({}));
+    try {
+      const text = document.body.textContent;
+      expect(text).toContain('Aside to one player (others can read it in Element)');
+      expect(text).not.toMatch(/whisper privately/i);
+    } finally {
+      document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
+    }
+  });
+});
+
+describe('shortcuts by role', () => {
+  const keysFor = (isGM) => shortcutRowsFor(isGM).map((r) => r.key);
+  const descriptionsFor = (isGM) => shortcutRowsFor(isGM).map((r) => r.desc).join('\n');
+
+  it('hides GM map tools, previous turn and debug mode from players', () => {
+    const keys = keysFor(false);
+    for (const gmKey of ['W', 'O', 'I', '[', 'Ctrl+Shift+D']) expect(keys, gmKey).not.toContain(gmKey);
+    expect(descriptionsFor(false)).not.toMatch(/debug/i);
+  });
+
+  it('keeps every player shortcut for players', () => {
+    const keys = keysFor(false);
+    for (const key of ['V', 'P', 'M', 'K', ']', 'G', 'Ctrl+K', '?']) expect(keys, key).toContain(key);
+  });
+
+  it('shows a GM everything', () => {
+    const keys = keysFor(true);
+    for (const key of ['W', 'O', 'I', '[', ']', 'Ctrl+Shift+D']) expect(keys, key).toContain(key);
+  });
+
+  it('opens the modal in the player view unless the caller says GM', () => {
+    document.body.innerHTML = '';
+    showKeyboardHelp();
+    expect(document.body.textContent).not.toMatch(/debug mode/i);
+    document.body.innerHTML = '';
+    showKeyboardHelp({ isGM: true });
+    expect(document.body.textContent).toMatch(/debug mode/i);
+    document.body.innerHTML = '';
   });
 });

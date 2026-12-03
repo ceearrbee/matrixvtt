@@ -121,4 +121,38 @@ describe('LibraryBrowser', () => {
     expect(container.querySelector('[data-library-rename]')).toBeNull();
     expect(container.querySelector('[data-library-insert]')).not.toBeNull();
   });
+
+  it('defaults ruleset filter to active campaign ruleset, keeps untagged entries, and marks cross-ruleset entries', async () => {
+    const taggedEntries = [
+      { id: 'lib-5e', kind: 'npc', name: 'Goblin', system: 'dnd5e', data: { hp_max: 7 }, updated_at: 0 },
+      { id: 'lib-fate', kind: 'npc', name: 'Aspect Ghost', system: 'fate', data: { hp_max: 5 }, updated_at: 0 },
+      { id: 'lib-legacy', kind: 'character', name: 'Old Knight', data: { hp_max: 20 }, updated_at: 0 },
+    ];
+    const src = makePersonalSource(taggedEntries);
+    const ui = { ...makeUi(), state: { settings: { system: 'dnd5e' } } };
+    const { container } = render(h(LibraryBrowser, { ui, sources: [src] }));
+
+    await waitFor(() => {
+      const names = [...container.querySelectorAll('[data-library-row]')].map((r) => r.textContent);
+      expect(names.some((t) => t.includes('Goblin'))).toBe(true);
+      expect(names.some((t) => t.includes('Old Knight'))).toBe(true);
+      expect(names.some((t) => t.includes('Aspect Ghost'))).toBe(false);
+    });
+    expect(container.querySelector('[data-library-row="lib-5e"] [data-library-system-badge="dnd5e"]')).not.toBeNull();
+
+    const sysSelect = container.querySelector('#library-system');
+    expect(sysSelect.value).toBe('dnd5e');
+    sysSelect.value = '';
+    fireEvent.change(sysSelect);
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-library-row="lib-fate"]')).not.toBeNull();
+    });
+    const crossBadge = container.querySelector('[data-library-row="lib-fate"] [data-library-system-badge="fate"]');
+    expect(crossBadge).not.toBeNull();
+    expect(crossBadge.className).toContain('other');
+
+    await selectRow(container, 'lib-fate');
+    expect(container.querySelector('[data-library-preview="lib-fate"]').textContent).toMatch(/other ruleset/i);
+  });
 });

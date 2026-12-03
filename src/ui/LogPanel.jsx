@@ -1,5 +1,5 @@
 /**
- * LogPanel.jsx - chat log surface.
+ * Chat log surface.
  *
  * Discord-style author grouping: consecutive entries from the same
  * sender within a ~5-minute window collapse into ONE group with a
@@ -27,68 +27,38 @@ import {
 import { reactionsSignal } from '../state/signals.js';
 import { loadMoreHistory } from './log-panel.js';
 import { EmojiPicker } from './EmojiPicker.jsx';
-import { ReplyIcon } from './icons/index.jsx';
+import { ReplyIcon, ChatIcon } from './icons/index.jsx';
 import { LogControls } from './LogControls.jsx';
 import { Avatar } from './Avatar.jsx';
 import { EmptyState } from './EmptyState.jsx';
 import { isNarrativeLog } from './mode-registry.js';
-import { buildLogItems, SYNTH_ENTRY_ICONS } from './log-grouping.js';
+import { buildLogItems, SYNTH_KINDS } from './log-grouping.js';
+import { mergeActionCards, describeCard, cardNames } from './log-action-cards.js';
+import { groupByTurn, windowBlocks } from './log-turns.js';
+import { LogTurnHeader } from './LogTurnHeader.jsx';
+import { LogResultCard } from './LogResultCard.jsx';
+import { LogSpotlight } from './LogSpotlight.jsx';
+import { TrustedMarkup, SceneCard, SynthRow } from './LogRows.jsx';
 import { resolveWikiTokens } from '../utils/wikilinks.js';
+import { unesc } from '../utils/domHelpers.js';
 import { handleWikilinkClick } from './FloatingDoc.jsx';
-import { normalizeEmDashes } from '../utils/format.js';
+import { memberDisplayName } from './member-name.js';
+import { sendReaction, toggleReaction } from './reactions.js';
 
-
-/**
- * Log-entry body sink. Entries feed in from `ui._log(icon, html)` and
- * from `loadMoreHistory`'s historical-message replay in log-panel.js.
- * Every producer is responsible for escape-sanitising user-authored
- * fields (sender, body, token name, NPC name, action label) via `esc()`
- * before building the HTML fragment. Lock-in tests live in
- * src/__tests__/logPanelEscaping.test.js. Do not pipe raw user input
- * through this component.
- */
-function TrustedMarkup({ class: cls, html }) {
-  return h('span', { class: cls, dangerouslySetInnerHTML: { __html: html } });
-}
 
 const QUICK_REACTS = ['👍', '👎', '❤️', '😂'];
 
-// How many grouped items the feed renders before the "earlier entries"
-// boundary. The log itself holds up to MAX_LOG_ENTRIES (2000); rendering
+// How many items the feed renders before the "earlier entries"
+// boundary. A turn header does not count; it shows above any block that has
+// a visible item. The log itself holds up to MAX_LOG_ENTRIES (2000); rendering
 // all of them cost ~32,000 nodes and put ~12,000 hover-toolbar buttons in
 // the tab order. A window plus a boundary keeps the live conversation
 // cheap and the backlog one click away.
 export const LOG_WINDOW_SIZE = 60;
 
-async function _sendReaction(ui, targetEventId, key) {
-  try {
-    await ui.state.sendRoomEvent('m.reaction', {
-      'm.relates_to': { rel_type: 'm.annotation', event_id: targetEventId, key },
-    });
-  } catch (e) {
-    ui._toast?.(`Reaction failed: ${e.message}`, 'error');
-  }
-}
-
-async function _toggleReaction(ui, entry, reaction) {
-  const myId = ui.widgetManager?.userId;
-  const mine = reaction.senders?.includes(myId);
-  if (mine && reaction.myReactionEventId) {
-    try {
-      await ui.widgetManager.redactEvent(reaction.myReactionEventId);
-    } catch (e) {
-      ui._toast?.(`Redact failed: ${e.message}`, 'error');
-    }
-  } else {
-    await _sendReaction(ui, entry.eventId, reaction.key);
-  }
-}
-
-function displayNameFor(sender) {
+function displayNameFor(ui, sender) {
   if (!sender) return 'System';
-  const idx = sender.indexOf(':');
-  const name = idx > 1 ? sender.slice(1, idx) : sender;
-  return normalizeEmDashes(name);
+  return memberDisplayName(ui, sender);
 }
 
 export function LogPanel({ ui }) {
@@ -121,10 +91,13 @@ export function LogPanel({ ui }) {
   // below re-renders this panel often and none of it changes the grouping,
   // so without the memo every hover-action click re-walked up to 2000
   // entries through three passes.
-  const { items, threads } = useMemo(
-    () => buildLogItems(ui.activityLog, filter, search),
-    [logVersion, filter, search, ui.activityLog],
-  );
+  // A search result is a scattering of entries, so turn headers would file
+  // a match under whichever turn marker happened to survive the search.
+  const { blocks, threads } = useMemo(() => {
+    const built = buildLogItems(ui.activityLog, filter, search);
+    const merged = mergeActionCards(built.items);
+    return { blocks: groupByTurn(merged, { split: !search }), threads: built.threads };
+  }, [logVersion, filter, search, ui.activityLog]);
 
   const api = ui.widgetManager?.getApi?.();
   const canLoadMore = !!api?.getMessages && api.hasMoreHistory !== false;
@@ -155,7 +128,7 @@ export function LogPanel({ ui }) {
   // mounting underneath it. The other six buttons are the expensive
   // part, and only the row you are on needs them.
   const renderActions = (e) => {
-    if (!e.eventId || SYNTH_ENTRY_ICONS.has(e.icon)) return null;
+    if (!e.eventId || SYNTH_KINDS.has(e.kind)) return null;
     const open = activeRow === e.eventId;
     return h('div', { class: 'log-actions' }, [
       h('button', {
@@ -174,7 +147,7 @@ export function LogPanel({ ui }) {
         class: 'log-actions__react',
         title: `React with ${char}`,
         'aria-label': `React with ${char}`,
-        onClick: () => _sendReaction(ui, e.eventId, char),
+        onClick: () => sendReaction(ui, e.eventId, char),
       }, char))),
       open && h('button', {
         type: 'button',
@@ -192,13 +165,13 @@ export function LogPanel({ ui }) {
       open && h('button', {
         type: 'button',
         class: 'log-actions__reply',
-        title: 'Reply in thread',
-        'aria-label': 'Reply in thread',
+        title: 'Reply',
+        'aria-label': 'Reply',
         onClick: () => {
           replyContextSignal.value = {
             rootEventId: e.threadOf || e.eventId,
             rootSender: e.sender,
-            rootPreview: normalizeEmDashes((e.text || '').slice(0, 60)),
+            rootPreview: unesc(e.text || '').slice(0, 60),
           };
         },
       }, h(ReplyIcon, {})),
@@ -215,7 +188,7 @@ export function LogPanel({ ui }) {
         class: 'reaction-badge',
         'data-key': r.key,
         title: r.senders.join(', '),
-        onClick: () => _toggleReaction(ui, e, r),
+        onClick: () => toggleReaction(ui, e, r),
       }, `${r.key} ${r.count}`)),
     );
   };
@@ -243,7 +216,7 @@ export function LogPanel({ ui }) {
       renderActions(e),
       e.eventId && pickerOpenForEventId === e.eventId && h(EmojiPicker, {
         anchorRect: pickerAnchorRect,
-        onPick: (char) => { _sendReaction(ui, e.eventId, char); closePicker(); },
+        onPick: (char) => { sendReaction(ui, e.eventId, char); closePicker(); },
         onClose: closePicker,
       }),
     ]);
@@ -251,7 +224,7 @@ export function LogPanel({ ui }) {
 
   const renderGroup = (group) => {
     const head = group.head;
-    const name = displayNameFor(group.sender);
+    const name = displayNameFor(ui, group.sender);
     const lastTs = group.entries[group.entries.length - 1]?.ts;
     // Find the sender's primary token (if any) so we can show their
     // portrait/color. Token lookup is best-effort - falls back to the
@@ -279,40 +252,11 @@ export function LogPanel({ ui }) {
     ]);
   };
 
-  const renderSceneCard = (e) => {
-    const title = normalizeEmDashes(e.sceneTitle || 'Scene');
-    return h('div', {
-      class: 'log-scene-card',
-      'data-event-id': e.eventId ?? undefined,
-      key: e.eventId ?? `scene-${e.ts}`,
-    }, [
-      h('div', { class: 'log-scene-card__eyebrow' }, 'Chapter'),
-      h('div', { class: 'log-scene-card__title' }, title),
-      // Body may already contain the scene-root wrapper from
-      // formatSceneRootBody; render via TrustedMarkup either way.
-      h(TrustedMarkup, { class: 'log-scene-card__body', html: resolveWikiTokens(e.html, ui) }),
-      h('span', { class: 'log-scene-card__ts' }, e.ts),
-    ]);
-  };
-
-  const renderSynthRow = (e) => {
-    const longKey = e.eventId || e.ts;
-    const isExpanded = !!expanded[longKey];
-    const bodyClass = `log-body${e.long ? ' log-body--long' : ''}${e.long && isExpanded ? ' log-body--expanded' : ''}`;
-    return h('div', {
-      class: 'log-synth-row',
-      'data-event-id': e.eventId ?? undefined,
-      key: e.eventId ?? e.ts,
-    }, [
-      h('span', { class: 'log-icon' }, e.icon),
-      h(TrustedMarkup, { class: bodyClass, html: resolveWikiTokens(e.html, ui) }),
-      e.long && h('button', {
-        type: 'button',
-        class: 'log-body__more',
-        onClick: () => toggleExpanded(longKey),
-      }, isExpanded ? 'Show less' : 'Show more'),
-      h('span', { class: 'log-ts' }, e.ts),
-    ]);
+  // A card whose token names are gone falls back to the original messages.
+  const renderCard = (card) => {
+    const text = describeCard(card, cardNames(ui, card));
+    if (!text) return card.entries.map((entry) => renderItem({ kind: 'action', entry }));
+    return h(LogResultCard, { key: `card-${card.actionId}`, card, text });
   };
 
   const renderItem = (item) => {
@@ -341,10 +285,27 @@ export function LogPanel({ ui }) {
         ]),
       ]);
     }
-    if (item.kind === 'scene') return renderSceneCard(item.entry);
-    if (item.kind === 'synth') return renderSynthRow(item.entry);
+    if (item.kind === 'scene') {
+      const e = item.entry;
+      return h(SceneCard, { key: e.eventId ?? `scene-${e.ts}`, entry: e, ui });
+    }
+    if (item.kind === 'synth') {
+      const e = item.entry;
+      const longKey = e.eventId || e.ts;
+      return h(SynthRow, {
+        key: e.eventId ?? e.ts, entry: e, ui,
+        expanded: !!expanded[longKey], onToggle: () => toggleExpanded(longKey),
+      });
+    }
+    if (item.kind === 'card') return renderCard(item);
+    // An announcement with no card or header of its own reads as a message.
+    if (item.kind === 'action') {
+      return renderItem({ kind: 'group', sender: item.entry.sender, head: item.entry, entries: [item.entry] });
+    }
     return null;
   };
+
+  const windowed = windowBlocks(blocks, windowSize);
 
   return h('div', {
     class: `log-panel log-panel--social${isNarrative ? ' log-panel--narrative' : ''}`,
@@ -356,27 +317,35 @@ export function LogPanel({ ui }) {
       canLoadMore,
       loading: !!ui._logLoadingHistory,
     }),
-    h('div', { class: 'log-panel__feed', onClick: (ev) => handleWikilinkClick(ui, ev) },
-      items.length === 0
+    h(LogSpotlight, { ui }),
+    h('div', {
+      class: 'log-panel__feed',
+      tabindex: -1,
+      onClick: (ev) => handleWikilinkClick(ui, ev),
+    },
+      blocks.length === 0
         ? [h(EmptyState, {
             key: 'empty',
-            glyph: '💬',
+            Icon: ChatIcon,
             title: search || filter !== 'all' ? 'No entries match' : 'Quiet here',
             body: search || filter !== 'all'
               ? 'Try clearing the filter or search to see the full log.'
               : 'Chat, dice rolls, and combat events will appear here as play unfolds.',
           })]
-        // items is newest-first, so the window is the head of the list
+        // Blocks are newest-first, so the window is the head of the list
         // and the boundary sits below it, where older entries would be.
         : [
-            ...items.slice(0, windowSize).map(renderItem),
-            items.length > windowSize && h('button', {
+            ...windowed.blocks.flatMap((block) => [
+              block.hasHeader && h(LogTurnHeader, { key: `turn-${block.key}`, block, ui }),
+              ...block.items.map(renderItem),
+            ]),
+            windowed.total > windowSize && h('button', {
               key: 'earlier',
               type: 'button',
               class: 'dbt dbt--sm log-earlier',
               'data-log-earlier': true,
               onClick: () => setWindowSize((n) => n + LOG_WINDOW_SIZE),
-            }, `Show ${Math.min(LOG_WINDOW_SIZE, items.length - windowSize)} earlier entries`),
+            }, `Show ${Math.min(LOG_WINDOW_SIZE, windowed.total - windowSize)} earlier entries`),
           ],
     ),
   ]);

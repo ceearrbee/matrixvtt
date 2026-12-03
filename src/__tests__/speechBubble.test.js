@@ -1,10 +1,9 @@
 /**
  * Speech-bubble layer + map-renderer wiring.
  *
- * Previously chat-send.js and lifecycle-init.js called
- * `ui.mapRenderer.showSpeechBubble(tokenId, body)`, but the method
- * was never defined - optional chaining short-circuited every call
- * and no bubble ever appeared on the map.
+ * chat-send.js and lifecycle-init.js call
+ * `ui.mapRenderer.showSpeechBubble(tokenId, body)` through optional
+ * chaining, so a missing method would silently drop every bubble.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import Konva from 'konva';

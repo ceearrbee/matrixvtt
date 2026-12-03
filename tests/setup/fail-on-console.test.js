@@ -1,36 +1,30 @@
 /**
- * Self-test for the channel-aware console gate.
- *
- * Each spec here verifies one branch of the gate contract. Because
- * the gate runs in afterEach (and throws to fail the test), we
- * cannot directly assert "the gate fired" - instead each spec
- * exercises an input that should be ignored, so the spec passes
- * cleanly. The companion failure-path coverage lives in
- * tests/setup/__fixtures__/ if/when we ever need to assert the
- * thrown shape.
+ * Self-test for the console gate. The gate throws from afterEach, so the
+ * failure-path specs use `it.fails`: they pass only when the gate fails them.
  */
 import { describe, it, expect } from 'vitest';
 
-describe('console gate - channel-aware allow list', () => {
-  it('ignores logger.error-style channel output: `[Channel] message`', () => {
-    console.error('[MatrixClient] sync failed');
-    console.error('[ErrorNotification] [state_write] Failed to save');
-    expect(true).toBe(true);
-  });
-
-  it('ignores logger.warn-style channel output', () => {
+describe('console gate', () => {
+  it('lets logger.warn-style channel output through', () => {
     console.warn('[Yjs] state drift recovered');
     expect(true).toBe(true);
   });
 
-  it('ignores Konva warnings', () => {
+  it('lets Konva warnings through', () => {
     console.warn('Konva warning: stage has too many layers');
     expect(true).toBe(true);
   });
 
-  it('expectConsoleError whitelists a specific message for this test', () => {
-    expectConsoleError(/explicitly allowed/);
-    console.error('this message is explicitly allowed for this spec');
+  it('expectConsoleError allows a specific logger.error message for this test', () => {
+    expectConsoleError(/\[MatrixClient\] sync failed/);
+    console.error('[MatrixClient] sync failed');
+    expect(true).toBe(true);
+  });
+
+  it('one allowance covers repeats of the same message', () => {
+    expectConsoleError('Failed to save');
+    console.error('[ErrorNotification] [state_write] Failed to save');
+    console.error('[ErrorNotification] [state_write] Failed to save');
     expect(true).toBe(true);
   });
 
@@ -38,5 +32,21 @@ describe('console gate - channel-aware allow list', () => {
     expectConsoleWarning('exact substring');
     console.warn('something exact substring something');
     expect(true).toBe(true);
+  });
+
+  it.fails('fails a test that logs a channel-prefixed console.error it did not expect', () => {
+    console.error('[MatrixClient] sync failed');
+  });
+
+  it.fails('fails a test that logs a raw console.warn it did not expect', () => {
+    console.warn('something unexpected');
+  });
+
+  it.fails('fails a test whose expectConsoleError never matches', () => {
+    expectConsoleError(/never logged/);
+  });
+
+  it.fails('fails a test whose expectConsoleWarning never matches', () => {
+    expectConsoleWarning(/never logged/);
   });
 });

@@ -86,7 +86,7 @@ describe('Theme: nondescript', () => {
       } finally {
         document.documentElement.style.removeProperty('--map-token-label-weight');
       }
-      const tokensLayer = read('../map/layers/tokens.js');
+      const tokensLayer = read('../map/layers/token-group.js');
       expect(tokensLayer).toMatch(/fontStyle\([^)]*tokenLabelWeight/);
     });
   });

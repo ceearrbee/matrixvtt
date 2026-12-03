@@ -7,7 +7,7 @@
  * state writes are power-level gated and would silently fail for them.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { recordAsset, removeAsset } from '../writers/asset-writers.js';
+import { recordAsset } from '../writers/asset-writers.js';
 import { ASSET_KINDS, ASSET_LIBRARY_MAX_ENTRIES } from '../../utils/constants.js';
 
 function makeYMap() {
@@ -94,20 +94,5 @@ describe('recordAsset', () => {
     await recordAsset(sm, { ...FILE, mxc: 'mxc://hs/newest' });
     expect(sm.assets.size).toBe(ASSET_LIBRARY_MAX_ENTRIES);
     expect(sm.assets.has(oldestId)).toBe(false);
-  });
-});
-
-describe('removeAsset', () => {
-  it('removes a recorded asset', async () => {
-    const sm = makeSm();
-    const id = await recordAsset(sm, FILE);
-    await removeAsset(sm, id);
-    expect(sm.assets.has(id)).toBe(false);
-  });
-
-  it('is a no-op for an id that was never recorded', async () => {
-    const sm = makeSm();
-    await removeAsset(sm, 'ast-99');
-    expect(sm.yjs.assetsMap.delete).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 /**
  * ComposerActionsPopover - the mobile-only floating popover that holds
- * the quick dice, formula+Roll, adv/dis, secret roll, macros, and the
+ * the quick dice, formula+Roll, adv/dis, roll visibility, macros, and the
  * IC/OOC mode toggle. Pins the contract for the handlers it wires and
  * the outside-click/Escape close (the rpglog-borrowed pattern).
  */
@@ -8,7 +8,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { ComposerActionsPopover } from '../ui/ComposerActionsPopover.jsx';
-import { secretRollSignal, chatModeSignal } from '../state/ui-signals.js';
+import { rollVisibilitySignal, chatModeSignal } from '../state/ui-signals.js';
 import { initiativeSignal } from '../state/signals.js';
 
 function makeUi(overrides = {}) {
@@ -16,7 +16,7 @@ function makeUi(overrides = {}) {
     rollDice: vi.fn(),
     rollWithAdvantage: vi.fn(),
     rollWithDisadvantage: vi.fn(),
-    toggleSecretRoll: vi.fn(),
+    setRollVisibility: vi.fn(),
     saveCurrentFormula: vi.fn(),
     rollMacro: vi.fn(),
     nextTurn: vi.fn(),
@@ -30,7 +30,7 @@ function makeUi(overrides = {}) {
 
 afterEach(() => {
   cleanup();
-  secretRollSignal.value = false;
+  rollVisibilitySignal.value = 'public';
   chatModeSignal.value = 'say';
   initiativeSignal.value = { active: false, round: 0, current_index: 0, order: [] };
 });

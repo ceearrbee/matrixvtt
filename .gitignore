@@ -63,3 +63,7 @@ playwright/.cache/
 # sources.json are committed - the pack is small enough to review in a diff.
 public/backgrounds/index.json
 public/backgrounds/LICENSE.txt
+
+# Stryker mutation testing
+reports/
+.stryker-tmp/

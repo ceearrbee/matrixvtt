@@ -15,7 +15,7 @@ vi.mock('../../widget/SubscriptionManager.js', () => ({
 }));
 
 function makeSM() {
-  const wm = createMockWidgetManager({ isStandalone: true });
+  const wm = createMockWidgetManager({ isWidgetStub: true });
   return new StateManager(wm);
 }
 

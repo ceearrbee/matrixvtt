@@ -6,6 +6,7 @@
 
 import { WidgetApiImpl } from '@matrix-widget-toolkit/api';
 import { logger } from '../utils/logger.js';
+import { VTTError, ErrorType } from '../utils/errorHandling.js';
 import {
   buildCapabilities,
   verifyCapabilities,
@@ -20,17 +21,21 @@ import {
   getPendingKnocks,
   inviteUser,
   setJoinRule,
+  setGuestAccess,
   getRoomAccess,
   kickUser,
   banUser,
   setRoomDisplayName,
 } from './room-adapter.js';
 import { createStandaloneWidgetApi, showStandaloneWarning } from './standalone-stub.js';
-import { isRateLimitError } from '../utils/matrixRetry.js';
+import { isRateLimitError, retryOnRateLimit } from '../utils/matrixRetry.js';
 import { createWidgetReadAdapter } from './widgetReadAdapter.js';
 import { attachWidgetYjs } from './widget-yjs.js';
+import {
+  canSendToDevice, sendToDeviceMembers, observeToDevice, stopObservingToDevice,
+} from './widget-ephemeral.js';
 import { fetchUserIdFromOpenID } from './openid.js';
-import { EVENT_TYPES, VTT_EVENTS } from '../utils/constants.js';
+import { EVENT_TYPES, VTT_EVENTS, RATE_LIMIT_DEFAULT_WAIT_MS, UNRESOLVED_USER_ID } from '../utils/constants.js';
 import { homeserverSignal, mediaDownloaderSignal } from '../state/ui-signals.js';
 
 export class WidgetManager {
@@ -39,10 +44,13 @@ export class WidgetManager {
     this.vttApi = null;    // The MatrixApiAdapter (for syncing)
     this.roomId = null;
     this.userId = null;
-    this.isStandalone = false;
+    this.isWidgetStub = false;
     this.isAppClient = false;
     this.homeserver = null;
     this.userIdResolved = false;
+    // The host owns room membership and the server connection.
+    this.canLeave = false;
+    this.serverCapabilities = null;
     // MSC4039: the host uploads on the widget's behalf. Requested in
     // buildCapabilities; a host that refuses it surfaces through the
     // capability-denied probe rather than a dead button.
@@ -56,8 +64,8 @@ export class WidgetManager {
   }
 
   async init(yjsManager = null) {
-    if (this.widgetApi || this.isStandalone) {
-      if (yjsManager && this.widgetApi && !this.isStandalone) {
+    if (this.widgetApi || this.isWidgetStub) {
+      if (yjsManager && this.widgetApi && !this.isWidgetStub) {
         attachWidgetYjs(this, yjsManager);
       }
       return;
@@ -65,7 +73,7 @@ export class WidgetManager {
 
     if (window.self === window.top) {
       logger.warn('WidgetManager', 'Not running in widget context. Using standalone mode.');
-      this.initStandalone();
+      this._initStandalone();
       return;
     }
 
@@ -79,7 +87,7 @@ export class WidgetManager {
       }
       this.publishMediaDownloader();
 
-      await this.extractWidgetContext();
+      await this._extractWidgetContext();
 
       // The OpenID credential from requestOpenIDConnectToken is not a
       // client-server access token: it can only be exchanged at the
@@ -90,14 +98,15 @@ export class WidgetManager {
       this.vttApi = createWidgetReadAdapter(this.widgetApi);
       if (yjsManager) attachWidgetYjs(this, yjsManager);
 
-      this.subscribeToTombstone();
+      this._subscribeToTombstone();
+      observeToDevice(this);
     } catch (error) {
       logger.error('WidgetManager', 'Initialization failed:', error);
       throw new Error(`Widget initialization failed: ${error.message}`, { cause: error });
     }
   }
 
-  async extractWidgetContext() {
+  async _extractWidgetContext() {
     const urlParams = new URLSearchParams(window.location.search);
 
     // Room id, in priority order: the toolkit's parsed widgetParameters
@@ -166,13 +175,13 @@ export class WidgetManager {
       logger.error('WidgetManager', 'Failed to get OpenID credentials:', error);
     }
 
-    if (!this.userId) this.userId = '@unknown:server';
+    if (!this.userId) this.userId = UNRESOLVED_USER_ID;
     if (!this.roomId) this.roomId = 'unknown-room';
     logger.log('WidgetManager', `context resolved: room ${this.roomId}, user ${this.userId}`);
   }
 
-  initStandalone() {
-    this.isStandalone = true;
+  _initStandalone() {
+    this.isWidgetStub = true;
     this.userIdResolved = true;
     this.roomId = 'standalone-room';
     this.userId = '@standalone:localhost';
@@ -217,15 +226,22 @@ export class WidgetManager {
   _noteRateLimit(error) {
     if (!isRateLimitError(error)) return;
     const server = Number(error?.data?.retry_after_ms ?? error?.retry_after_ms);
-    const wait = Number.isFinite(server) && server > 0 ? server : 5000;
+    const wait = Number.isFinite(server) && server > 0 ? server : RATE_LIMIT_DEFAULT_WAIT_MS;
     this._rateLimitedUntil = Math.max(this._rateLimitedUntil, Date.now() + wait);
   }
 
+  // sendRoomEvent notes each 429, so the retries also pause queued writes.
   async redactEvent(eventId) {
-    return this.widgetApi.sendRoomEvent('m.room.redaction', { redacts: eventId });
+    return retryOnRateLimit(() => this.sendRoomEvent(EVENT_TYPES.REDACTION, { redacts: eventId }));
   }
 
-  subscribeToTombstone() {
+  canSendEphemeral(type) { return canSendToDevice(this, type); }
+
+  sendEphemeral(type, content) {
+    return sendToDeviceMembers(this, type, content, (error) => this._noteRateLimit(error));
+  }
+
+  _subscribeToTombstone() {
     const api = this.getApi();
     api.observeStateEvents(EVENT_TYPES.TOMBSTONE).subscribe((event) => {
       if (event && event.type === EVENT_TYPES.TOMBSTONE) {
@@ -244,6 +260,15 @@ export class WidgetManager {
   getPendingKnocks() { return getPendingKnocks(this); }
   inviteUser(userId) { return inviteUser(this, userId); }
   setJoinRule(rule) { return setJoinRule(this, rule); }
+  setGuestAccess(enabled) { return setGuestAccess(this, enabled); }
+
+  canUseGmRoom() {
+    return false;
+  }
+
+  async sendGmRoomEvent() {
+    throw new VTTError(ErrorType.VALIDATION, 'A private GM room needs the standalone app; a widget cannot create rooms.');
+  }
   getRoomAccess() { return getRoomAccess(this); }
   kickUser(userId, reason) { return kickUser(this, userId, reason); }
   banUser(userId, reason) { return banUser(this, userId, reason); }
@@ -285,6 +310,7 @@ export class WidgetManager {
   }
 
   destroy() {
+    stopObservingToDevice(this);
     this._yjsTransport?.destroy();
     mediaDownloaderSignal.value = null;
     this.widgetApi = null;

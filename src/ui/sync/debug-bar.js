@@ -1,5 +1,5 @@
 /**
- * debug-bar.js - dev debug bar markup + storage / clipboard / reload
+ * Dev debug bar markup + storage / reload
  * actions. Bound via the ui controller in wiring files.
  *
  * The bar is still rendered as an HTML-string sink into the
@@ -35,17 +35,6 @@ export function toggleDebugMode(ui) {
 // HTML-string + DOM-attach functions. Replaced by the Preact
 // `DebugBar.jsx` component which subscribes to the relevant
 // signals via @preact/signals.
-
-export function copyDebugToken(ui) {
-  const token = ui.widgetManager?.accessToken;
-  if (!token) return;
-  navigator.clipboard?.writeText(token)
-    .then(() => ui._toast('Access token copied', 'info'))
-    .catch(() => ui._toast(
-      "Couldn't copy to clipboard. Your browser may block clipboard access on non-HTTPS pages - try reloading over https.",
-      'error',
-    ));
-}
 
 export function clearDebugStorage(ui) {
   const toRemove = [];

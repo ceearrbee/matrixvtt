@@ -43,6 +43,17 @@ export async function completeFogArea(mr, rect, reveal) {
   await commitFog(mr, revealed);
 }
 
+/** Reveal or hide exactly the given cell keys, in one write. */
+export async function paintFogCells(mr, cells, reveal) {
+  if (!mr.state.map) return;
+  const revealed = new Set(mr.state.fog.revealed || []);
+  for (const key of cells) {
+    if (reveal) revealed.add(key);
+    else revealed.delete(key);
+  }
+  await commitFog(mr, revealed);
+}
+
 export async function toggleSingleFogCell(mr, col, row) {
   if (!mr.state.map) return;
   const key = `${col},${row}`;

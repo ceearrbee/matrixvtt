@@ -1,19 +1,11 @@
 /**
- * ui-helpers.js - unit tests (Pass 16)
- *
- * Covers getHPPercentage, getHPColor, FormReader (getField / getInt /
- * getCheckbox / getSelect), and trapFocusIn.
- * ModalFactory is excluded - it depends on document.body + setTimeout
- * in ways that belong in an integration-level test.
+ * getHPPercentage, getHPColor, FormReader field readers and trapFocusIn.
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import {
-  getHPPercentage,
-  getHPColor,
-  FormReader,
-  trapFocusIn
-} from '../ui-helpers.js';
+import { getHPPercentage, getHPColor } from '../format.js';
+import { FormReader } from '../forms.js';
+import { trapFocusIn } from '../../ui/modal-focus.js';
 
 // getHPPercentage
 
@@ -62,16 +54,16 @@ describe('getHPColor', () => {
     expect(getHPColor(75)).toBe('var(--color-text-success)');
   });
 
-  it('returns warning color at 74%', () => {
-    expect(getHPColor(74)).toBe('var(--color-text-warning)');
+  it('returns warning color at exactly 50%', () => {
+    expect(getHPColor(50)).toBe('var(--color-text-warning)');
   });
 
-  it('returns warning color at exactly 40%', () => {
-    expect(getHPColor(40)).toBe('var(--color-text-warning)');
+  it('returns warning color at exactly 25%', () => {
+    expect(getHPColor(25)).toBe('var(--color-text-warning)');
   });
 
-  it('returns danger color at 39%', () => {
-    expect(getHPColor(39)).toBe('var(--color-text-danger)');
+  it('returns danger color at 24%', () => {
+    expect(getHPColor(24)).toBe('var(--color-text-danger)');
   });
 
   it('returns danger color at 0%', () => {

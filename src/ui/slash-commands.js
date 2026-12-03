@@ -1,5 +1,5 @@
 /**
- * slash-commands.js - chat-shell slash-command parser.
+ * Chat-shell slash-command parser.
  *
  * Parses the rpglog-style grammar at the head of an outgoing chat body
  * and returns a discriminated union the send pipeline routes on:
@@ -28,6 +28,7 @@
  * @typedef {PlainResult|WhisperResult|SayAsResult|DescribeAsResult|RollResult} SlashResult
  */
 
+const WHISPER_QUOTED_RE = /^\/w\s+"([^"]+)"\s+(.+)$/i;
 const WHISPER_RE = /^\/w\s+(\S+)\s+(.+)$/i;
 const ROLL_RE = /^\/(?:roll|r)\s+(.+)$/i;
 
@@ -61,6 +62,9 @@ export function parseSlash(body) {
   }
   if ((m = body.match(AS_BARE_RE))) {
     return { kind: 'as', personaName: m[1], body: m[2] };
+  }
+  if ((m = body.match(WHISPER_QUOTED_RE))) {
+    return { kind: 'whisper', toUser: m[1], body: m[2] };
   }
   if ((m = body.match(WHISPER_RE))) {
     return { kind: 'whisper', toUser: m[1], body: m[2] };

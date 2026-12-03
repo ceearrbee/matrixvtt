@@ -1,5 +1,5 @@
 /**
- * modal-helpers.js - small shared helpers for the modal overlay convention.
+ * Small shared helpers for the modal overlay convention.
  */
 
 import { resetBodyScrollLock } from '../ui/modal-scroll-lock.js';

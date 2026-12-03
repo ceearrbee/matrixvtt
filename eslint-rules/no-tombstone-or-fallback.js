@@ -7,12 +7,24 @@
 
 const CONTENT_NAMES = new Set(['content', 'event', 'roomData', 'e']);
 
+const CONTENT_GETTERS = new Set(['getContent', 'getPrevContent']);
+
+function isContentName(name) {
+  return CONTENT_NAMES.has(name) || /Content$/.test(name);
+}
+
 function isContentShaped(node) {
   if (!node) return false;
   if (node.type === 'ChainExpression') return isContentShaped(node.expression);
-  if (node.type === 'Identifier' && CONTENT_NAMES.has(node.name)) return true;
+  if (node.type === 'Identifier' && isContentName(node.name)) return true;
+  if (node.type === 'CallExpression') {
+    const callee = node.callee;
+    return callee?.type === 'MemberExpression'
+      && callee.property?.type === 'Identifier'
+      && CONTENT_GETTERS.has(callee.property.name);
+  }
   if (node.type === 'MemberExpression' || node.type === 'OptionalMemberExpression') {
-    if (node.property?.type === 'Identifier' && CONTENT_NAMES.has(node.property.name)) return true;
+    if (node.property?.type === 'Identifier' && isContentName(node.property.name)) return true;
     return isContentShaped(node.object);
   }
   return false;
@@ -21,7 +33,7 @@ function isContentShaped(node) {
 function isEmptyLiteralFallback(node) {
   if (!node) return false;
   if (node.type === 'ObjectExpression') {
-    // `{}` or any inline literal default — flag as a tombstone trap.
+    // `{}` or any inline literal default - flag as a tombstone trap.
     return !node.properties.some((p) => p.type === 'SpreadElement');
   }
   if (node.type === 'ArrayExpression') {

@@ -32,6 +32,36 @@ describe('retryOnRateLimit', () => {
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
+  it('retries on errcode M_LIMIT_EXCEEDED with no HTTP status', async () => {
+    const rateLimit = Object.assign(new Error('rate'), { errcode: 'M_LIMIT_EXCEEDED' });
+    const fn = vi.fn().mockRejectedValueOnce(rateLimit).mockResolvedValueOnce('ok');
+    const result = await retryOnRateLimit(fn, { baseDelayMs: 0 });
+    expect(result).toBe('ok');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off exponentially from baseDelayMs when the server gives no hint', async () => {
+    vi.useFakeTimers();
+    try {
+      const err = Object.assign(new Error('rate'), { status: 429 });
+      const fn = vi.fn()
+        .mockRejectedValueOnce(err)
+        .mockRejectedValueOnce(err)
+        .mockRejectedValueOnce(err)
+        .mockResolvedValueOnce('ok');
+      const pending = retryOnRateLimit(fn, { baseDelayMs: 100 });
+      for (const [wait, attempt] of [[100, 2], [200, 3], [400, 4]]) {
+        await vi.advanceTimersByTimeAsync(wait - 1);
+        expect(fn).toHaveBeenCalledTimes(attempt - 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(fn).toHaveBeenCalledTimes(attempt);
+      }
+      await expect(pending).resolves.toBe('ok');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('propagates non-429 errors immediately without retry', async () => {
     const err = Object.assign(new Error('nope'), { status: 403, errcode: 'M_FORBIDDEN' });
     const fn = vi.fn().mockRejectedValue(err);

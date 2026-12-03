@@ -10,10 +10,10 @@ import { TABS } from '../utils/constants.js';
 
 export function NoCharacterSelected({ ui }) {
   const roster = ui?.switchTab ? { label: 'Open the party roster', onClick: () => ui.switchTab(TABS.PARTY) } : null;
-  const make = ui?.showCharacterWizard ? { label: 'Make a character', onClick: () => ui.showCharacterWizard() } : null;
+  const make = ui?.showCharacterWizard ? { label: 'Create character', onClick: () => ui.showCharacterWizard() } : null;
   return h(EmptyState, {
     title: 'No character selected',
-    body: 'Pick a character from the party roster, or make one to start filling this tab.',
+    body: 'Pick a character from the party roster, or create one.',
     cta: roster ?? make,
     secondary: roster ? make : null,
   });

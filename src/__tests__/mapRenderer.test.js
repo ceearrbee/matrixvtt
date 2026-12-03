@@ -140,10 +140,8 @@ describe('MapRenderer zoom bounds', () => {
   });
 });
 
-// `getCanvasCoords` + `getTokenAtPosition` moved off `MapRenderer` in
-// phase 6; the underlying helpers are tested in hitTest.test.js. The
-// renderer-level integration - that a stage click reaches the hit-test
-// pipeline and selects the right token - is covered below.
+// The hit-test helpers are tested in hitTest.test.js; this covers a stage
+// click reaching that pipeline and selecting the right token.
 
 describe('MapRenderer - pointer click selects tokens via setupTools', () => {
   it('clicking a token via the Konva stage sets selectedToken', () => {
@@ -172,10 +170,6 @@ describe('MapRenderer - pointer click selects tokens via setupTools', () => {
     expect(renderer.selectedToken).toBeNull();
   });
 });
-
-// `getTokenInitials` was removed in phase 7 - the tokens layer
-// computes initials inline from `token.name` and there were no
-// external callers.
 
 // Map-background rendering behaviour (fallback floor, image stack, GM-only
 // layers) now lives on the Konva map-bg layer - see
@@ -289,8 +283,7 @@ describe('MapRenderer - showAddTokenDialog error handling', () => {
     const form = document.querySelector('#add-token-form');
     form.querySelector('#token-name').value = 'Test';
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 10));
-    expect(errors).toHaveLength(1);
+    await vi.waitFor(() => expect(errors).toHaveLength(1));
   });
 });
 
@@ -444,5 +437,53 @@ describe('MapRenderer - addCondition / removeCondition error handling', () => {
     state.sendStateEvent = vi.fn().mockRejectedValue(new Error('network fail'));
     await renderer.removeCondition('tok-1', 'poisoned');
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe('MapRenderer token-change repaint', () => {
+  it('a token edit repaints the token-driven layers, not the whole map', async () => {
+    const { tokensSignal } = await import('../state/signals.js');
+    const { renderer } = makeRenderer();
+    const fullRender = vi.spyOn(renderer, 'requestRender');
+    const dragFrame = vi.spyOn(renderer, 'requestDragFrame');
+
+    tokensSignal.value = new Map([['t1', { id: 't1', x: 1, y: 1, hp: 3 }]]);
+
+    expect(dragFrame).toHaveBeenCalled();
+    expect(fullRender).not.toHaveBeenCalled();
+    renderer.destroy();
+    tokensSignal.value = new Map();
+  });
+});
+
+describe('MapRenderer combat turn-ring pulse', () => {
+  afterEach(() => { document.documentElement.classList.remove('reduced-motion'); });
+
+  it('does not animate when reduced motion is on', () => {
+    document.documentElement.classList.add('reduced-motion');
+    const { renderer, state } = makeRenderer();
+    state.initiative = { active: true, round: 1, current_index: 0, order: [{ token_id: 't1' }] };
+    renderer.scheduleCombatFrame();
+    expect(renderer._combatAnim ?? null).toBeNull();
+    renderer.destroy();
+  });
+
+  it('pulses the ring the token sync marked active, at most every 50 ms', () => {
+    const { renderer } = makeRenderer();
+    const ring = { visible: () => true, opacity: vi.fn() };
+    renderer._activeTurnRing = ring;
+
+    expect(renderer.pulseTurnRing(1000)).toBe(true);
+    expect(renderer.pulseTurnRing(1020)).toBe(false);
+    expect(renderer.pulseTurnRing(1060)).toBe(true);
+    expect(ring.opacity).toHaveBeenCalledTimes(2);
+    renderer.destroy();
+  });
+
+  it('skips the redraw when no ring is active', () => {
+    const { renderer } = makeRenderer();
+    renderer._activeTurnRing = null;
+    expect(renderer.pulseTurnRing(1000)).toBe(false);
+    renderer.destroy();
   });
 });

@@ -91,6 +91,7 @@ describe('YjsMatrixTransport durability', () => {
   });
 
   it('reports permanent send failures instead of silently dropping', async () => {
+    expectConsoleError('[YjsMatrixTransport] dropping update after permanent send failure (chunk 1/1) Error: forbidden');
     clientA.sendVTTEvent.mockImplementation(async (rid, type) => {
       if (type !== YJS_EVENT_TYPES.UPDATE) return {};
       throw Object.assign(new Error('forbidden'), { status: 403 });
@@ -185,5 +186,61 @@ describe('YjsMatrixTransport durability', () => {
     } finally {
       transport.destroy();
     }
+  });
+
+  it('buffers an update whose send dies with a network TypeError and delivers it later', async () => {
+    let failuresLeft = 1;
+    clientA.sendVTTEvent.mockImplementation(async (rid, type, key, content) => {
+      if (type !== YJS_EVENT_TYPES.UPDATE) return {};
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw new TypeError('Failed to fetch');
+      }
+      transportB.handleIncomingEvent({ type, content, origin_server_ts: Date.now() });
+      return {};
+    });
+
+    managerA.tokensMap.set('t1', { x: 3 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(managerB.tokensMap.get('t1')).toBeUndefined();
+    expect(transportA._pending.count).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(managerB.tokensMap.get('t1')).toEqual({ x: 3 });
+  });
+
+  it('doubles the retry wait after each failed drain', async () => {
+    clientA.sendVTTEvent.mockImplementation(async (rid, type) => {
+      if (type !== YJS_EVENT_TYPES.UPDATE) return {};
+      throw rateLimitError();
+    });
+
+    managerA.tokensMap.set('t1', { x: 1 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(updateSends(clientA)).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(updateSends(clientA)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(updateSends(clientA)).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(updateSends(clientA)).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(updateSends(clientA)).toHaveLength(3);
+  });
+
+  it('stops a chunked update at the failed chunk and buffers the whole update once', async () => {
+    clientA.sendVTTEvent.mockImplementation(async (rid, type) => {
+      if (type !== YJS_EVENT_TYPES.UPDATE) return {};
+      throw rateLimitError();
+    });
+
+    managerA.tokensMap.set('big', { notes: 'x'.repeat(60000) });
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(updateSends(clientA)).toHaveLength(1);
+    expect(updateSends(clientA)[0][3].total).toBe(3);
+    expect(transportA._pending.count).toBe(1);
   });
 });

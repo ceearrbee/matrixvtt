@@ -1,5 +1,5 @@
 /**
- * Pure hit-test helpers - phase 6.
+ * Pure hit-test helpers.
  * No `mr` dependency; primitives only so subagents can call them
  * without a stage.
  */

@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import preact from '@preact/preset-vite';
 import { CHUNK_GROUPS } from './vite.chunks.js';
+import { cspHashPlugin } from './vite.csp.js';
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
 
@@ -179,6 +180,7 @@ export default defineConfig({
     buildVersionMetaPlugin(),
     healthJsonPlugin(),
     deployMetaPlugin(),
+    cspHashPlugin(),
   ],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
@@ -232,7 +234,13 @@ export default defineConfig({
         // they cache independently of the app code. Rolldown (Vite 8)
         // ignores rollupOptions' manualChunks function; codeSplitting
         // groups are its equivalent.
-        codeSplitting: { groups: CHUNK_GROUPS }
+        codeSplitting: { groups: CHUNK_GROUPS },
+        // Rolldown names the shared entry chunk after whichever of its
+        // modules it picks, so a new shared module renames it. Pin it to
+        // chat-integrator so the size-limit gate keeps finding it.
+        chunkFileNames: (chunk) => (chunk.moduleIds.some((id) => id.endsWith('/src/chat-integrator.js'))
+          ? 'assets/chat-integrator-[hash].js'
+          : 'assets/[name]-[hash].js'),
       }
     }
   },

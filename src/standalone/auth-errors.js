@@ -25,7 +25,7 @@ function _isNetworkError(err) {
   return err?.name === 'ConnectionError' || /fetch failed/i.test(message);
 }
 
-const NETWORK_MESSAGE = 'Could not reach the homeserver. Check the URL and your connection.';
+const NETWORK_MESSAGE = 'Could not reach the server. Check the address and your connection.';
 
 /**
  * Server-hinted wait (ms) from a 429 response, or 0. The login form
@@ -42,28 +42,28 @@ export function loginRetryAfterMs(err) {
 const AUTH_MESSAGES = {
   M_FORBIDDEN: 'Wrong username or password. Check your details and try again.',
   M_LIMIT_EXCEEDED: 'Server rate limit reached. Wait a moment and try again.',
-  M_USER_DEACTIVATED: 'This account has been deactivated. Contact your homeserver administrator.',
+  M_USER_DEACTIVATED: 'This account has been deactivated. Contact the server administrator.',
   M_UNKNOWN_TOKEN: 'Your session has expired. Please sign in again.',
   M_MISSING_TOKEN: 'Your session has expired. Please sign in again.',
   M_UNAUTHORIZED: 'Your session has expired. Please sign in again.',
-  M_INVALID_USERNAME: 'That username is not valid for this homeserver.',
+  M_INVALID_USERNAME: 'That username is not valid for this server.',
 };
 
 const REGISTER_MESSAGES = {
   M_USER_IN_USE: 'That username is already taken. Pick another.',
-  M_EXCLUSIVE: 'That username is reserved on this homeserver. Pick another.',
-  M_INVALID_USERNAME: 'That username is not valid for this homeserver. Use lowercase letters, digits, and . _ = - /.',
-  M_WEAK_PASSWORD: 'That password is too weak for this homeserver. Use a longer or more varied one.',
-  M_THREEPID_IN_USE: 'That email address is already tied to an account on this homeserver.',
-  M_THREEPID_DENIED: 'This homeserver does not accept that email address.',
-  M_FORBIDDEN: 'This homeserver does not allow open registration.',
+  M_EXCLUSIVE: 'That username is reserved on this server. Pick another.',
+  M_INVALID_USERNAME: 'That username is not valid for this server. Use lowercase letters, digits, and . _ = - /.',
+  M_WEAK_PASSWORD: 'That password is too weak for this server. Use a longer or more varied one.',
+  M_THREEPID_IN_USE: 'That email address is already tied to an account on this server.',
+  M_THREEPID_DENIED: 'This server does not accept that email address.',
+  M_FORBIDDEN: 'This server does not allow open registration.',
   M_LIMIT_EXCEEDED: 'Server rate limit reached. Wait a moment and try again.',
 };
 
 const JOIN_MESSAGES = {
-  M_FORBIDDEN: (target) => `Cannot join ${target}: the room is private and you have no invite. Ask the GM to invite you, or check the ID/alias.`,
-  M_NOT_FOUND: (target) => `Room ${target} not found on this homeserver. Check the ID/alias and try again.`,
-  M_UNKNOWN: (target) => `Room ${target} not found on this homeserver. Check the ID/alias and try again.`,
+  M_FORBIDDEN: (target) => `Cannot join ${target}: the room is private and you have no invite. Ask the GM to invite you, or check the link.`,
+  M_NOT_FOUND: (target) => `Room ${target} not found. Check the link and try again.`,
+  M_UNKNOWN: (target) => `Room ${target} not found. Check the link and try again.`,
   M_LIMIT_EXCEEDED: () => 'Server rate limit reached. Wait a moment and try again.',
   M_UNKNOWN_TOKEN: () => 'Your session has expired. Please sign in again.',
   M_MISSING_TOKEN: () => 'Your session has expired. Please sign in again.',

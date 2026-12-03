@@ -1,5 +1,5 @@
 /**
- * snapshot-chunks.js - pure helpers for splitting a Yjs snapshot
+ * Pure helpers for splitting a Yjs snapshot
  * binary into Matrix-state-event-sized chunks and reassembling them.
  *
  * Matrix's per-event JSON cap (matrix.org: 65 536 bytes) means a
@@ -17,6 +17,8 @@
  * Functions here do NO Yjs / Matrix I/O - pure data transforms so
  * they're trivially unit-testable.
  */
+
+import { isGmLevel } from './reader.js';
 
 /** Default per-chunk binary size. 24 KB → ≈32 KB base64 → ≈35 KB
  *  signed-PDU. matrix.org rejected 32 KB binary chunks in practice
@@ -77,14 +79,8 @@ export function chooseLatestCompleteSnapshot(events, options) {
 
   const pl = options?.powerLevels ?? (options?.users ? options : options?.sm?.powerLevels);
   let candidates = events;
-  if (pl?.users && Object.values(pl.users).some((v) => typeof v === 'number' && v >= 50)) {
-    candidates = candidates.filter((e) => {
-      const sender = e?.sender;
-      const senderPl = (sender && typeof pl.users[sender] === 'number')
-        ? pl.users[sender]
-        : (typeof pl.users_default === 'number' ? pl.users_default : 0);
-      return senderPl >= 50;
-    });
+  if (pl?.users && Object.keys(pl.users).some((id) => isGmLevel(pl, id))) {
+    candidates = candidates.filter((e) => isGmLevel(pl, e?.sender));
   }
 
   /** @type {Map<number, Map<number, { data: string, total: number }>>} */

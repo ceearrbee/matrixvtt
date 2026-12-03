@@ -4,11 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!--
-    See index.html for the policy rationale. `script-src 'unsafe-inline'`
-    stays until the inline theme preload, bootstrap shim, and service-
-    worker registration are extracted; the other directives enforce.
-    `connect-src https: wss:` is required so users can point at any
-    Matrix homeserver.
+    See index.html for how the build hashes inline scripts.
+    `connect-src https: wss:` lets users point at any Matrix homeserver.
   -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="description" content="Virtual tabletop powered by Matrix">
@@ -79,25 +76,6 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
-    }
-    .standalone-pitch {
-      list-style: none;
-      margin: 4px 0 0;
-      padding: 0;
-      font-family: var(--font-body);
-      font-size: 0.95em;
-      line-height: 1.5;
-      color: var(--color-text-secondary);
-    }
-    .standalone-pitch li {
-      padding: 4px 0 4px 16px;
-      position: relative;
-    }
-    .standalone-pitch li::before {
-      content: '-';
-      position: absolute;
-      left: 0;
-      color: var(--color-text-secondary);
     }
     .sidebar-epilogue {
       margin-top: 24px;
@@ -197,6 +175,8 @@
       box-sizing: border-box;
       min-width: 0;
     }
+    /* Skip-link target: focus lands here but the pane is not a control. */
+    .standalone-main:focus { outline: none; }
     .standalone-link-btn {
       font-family: var(--font-headline);
       font-size: 11px;
@@ -301,6 +281,7 @@
       margin: 12px 0 0;
     }
     #login-form .btn-primary { width: 100%; margin-top: 28px; padding: 12px; }
+    #login-form .btn-primary ~ .btn-primary { margin-top: 12px; }
     .auth-card .btn-secondary { width: 100%; margin-top: 12px; padding: 10px; }
     .auth-error {
       margin-top: 12px;
@@ -313,6 +294,17 @@
       display: none;
     }
     .auth-error.visible { display: block; }
+    .auth-notice {
+      margin-top: 12px;
+      padding: 8px 10px;
+      background: var(--color-background-info);
+      border: 0.5px solid var(--color-border-info);
+      border-radius: var(--border-radius-sm);
+      color: var(--color-text-info);
+      font-size: var(--font-size-xs);
+      display: none;
+    }
+    .auth-notice.visible { display: block; }
     #register-form .btn-primary { width: 100%; margin-top: 20px; padding: 12px; }
     .register-terms { margin-top: 12px; }
     .register-terms__list { margin: 4px 0 0; padding-left: 20px; }
@@ -466,6 +458,8 @@
       font-style: italic;
       line-height: 1.5;
     }
+    .discovery-create > summary { cursor: pointer; }
+    .discovery-create > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
     .discovery-loading {
       font-family: var(--font-headline);
       font-size: 11px;
@@ -482,12 +476,12 @@
     .new-session-divider { font-size: 0.8em; color: var(--color-text-secondary); margin: 6px 0 2px; text-align: center; }
     .create-room-form { display: flex; gap: 8px; margin: 8px 0; align-items: stretch; }
     .create-room-form .form-input { flex: 1; padding: 6px 10px; min-width: 0; }
-    .create-room-form .dbt { padding: 6px 14px; width: auto; flex: 0 0 auto; margin-top: 0; }
+    #create-room-btn { padding: 6px 14px; width: auto; margin-top: 8px; }
     .inspector-panel { /* same flex-input pattern as new-session-form */ }
     .inspector-panel .form-input { padding: 6px 10px; min-width: 0; }
     .inspector-panel .dbt { padding: 6px 14px; width: auto; flex: 0 0 auto; margin-top: 0; }
 
-    /* Mobile: collapse the sidebar above the main pane */
+    /* Mobile: one column, with the main pane first and the sidebar below it */
     @media (max-width: 768px) {
       .standalone-shell {
         grid-template-columns: 1fr;
@@ -498,11 +492,11 @@
         overflow-y: visible;
         padding: 32px 24px;
         border-right: none;
-        border-bottom: 1px solid var(--color-border-secondary);
+        border-top: 1px solid var(--color-border-secondary);
       }
       .standalone-brand { margin-top: 0; }
       .standalone-title { font-size: 2.2em; }
-      .standalone-main { padding: 32px 24px; }
+      .standalone-main { padding: 32px 24px; order: -1; }
       .standalone-sidebar-actions {
         flex-direction: row;
         flex-wrap: wrap;
@@ -578,7 +572,7 @@
       <p>The whole app runs in your browser against the Matrix homeserver you choose; nothing works without JavaScript enabled. Current Chromium, Firefox, and WebKit browsers are supported.</p>
     </div>
   </noscript>
-  <a class="skip-nav" href="#vtt-root-anchor">Skip to main content</a>
+  <a class="skip-nav" href="#standalone-main">Skip to main content</a>
 
   <!-- Root for StandaloneShell.jsx. The static loading shell paints
        before any JS parses; mountStandaloneShell clears it. -->
@@ -587,8 +581,6 @@
     <p>Loading your table&hellip;</p>
     <div class="vtt-loading__bar" aria-hidden="true"><div class="vtt-loading__bar-fill"></div></div>
   </div></div>
-
-  <div id="vtt-root-anchor" tabindex="-1" style="position:absolute"></div>
 
   <script type="module" src="/src/app-client.js"></script>
 

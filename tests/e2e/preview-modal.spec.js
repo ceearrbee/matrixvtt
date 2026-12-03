@@ -39,7 +39,7 @@ test.describe('preview modal - character', () => {
 
   test('Escape closes the preview', async ({ page }) => {
     await openCharacterPreview(page);
-    await expect(page.locator('#preview-modal .modal-close')).toBeFocused();
+    await expect(page.locator('#preview-modal .modal-body :focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.locator('#preview-modal')).toHaveCount(0);
   });
@@ -65,7 +65,7 @@ test.describe('preview modal - NPC', () => {
 
   test('NPC preview Escape dismisses', async ({ page }) => {
     await openNPCPreview(page);
-    await expect(page.locator('#preview-modal .modal-close')).toBeFocused();
+    await expect(page.locator('#preview-modal .modal-body :focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.locator('#preview-modal')).toHaveCount(0);
   });

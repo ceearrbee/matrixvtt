@@ -31,7 +31,7 @@ vi.mock('../utils/errorHandling.js', () => ({
 function makeState({ userId, gmUserIds = [], gm = false } = {}) {
   const widgetManager = {
     userId,
-    isStandalone: true,
+    isWidgetStub: true,
     widgetApi: null,
     isGM: vi.fn().mockReturnValue(false),
     roomId: '!test:server',

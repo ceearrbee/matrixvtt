@@ -10,7 +10,8 @@ import { h } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { LIBRARY_KINDS } from './kinds.js';
 import { LibraryPreview } from './LibraryPreview.jsx';
-import { filterEntries } from '../../library/sources.js';
+import { filterEntries, formatRulesetLabel } from '../../library/sources.js';
+import { getGameSystemPresets } from '../../state/rulesets.js';
 import { confirm } from '../confirm-dialogs.jsx';
 import { LIBRARY_KIND } from '../../utils/constants.js';
 
@@ -32,9 +33,30 @@ const KIND_BADGE = {
   [LIBRARY_KIND.RULESET]: 'Rules',
 };
 
-export function LibraryBrowser({ ui, sources }) {
-  const [sourceId, setSourceId] = useState(sources[0]?.id ?? '');
-  const [kind, setKind] = useState('');
+function matchesRuleset(entry, systemFilter, currentSystem) {
+  if (!systemFilter) return true;
+  if (currentSystem && systemFilter === currentSystem) {
+    return !entry.system || entry.system === systemFilter;
+  }
+  return entry.system === systemFilter;
+}
+
+export function LibraryBrowser({
+  ui,
+  sources,
+  initialSource = null,
+  initialKind = '',
+  initialSystem = null,
+  onInserted = null,
+}) {
+  const currentSystem = ui?.state?.settings?.system || '';
+  const systemConfig = ui?.state?.settings?.systemConfig || null;
+  const defaultSource = initialSource && sources.some((s) => s.id === initialSource)
+    ? initialSource
+    : (sources[0]?.id ?? '');
+  const [sourceId, setSourceId] = useState(defaultSource);
+  const [kind, setKind] = useState(initialKind || '');
+  const [systemFilter, setSystemFilter] = useState(initialSystem !== null ? initialSystem : currentSystem);
   const [query, setQuery] = useState('');
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState(null);
@@ -57,8 +79,20 @@ export function LibraryBrowser({ ui, sources }) {
     return () => { alive = false; };
   }, [source, kind, reloadKey]);
 
+  const systemOptions = useMemo(() => {
+    const slugs = new Set();
+    if (currentSystem) slugs.add(currentSystem);
+    Object.keys(getGameSystemPresets()).forEach((s) => slugs.add(s));
+    (entries ?? []).forEach((e) => { if (e.system) slugs.add(e.system); });
+    return [...slugs];
+  }, [currentSystem, entries]);
+
   const refresh = () => setReloadKey((k) => k + 1);
-  const visible = entries ? filterEntries(entries, query) : [];
+  const visible = useMemo(() => {
+    if (!entries) return [];
+    const byName = filterEntries(entries, query);
+    return byName.filter((entry) => matchesRuleset(entry, systemFilter, currentSystem));
+  }, [entries, query, systemFilter, currentSystem]);
   const selected = visible.find((e) => e.id === selectedId) ?? null;
 
   useEffect(() => { setRenaming(false); }, [selectedId, sourceId]);
@@ -67,7 +101,10 @@ export function LibraryBrowser({ ui, sources }) {
     const config = LIBRARY_KINDS[entry.kind];
     if (!config) { ui._toast?.(`"${entry.name}" can't be added to this campaign - your version of MatrixVTT doesn't handle it.`, 'error'); return; }
     const ok = await config.insert(ui, entry);
-    if (ok) ui._toast?.(`${entry.name} added to the campaign`, 'success');
+    if (ok) {
+      ui._toast?.(`${entry.name} added to the campaign`, 'success');
+      onInserted?.();
+    }
   };
 
   const remove = (entry) => {
@@ -76,7 +113,7 @@ export function LibraryBrowser({ ui, sources }) {
       ui._toast?.(`${entry.name} removed`, 'success');
       setSelectedId(null);
       refresh();
-    }, { confirmText: 'Delete', confirmClass: 'danger' });
+    }, { title: 'Delete entry', confirmText: 'Delete entry', confirmClass: 'dbt--danger' });
   };
 
   const commitRename = async (entry, name) => {
@@ -102,6 +139,14 @@ export function LibraryBrowser({ ui, sources }) {
           ...Object.entries(KIND_LABELS).map(([k, label]) =>
             h('option', { key: k, value: k }, label)),
         ]),
+        h('select', {
+          id: 'library-system', class: 'form-select', 'aria-label': 'Filter by ruleset',
+          value: systemFilter, onChange: (e) => { setSystemFilter(e.target.value); setSelectedId(null); },
+        }, [
+          h('option', { value: '' }, 'All rulesets'),
+          ...systemOptions.map((slug) => h('option', { key: slug, value: slug },
+            `${formatRulesetLabel(slug, systemConfig)}${slug === currentSystem ? ' (current)' : ''}`)),
+        ]),
       ]),
       h('input', {
         id: 'library-search', type: 'search', class: 'form-input',
@@ -113,18 +158,26 @@ export function LibraryBrowser({ ui, sources }) {
       !entries && !error && h('div', { 'data-library-loading': true, class: 'library-browser__status' },
         'Loading library…'),
       entries && h('div', { class: 'library-browser__rows', role: 'listbox', 'aria-label': 'Library entries' },
-        visible.map((entry) => h('button', {
-          key: entry.id, type: 'button', role: 'option',
-          'data-library-row': entry.id,
-          'aria-selected': entry.id === selectedId ? 'true' : 'false',
-          class: `library-browser__row${entry.id === selectedId ? ' library-browser__row--active' : ''}`,
-          onClick: () => setSelectedId(entry.id),
-        }, [
-          h('span', { class: 'library-browser__row-kind' }, KIND_BADGE[entry.kind] ?? entry.kind),
-          h('span', { class: 'library-browser__row-name' }, entry.name),
-        ]))),
-      entries && visible.length === 0 && h('div', { class: 'library-browser__status' },
-        source.writable
+        visible.map((entry) => {
+          const isOther = Boolean(currentSystem && entry.system && entry.system !== currentSystem);
+          return h('button', {
+            key: entry.id, type: 'button', role: 'option',
+            'data-library-row': entry.id,
+            'aria-selected': entry.id === selectedId ? 'true' : 'false',
+            class: `library-browser__row${entry.id === selectedId ? ' library-browser__row--active' : ''}`,
+            onClick: () => setSelectedId(entry.id),
+          }, [
+            h('span', { class: 'library-browser__row-kind' }, KIND_BADGE[entry.kind] ?? entry.kind),
+            entry.system && h('span', {
+              class: `library-browser__row-system${isOther ? ' library-browser__row-system--other' : ''}`,
+              'data-library-system-badge': entry.system,
+              title: isOther ? 'From another ruleset' : 'Matches campaign ruleset',
+            }, formatRulesetLabel(entry.system, systemConfig)),
+            h('span', { class: 'library-browser__row-name' }, entry.name),
+          ]);
+        })),
+      entries && visible.length === 0 && h('div', { class: 'library-browser__status', 'data-library-empty': true },
+        source.writable && !systemFilter && !kind && !query
           ? 'Your library is empty. Use "Save to library" on a sheet, item, map, or ruleset.'
           : 'No entries match.'),
     ]),

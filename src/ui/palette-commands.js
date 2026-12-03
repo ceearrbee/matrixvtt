@@ -1,5 +1,5 @@
 /**
- * palette-commands.js - the verbs the command palette can run.
+ * The verbs the command palette can run.
  *
  * Pure and DOM-free, in the same shape `global-menu-items.js` uses, so
  * the permission matrix is testable without a render context. Each
@@ -7,8 +7,8 @@
  * reimplemented here.
  *
  * This is the palette's answer to "where is X" for features that
- * otherwise need the Prep workspace, a right-click on the map, or a
- * tab inside a modal to reach.
+ * otherwise need a right-click on the map, or a tab inside a modal to
+ * reach.
  */
 
 import { showInvitePlayerModal } from './InvitePlayerModal.jsx';
@@ -16,11 +16,15 @@ import { showKeyboardHelp } from './keyboard-help.js';
 import { setFocusMode } from './ui-mode.js';
 import { focusModeSignal } from '../state/ui-signals.js';
 import { docsHref } from '../utils/docs-link.js';
+import { isNextStepsDismissed, showNextStepsAgain } from './next-steps-session.js';
+import { startTour } from './tour/tour-state.js';
+import { prefillComposer } from './chat-composer-helpers.js';
 import { destinationOf, travelPinsOn, runTravel } from '../map/actions/pin-travel.js';
+import { ENTITY_TYPES } from '../utils/constants.js';
 
 const COMMAND_GROUPS = Object.freeze({
   PLAY: 'Play',
-  SCENE: 'Scene',
+  SCENE: 'Map',
   CAMPAIGN: 'Campaign',
   HELP: 'Help',
 });
@@ -44,7 +48,7 @@ function addTokenCommands(ui, add, token) {
   add('token-initiative', TOKEN_GROUP,
     inOrder ? `Remove ${name} from the initiative order` : `Add ${name} to the initiative order`,
     () => (inOrder ? ui.removeFromInitiative?.(token.id) : ui.addTokenToInitiative?.(token.id)));
-  if (token.type === 'npc') {
+  if (token.type === ENTITY_TYPES.NPC) {
     add('token-hp-visibility', TOKEN_GROUP, `Show or hide ${name}'s HP from players`,
       () => mr?.toggleTokenHPVisibility?.(token.id));
   }
@@ -79,6 +83,8 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
     add('add-token', COMMAND_GROUPS.SCENE, 'Add a token to the map', () => ui.beginTokenPlacement?.());
     add('maps', COMMAND_GROUPS.SCENE, 'Open the maps manager', () => ui.openMapsPanel?.());
     add('bring-tokens', COMMAND_GROUPS.SCENE, 'Place tokens from another map on this one', () => ui.showBringTokens?.());
+    add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full HP', () => ui.healAll?.());
+    add('clear-conditions', COMMAND_GROUPS.SCENE, 'Clear conditions from every token', () => ui.clearAllConditions?.());
     // One per door on the map you are looking at: the trip is the
     // point of a travel pin, and right-click was its only path.
     for (const door of travelPinsOn(ui.state?.pins, ui.state?.activeMapId)) {
@@ -90,14 +96,25 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
     add('invite', COMMAND_GROUPS.CAMPAIGN, 'Invite players', () => showInvitePlayerModal(ui));
   }
 
+  // The chat box only exists in the standalone client (DiceBar renders ChatCluster there).
+  if (ui.widgetManager?.isAppClient) {
+    add('roll-dice', COMMAND_GROUPS.PLAY, 'Roll dice', () => prefillComposer('/roll 1d20', '1d20'));
+  }
   add('focus-mode', COMMAND_GROUPS.PLAY,
     focusModeSignal.value ? 'Show the side rails again' : 'Focus mode: hide the side rails',
     () => setFocusMode(ui.widgetManager?.userId, ui.widgetManager?.roomId, !focusModeSignal.value));
   add('new-character', COMMAND_GROUPS.PLAY, 'Make a character', () => ui.showCharacterWizard?.());
   add('settings', COMMAND_GROUPS.CAMPAIGN, 'Open settings', () => ui.openSettings?.());
-  add('shortcuts', COMMAND_GROUPS.HELP, 'Keyboard shortcuts', () => showKeyboardHelp());
-  add('gm-quickstart', COMMAND_GROUPS.HELP, 'Read the GM quickstart',
-    () => (ui.win ?? window).open(docsHref('guide/gm-quickstart'), '_blank', 'noopener'));
+  add('shortcuts', COMMAND_GROUPS.HELP, 'Keyboard shortcuts', () => showKeyboardHelp({ isGM }));
+  if (isGM) {
+    add('gm-quickstart', COMMAND_GROUPS.HELP, 'Read the GM quickstart',
+      () => (ui.win ?? window).open(docsHref('guide/gm-quickstart'), '_blank', 'noopener'));
+  }
+  add('take-tour', COMMAND_GROUPS.HELP, 'Take the tour', () => startTour(isGM));
+  const userId = ui.widgetManager?.userId;
+  if (isNextStepsDismissed(userId)) {
+    add('next-steps', COMMAND_GROUPS.HELP, 'Show next steps', () => showNextStepsAgain(userId));
+  }
 
   return commands;
 }

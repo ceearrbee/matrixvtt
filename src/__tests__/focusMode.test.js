@@ -35,6 +35,7 @@ const { mountApp } = await import('../ui/App.jsx');
 const { focusModeSignal } = await import('../state/ui-signals.js');
 const { setFocusMode, hydrateFocusMode } = await import('../ui/ui-mode.js');
 const { buildPaletteCommands } = await import('../ui/palette-commands.js');
+const { showKeyboardHelp } = await import('../ui/keyboard-help.js');
 
 const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -113,7 +114,11 @@ describe('the way in and the way out', () => {
   });
 
   it('is listed in the keyboard help, so the key is discoverable', () => {
-    expect(read('src/ui/keyboard-help.js')).toMatch(/focus/i);
+    showKeyboardHelp();
+    const rows = [...document.querySelectorAll('#kbd-help-modal tr')]
+      .map((tr) => [tr.querySelector('kbd')?.textContent, tr.cells[1]?.textContent]);
+    const focusRow = rows.find(([key]) => key === 'F');
+    expect(focusRow?.[1]).toMatch(/focus mode/i);
   });
 
   it('adds no control to first paint, because the budget has no headroom', () => {

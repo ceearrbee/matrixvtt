@@ -9,7 +9,7 @@ const filename = '/abs/path/src/state/stateManager-yjs-bridges.js';
 
 tester.run('yjs-bridge-must-route-through-apply', rule, {
   valid: [
-    // Routing through applySettings — the canonical fix.
+    // Routing through applySettings - the canonical fix.
     { filename, code: `function f(sm, val) { sm.settings = applySettings(sm, val ?? {}); }` },
     // Assigning a non-enforced field is fine (no apply* registered yet).
     { filename, code: `function f(sm, val) { sm.initiative = val; }` },
@@ -34,5 +34,10 @@ tester.run('yjs-bridge-must-route-through-apply', rule, {
       code: `function f(sm, val) { sm.settings = normalize(val); }`,
       errors: [{ messageId: 'directBridgeAssign' }],
     },
+    ...[
+      `function f(sm, val) { sm['settings'] = val; }`,
+      `function f(stateManager, val) { stateManager.settings = val; }`,
+      `function f(sm, val) { Object.assign(sm, { settings: val }); }`,
+    ].map((code) => ({ filename, code, errors: [{ messageId: 'directBridgeAssign' }] })),
   ],
 });

@@ -1,13 +1,14 @@
 /**
- * entity-ops.js - single-entity GM-or-player actions: long rest,
+ * Single-entity GM-or-player actions: long rest,
  * XP / level-up, and HP delta / set-HP. `_resolveEntity` unifies the
  * char-vs-NPC branch that HP helpers share.
  */
 
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
-import { EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
+import { LOG_KINDS, EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { levelFromXp, nextLevelThreshold } from '../../engine/progression.js';
 import { esc } from '../../utils/domHelpers.js';
+import { syncHPFromSheet } from '../../state/hp-sync.js';
 
 export async function applyLongRest(ui) {
   const character = ui.state.getCurrentCharacter();
@@ -27,12 +28,13 @@ export async function applyLongRest(ui) {
 
   try {
     await ui.state.updateCharacter(charId, updated);
+    await syncHPFromSheet(ui.state, charId, updated);
   } catch (error) {
     showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Long rest failed to save', error));
     return;
   }
 
-  ui._log('😴', `${esc(character.name)} takes a long rest - HP and spell slots restored`);
+  ui._log(LOG_KINDS.NOTE, `${esc(character.name)} takes a long rest - HP and spell slots restored`);
 }
 
 export async function adjustXP(ui, charId, amount) {
@@ -58,7 +60,7 @@ export async function adjustXP(ui, charId, amount) {
       updated.level = newLevel;
       const next = nextLevelThreshold(ruleset, newLevel);
       if (next !== null) updated.xp_next_level = next;
-      ui._toast(`${character.name} leveled up to level ${newLevel}!`, 'success');
+      ui._toast(`${character.name} is now level ${newLevel}.`, 'success');
     }
   }
 
@@ -105,6 +107,7 @@ export async function adjustHP(ui, entityId, amount, entityType = 'character') {
     hp_current: Math.max(0, Math.min(entity.hp_max, entity.hp_current + amount)),
   };
   await write(entityId, updated);
+  await syncHPFromSheet(ui.state, entityId, updated);
 }
 
 export function setHP(ui, entityId, newHp, entityType = 'character') {
@@ -117,4 +120,5 @@ export function setHP(ui, entityId, newHp, entityType = 'character') {
   // Interactive HP edits: update Map + signal now, debounce the
   // network write so a dragged slider doesn't spam Matrix.
   ui.state.updateEntityDebounced(eventType, entityId, updated);
+  syncHPFromSheet(ui.state, entityId, updated, { debounced: true });
 }

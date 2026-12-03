@@ -14,10 +14,10 @@ const floors = config.test.coverage.thresholds;
 describe('coverage floors', () => {
   it('sits just under the coverage the suite actually reaches', () => {
     expect(floors).toEqual({
-      statements: 76,
-      branches: 68,
-      functions: 72,
-      lines: 79,
+      statements: 81,
+      branches: 73.5,
+      functions: 77,
+      lines: 84,
     });
   });
 });

@@ -1,16 +1,14 @@
 /**
  * Map toolbar discoverability contract. The toolbar is a compact
- * floating vertical strip (tldraw / Figma convention), so tools are
- * icon + tooltip rather than icon + always-on label: a stacked visible
- * label multiplies the strip's height until it overflows the map and
- * covers the header (regression fixed 2026-07-03). Each tool must
- * still carry an accessible name and a tooltip, and the strip must
- * stay bounded to the map region.
+ * floating strip: icons and tooltips by default on a narrow mouse
+ * screen, with a visible name and shortcut beside each tool on touch,
+ * on wide screens, or when the user's setting asks (toolbarLabels.test.jsx).
+ * Each tool must carry an accessible name and a tooltip either way.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, h } from 'preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
-import { tablePhaseSignal, gmPrepActiveSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, toolbarLabelsSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
 
@@ -33,11 +31,10 @@ describe('map toolbar discoverability', () => {
   let host;
   beforeEach(() => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = false;
     host = document.createElement('div');
     document.body.appendChild(host);
   });
-  afterEach(() => { render(null, host); host.remove(); });
+  afterEach(() => { render(null, host); host.remove(); toolbarLabelsSignal.value = 'auto'; });
 
   it('every tool button has an accessible name and a tooltip', () => {
     render(h(MapStrip, { ui: makeUi() }), host);
@@ -51,7 +48,6 @@ describe('map toolbar discoverability', () => {
   });
 
   it('GM scene action buttons also carry data-tooltip', () => {
-    gmPrepActiveSignal.value = true;
     render(h(MapStrip, { ui: makeUi({ isGM: true }) }), host);
     const sceneActions = host.querySelectorAll('.dtb-btn[data-scene-action]');
     for (const btn of sceneActions) {
@@ -59,11 +55,18 @@ describe('map toolbar discoverability', () => {
     }
   });
 
-  it('keeps the strip compact: no always-on visible text labels', () => {
+  it('keeps the strip compact when labels are off: the name lives in the tooltip', () => {
+    toolbarLabelsSignal.value = 'off';
     render(h(MapStrip, { ui: makeUi() }), host);
-    // The label lives in the tooltip / sr-only name, never as a visible
-    // block that would grow the vertical strip past the map.
     expect(host.querySelector('.dtb-btn__label')).toBeNull();
+  });
+
+  it('shows the name and key beside each tool when labels are on', () => {
+    toolbarLabelsSignal.value = 'on';
+    render(h(MapStrip, { ui: makeUi() }), host);
+    for (const btn of host.querySelectorAll('.dtb-btn[data-tool]')) {
+      expect(btn.querySelector('.dtb-btn__label'), `tool ${btn.dataset.tool}`).not.toBeNull();
+    }
   });
 
   it('tool tooltips carry the keyboard shortcut', () => {

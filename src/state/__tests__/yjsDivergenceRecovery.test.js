@@ -34,7 +34,7 @@ function makeSm(receiveImpl) {
   const widgetManager = {
     userId: '@me:s',
     roomId: '!r:s',
-    isStandalone: true,
+    isWidgetStub: true,
     sendStateEvent: vi.fn().mockResolvedValue('e'),
     getApi: vi.fn().mockReturnValue(api),
     getYjsTransport: vi.fn().mockReturnValue(transport),

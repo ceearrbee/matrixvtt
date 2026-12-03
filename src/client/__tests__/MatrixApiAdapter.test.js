@@ -202,13 +202,11 @@ describe('MatrixApiAdapter (Refactored)', () => {
 
   describe('Room.timeline routing', () => {
     it('forwards paginated history (toStartOfTimeline=true) with _historical: true', () => {
-      // Previously this handler dropped the event entirely. That meant a
-      // GM's own scenes posted in a prior session never reached
-      // activityLog because the matrix-js-sdk delivers them as
-      // backfill (toStartOfTimeline=true) on the next page reload, and
-      // the downstream chat-intake filter then double-protected via
-      // sender == me. Now we forward backfill marked as historical so
-      // the downstream pipeline can decide whether to dedup or surface.
+      // matrix-js-sdk delivers a GM's scenes from a prior session as
+      // backfill (toStartOfTimeline=true) on the next page reload.
+      // Dropping it would keep them out of activityLog, so backfill is
+      // forwarded marked as historical and the downstream pipeline
+      // decides whether to dedup or surface it.
       const dispatched = [];
       const handler = (e) => dispatched.push(e.detail);
       window.addEventListener('matrix:timeline-event', handler);
@@ -226,6 +224,33 @@ describe('MatrixApiAdapter (Refactored)', () => {
         expect(dispatched[0]._historical).toBe(true);
         expect(dispatched[0].event_id).toBe('$scene1');
         expect(dispatched[0].content['com.vtt.scene_root']).toBe(true);
+      } finally {
+        window.removeEventListener('matrix:timeline-event', handler);
+      }
+    });
+
+    it('a backfilled state event reaches neither the state subject nor the timeline', () => {
+      const states = [];
+      adapter.observeStateEvents(EVENT_TYPES.POWER_LEVELS).subscribe((e) => states.push(e));
+      const timeline = [];
+      const handler = (e) => timeline.push(e.detail);
+      window.addEventListener('matrix:timeline-event', handler);
+      try {
+        const cb = mockSdk.on.mock.calls.find(c => c[0] === 'Room.timeline')[1];
+        const event = {
+          isState: () => true, isRedacted: () => false,
+          getType: () => EVENT_TYPES.POWER_LEVELS,
+          getStateKey: () => '',
+          getContent: () => ({ users: { '@old:m': 100 } }),
+          getSender: () => '@old:m', getId: () => '$pl-old', getTs: () => 0, getRoomId: () => roomId,
+        };
+        cb(event, { roomId }, /*toStartOfTimeline=*/true);
+        expect(states).toHaveLength(0);
+        expect(timeline).toHaveLength(0);
+
+        cb(event, { roomId }, /*toStartOfTimeline=*/false);
+        expect(states).toHaveLength(1);
+        expect(timeline).toHaveLength(0);
       } finally {
         window.removeEventListener('matrix:timeline-event', handler);
       }
@@ -377,16 +402,15 @@ describe('MatrixApiAdapter (Refactored)', () => {
       expect(adapter.hasMoreHistory).toBe(false);
     });
 
-    it('swallows scrollback errors and stops paginating', async () => {
+    it('rejects a scrollback error and keeps older history available', async () => {
       withFakeRoom([fakeEvent('$x')]);
-      mockSdk.scrollback = vi.fn(async () => { throw new Error('boom'); });
+      const rateLimited = Object.assign(new Error('Too Many Requests'), { httpStatus: 429 });
+      mockSdk.scrollback = vi.fn(async () => { throw rateLimited; });
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const result = await adapter.getMessages(50);
+      await expect(adapter.getMessages(50)).rejects.toMatchObject({ name: 'VTTError', originalError: rateLimited });
 
-      expect(result.chunk).toEqual([]);
-      expect(result.end).toBeNull();
-      expect(adapter.hasMoreHistory).toBe(false);
+      expect(adapter.hasMoreHistory).toBe(true);
       warnSpy.mockRestore();
     });
 

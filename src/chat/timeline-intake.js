@@ -1,17 +1,28 @@
 /**
- * timeline-intake.js - incoming Matrix timeline events routed to the
+ * Incoming Matrix timeline events routed to the
  * right side effects: typing banner, ping overlay, damage log and chat
  * message display.
  */
 
-import { EVENT_TYPES, VTT_EVENTS } from '../utils/constants.js';
+import { EVENT_TYPES, VTT_EVENTS, VTT_ACTION_FIELD, ACTION_TYPES, STALE_ACTION_MS } from '../utils/constants.js';
+import { parseVttAction } from '../utils/schemas/vtt-action.js';
 import { reactionsSignal } from '../state/signals.js';
+import { showRemoteMeasure } from '../map/shared-measure.js';
 
 export async function handleTimelineEvent(chat, event) {
-  if (event.type === 'm.reaction') return _handleReaction(chat, event);
+  if (event.type === EVENT_TYPES.REACTION) return _handleReaction(chat, event);
   if (event.type === EVENT_TYPES.PING) return _handlePing(chat, event);
+  if (event.type === EVENT_TYPES.MEASURE) return _handleMeasure(chat, event);
   if (event.type === EVENT_TYPES.DAMAGE_EVENT) return _handleDamage(chat, event);
   if (event.type === EVENT_TYPES.ROOM_MESSAGE) return _handleRoomMessage(chat, event);
+  if (event.type === EVENT_TYPES.ACTION_EVENT) return _handleActionEvent(chat, event);
+}
+
+// An action event logs like an action announcement. Without a valid action
+// it carries nothing to show.
+function _handleActionEvent(chat, event) {
+  if (!parseVttAction(event.content?.[VTT_ACTION_FIELD])) return;
+  return _handleRoomMessage(chat, { ...event, content: { ...event.content, msgtype: 'm.text' } });
 }
 
 function _handleReaction(chat, event) {
@@ -56,10 +67,19 @@ function _handlePing(chat, event) {
   const c = event.content ?? {};
   const map = chat.state.map;
   const mr = chat.state.mapRenderer;
-  if (!map || !mr || typeof c.x_frac !== 'number' || typeof c.y_frac !== 'number') return;
+  if (!map || !mr) return;
+  if (!Number.isFinite(c.x_frac) || !Number.isFinite(c.y_frac)) return;
+  if (c.x_frac < 0 || c.x_frac > 10000 || c.y_frac < 0 || c.y_frac > 10000) return;
   const x = (c.x_frac / 10000) * (map.width_cells * map.cell_px);
   const y = (c.y_frac / 10000) * (map.height_cells * map.cell_px);
-  mr.addPing(x, y, c.color);
+  const safeColor = typeof c.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.color) ? c.color : undefined;
+  mr.addPing(x, y, safeColor);
+}
+
+function _handleMeasure(chat, event) {
+  const mr = chat.state.mapRenderer;
+  if (!mr || !event.sender || event.sender === chat.clientManager?.userId) return;
+  showRemoteMeasure(mr, event.sender, event.content);
 }
 
 function _handleDamage(chat, event) {
@@ -86,6 +106,25 @@ function _handleDamage(chat, event) {
  */
 export const CHAT_MSGTYPES = new Set(['m.text', 'm.emote', 'm.notice']);
 
+// These actions already have a local row on the acting client, so its own
+// echo would show the entry twice.
+const LOCAL_ROW_TYPES = new Set([ACTION_TYPES.ROLL, ACTION_TYPES.TURN, ACTION_TYPES.ROUND]);
+
+// An own live message is skipped unless it is an action announcement with no
+// local row. Checked on the raw field so an invalid payload still logs as plain chat.
+function isOwnActionEcho(raw) {
+  return typeof raw === 'object' && raw !== null && !LOCAL_ROW_TYPES.has(raw.type);
+}
+
+// The server's `unsigned.age` has no client clock in it; origin_server_ts is
+// compared with this clock, so it is the fallback when age is absent.
+function isStaleEvent(event) {
+  const age = event.unsigned?.age;
+  if (Number.isFinite(age) && age >= 0) return age > STALE_ACTION_MS;
+  const stamped = event.origin_server_ts;
+  return Number.isFinite(stamped) && Date.now() - stamped > STALE_ACTION_MS;
+}
+
 function _handleRoomMessage(chat, event) {
   if (!event.content) return;
   const { msgtype, body } = event.content;
@@ -95,6 +134,9 @@ function _handleRoomMessage(chat, event) {
   const historical = event._historical === true;
   const myUserId = chat.clientManager?.userId;
 
+  const rawAction = event.content[VTT_ACTION_FIELD];
+  const vttAction = parseVttAction(rawAction);
+
   // Don't double-log own LIVE messages (we already showed the local
   // echo at send time). Own HISTORICAL messages must still flow
   // through - after a page reload the local echo is gone and the
@@ -102,7 +144,8 @@ function _handleRoomMessage(chat, event) {
   // scenes / chat in activityLog. The IconRail Scenes drawer stayed
   // empty because GMs are the typical scene authors and own historical
   // events were being filtered out here.
-  if (sender !== myUserId || historical) {
+  const skipOwnLive = sender === myUserId && !historical && !isOwnActionEcho(rawAction);
+  if (!skipOwnLive) {
     // m.notice (OOC) is always the player - ignore any persona field that
     // a non-conforming client might have attached.
     const speakAsTokenId = msgtype === 'm.notice'
@@ -110,6 +153,8 @@ function _handleRoomMessage(chat, event) {
       : (event.content?.[EVENT_TYPES.SPEAK_AS_TOKEN] ?? null);
     const tone = msgtype === 'm.text' ? (event.content?.[EVENT_TYPES.TONE] ?? null) : null;
     const whisperTo = event.content?.whisper_to ?? null;
+    const vttVisibility = event.content?.vtt_visibility ?? null;
+    const vttGmRoom = event.content?.vtt_gm_room === true;
     const relates_to = event.content?.['m.relates_to'];
     const threadOf =
       relates_to?.rel_type === 'm.thread' && relates_to.event_id
@@ -127,9 +172,10 @@ function _handleRoomMessage(chat, event) {
     window.dispatchEvent(new CustomEvent(VTT_EVENTS.CHAT_MESSAGE, {
       detail: {
         sender, body, msgtype, tone,
-        speakAsTokenId, historical, whisperTo,
+        speakAsTokenId, historical, whisperTo, vttVisibility, vttGmRoom,
         eventId: event.event_id ?? null, threadOf,
-        format, formatted_body, isSceneRoot, sceneTitle,
+        format, formatted_body, isSceneRoot, sceneTitle, vttAction,
+        stale: !historical && isStaleEvent(event),
       },
     }));
   }

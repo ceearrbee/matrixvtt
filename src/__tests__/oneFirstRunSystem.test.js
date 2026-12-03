@@ -31,7 +31,6 @@ describe('the spotlight tour is gone', () => {
       'src/ui/global-menu-items.js',
       'src/ui/Settings.jsx',
       'src/ui/keyboard-help.js',
-      'src/ui/gm/panels/ImportExportPanel.jsx',
       'src/ui/render-policy.js',
       'src/ui/SetupWizard.jsx',
       'src/ui/setup/save-flow.js',
@@ -48,7 +47,7 @@ describe('the overlapping first-run surfaces are gone', () => {
   });
 
   it('drops the dismissible map help card', () => {
-    const src = read('src/ui/MapStrip.jsx');
+    const src = read('src/ui/MapStrip.jsx') + read('src/ui/DrawToolbar.jsx');
     expect(src).not.toMatch(/MapHelp|HIDE_MAP_HELP/);
   });
 

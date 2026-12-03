@@ -32,6 +32,7 @@ function makeWidgetApi() {
     observeStateEvents: vi.fn(() => ({ subscribe: vi.fn() })),
     observeRoomEvents: vi.fn(() => ({ subscribe: vi.fn(() => ({ unsubscribe: vi.fn() })) })),
     receiveRoomEvents: vi.fn().mockResolvedValue([]),
+    observeToDeviceMessages: vi.fn(() => ({ subscribe: vi.fn(() => ({ unsubscribe: vi.fn() })) })),
   };
 }
 

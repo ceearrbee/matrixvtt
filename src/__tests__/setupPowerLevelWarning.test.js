@@ -70,9 +70,8 @@ describe('PlSplitWarning banner', () => {
     expect(root.textContent).toMatch(/not be able to edit/i);
 
     root.querySelector('button').click();
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(plSplitFailedSignal.value).toBeNull());
     expect(ui.widgetManager.setRoomPowerLevels).toHaveBeenCalledWith(['@gm:hs']);
-    expect(plSplitFailedSignal.value).toBeNull();
 
     render(null, root);
     root.remove();

@@ -9,10 +9,10 @@
  * so a stale snapshot can't drive a tight retry loop.
  */
 
-import { batch } from '@preact/signals';
 import { loadLatestSnapshot } from './yjsSnapshot.js';
 import { logger } from '../utils/logger.js';
 import { fogSignal } from './signals.js';
+import { readFog } from './fog-store.js';
 import { applySettings } from './syncer-apply.js';
 import { isGM } from './reader.js';
 
@@ -67,36 +67,45 @@ export function wireYjsBridges(sm) {
 function bridgeKeyedCollection(sm, field) {
   const bridge = sm.yjs[field];
   const local = sm[field];
-  // Ids already wired to a per-entity subscription. Without this, every id
-  // emission tore down and rebuilt the subscription for every entity in the
-  // collection - adding one token to a 200-token map did 200 re-subscribes,
-  // each re-firing its handler.
+  // Ids already wired to a per-entity subscription, so an id emission only
+  // subscribes the new ones.
   /** @type {Set<string>} */
   const subscribed = new Set();
 
+  /** @type {Map<string, any> | null} */
+  let staged = null;
+
+  const apply = (id, val) => {
+    const target = staged ?? local;
+    if (shouldDropForVisibility(sm, field, val)) {
+      if (target.has(id)) target.delete(id);
+      return;
+    }
+    if (target.get(id) !== val) target.set(id, val);
+  };
+
   sm.subscriptionManager.subscribe(`yjs:${field}-ids`, bridge.ids, (ids) => {
     const present = new Set(ids);
-    batch(() => {
-      for (const id of [...local.keys()]) {
-        if (!present.has(id)) local.delete(id);
-      }
-      for (const id of [...subscribed]) {
-        if (present.has(id)) continue;
-        sm.subscriptionManager.unsubscribe(`yjs:${field}:${id}`);
-        subscribed.delete(id);
-      }
-      for (const id of ids) {
-        if (subscribed.has(id)) continue;
-        const ySignal = bridge.get(id);
-        if (!ySignal) continue;
-        subscribed.add(id);
-        sm.subscriptionManager.subscribe(`yjs:${field}:${id}`, ySignal, (val) => {
-          if (shouldDropForVisibility(sm, field, val)) {
-            if (local.has(id)) local.delete(id);
-            return;
-          }
-          if (local.get(id) !== val) local.set(id, val);
-        });
+    for (const id of [...subscribed]) {
+      if (present.has(id)) continue;
+      sm.subscriptionManager.unsubscribe(`yjs:${field}:${id}`);
+      subscribed.delete(id);
+    }
+    local.batchUpdate((next) => {
+      staged = next;
+      try {
+        for (const id of [...next.keys()]) {
+          if (!present.has(id)) next.delete(id);
+        }
+        for (const id of ids) {
+          if (subscribed.has(id)) continue;
+          const ySignal = bridge.get(id);
+          if (!ySignal) continue;
+          subscribed.add(id);
+          sm.subscriptionManager.subscribe(`yjs:${field}:${id}`, ySignal, (val) => apply(id, val));
+        }
+      } finally {
+        staged = null;
       }
     });
   });
@@ -114,37 +123,10 @@ function shouldDropForVisibility(sm, field, val) {
 }
 
 function bridgeFogCollection(sm) {
-  const bridge = sm.yjs.fog;
-  /** @type {Set<string>} */
-  const subscribed = new Set();
-
-  sm.subscriptionManager.subscribe('yjs:fog-ids', bridge.ids, (ids) => {
-    const present = new Set(ids);
-    batch(() => {
-      const next = new Map(fogSignal.value);
-      for (const id of next.keys()) {
-        if (!present.has(id)) next.delete(id);
-      }
-      for (const id of [...subscribed]) {
-        if (present.has(id)) continue;
-        sm.subscriptionManager.unsubscribe(`yjs:fog:${id}`);
-        subscribed.delete(id);
-      }
-      fogSignal.value = next;
-      for (const id of ids) {
-        if (subscribed.has(id)) continue;
-        const ySignal = bridge.get(id);
-        if (!ySignal) continue;
-        subscribed.add(id);
-        sm.subscriptionManager.subscribe(`yjs:fog:${id}`, ySignal, (val) => {
-          const m = new Map(fogSignal.value);
-          if (val && Object.keys(val).length > 0) m.set(id, val);
-          else m.delete(id);
-          fogSignal.value = m;
-        });
-      }
-    });
-  });
+  const update = () => { fogSignal.value = readFog(sm.yjs); };
+  update();
+  sm.yjs.fogMap.observe(update);
+  sm.yjs.fogCellsMap.observe(update);
 }
 
 function bridgeSingleton(sm, field, apply) {

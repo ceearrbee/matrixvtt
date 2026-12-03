@@ -17,7 +17,7 @@ function makeUi(activityLog = []) {
 }
 
 const sceneEntry = (over = {}) => ({
-  icon: '🎬',
+  kind: 'scene',
   html: '<div>scene</div>',
   text: 'scene',
   ts: '12:00',
@@ -31,7 +31,7 @@ const sceneEntry = (over = {}) => ({
 });
 
 const replyEntry = (rootId, over = {}) => ({
-  icon: '💬',
+  kind: 'chat',
   html: '<b>player</b>: hello',
   text: 'player: hello',
   ts: '12:01',
@@ -54,7 +54,7 @@ describe('ScenesForum', () => {
     host.remove();
   });
 
-  it('renders empty state when no scene roots exist', () => {
+  it('renders empty state when no thread roots exist', () => {
     const ui = makeUi([]);
     act(() => render(h(ScenesForum, { ui }), host));
     expect(host.textContent).toContain('No scenes yet');
@@ -116,7 +116,7 @@ describe('ScenesForum', () => {
     const ui = makeUi([sceneEntry()]);
     act(() => render(h(ScenesForum, { ui }), host));
     expect(host.querySelector('.scene-card__thread')).toBeNull();
-    const expand = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Expand thread');
+    const expand = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Show replies');
     act(() => expand.click());
     expect(host.querySelector('.scene-card__thread')).not.toBeNull();
   });

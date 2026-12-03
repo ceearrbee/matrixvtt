@@ -140,7 +140,7 @@ describe('end-to-end: preview modal → View Full Sheet → sheet rendered', () 
 
     // Find the actual rendered View Full Sheet button.
     const buttons = [...modal.querySelectorAll('button')];
-    const viewBtn = buttons.find((b) => b.textContent.trim() === 'View Full Sheet');
+    const viewBtn = buttons.find((b) => b.textContent.trim() === 'View full sheet');
     expect(viewBtn, 'View Full Sheet button must render').toBeTruthy();
 
     // Click it - same path the user clicks.
@@ -168,7 +168,7 @@ describe('end-to-end: preview modal → View Full Sheet → sheet rendered', () 
     expect(modal).toBeTruthy();
 
     const buttons = [...modal.querySelectorAll('button')];
-    const viewBtn = buttons.find((b) => b.textContent.trim() === 'View Full Sheet');
+    const viewBtn = buttons.find((b) => b.textContent.trim() === 'View full sheet');
     viewBtn.click();
     await flush();
 

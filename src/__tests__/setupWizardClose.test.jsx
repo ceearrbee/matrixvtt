@@ -1,7 +1,5 @@
 /**
  * closeSetupWizard - explicit teardown for the SetupWizard host.
- * Replaces the dead `getElementById('setup-wizard-modal').remove()`
- * lookup in lifecycle-init.js (`SESSION_RESET` handler).
  *
  * Scope: lock the contract that `closeSetupWizard` is exported AND
  * is a safe no-op when no wizard is mounted. End-to-end mount/unmount

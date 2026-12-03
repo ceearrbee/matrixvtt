@@ -12,8 +12,10 @@
  *  - `utils/modals.js` and `sync-banner.js` are imperative by design.
  *  - Test files (already excluded via the eslint config's test block).
  *  - Calls inside nested functions (event handlers, focus-trap wiring)
- *    fire on action — leave those alone.
+ *    fire on action - leave those alone.
  */
+
+import { rendersWithPreact } from './preact-module.js';
 
 const IMPERATIVE_PROPS = new Set([
   'textContent',
@@ -35,7 +37,7 @@ function isQuerySelectorResult(node) {
   // Either a direct `document.querySelector(...)` / `getElementById(...)`
   // call, or a Variable bound to one. We check the direct chain shape:
   // `document.querySelector(...).foo`. Indirection through a variable
-  // would need scope analysis, which we punt on — the direct chain is
+  // would need scope analysis, which we punt on - the direct chain is
   // the dominant bug shape in this repo.
   if (node?.type !== 'CallExpression') return false;
   const callee = node.callee;
@@ -71,6 +73,7 @@ export default {
     },
   },
   create(context) {
+    if (!rendersWithPreact(context)) return {};
     return {
       // Match: document.querySelector(...).<imperativeProp> = X
       'AssignmentExpression'(node) {
@@ -105,7 +108,7 @@ export default {
           });
           return;
         }
-        // .classList.<add|remove|toggle> — classList is itself a member access.
+        // .classList.<add|remove|toggle> - classList is itself a member access.
         if (
           (methodName === 'add' || methodName === 'remove' || methodName === 'toggle')
           && callee.object?.type === 'MemberExpression'

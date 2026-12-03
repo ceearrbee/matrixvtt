@@ -21,7 +21,7 @@ describe('editorial typography rhythm', () => {
     };
     render(h(MapStrip, { ui }), host);
     // The empty placeholder is mounted because state.map is falsy.
-    expect(host.querySelector('.eyebrow')?.textContent).toMatch(/the table/i);
+    expect(host.querySelector('.eyebrow')?.textContent).toMatch(/the campaign/i);
     expect(host.querySelector('.editorial-heading')?.textContent).toMatch(/no active map/i);
     expect(host.querySelector('.editorial-body')).not.toBeNull();
   });

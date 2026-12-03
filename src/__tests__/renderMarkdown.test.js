@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+// DOMPurify reads nodeName through Node.prototype's getter, which
+// happy-dom overrides per subclass; jsdom matches the browsers here.
 /**
  * renderMarkdown - lightweight Markdown → HTML for handout display
  *

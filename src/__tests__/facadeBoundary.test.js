@@ -11,20 +11,26 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { KEYED_COLLECTIONS } from '../state/stateManager-yjs-bridges.js';
 
-const UI_DIR = resolve(process.cwd(), 'src/ui');
+const ROOT = process.cwd();
+const SRC_DIR = resolve(ROOT, 'src');
 
-// Tracked persisted collections/singletons - mutations to these cross the
-// state boundary and must go through the facade.
+// Persisted collections and singletons - mutations to these cross the
+// state boundary and must go through the facade. The keyed list is the
+// one the Yjs bridges wire, so a new collection is covered on arrival.
 const PERSISTED = [
-  'characters', 'npcs', 'tokens', 'items', 'spells', 'handouts',
-  'tables', 'maps', 'initiative', 'settings', 'fog', 'activeMapId',
-  'drawings',
+  ...KEYED_COLLECTIONS, 'initiative', 'settings', 'fog', 'activeMapId', 'drawings',
 ];
 
-// `.set(` / `.delete(` / `.clear(` and ` = ` assignments against these names.
+// The ui controller's state as every module outside src/state reaches it.
+const RECEIVER = String.raw`(?:\bui|_ui|this\.ui|app\.ui)\??\.state`;
+const NAME = `(?:\\??\\.(${PERSISTED.join('|')})\\b|\\[['"](${PERSISTED.join('|')})['"]\\])`;
+// `.set(` / `.delete(` / `.clear(` (optionally chained) and `=` assignments,
+// plus Object.assign onto the state and destructured collections.
 const MUTATION_RE = new RegExp(
-  `ui\\.state\\.(${PERSISTED.join('|')})(?:\\.(?:set|delete|clear)\\(| *= *(?!=))`,
+  `${RECEIVER}${NAME}(?:\\??\\.(?:set|delete|clear)\\(| *= *(?!=))`
+  + `|Object\\.assign\\(\\s*${RECEIVER}\\s*,`,
 );
 
 // Documented exceptions - file + exact trimmed line content + reason.
@@ -56,7 +62,7 @@ const EXCEPTIONS = [
   { file: 'src/ui/gm/bulk-ops.js', content: 'ui.state.tokens.set(id, token);', reason: 'bulk-ops optimistic pre-paint' },
   { file: 'src/ui/gm/bulk-ops.js', content: 'if (healedInitiative) ui.state.initiative = healedInitiative;', reason: 'bulk-ops optimistic initiative paint' },
   // Post-tombstone delete-session settings reset (kept from before).
-  // Signals are refreshed via notifyUpdate(VTT_EVENTS.FULL) right
+  // Signals are refreshed by the signal bridges right
   // after these four lines - the clear is local-only because the
   // Matrix-side tombstones already went out.
 ];
@@ -65,19 +71,24 @@ function isException(hit) {
   return EXCEPTIONS.some((ex) => hit.file === ex.file && hit.line === ex.content);
 }
 
+// Everything outside the state layer, which owns these writes.
 function* walk(dir) {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     const stat = statSync(full);
-    if (stat.isDirectory()) yield* walk(full);
-    else if (/\.(js|jsx)$/.test(entry)) yield full;
+    if (stat.isDirectory()) {
+      if (entry === '__tests__' || full === join(SRC_DIR, 'state')) continue;
+      yield* walk(full);
+    } else if (/\.(js|jsx)$/.test(entry) && !/\.test\.jsx?$/.test(entry)) {
+      yield full;
+    }
   }
 }
 
 function findMutations() {
   const hits = [];
-  for (const file of walk(UI_DIR)) {
-    const rel = 'src/ui/' + relative(UI_DIR, file);
+  for (const file of walk(SRC_DIR)) {
+    const rel = relative(ROOT, file);
     const lines = readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, i) => {
       const trimmed = line.trim();

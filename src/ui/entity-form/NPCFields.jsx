@@ -6,6 +6,7 @@
  */
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
+import { rulesetHasAttackStats } from './system-fields.js';
 
 export function NPCFields({ ui, entity, isPC, isEdit }) {
   const npc = ui.state.settings.systemConfig?.npc;
@@ -20,7 +21,7 @@ export function NPCFields({ ui, entity, isPC, isEdit }) {
   return h('div', { class: 'entity-fields-npc', style: `display:${isPC ? 'none' : ''};` },
     h('div', { class: 'form-row' }, [
       showCr && h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'entity-cr' }, 'CR'),
+        h('label', { class: 'form-label', for: 'entity-cr' }, 'Challenge rating (CR)'),
         crValues.length
           ? h('select', { class: 'form-select', id: 'entity-cr' }, crValues.map(cr => h('option', { value: cr, selected: cr === currentCr }, cr)))
           : h('input', { type: 'text', class: 'form-input', id: 'entity-cr', value: currentCr }),
@@ -44,7 +45,6 @@ export function NPCMonsterDetails({ ui, entity, isPC, isEdit }) {
   ]);
   const typeChoices = npc.creature_types ?? [];
   return h('div', { class: 'entity-fields-npc', style: `display:${isPC ? 'none' : ''};` }, [
-    h('div', { class: 'section-header' }, 'Monster Details'),
     h('div', { class: 'form-row' }, [
       npc.has_alignment !== false && field('npc-alignment', 'Alignment', { key: 'alignment' }),
       typeChoices.length
@@ -69,52 +69,62 @@ export function NPCMonsterDetails({ ui, entity, isPC, isEdit }) {
   ]);
 }
 
-function ActionFieldset({ action, onRemove }) {
-  return h('fieldset', { style: 'border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:var(--space-md);margin-bottom:var(--space-md);' }, [
-    h('legend', { class: 'form-label', style: 'display:flex;justify-content:space-between;align-items:center;gap:var(--space-md);width:100%;' }, [
-      h('span', null, 'Action'),
+function ActionInput({ id, label, className, type = 'text', value }) {
+  return h('div', { class: 'form-group' }, [
+    h('label', { class: 'form-label', for: id }, label),
+    h('input', { type, class: `form-input ${className}`, id, value }),
+  ]);
+}
+
+function ActionFieldset({ action, index, onRemove, showCombatStats }) {
+  const id = (part) => `action-${action._k}-${part}`;
+  return h('fieldset', { class: 'action-fieldset' }, [
+    h('legend', { class: 'form-label action-fieldset__legend' }, [
+      h('span', null, `Action ${index + 1}`),
       onRemove && h('button', {
         type: 'button',
         class: 'dbt dbt--sm dbt--ghost',
-        'aria-label': `Remove action: ${action.name || '(unnamed)'}`,
-        title: 'Remove this action',
+        'aria-label': `Remove action ${index + 1}: ${action.name || '(unnamed)'}`,
         onClick: onRemove,
       }, 'Remove'),
     ]),
-    h('input', { type: 'text', class: 'form-input action-name', placeholder: 'Name', value: action.name || '' }),
-    h('input', { type: 'text', class: 'form-input action-desc', placeholder: 'Description', value: action.description || '', style: 'margin-top:var(--space-md);' }),
-    h('div', { class: 'form-row', style: 'margin-top:var(--space-md);' }, [
-      h('div', { class: 'form-group' }, h('input', { type: 'number', class: 'form-input action-attack', placeholder: '+Atk', value: action.attack_bonus || '' })),
-      h('div', { class: 'form-group' }, h('input', { type: 'text', class: 'form-input action-damage', placeholder: 'Dmg', value: action.damage || '' })),
-      h('div', { class: 'form-group' }, h('input', { type: 'text', class: 'form-input action-damage-type', placeholder: 'Type', value: action.damage_type || '' })),
+    h(ActionInput, { id: id('name'), label: 'Name', className: 'action-name', value: action.name || '' }),
+    h(ActionInput, { id: id('desc'), label: 'Description', className: 'action-desc', value: action.description || '' }),
+    showCombatStats && h('div', { class: 'form-row' }, [
+      h(ActionInput, { id: id('attack'), label: 'Attack bonus', className: 'action-attack', type: 'number', value: action.attack_bonus || '' }),
+      h(ActionInput, { id: id('damage'), label: 'Damage', className: 'action-damage', value: action.damage || '' }),
+      h(ActionInput, { id: id('damage-type'), label: 'Damage type', className: 'action-damage-type', value: action.damage_type || '' }),
     ]),
   ]);
 }
 
 /**
- * Authoring list for `entity.actions[]`. Used for both PCs and NPCs;
- * only the NPC-specific "Hidden from players" checkbox is gated on
- * isPC. Each row is an `ActionFieldset` (name, description, attack
- * bonus, damage, damage type) with a Remove button. The result is
- * read at form-submit time by `_parseActions(modal)` in entity/forms.js.
+ * Authoring list for `entity.actions[]`, used for both PCs and NPCs.
+ * Each row is an `ActionFieldset` (name, description, and when
+ * the ruleset uses combat attack stats: attack bonus, damage, damage
+ * type) with a Remove button. The result is read at form-submit time
+ * by `_parseActions(modal)` in entity/forms.js.
  */
-export function NPCActions({ entity, isPC, isEdit }) {
+export function NPCActions({ ui, entity, isEdit }) {
+  const showCombatStats = rulesetHasAttackStats(ui?.state?.settings?.systemConfig);
   const seed = (isEdit && Array.isArray(entity?.actions)) ? entity.actions : [{}];
   const [actions, setActions] = useState(seed.map((a, i) => ({ ...a, _k: i })));
   const removeAt = (i) => setActions((arr) => arr.filter((_, j) => j !== i));
   return h('div', null, [
-    h('div', { class: 'section-header' }, 'Actions'),
     h('div', { id: 'entity-actions-list' }, actions.map((a, i) => h(ActionFieldset, {
-      key: a._k, action: a, onRemove: () => removeAt(i),
+      key: a._k, action: a, index: i, onRemove: () => removeAt(i), showCombatStats,
     }))),
     h('button', {
       type: 'button', class: 'dbt', id: 'add-action-btn', style: 'width:100%;margin-bottom:var(--space-2xl);',
       onClick: () => setActions((as) => [...as, { _k: Date.now() }]),
-    }, '+ Add Action'),
-    !isPC && h('div', { class: 'form-group' },
-      h('label', { class: 'form-label' }, [
-        h('input', { type: 'checkbox', id: 'entity-hidden', checked: isEdit && entity.is_hidden, style: 'margin-right:var(--space-xs);' }),
-        ' Hidden from players',
-      ])),
+    }, 'Add action'),
   ]);
+}
+
+export function HiddenFromPlayers({ entity, isEdit }) {
+  return h('div', { class: 'form-group' },
+    h('label', { class: 'form-check-row' }, [
+      h('input', { type: 'checkbox', id: 'entity-hidden', checked: isEdit && entity.is_hidden }),
+      'Hidden from players',
+    ]));
 }

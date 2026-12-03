@@ -15,7 +15,7 @@ function makeWm(receiveStateEvents) {
       sendStateEvent: vi.fn().mockResolvedValue({}),
     },
     sendStateEvent: vi.fn().mockResolvedValue({}),
-    isStandalone: false,
+    isWidgetStub: false,
     userId: '@crb:mozilla.org',
     roomId: '!room:mozilla.org',
     _roomIdsSupported: null,
@@ -39,6 +39,8 @@ describe('getUserPowerLevel scoped-read fallback', () => {
 
 describe('setRoomPowerLevels empty-read guard', () => {
   it('refuses to write power levels computed from an empty read', async () => {
+    expectConsoleError('[ErrorNotification] [network] Could not set room power levels: power_levels read returned no events');
+    expectConsoleError('[ErrorNotification] Original error: Error: power_levels read returned no events');
     const wm = makeWm(async () => []);
 
     const errors = [];
@@ -65,7 +67,7 @@ describe('setRoomPowerLevels empty-read guard', () => {
 });
 
 describe('WaitingForGM diagnostic line', () => {
-  it('shows who and where the app thinks it is, and the measured power level', async () => {
+  it('shows who the app thinks it is and plain permission status', async () => {
     const { showWaitingForGM } = await import('../ui/WelcomeModals.jsx');
     const ui = /** @type {any} */ ({ widgetManager: { isAppClient: false }, showFirstTimeSetup: () => {} });
 
@@ -74,8 +76,9 @@ describe('WaitingForGM diagnostic line', () => {
     const diag = document.querySelector('[data-waiting-diag]');
     expect(diag).toBeTruthy();
     expect(diag.textContent).toContain('@crb:mozilla.org');
-    expect(diag.textContent).toContain('!room:mozilla.org');
-    expect(diag.textContent).toContain('power level 0');
+    expect(diag.textContent).toMatch(/player permission/i);
+    expect(diag.textContent).not.toMatch(/power level/i);
+    expect(diag.textContent).not.toContain('!room:mozilla.org');
     document.body.innerHTML = '';
   });
 });

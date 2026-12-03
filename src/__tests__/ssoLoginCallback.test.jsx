@@ -35,11 +35,6 @@ function makeApp(overrides = {}) {
   };
 }
 
-async function flush() {
-  await new Promise((r) => setTimeout(r, 10));
-  await Promise.resolve();
-}
-
 describe('finishSSOLogin', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -110,8 +105,7 @@ describe('StandaloneShell login hooks', () => {
 
   it('exposes app.completeLogin; calling it saves the session and shows discovery', async () => {
     const { root, app } = mountShell();
-    await flush();
-    expect(root.querySelector('#login-form')).toBeTruthy();
+    await vi.waitFor(() => expect(root.querySelector('#login-form')).toBeTruthy());
     expect(typeof app.completeLogin).toBe('function');
 
     app.completeLogin({
@@ -121,10 +115,9 @@ describe('StandaloneShell login hooks', () => {
       displayName: 'Mox',
       client: {},
     });
-    await flush();
+    await vi.waitFor(() => expect(root.querySelector('.discovery-card')).toBeTruthy());
 
     expect(root.querySelector('#login-form')).toBeFalsy();
-    expect(root.querySelector('.discovery-card')).toBeTruthy();
     expect(app.auth).toMatchObject({ userId: '@mox:mozilla.org' });
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.AUTH_SESSION));
     expect(stored).toMatchObject({ accessToken: 'sso-tok', userId: '@mox:mozilla.org' });
@@ -132,14 +125,12 @@ describe('StandaloneShell login hooks', () => {
 
   it('exposes app.setLoginError; the message renders inside the login screen', async () => {
     const { root, app } = mountShell();
-    await flush();
-    expect(typeof app.setLoginError).toBe('function');
+    await vi.waitFor(() => expect(typeof app.setLoginError).toBe('function'));
 
     app.setLoginError('SSO sign-in failed: token expired');
-    await flush();
+    await vi.waitFor(() => expect(root.querySelector('#login-error')).toBeTruthy());
 
     const errorEl = root.querySelector('#login-error');
-    expect(errorEl).toBeTruthy();
     expect(errorEl.textContent).toContain('SSO sign-in failed');
   });
 });

@@ -1,11 +1,11 @@
 /**
- * src/map/setup-layers.js - composes every Konva layer for the map.
+ * Composes every Konva layer for the map.
  *
  * Bottom-to-top stacking: map-bg → grid → drawings → walls → templates
- * → env-tint → tokens → overlays → fog → pings.
+ * → env-tint → tokens → overlays → fog → pings → speech bubbles → action floats.
  *
  * Sets `mr._tokensLayer`, `mr._disposeTokensLayer`, `mr._syncTokensLayer`,
- * `mr._pingsApi`, `mr._layerDisposers`, `mr._layerSyncers`, and
+ * `mr._pingsApi`, `mr._actionFloatsApi`, `mr._layerDisposers`, `mr._layerSyncers`, and
  * `mr._dragLayerSyncers` on the passed renderer.
  */
 
@@ -22,6 +22,7 @@ import { createFogLayer } from './layers/fog.js';
 import { createPingsLayer } from './layers/pings.js';
 import { createPinsLayer } from './layers/pins.js';
 import { createSpeechBubblesLayer } from './layers/speech-bubbles.js';
+import { createActionFloatsLayer } from './layers/action-floats.js';
 
 export function setupLayers(mr) {
   const stage = mr.stage;
@@ -39,6 +40,7 @@ export function setupLayers(mr) {
   const fog = createFogLayer(stage, mr);
   const pings = createPingsLayer(stage, mr);
   const speechBubbles = createSpeechBubblesLayer(stage, mr);
+  const actionFloats = createActionFloatsLayer(stage, mr);
   mr._tokensLayer = tokens.layer;
   mr._disposeTokensLayer = tokens.dispose;
   mr._syncTokensLayer = tokens.sync;
@@ -47,10 +49,11 @@ export function setupLayers(mr) {
   mr._pinsLayer = pins;
   mr._pingsApi = pings;
   mr._speechBubblesApi = speechBubbles;
+  mr._actionFloatsApi = actionFloats;
   mr._layerDisposers = [
     mapBg.dispose, grid.dispose, drawings.dispose, walls.dispose,
     lights.dispose, templates.dispose, envTint.dispose, pins.dispose, fog.dispose,
-    speechBubbles.destroy, pings.destroy,
+    actionFloats.destroy, speechBubbles.destroy, pings.destroy,
   ];
   mr._layerSyncers = [
     mapBg.sync, grid.sync, drawings.sync, walls.sync, lights.sync,

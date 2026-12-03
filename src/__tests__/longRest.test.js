@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { applyLongRest } from '../ui/gm-ops.js';
+import { applyLongRest } from '../ui/gm/entity-ops.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { withFacade } from './helpers/withFacade.js';
 
@@ -59,7 +59,7 @@ describe('applyLongRest', () => {
     const character = { name: 'Aria', hp_current: 30, hp_max: 30, spell_slots: {} };
     const ui = makeUi({ character });
     await applyLongRest(ui);
-    expect(ui._log).toHaveBeenCalledWith('😴', expect.stringContaining('long rest'));
+    expect(ui._log).toHaveBeenCalledWith('note', expect.stringContaining('long rest'));
   });
 
   it('does nothing when no character is selected', async () => {

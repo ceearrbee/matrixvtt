@@ -78,12 +78,13 @@ describe('initiative tracker at rest', () => {
     expect(container.querySelector('.initiative-panel')).toBeNull();
   });
 
-  it('returns to the full tracker once combat is running', () => {
+  it('renders CombatInitiativeStrip once combat is running', () => {
     const order = [{ token_id: 't1', name: 'Aria', initiative: 18 }];
     const active = { active: true, round: 1, current_index: 0, order };
     initiativeSignal.value = active;
     const { container } = render(h(InitiativeBar, { ui: makeUi({ initiative: active }) }));
-    expect(container.querySelector('.initiative-panel')).not.toBeNull();
+    expect(container.querySelector('.combat-init-strip')).not.toBeNull();
+    expect(container.querySelector('.initiative-panel')).toBeNull();
     expect(container.querySelector('.initiative-idle')).toBeNull();
   });
 });

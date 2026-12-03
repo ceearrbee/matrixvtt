@@ -15,24 +15,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative } from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
 // Walk src/ and collect .js / .jsx that aren't tests / vendor.
-function walk(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    const path = resolve(dir, name);
-    const st = statSync(path);
-    if (st.isDirectory()) {
-      if (name === '__tests__' || name === 'node_modules') continue;
-      walk(path, out);
-    } else if (/\.(jsx?|jsx)$/.test(name) && !name.endsWith('.test.js') && !name.endsWith('.test.jsx')) {
-      out.push(path);
-    }
-  }
-  return out;
-}
+const walk = (dir) => listSourceFiles(dir, /\.jsx?$/);
 
 // The queue module owns the only legitimate calls; the transport layer
 // (widget/, client/) is the implementation of sendRoomEvent itself.

@@ -2,7 +2,6 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup } from '@testing-library/preact';
 import { Conditions } from '../ui/character-sheet-sections/display.js';
-import { normalizeEmDashes } from '../utils/format.js';
 import { loadMoreHistory } from '../ui/log-panel.js';
 
 afterEach(() => cleanup());
@@ -77,25 +76,6 @@ describe('Conditions section rendering', () => {
   });
 });
 
-describe('normalizeEmDashes utility', () => {
-  it('converts spaced em-dashes to spaced hyphens', () => {
-    expect(normalizeEmDashes('Session 3 \u2014 Smoke on the Horizon'))
-      .toBe('Session 3 - Smoke on the Horizon');
-    expect(normalizeEmDashes('The Sunken Keep \u2014 GM Notes'))
-      .toBe('The Sunken Keep - GM Notes');
-  });
-
-  it('converts unspaced em-dashes to a single hyphen', () => {
-    expect(normalizeEmDashes('Word\u2014another')).toBe('Word-another');
-  });
-
-  it('handles nullish or non-string values safely', () => {
-    expect(normalizeEmDashes(null)).toBe('');
-    expect(normalizeEmDashes(undefined)).toBe('');
-    expect(normalizeEmDashes('')).toBe('');
-  });
-});
-
 describe('Historical message markdown rendering', () => {
   it('formats historical dice rolls through formatSayLogBody without raw asterisks or duplicate names', async () => {
     const ui = {
@@ -137,8 +117,8 @@ describe('Historical message markdown rendering', () => {
   });
 });
 
-describe('JSX text node em-dash normalization', () => {
-  it('normalizes em-dashes in Header title and presence displayname', async () => {
+describe('JSX text keeps user dashes', () => {
+  it('keeps em dashes in the header title', async () => {
     const { Header } = await import('../ui/Header.jsx');
     const ui = {
       state: {
@@ -151,11 +131,10 @@ describe('JSX text node em-dash normalization', () => {
     const { container } = render(h(Header, { ui }));
     const titleEl = container.querySelector('.vtt-header__title');
     expect(titleEl).not.toBeNull();
-    expect(titleEl.textContent).toBe('Campaign - Chapter 1');
-    expect(titleEl.textContent).not.toContain('\u2014');
+    expect(titleEl.textContent).toBe('Campaign \u2014 Chapter 1');
   });
 
-  it('normalizes em-dashes in ScenesDrawer and JournalDrawer titles', async () => {
+  it('keeps em dashes in scene and journal drawer titles', async () => {
     const { ScenesDrawer, JournalDrawer } = await import('../ui/index-sections.js');
     const uiScenes = {
       activityLog: [{
@@ -168,8 +147,7 @@ describe('JSX text node em-dash normalization', () => {
     const { container: scenesContainer } = render(h(ScenesDrawer, { ui: uiScenes }));
     const rowTitle = scenesContainer.querySelector('.icon-rail__row-title');
     expect(rowTitle).not.toBeNull();
-    expect(rowTitle.textContent).toBe('Session 3 - Smoke on the Horizon');
-    expect(rowTitle.textContent).not.toContain('\u2014');
+    expect(rowTitle.textContent).toBe('Session 3 \u2014 Smoke on the Horizon');
 
     const uiJournal = {
       state: {
@@ -181,11 +159,10 @@ describe('JSX text node em-dash normalization', () => {
     const { container: journalContainer } = render(h(JournalDrawer, { ui: uiJournal }));
     const handoutTitle = journalContainer.querySelector('.icon-rail__row-title');
     expect(handoutTitle).not.toBeNull();
-    expect(handoutTitle.textContent).toBe('The Sunken Keep - GM Notes');
-    expect(handoutTitle.textContent).not.toContain('\u2014');
+    expect(handoutTitle.textContent).toBe('The Sunken Keep \u2014 GM Notes');
   });
 
-  it('normalizes em-dashes in LogPanel scene card title', async () => {
+  it('keeps em dashes in the log scene card title', async () => {
     const { LogPanel } = await import('../ui/LogPanel.jsx');
     const ui = {
       activityLog: [{
@@ -203,8 +180,7 @@ describe('JSX text node em-dash normalization', () => {
     const { container } = render(h(LogPanel, { ui }));
     const sceneTitle = container.querySelector('.log-scene-card__title');
     expect(sceneTitle).not.toBeNull();
-    expect(sceneTitle.textContent).toBe('Act I - The Arrival');
-    expect(sceneTitle.textContent).not.toContain('\u2014');
+    expect(sceneTitle.textContent).toBe('Act I \u2014 The Arrival');
   });
 });
 

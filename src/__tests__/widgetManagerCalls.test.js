@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WidgetManager } from '../widget/WidgetManager.js';
+import { ClientManager } from '../client/ClientManager.js';
 
 const SRC = path.join(process.cwd(), 'src');
 
@@ -39,9 +40,11 @@ describe('widget manager call sites', () => {
       }
     }
 
+    // Shared code runs against either manager, so a call must resolve
+    // on both of them.
     const wm = new WidgetManager();
     const missing = [...called.entries()]
-      .filter(([name]) => typeof wm[name] !== 'function')
+      .filter(([name]) => typeof wm[name] !== 'function' || typeof ClientManager.prototype[name] !== 'function')
       .map(([name, file]) => `${name} (called in ${file})`);
     expect(missing).toEqual([]);
   });

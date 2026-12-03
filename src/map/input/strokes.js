@@ -10,6 +10,7 @@
  */
 import { TOKEN_COLORS } from '../../utils/ui-constants.js';
 import { nearestHexVertex } from '../../utils/hexGrid.js';
+import { gridTypeOf } from '../../utils/grid-coords.js';
 
 let _active = false;
 let _start = null;
@@ -89,7 +90,7 @@ export function buildStroke(mr, start, end, pencilPoints = null) {
 export function buildWall(mr, start, end) {
   if (!start || !end) return null;
   const px = mr.state.map?.cell_px || 40;
-  const gridType = mr.state.settings?.grid_type;
+  const gridType = gridTypeOf(mr.state);
   const snap = (gridType === 'hex_pointy' || gridType === 'hex_flat')
     ? (p) => nearestHexVertex(p, { size: px, orientation: gridType === 'hex_flat' ? 'flat' : 'pointy' })
     : (p) => ({ x: Math.round(p.x / px) * px, y: Math.round(p.y / px) * px });
@@ -125,14 +126,11 @@ export function buildTemplate(mr, start, end) {
     map_id: mr.state.map?.id ?? null,
     origin: { col: Math.round(start.x / cellPx), row: Math.round(start.y / cellPx) },
     color: mr.drawColor || TOKEN_COLORS.AREA_HIDE,
-    creator_id: mr.state?.widgetManager?.userId ?? null,
   };
-  if (mr.activeTool === 'template-cone') {
-    return {
-      ...common, shape: 'cone', length: dragCells,
-      rotation: Math.round((Math.atan2(dy, dx) * 180) / Math.PI),
-    };
-  }
+  const rotation = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+  if (mr.activeTool === 'template-cone') return { ...common, shape: 'cone', length: dragCells, rotation };
+  if (mr.activeTool === 'template-line') return { ...common, shape: 'line', length: dragCells, width: 1, rotation };
+  if (mr.activeTool === 'template-square') return { ...common, shape: 'square', radius: dragCells };
   return { ...common, shape: 'circle', radius: dragCells };
 }
 

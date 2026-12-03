@@ -1,11 +1,11 @@
 /**
  * Every control that implies privacy says plainly that the room can read
- * it: whispers, private and GM-visible pages, and the campaign setup.
+ * it: asides, hidden and GM-visible pages, and the campaign setup.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
-import { render, cleanup } from '@testing-library/preact';
-import { DiceBar } from '../ui/DiceBar.jsx';
+import { cleanup } from '@testing-library/preact';
+import { showKeyboardHelp } from '../ui/keyboard-help.js';
 import { sendChatMessage } from '../ui/chat-send.js';
 import { showPageForm } from '../ui/pages-panel.js';
 import { createMinimalUI } from '../ui/ui-methods.js';
@@ -33,24 +33,16 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('whispers', () => {
-  it('the composer hint says a whisper is not private', () => {
-    const ui = {
-      state: {
-        isGM: () => false, tokens: new Map(), characters: new Map(),
-        settings: { systemConfig: { rolls: {} } }, widgetManager: { roomId: '!r:hs' },
-      },
-      widgetManager: { userId: '@me:hs', isAppClient: true },
-      _latestDiceResult: '',
-      sendChatMessage: vi.fn(),
-      setSpeakAs: vi.fn(),
-      rollDice: vi.fn(),
-    };
-    const { container } = render(h(DiceBar, { ui }));
-    expect(container.querySelector('#chat-input').getAttribute('placeholder')).toMatch(/whisper \(not private\)/i);
+describe('asides', () => {
+  it('the keyboard help names the command an aside, not a whisper', () => {
+    showKeyboardHelp();
+    const text = document.querySelector('#kbd-help-modal').textContent;
+    expect(text).toMatch(/\/w @user/);
+    expect(text).toMatch(/aside/i);
+    expect(text).not.toMatch(/whisper/i);
   });
 
-  it('the sender’s own log line says the whisper is not private', async () => {
+  it('the sender’s own log line calls it an aside', async () => {
     const sendRoomEvent = vi.fn().mockResolvedValue({ event_id: '$e:m' });
     const ui = {
       widgetManager: { userId: '@me:m', sendRoomEvent },
@@ -62,7 +54,8 @@ describe('whispers', () => {
     };
     await sendChatMessage(ui, '/w @bob:m meet me at the docks');
     const [, html] = ui._log.mock.calls.at(-1);
-    expect(html).toMatch(/not private/i);
+    expect(html).toMatch(/aside to/i);
+    expect(html).not.toMatch(/whisper/i);
   });
 });
 

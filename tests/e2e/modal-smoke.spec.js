@@ -46,7 +46,8 @@ test('every ui-method opener is a function', async ({ page }) => {
        'showFirstTimeSetup'].map((k) => [k, typeof ui[k]])
     );
   });
-  for (const [k, t] of Object.entries(exposed ?? {})) {
+  expect(exposed).not.toBeNull();
+  for (const [k, t] of Object.entries(exposed)) {
     expect(t, `ui.${k} should be a function`).toBe('function');
   }
 });

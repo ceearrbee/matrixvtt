@@ -1,8 +1,7 @@
 /**
  * Drawing toolbar - contextual group exposure.
  *
- * Previously this file asserted Exploration-mode three-tool collapse +
- * "More tools" expander; the group model supersedes that. Now:
+ * Tools are exposed by group:
  *   - default group is Navigation (pointer + measure) regardless of phase
  *   - clicking the Drawing group tab reveals pencil/line/rect/circle
  *   - clicking the GM tab reveals wall/template-circle (GMs only)
@@ -11,7 +10,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent } from '@testing-library/preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
 
@@ -39,7 +38,6 @@ describe('draw toolbar - contextual groups', () => {
     // MapStrip unmounts in Narrative without prep; activate prep mode so
     // the group model can be exercised.
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   });
 

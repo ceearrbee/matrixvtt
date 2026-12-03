@@ -11,7 +11,7 @@ describe('StateManager.getGameSystemPresets (static)', () => {
   });
 
   it('is reachable via an instance\'s constructor (matches Settings.jsx call site)', () => {
-    const widgetManager = { isStandalone: true };
+    const widgetManager = { isWidgetStub: true };
     const subscriptionManager = { subscribe: () => ({ unsubscribe: () => {} }), destroy: () => {} };
     const sm = new StateManager(widgetManager, subscriptionManager);
     expect(() => sm.constructor.getGameSystemPresets()).not.toThrow();

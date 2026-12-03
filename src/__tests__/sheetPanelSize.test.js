@@ -100,7 +100,7 @@ describe('the dead half is gone', () => {
   });
 
   it('the ui surface no longer advertises the setup call', () => {
-    expect(read('src/ui/_public-surface.js')).not.toContain('setupResizeHandlers');
+    expect(read('src/__tests__/helpers/public-surface.js')).not.toContain('setupResizeHandlers');
   });
 
   it('the storage prefix with no consumer is gone', () => {

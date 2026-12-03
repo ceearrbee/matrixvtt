@@ -1,5 +1,5 @@
 /**
- * state-init.js - fresh-StateManager initial values for every signal.
+ * Fresh-StateManager initial values for every signal.
  *
  * Module-level signals persist across test runs and across session
  * resets; a new StateManager must reset them rather than inherit
@@ -12,7 +12,7 @@ import {
   tokensSignal, charactersSignal, npcsSignal, itemsSignal, spellsSignal,
   handoutsSignal, tablesSignal, pinsSignal, templatesSignal, wallsSignal,
   lightsSignal, mapsSignal, pagesSignal, assetsSignal, fogSignal, initiativeSignal, settingsSignal,
-  activeMapIdSignal, drawingsSignal, roomMembersSignal, roomAccessSignal, reactionsSignal,
+  activeMapIdSignal, roomMapIdSignal, previewMapIdSignal, drawingsSignal, roomMembersSignal, roomAccessSignal, reactionsSignal,
 } from './signals.js';
 import { replyContextSignal } from './ui-signals.js';
 
@@ -33,6 +33,8 @@ export function resetSignals() {
   assetsSignal.value = new Map();
   settingsSignal.value = { gm_user_ids: [], name: DEFAULTS.CAMPAIGN_NAME, system: 'generic', grid_px: DEFAULTS.GRID_PX };
   activeMapIdSignal.value = null;
+  roomMapIdSignal.value = null;
+  previewMapIdSignal.value = null;
   fogSignal.value = new Map();
   initiativeSignal.value = { active: false, round: 0, current_index: 0, order: [] };
   drawingsSignal.value = [];

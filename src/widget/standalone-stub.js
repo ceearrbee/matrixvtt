@@ -6,6 +6,8 @@
  * backend. The standalone-mode warning banner is owned by this module.
  */
 
+import { EVENT_TYPES } from '../utils/constants.js';
+
 export function createStandaloneWidgetApi() {
   const mockEventId = () => `$mock_${Date.now()}`;
   const emitInitial = (observer) => {
@@ -33,7 +35,7 @@ export function createStandaloneWidgetApi() {
     redactEvent: async () => ({}),
     // The local user runs their own offline session, so they are the GM.
     receiveStateEvents: async (type) =>
-      type === 'm.room.power_levels'
+      type === EVENT_TYPES.POWER_LEVELS
         ? [{ type, content: { users: { '@standalone:localhost': 100 } } }]
         : [],
     observeStateEvents: () => observable,

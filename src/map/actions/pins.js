@@ -5,13 +5,18 @@
  */
 
 import { h } from 'preact';
+import { useRef } from 'preact/hooks';
+import * as v from 'valibot';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
 import { emitVttError as emitError } from '../../utils/errorHandling.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
+import { TOKEN_COLORS } from '../../utils/ui-constants.js';
+import { Field } from '../../ui/form-kit/Field.jsx';
+import { FormFooter } from '../../ui/form-kit/FormFooter.jsx';
+import { useFormSubmit } from '../../ui/form-kit/useFormSubmit.js';
 
 const FORM_ID = 'pin-form-modal';
-const DEFAULT_COLOR = '#e6c84a';
 
 /**
  * Every pin on some other map, as picker options. A pin can only lead
@@ -29,60 +34,59 @@ function destinationOptions(mr, mapId) {
   return options;
 }
 
+const PIN_FIELDS = {
+  label: { id: 'pin-label-input' },
+  color: { id: 'pin-color-input' },
+  gm_only: { id: 'pin-gm-only', type: 'bool' },
+  target_pin_id: { id: 'pin-target-input' },
+};
+const pinSchema = v.object({ label: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a label')) });
+
 function PinForm({
-  submitLabel, label = '', color = DEFAULT_COLOR, gmOnly = true,
+  submitLabel, action, label = '', color = TOKEN_COLORS.PIN_DEFAULT, gmOnly = true,
   targetPinId = '', destinations = [], onSubmit, onClose,
 }) {
-  const submit = async (e) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const labelVal = String(data.get('label') || '').trim();
-    if (!labelVal) return;
-    const colorVal = String(data.get('color') || DEFAULT_COLOR);
-    const gm_only = data.get('gm_only') === 'on';
-    const target_pin_id = String(data.get('target_pin_id') || '');
-    onClose();
-    try { await onSubmit({ label: labelVal, color: colorVal, gm_only, target_pin_id }); }
-    catch (err) { emitError('Failed to save pin', err); }
-  };
+  const formRef = useRef(null);
+  const save = (values) => onSubmit({
+    label: values.label.trim(),
+    color: values.color || TOKEN_COLORS.PIN_DEFAULT,
+    gm_only: values.gm_only,
+    target_pin_id: values.target_pin_id || '',
+  });
+  const { onSubmit: submit, busy } = useFormSubmit({
+    formRef, fields: PIN_FIELDS, schema: pinSchema, save, onClose, action,
+  });
 
-  return h('form', { 'data-pin-form': true, onSubmit: submit }, [
-    h('label', { class: 'form-label', for: 'pin-label-input' }, 'Label'),
-    h('input', { id: 'pin-label-input', name: 'label', class: 'form-input', type: 'text', defaultValue: label, placeholder: "What's here?", autocomplete: 'off', required: true }),
-    h('label', { class: 'form-label', for: 'pin-color-input', style: 'margin-top: var(--space-xl);' }, 'Color'),
-    h('input', { id: 'pin-color-input', name: 'color', type: 'color', defaultValue: color }),
+  return h('form', { 'data-pin-form': true, ref: formRef, onSubmit: submit, noValidate: true }, [
+    h(Field, { id: 'pin-label-input', label: 'Label', required: true }, (attrs) =>
+      h('input', { ...attrs, name: 'label', type: 'text', defaultValue: label, placeholder: "What's here?", autocomplete: 'off' })),
+    h(Field, { id: 'pin-color-input', label: 'Color' }, ({ class: _class, ...attrs }) =>
+      h('input', { ...attrs, name: 'color', type: 'color', defaultValue: color })),
     // Only offered once there is somewhere to go. On a one-map campaign
     // the field would be a disabled control and a paragraph explaining
     // a feature the GM cannot use yet.
-    ...(destinations.length ? [
-      h('label', { class: 'form-label', for: 'pin-target-input', style: 'margin-top: var(--space-xl);' }, 'Travels to'),
-      h('select', {
-        id: 'pin-target-input', name: 'target_pin_id', class: 'form-input',
-        value: targetPinId,
-      }, [
-        h('option', { value: '' }, 'Nowhere - just a marker'),
-        ...destinations.map((d) => h('option', { key: d.id, value: d.id }, d.label)),
-      ]),
-      h('p', { class: 'form-hint' },
-        'Moving the party through this pin switches everyone to that map and puts their tokens on the pin you chose.'),
-    ] : []),
-    h('label', { style: 'display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-xl); font-size: var(--font-size-sm);' }, [
-      h('input', { type: 'checkbox', name: 'gm_only', defaultChecked: gmOnly }),
-      'Only visible to GMs',
-    ]),
-    h('div', { class: 'form-actions', style: 'margin-top: var(--space-2xl);' }, [
-      h('button', { type: 'button', class: 'dbt', 'data-modal-close': true }, 'Cancel'),
-      h('button', { type: 'submit', class: 'dbt btn-primary' }, submitLabel),
-    ]),
+    destinations.length > 0 && h(Field, {
+      id: 'pin-target-input', label: 'Travels to',
+      help: 'Moving the party through this pin switches everyone to that map and puts their tokens on the pin you chose.',
+    }, (attrs) => h('select', { ...attrs, name: 'target_pin_id', value: targetPinId }, [
+      h('option', { value: '' }, 'Nowhere - just a marker'),
+      ...destinations.map((d) => h('option', { key: d.id, value: d.id }, d.label)),
+    ])),
+    h('div', { class: 'form-group' },
+      h('label', { class: 'form-check-row' }, [
+        h('input', { type: 'checkbox', id: 'pin-gm-only', name: 'gm_only', defaultChecked: gmOnly }),
+        'Only visible to GMs',
+      ])),
+    h(FormFooter, { submitLabel, onCancel: onClose, busy }),
   ]);
 }
 
 export function showPinForm(mr, col, row) {
   if (!mr.state?.isGM?.()) return;
   openModal((close) =>
-    h(Modal, { id: FORM_ID, title: 'Add Pin', maxWidth: '360px', autoFocusSelector: '#pin-label-input', onClose: close },
+    h(Modal, { id: FORM_ID, title: 'Add pin', maxWidth: '360px', autoFocusSelector: '#pin-label-input', guardUnsaved: true, onClose: close },
       h(PinForm, {
-        submitLabel: 'Add Pin', onClose: close,
+        submitLabel: 'Add pin', action: 'add the pin', onClose: close,
         destinations: destinationOptions(mr, mr.state.activeMapId),
         onSubmit: async ({ label, color, gm_only, target_pin_id }) => {
           const id = await allocateEntityId('pin', mr.state.pins);
@@ -95,9 +99,10 @@ export function showPinForm(mr, col, row) {
 export function showEditPinForm(mr, pin) {
   if (!mr.state?.isGM?.()) return;
   openModal((close) =>
-    h(Modal, { id: FORM_ID, title: 'Edit Pin', maxWidth: '360px', autoFocusSelector: '#pin-label-input', onClose: close },
+    h(Modal, { id: FORM_ID, title: 'Edit pin', maxWidth: '360px', autoFocusSelector: '#pin-label-input', guardUnsaved: true, onClose: close },
       h(PinForm, {
-        submitLabel: 'Save', label: pin.label, color: pin.color || DEFAULT_COLOR, gmOnly: !!pin.gm_only, onClose: close,
+        submitLabel: 'Save pin', action: 'save the pin',
+        label: pin.label, color: pin.color || TOKEN_COLORS.PIN_DEFAULT, gmOnly: !!pin.gm_only, onClose: close,
         targetPinId: pin.target_pin_id || '',
         destinations: destinationOptions(mr, pin.map_id),
         onSubmit: async ({ label, color, gm_only, target_pin_id }) => {

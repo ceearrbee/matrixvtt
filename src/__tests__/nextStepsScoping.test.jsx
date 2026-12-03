@@ -1,16 +1,14 @@
 /**
- * The next-steps checklist is per-user state. It shipped reading and
- * writing a bare `vtt:hide-next-steps`, so two accounts sharing a
- * browser shared one dismissal: a player signing in after a GM
- * dismissed it never saw their own checklist. That is the exact class
- * `src/utils/user-storage.js` exists to prevent: a localStorage cache
- * that survives logout has to be user-scoped.
+ * The next-steps dismissal is per-user state. It shipped as one bare
+ * flag, so two accounts sharing a browser shared one dismissal: a
+ * player signing in after a GM dismissed it never saw their own
+ * checklist. It is now keyed by user id.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { h } from 'preact';
 import { NextSteps } from '../ui/NextSteps.jsx';
-import { STORAGE_KEYS } from '../utils/constants.js';
+import { showNextStepsAgain, isNextStepsDismissed } from '../ui/next-steps-session.js';
 import {
   mapsSignal, tokensSignal, charactersSignal, initiativeSignal, roomMembersSignal,
 } from '../state/signals.js';
@@ -33,6 +31,8 @@ function makeUi(userId) {
 describe('next-steps dismissal is per user', () => {
   beforeEach(() => {
     localStorage.clear();
+    showNextStepsAgain('@gm:hs');
+    showNextStepsAgain('@bo:hs');
     mapsSignal.value = new Map();
     tokensSignal.value = new Map();
     charactersSignal.value = new Map();
@@ -41,11 +41,11 @@ describe('next-steps dismissal is per user', () => {
   });
   afterEach(cleanup);
 
-  it('writes the dismissal under the user-scoped key', () => {
+  it('records the dismissal for the signed-in user only', () => {
     const { container } = render(h(NextSteps, { ui: makeUi('@gm:hs') }));
     fireEvent.click(container.querySelector('.next-steps__dismiss'));
-    expect(localStorage.getItem(`${STORAGE_KEYS.HIDE_NEXT_STEPS}::@gm:hs`)).toBe('1');
-    expect(localStorage.getItem(STORAGE_KEYS.HIDE_NEXT_STEPS)).toBeNull();
+    expect(isNextStepsDismissed('@gm:hs')).toBe(true);
+    expect(isNextStepsDismissed('@bo:hs')).toBe(false);
   });
 
   it('leaves a second account its own checklist', () => {

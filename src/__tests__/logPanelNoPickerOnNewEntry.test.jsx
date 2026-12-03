@@ -38,8 +38,8 @@ describe('LogPanel - picker is not auto-opened by new entries', () => {
 
   it('does not mount EmojiPicker for any row when none of the + buttons have been clicked', () => {
     const log = [
-      { eventId: 'evt-1', icon: '🎲', text: 'Loot - Bandits', html: 'Loot - Bandits', ts: '12:00' },
-      { eventId: 'evt-2', icon: '💬', text: 'hi', html: 'hi', ts: '12:01' },
+      { eventId: 'evt-1', kind: 'dice', text: 'Loot - Bandits', html: 'Loot - Bandits', ts: '12:00' },
+      { eventId: 'evt-2', kind: 'chat', text: 'hi', html: 'hi', ts: '12:01' },
     ];
     render(h(LogPanel, { ui: makeUi(log) }), host);
     expect(host.querySelector('.emoji-picker')).toBeNull();
@@ -51,7 +51,7 @@ describe('LogPanel - picker is not auto-opened by new entries', () => {
     // The quick-react row gates on `e.eventId &&` (LogPanel.jsx:158); so
     // a no-eventId row should render no `+` button and therefore no
     // picker even if internal state were stale.
-    const log = [{ icon: '🎲', text: 'Loot - Old Boot', html: 'Loot - Old Boot', ts: '12:02' }];
+    const log = [{ kind: 'dice', text: 'Loot - Old Boot', html: 'Loot - Old Boot', ts: '12:02' }];
     render(h(LogPanel, { ui: makeUi(log) }), host);
     expect(host.querySelector('.log-actions__more')).toBeNull();
     expect(host.querySelector('.emoji-picker')).toBeNull();

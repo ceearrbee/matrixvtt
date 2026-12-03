@@ -561,7 +561,6 @@ describe('stateEventsEqual', () => {
   });
 });
 
-// Pass 16 additions
 
 describe('validateFog - boundaries', () => {
   it('throws when content is null', () => {
@@ -882,7 +881,7 @@ describe('validateStateEvent - no console side effects', () => {
   });
 });
 
-describe('validateLight (Phase 5J.3)', () => {
+describe('validateLight', () => {
   it('accepts a well-formed light', () => {
     expect(validateStateEvent(EVENT_TYPES.LIGHT, {
       id: 'l1', map_id: 'm1', x: 100, y: 100, radius_px: 50, intensity: 0.6, color: 'ffaa00ff',
@@ -924,7 +923,7 @@ describe('validateTemplate', () => {
   });
 });
 
-describe('validateWall - map_id required (Phase 1)', () => {
+describe('validateWall - map_id required', () => {
   it('rejects a wall without map_id', () => {
     expect(() => validateStateEvent(EVENT_TYPES.WALL, {
       id: 'w1', p1: { x: 0, y: 0 }, p2: { x: 1, y: 0 },
@@ -938,7 +937,7 @@ describe('validateWall - map_id required (Phase 1)', () => {
   });
 });
 
-describe('validateCharacter - NPC action arrays (Phase 1.25/1.26)', () => {
+describe('validateCharacter - NPC action arrays', () => {
   const baseNPC = {
     id: 'npc-1',
     name: 'Goblin',
@@ -968,5 +967,22 @@ describe('validateCharacter - NPC action arrays (Phase 1.25/1.26)', () => {
       ...baseNPC,
       legendary_actions: [{ description: 'no name' }],
     })).toThrow(/legendary_actions entries must have a name/);
+  });
+});
+
+describe('validateItem / validateSpell - rendered combat fields', () => {
+  it('accepts a numeric or numeric-string attack bonus', () => {
+    expect(validateItem({ name: 'Sword', attack_bonus: 5 })).toBe(true);
+    expect(validateItem({ name: 'Sword', attack_bonus: '+5' })).toBe(true);
+    expect(validateItem({ name: 'Sword', attack_bonus: null })).toBe(true);
+  });
+
+  it('rejects a non-numeric attack bonus', () => {
+    expect(() => validateItem({ name: 'Sword', attack_bonus: '<img>' })).toThrow(/attack_bonus/);
+  });
+
+  it('rejects a save ability that is not a short word', () => {
+    expect(validateSpell({ name: 'Hold', level: 2, save_ability: 'WIS' })).toBe(true);
+    expect(() => validateSpell({ name: 'Hold', level: 2, save_ability: '"><img>' })).toThrow(/save_ability/);
   });
 });

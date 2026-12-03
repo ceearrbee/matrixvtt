@@ -1,5 +1,5 @@
 /**
- * Konva fog layer - phase 5 of the Konva migration.
+ * Konva fog layer.
  *
  * Fog is a full-stage rect with holes cut out for revealed cells,
  * driven by `fogSignal`. `createFogLayer(stage, mr)` keeps the layer

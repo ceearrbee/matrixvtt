@@ -8,8 +8,7 @@
  *
  * The verbs live in `palette-commands.js`, which is where the
  * permission matrix is. This is the answer to "where is X" for the
- * features that otherwise need Prep, a right-click, or a tab inside
- * a modal.
+ * features that otherwise need a right-click, or a tab inside a modal.
  *
  * Backed by `fuse.js` for fuzzy matching; the index is rebuilt each
  * time the palette opens so it always reflects the current state.
@@ -123,8 +122,6 @@ function _selectResult(ui, entry) {
       }
       break;
     }
-    default:
-      window.dispatchEvent(new CustomEvent('vtt:reveal-entity', { detail: { entityId: entry.id, kind: entry.kind } }));
   }
 }
 

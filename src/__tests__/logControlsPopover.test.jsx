@@ -50,7 +50,7 @@ describe('LogControls', () => {
     const { container } = render(h(LogControls, mkProps({ filter: 'dice' })));
     const badge = container.querySelector('.log-controls__badge');
     expect(badge).not.toBeNull();
-    expect(badge.textContent).toBe('🎲');
+    expect(badge.textContent).toBe('•');
   });
 
   it('shows a search badge when search query is non-empty', () => {

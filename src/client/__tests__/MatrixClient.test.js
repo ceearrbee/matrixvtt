@@ -66,10 +66,29 @@ describe('MatrixClient (Refactored)', () => {
     await startPromise;
 
     expect(client.status).toBe(CLIENT_STATUS.CONNECTED);
-    expect(mockSdk.startClient).toHaveBeenCalled();
+    expect(mockSdk.startClient).toHaveBeenCalledWith(expect.objectContaining({ initialSyncLimit: 50 }));
+  });
+
+  it('returns to CONNECTED when sync resumes after an error', async () => {
+    await client.start();
+    const mockSdk = sdk.createClient();
+    const syncCallback = mockSdk.on.mock.calls.find(call => call[0] === 'sync')[1];
+
+    syncCallback('PREPARED');
+    syncCallback('RECONNECTING');
+    expect(client.status).toBe(CLIENT_STATUS.CONNECTING);
+    syncCallback('ERROR');
+    expect(client.status).toBe(CLIENT_STATUS.OFFLINE);
+    syncCallback('CATCHUP');
+    expect(client.status).toBe(CLIENT_STATUS.CONNECTED);
+
+    syncCallback('RECONNECTING');
+    syncCallback('SYNCING');
+    expect(client.status).toBe(CLIENT_STATUS.CONNECTED);
   });
 
   it('handles auth errors (M_UNKNOWN_TOKEN)', async () => {
+    expectConsoleError('[MatrixClient] Auth error detected');
     await client.start();
     const mockSdk = sdk.createClient();
     const logoutCallback = mockSdk.on.mock.calls.find(call => call[0] === 'Session.logged_out')[1];
@@ -80,114 +99,14 @@ describe('MatrixClient (Refactored)', () => {
     expect(mockSdk.stopClient).toHaveBeenCalled();
   });
 
-  describe('Throttling: Coalescing (Tokens)', () => {
-    beforeEach(async () => {
-      // Mock being connected
-      await client.start();
-      const mockSdk = sdk.createClient();
-      const syncCallback = mockSdk.on.mock.calls.find(call => call[0] === 'sync')[1];
-      syncCallback('PREPARED');
-    });
-
-    it('coalesces multiple token updates into one send', async () => {
-      const mockSdk = sdk.createClient();
-      const roomId = '!room:id';
-      const type = EVENT_TYPES.TOKEN;
-      const stateKey = 'token1';
-
-      // Send 3 updates rapidly
-      client.sendVTTEvent(roomId, type, stateKey, { x: 1 });
-      client.sendVTTEvent(roomId, type, stateKey, { x: 2 });
-      client.sendVTTEvent(roomId, type, stateKey, { x: 3 });
-
-      expect(mockSdk.sendStateEvent).not.toHaveBeenCalled();
-
-      // Wait for throttle delay
-      await vi.advanceTimersByTimeAsync(400);
-
-      // Should only call sendStateEvent once with the LATEST content and a version tag
-      expect(mockSdk.sendStateEvent).toHaveBeenCalledTimes(1);
-      expect(mockSdk.sendStateEvent).toHaveBeenCalledWith(roomId, type, { x: 3, _v: 3 }, stateKey);
-    });
-
-    it('separates coalescing by stateKey', async () => {
-      const mockSdk = sdk.createClient();
-      const roomId = '!room:id';
-      const type = EVENT_TYPES.TOKEN;
-
-      client.sendVTTEvent(roomId, type, 't1', { x: 1 });
-      client.sendVTTEvent(roomId, type, 't2', { x: 10 });
-      client.sendVTTEvent(roomId, type, 't1', { x: 2 });
-
-      await vi.advanceTimersByTimeAsync(400);
-
-      expect(mockSdk.sendStateEvent).toHaveBeenCalledTimes(2);
-      expect(mockSdk.sendStateEvent).toHaveBeenCalledWith(roomId, type, { x: 2, _v: 3 }, 't1');
-      expect(mockSdk.sendStateEvent).toHaveBeenCalledWith(roomId, type, { x: 10, _v: 2 }, 't2');
-    });
-  });
-
-  describe('Throttling: Streaming (Drawing)', () => {
-    beforeEach(async () => {
-      await client.start();
-      const mockSdk = sdk.createClient();
-      const syncCallback = mockSdk.on.mock.calls.find(call => call[0] === 'sync')[1];
-      syncCallback('PREPARED');
-    });
-
-    it('streams drawing updates with a fixed delay', async () => {
-      const mockSdk = sdk.createClient();
-      const roomId = '!room:id';
-      const type = EVENT_TYPES.DRAWING;
-
-      client.sendVTTEvent(roomId, type, null, { p: [0, 0] });
-      client.sendVTTEvent(roomId, type, null, { p: [1, 1] });
-      client.sendVTTEvent(roomId, type, null, { p: [2, 2] });
-
-      expect(mockSdk.sendEvent).not.toHaveBeenCalled();
-
-      // Advance by 1st delay
-      await vi.advanceTimersByTimeAsync(100);
-      expect(mockSdk.sendEvent).toHaveBeenCalledTimes(1);
-      expect(mockSdk.sendEvent).toHaveBeenCalledWith(roomId, type, { p: [0, 0] });
-
-      // Advance by 2nd delay
-      await vi.advanceTimersByTimeAsync(100);
-      expect(mockSdk.sendEvent).toHaveBeenCalledTimes(2);
-      expect(mockSdk.sendEvent).toHaveBeenCalledWith(roomId, type, { p: [1, 1] });
-
-      // Advance by 3rd delay
-      await vi.advanceTimersByTimeAsync(100);
-      expect(mockSdk.sendEvent).toHaveBeenCalledTimes(3);
-      expect(mockSdk.sendEvent).toHaveBeenCalledWith(roomId, type, { p: [2, 2] });
-    });
-
-    it('enforces backpressure by dropping oldest drawing frames', async () => {
-      const mockSdk = sdk.createClient();
-      const roomId = '!room:id';
-      const type = EVENT_TYPES.DRAWING;
-
-      // Fill queue beyond maxQueue (50)
-      for (let i = 0; i < 60; i++) {
-        client.sendVTTEvent(roomId, type, null, { i });
-      }
-
-      // First tick should send the oldest *remaining* frame
-      // Since maxQueue is 50, frames 0-9 should have been dropped.
-      // So it should start with frame 10.
-      await vi.advanceTimersByTimeAsync(100);
-      expect(mockSdk.sendEvent).toHaveBeenCalledWith(roomId, type, { i: 10 });
-    });
-  });
-
-  describe('sendVTTEvent - non-throttled types and connection guard', () => {
+  describe('sendVTTEvent - connection guard', () => {
     it('refuses to send when not connected', async () => {
       // Fresh client; never started.
       await expect(client.sendVTTEvent('!r:id', EVENT_TYPES.SETTINGS, '', { a: 1 }))
         .rejects.toThrow(/Cannot send event in status: disconnected/);
     });
 
-    it('sends untracked types immediately (no throttle)', async () => {
+    it('sends immediately', async () => {
       await client.start();
       const mockSdk = sdk.createClient();
       const syncCallback = mockSdk.on.mock.calls.find(c => c[0] === 'sync')[1];
@@ -198,6 +117,7 @@ describe('MatrixClient (Refactored)', () => {
     });
 
     it('routes 401 from the SDK into _handleAuthError (status passes through AUTH_ERROR)', async () => {
+      expectConsoleError('[MatrixClient] Auth error detected');
       await client.start();
       const mockSdk = sdk.createClient();
       const syncCallback = mockSdk.on.mock.calls.find(c => c[0] === 'sync')[1];

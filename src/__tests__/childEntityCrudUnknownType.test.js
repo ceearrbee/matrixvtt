@@ -26,6 +26,7 @@ describe('saveChildEntity - unknown eventType', () => {
   beforeEach(() => { cap = captureError(); });
 
   it('returns false and surfaces an error whose message names the unknown eventType', async () => {
+    expectConsoleError('[ErrorNotification] [state_write] No child-entity writer registered for com.vtt.bogus');
     const ui = {
       state: withFacade({ isGM: () => true, sendStateEvent: vi.fn() }),
       _toast: vi.fn(),

@@ -17,7 +17,7 @@
 import { initRemoteLogging } from './utils/remoteLogger.js';
 import { wireServiceWorkerUpdates } from './ui/pwa/service-worker-updates.js';
 import { listenForInstallPrompt } from './ui/pwa/install.js';
-import { showSyncDeadBanner } from './ui/sync-status.js';
+import { showSyncDeadBanner } from './ui/sync/sync-banner.js';
 import { applyAccessibilitySettings } from './ui/settings-helpers.js';
 import { logger } from './utils/logger.js';
 import { VTT_EVENTS } from './utils/constants.js';
@@ -28,6 +28,7 @@ import { StateManager } from './state/StateManager.js';
 import { createUI } from './ui/ui-methods.js';
 import { ChatIntegrator } from './chat-integrator.js';
 import { clientManagerHasSnapshot } from './utils/room-snapshot-probe.js';
+import { clearStalePendingSetup } from './state/campaign-listing.js';
 import { clearMediaSession } from './utils/media-cache.js';
 
 initRemoteLogging();
@@ -62,6 +63,7 @@ export class MatrixVTTClient {
     this.state = null;
     this.ui = null;
     this.chat = null;
+    this._initGeneration = 0;
   }
 
   /**
@@ -72,14 +74,18 @@ export class MatrixVTTClient {
     // Destroy any previous session completely - removes event listeners,
     // clears intervals, stops sync - before creating new instances.
     this.destroy();
+    const generation = this._initGeneration;
+    const superseded = () => generation !== this._initGeneration;
 
     this.clientManager = new ClientManager({ matrixClientClass: this._matrixClientClass });
     this.clientManager.setCredentials(homeserver, accessToken, userId, roomId);
     await this.clientManager.init();
+    if (superseded()) return;
 
     const subscriptionManager = new SubscriptionManager();
     this.state = new StateManager(this.clientManager, subscriptionManager);
     await this.state.init();
+    if (superseded()) return;
 
     this.chat = new ChatIntegrator(this.clientManager, this.state);
     this.chat.init();
@@ -93,11 +99,17 @@ export class MatrixVTTClient {
     // published snapshot is loaded as it is, never re-seeded.
     if (forceWizard) {
       const hasSettings = await clientManagerHasSnapshot(this.clientManager);
+      if (superseded()) return;
       if (!hasSettings) {
         this.ui._forceWizard = true;
       }
     }
     this.ui.render();
+    if (!this.ui._forceWizard) {
+      clearStalePendingSetup(this.state).catch((err) => {
+        logger.warn('MatrixVTT', 'Could not clear pending_setup:', err?.message);
+      });
+    }
 
     if (import.meta.env.DEV) _setupDevHelpers(this);
 
@@ -108,6 +120,7 @@ export class MatrixVTTClient {
    * Clean up when leaving a room.
    */
   destroy() {
+    this._initGeneration += 1;
     this.ui?.destroy();
     this.state?._clearAllState();
     this.state?.destroy();

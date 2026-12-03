@@ -2,7 +2,7 @@
  * Table-roll chat format regression.
  *
  * The broadcast-to-chat string must not put a `:` after the bold
- * table name (`🎲 **Name**: text`): the trailing colon trips
+ * table name (`**Name**: text`): the trailing colon trips
  * client-side `:emoji:` autocomplete in some Matrix hosts, surfacing
  * an emoji picker the GM never asked for. A spaced hyphen separates
  * instead.

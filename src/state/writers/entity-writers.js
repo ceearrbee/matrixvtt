@@ -1,22 +1,42 @@
 /**
- * entity-writers.js - tokens + per-collection CRUD facade writers
+ * Tokens + per-collection CRUD facade writers
  * (characters, NPCs, items, spells, handouts, tables). Tokens get
  * position validation and wall-collision checks; the other entities
  * share a common upsert/remove factory.
  */
 
 import { EVENT_TYPES } from '../../utils/constants.js';
-import { canMoveToken } from '../reader.js';
+import { canMoveToken, isGmLevel } from '../reader.js';
+import { syncInitiativeOrderHP } from '../hp-sync.js';
 import { segmentsIntersect } from '../../utils/geometry.js';
 import { revealFogAroundToken } from './world-writers.js';
 import { getCombatSettings } from '../../utils/combat-settings.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
+import { logger } from '../../utils/logger.js';
 
 export async function updateToken(sm, tokenId, token) {
+  const userId = sm.userId ?? sm.widgetManager?.userId;
+  const enforceAuth = Boolean(userId && sm.powerLevels);
+
   if (Object.keys(token).length === 0) {
+    if (enforceAuth && !isGmLevel(sm.powerLevels, userId)) {
+      throw new VTTError(ErrorType.PERMISSION, 'Denied');
+    }
     sm.yjs.tokensMap.delete(tokenId);
     return;
   }
+
+  if (enforceAuth && !isGmLevel(sm.powerLevels, userId)) {
+    const existing = sm.tokens?.get?.(tokenId);
+    if (!existing || !canMoveToken(sm, tokenId)) {
+      throw new VTTError(ErrorType.PERMISSION, 'Denied');
+    }
+    if ((token.owner_user_id !== undefined && token.owner_user_id !== existing.owner_user_id) ||
+        (token.controlled_by !== undefined && token.controlled_by !== existing.controlled_by)) {
+      throw new VTTError(ErrorType.PERMISSION, 'Denied');
+    }
+  }
+
   const map = sm.map;
   if (map && typeof token.col === 'number' && typeof token.row === 'number') {
     const size = token.size || 1;
@@ -31,10 +51,6 @@ export async function updateToken(sm, tokenId, token) {
   sm.yjs.tokensMap.set(tokenId, token);
 }
 
-export async function deleteToken(sm, tokenId) {
-  return updateToken(sm, tokenId, {});
-}
-
 export async function updateTokenPosition(sm, tokenId, col, row) {
   const token = sm.tokens.get(tokenId);
   if (!token || !canMoveToken(sm, tokenId)) throw new Error('Denied');
@@ -47,7 +63,7 @@ export async function updateTokenPosition(sm, tokenId, col, row) {
   const newRow = Math.max(0, Math.min(row, maxRow));
 
   if (map && _crossesSolidWall(sm, token, newCol, newRow, map.cell_px || 40)) {
-    throw new Error('Blocked by wall');
+    throw new VTTError(ErrorType.WALL_BLOCKED, 'Blocked by wall');
   }
   // New object, never an in-place mutation of the mirror entry: the
   // mirror belongs to the Yjs bridge, and mutating it directly leaves
@@ -60,7 +76,7 @@ export async function updateTokenPosition(sm, tokenId, col, row) {
   const sightRadius = Math.max(bright, dark);
   if (sightRadius > 0 && getCombatSettings().auto_reveal_fog) {
     revealFogAroundToken(sm, tokenId, sightRadius).catch((err) => {
-      console.warn('[writer] revealFogAroundToken failed:', err?.message || err);
+      logger.warn('writer', `revealFogAroundToken failed: ${err?.message || err}`);
     });
   }
 }
@@ -84,14 +100,7 @@ function _crossesSolidWall(sm, token, newCol, newRow, cellPx) {
 // sm.tokens / sm.characters / etc. see the change after the next tick.
 function _assertEntityWritePermission(sm, coll, id, action, value) {
   const userId = sm.userId ?? sm.widgetManager?.userId;
-  const pl = sm.powerLevels;
-  if (!userId || !pl?.users || Object.keys(pl.users).length === 0) {
-    return;
-  }
-  const userPl = typeof pl.users[userId] === 'number'
-    ? pl.users[userId]
-    : (typeof pl.users_default === 'number' ? pl.users_default : 0);
-  if (userPl >= 50) return;
+  if (isGmLevel(sm.powerLevels, userId)) return;
 
   if (coll === 'npcs') {
     throw new VTTError(ErrorType.PERMISSION, 'Denied: only GM can modify or delete NPCs');
@@ -111,17 +120,46 @@ function _assertEntityWritePermission(sm, coll, id, action, value) {
       throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot create character for another player');
     }
   }
+
+  const enforceAuth = Boolean(userId && sm.powerLevels);
+  if (!enforceAuth) return;
+
+  if (coll === 'handouts' || coll === 'tables') {
+    throw new VTTError(ErrorType.PERMISSION, 'Denied: only GM can modify or delete handouts and tables');
+  }
+
+  if (coll === 'pages') {
+    const existing = sm.pages?.get?.(id) ?? sm.yjs?.pagesMap?.get?.(id);
+    if (existing) {
+      const isAuthor = existing.author === userId;
+      const isGmNonPrivate = isGmLevel(sm.powerLevels, userId) && existing.visibility !== 'private';
+      const isGmUnattributed = !existing.author && isGmLevel(sm.powerLevels, userId);
+      if (!isAuthor && !isGmNonPrivate && !isGmUnattributed) {
+        throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot modify or delete page');
+      }
+      if (action === 'update' && value?.author && existing.author && value.author !== existing.author && !isGmLevel(sm.powerLevels, userId)) {
+        throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot reassign page author');
+      }
+    } else if (action === 'delete' && !isGmLevel(sm.powerLevels, userId)) {
+      throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot delete unknown page');
+    } else if (action === 'update' && value?.author && value.author !== userId && !isGmLevel(sm.powerLevels, userId)) {
+      throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot create page for another author');
+    }
+  }
 }
 
-function _collectionUpsert(_coll, _type, yjsField) {
+function _collectionUpsert(coll, _type, yjsField) {
   return async function (sm, id, value) {
+    if (coll === 'handouts' || coll === 'tables' || coll === 'pages') {
+      _assertEntityWritePermission(sm, coll, id, 'update', value);
+    }
     sm.yjs[yjsField].set(id, value);
   };
 }
 
 function _collectionRemove(coll, _type, yjsField) {
   return async function (sm, id) {
-    if (coll === 'npcs' || coll === 'characters') {
+    if (coll === 'npcs' || coll === 'characters' || coll === 'handouts' || coll === 'tables' || coll === 'pages') {
       _assertEntityWritePermission(sm, coll, id, 'delete');
     }
     sm.yjs[yjsField].delete(id);
@@ -139,13 +177,32 @@ function _sheetUpsert(yjsField, coll) {
     if (coll === 'npcs' || coll === 'characters') {
       _assertEntityWritePermission(sm, coll, id, 'update', value);
     }
+    const nextUrl = value?.image_url ?? null;
+    const hpCurrent = value?.hp_current;
+    const hpMax = value?.hp_max;
+    const syncHp = hpCurrent !== undefined || hpMax !== undefined;
     sm.yjs.doc.transact(() => {
       sm.yjs[yjsField].set(id, value);
-      const nextUrl = value?.image_url ?? null;
       for (const [tokenId, token] of sm.tokens.entries()) {
         if (token?.sheet_id !== id) continue;
-        if ((token.image_url ?? null) === nextUrl) continue;
-        sm.yjs.tokensMap.set(tokenId, { ...token, image_url: nextUrl });
+        const urlChanged = (token.image_url ?? null) !== nextUrl;
+        const hpChanged = syncHp && (
+          (hpCurrent !== undefined && token.hp_current !== hpCurrent) ||
+          (hpMax !== undefined && token.hp_max !== hpMax)
+        );
+        if (!urlChanged && !hpChanged) continue;
+        sm.yjs.tokensMap.set(tokenId, {
+          ...token,
+          image_url: nextUrl,
+          ...(hpCurrent !== undefined ? { hp_current: hpCurrent } : {}),
+          ...(hpMax !== undefined ? { hp_max: hpMax } : {}),
+        });
+      }
+      if (syncHp && sm.initiative?.active && sm.yjs?.initiativeMap) {
+        const { order, changed } = syncInitiativeOrderHP(sm.initiative.order, {
+          sheetId: id, tokens: sm.tokens, hpCurrent, hpMax,
+        });
+        if (changed) sm.yjs.initiativeMap.set('', { ...sm.initiative, order });
       }
     });
   };
@@ -169,6 +226,10 @@ export const deletePage      = _collectionRemove('pages',      EVENT_TYPES.PAGE,
 export async function setPageThreadRoot(sm, id, eventId) {
   const current = sm.yjs.pagesMap.get(id);
   if (!current) throw new Error(`setPageThreadRoot: unknown page ${id}`);
+  const userId = sm.userId ?? sm.widgetManager?.userId;
+  if (Boolean(userId && sm.powerLevels) && current.visibility === 'private' && current.author && current.author !== userId) {
+    throw new VTTError(ErrorType.PERMISSION, 'Denied: cannot modify private page thread root');
+  }
   const existing = current.thread_root_event_id ?? null;
   if (existing && existing !== eventId) {
     throw new Error(`setPageThreadRoot: page ${id} already has thread root ${existing}`);

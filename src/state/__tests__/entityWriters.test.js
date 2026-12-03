@@ -4,9 +4,9 @@
  * SPELL, HANDOUT, TABLE) still write to Matrix LWW until 1.1b lands.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { ErrorType } from '../../utils/errorHandling.js';
 import {
   updateToken,
-  deleteToken,
   updateTokenPosition,
   updateCharacter,
   deleteCharacter,
@@ -25,7 +25,7 @@ function makeSm({ map = null, walls = new Map() } = {}) {
     spells: new Map(),
     yjs: {
       tokensMap:     { set: vi.fn(), delete: vi.fn() },
-      charactersMap: { set: vi.fn(), delete: vi.fn() },
+      charactersMap: { set: vi.fn(), delete: vi.fn(), get: vi.fn() },
       npcsMap:       { set: vi.fn(), delete: vi.fn() },
       itemsMap:      { set: vi.fn(), delete: vi.fn() },
       spellsMap:     { set: vi.fn(), delete: vi.fn() },
@@ -65,13 +65,52 @@ describe('updateToken (Yjs-routed)', () => {
     expect(persisted.col).toBe(7);
     expect(persisted.row).toBe(7);
   });
-});
 
-describe('deleteToken', () => {
-  it('is updateToken with {} and routes through Yjs', async () => {
+  it('rejects deleting a token for non-GM when power levels are present', async () => {
     const sm = makeSm();
-    await deleteToken(sm, 't1');
+    sm.userId = '@player:hs';
+    sm.powerLevels = { users_default: 0 };
+    await expect(updateToken(sm, 't1', {})).rejects.toThrow('Denied');
+    expect(sm.yjs.tokensMap.delete).not.toHaveBeenCalled();
+  });
+
+  it('allows deleting a token for GM', async () => {
+    const sm = makeSm();
+    sm.userId = '@gm:hs';
+    sm.powerLevels = { users: { '@gm:hs': 50 }, users_default: 0 };
+    await updateToken(sm, 't1', {});
     expect(sm.yjs.tokensMap.delete).toHaveBeenCalledWith('t1');
+  });
+
+  it('rejects updating an unowned token for non-GM', async () => {
+    const sm = makeSm();
+    sm.userId = '@player:hs';
+    sm.widgetManager = { userId: '@player:hs' };
+    sm.powerLevels = { users_default: 0 };
+    sm.tokens.set('t1', { id: 't1', owner_user_id: '@other:hs', col: 1, row: 1 });
+    await expect(updateToken(sm, 't1', { col: 2, row: 2 })).rejects.toThrow('Denied');
+    expect(sm.yjs.tokensMap.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects reassigning owner_user_id or controlled_by for non-GM', async () => {
+    const sm = makeSm();
+    sm.userId = '@player:hs';
+    sm.widgetManager = { userId: '@player:hs' };
+    sm.powerLevels = { users_default: 0 };
+    sm.tokens.set('t1', { id: 't1', owner_user_id: '@player:hs', controlled_by: '@player:hs', col: 1, row: 1 });
+    await expect(updateToken(sm, 't1', { col: 2, row: 2, owner_user_id: '@other:hs' })).rejects.toThrow('Denied');
+    await expect(updateToken(sm, 't1', { col: 2, row: 2, controlled_by: '@other:hs' })).rejects.toThrow('Denied');
+    expect(sm.yjs.tokensMap.set).not.toHaveBeenCalled();
+  });
+
+  it('allows updating token for token owner', async () => {
+    const sm = makeSm();
+    sm.userId = '@player:hs';
+    sm.widgetManager = { userId: '@player:hs' };
+    sm.powerLevels = { users_default: 0 };
+    sm.tokens.set('t1', { id: 't1', owner_user_id: '@player:hs', col: 1, row: 1 });
+    await updateToken(sm, 't1', { col: 2, row: 2 });
+    expect(sm.yjs.tokensMap.set).toHaveBeenCalled();
   });
 });
 
@@ -99,7 +138,7 @@ describe('updateTokenPosition (Yjs-routed)', () => {
     const sm = smWithToken({ col: 0, row: 0 }, { walls });
     sm.widgetManager = { canEditRoomState: () => true, userId: '@gm:m' };
     sm.powerLevels = { users: { '@gm:m': 50 } };
-    await expect(updateTokenPosition(sm, 't1', 5, 0)).rejects.toThrow('Blocked by wall');
+    await expect(updateTokenPosition(sm, 't1', 5, 0)).rejects.toMatchObject({ type: ErrorType.WALL_BLOCKED });
   });
 
   it('writes through yjs.tokensMap when the move is allowed', async () => {
@@ -115,6 +154,48 @@ describe('updateTokenPosition (Yjs-routed)', () => {
   });
 });
 
+describe('updateTokenPosition clamps to the map', () => {
+  it('a size-2 token pushed past the right and top edges lands at (width - 2, 0)', async () => {
+    const sm = makeSm({ map: { width_cells: 10, height_cells: 10, cell_px: 50 } });
+    sm.tokens.set('t1', { col: 4, row: 4, size: 2 });
+    sm.widgetManager = { canEditRoomState: () => true, userId: '@gm:m' };
+    sm.powerLevels = { users: { '@gm:m': 50 } };
+
+    await updateTokenPosition(sm, 't1', 10, -3);
+
+    const [, written] = sm.yjs.tokensMap.set.mock.calls[0];
+    expect(written).toMatchObject({ col: 8, row: 0 });
+  });
+});
+
+describe('character writes by a player', () => {
+  function playerSm() {
+    const sm = makeSm();
+    sm.widgetManager = { userId: '@player:m' };
+    sm.powerLevels = { users: { '@gm:m': 100 }, users_default: 0 };
+    return sm;
+  }
+
+  it('rejects creating a character owned by another player', async () => {
+    const sm = playerSm();
+    await expect(updateCharacter(sm, 'c1', { name: 'Stolen', player_user_id: '@other:m' }))
+      .rejects.toMatchObject({ type: ErrorType.PERMISSION });
+    expect(sm.yjs.charactersMap.set).not.toHaveBeenCalled();
+  });
+
+  it('allows creating a character owned by the player', async () => {
+    const sm = playerSm();
+    await updateCharacter(sm, 'c1', { name: 'Mine', player_user_id: '@player:m' });
+    expect(sm.yjs.charactersMap.set).toHaveBeenCalledWith('c1', { name: 'Mine', player_user_id: '@player:m' });
+  });
+
+  it('rejects deleting a character that does not exist', async () => {
+    const sm = playerSm();
+    await expect(deleteCharacter(sm, 'ghost')).rejects.toMatchObject({ type: ErrorType.PERMISSION });
+    expect(sm.yjs.charactersMap.delete).not.toHaveBeenCalled();
+  });
+});
+
 describe('per-collection upsert/remove factory', () => {
   it('updateCharacter routes through yjs.charactersMap (Yjs-migrated type)', async () => {
     const sm = makeSm();
@@ -125,6 +206,8 @@ describe('per-collection upsert/remove factory', () => {
 
   it('deleteCharacter routes through yjs.charactersMap', async () => {
     const sm = makeSm();
+    sm.widgetManager = { userId: '@gm:m' };
+    sm.powerLevels = { users: { '@gm:m': 50 } };
     await deleteCharacter(sm, 'c1');
     expect(sm.yjs.charactersMap.delete).toHaveBeenCalledWith('c1');
     expect(sm.sendStateEvent).not.toHaveBeenCalled();
@@ -132,6 +215,8 @@ describe('per-collection upsert/remove factory', () => {
 
   it('updateNPC routes through yjs.npcsMap', async () => {
     const sm = makeSm();
+    sm.widgetManager = { userId: '@gm:m' };
+    sm.powerLevels = { users: { '@gm:m': 50 } };
     await updateNPC(sm, 'n1', { name: 'Goblin' });
     expect(sm.yjs.npcsMap.set).toHaveBeenCalledWith('n1', { name: 'Goblin' });
     expect(sm.sendStateEvent).not.toHaveBeenCalled();

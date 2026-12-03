@@ -1,13 +1,13 @@
 /**
- * dice-helpers.js - Dice rolling helpers for checks, saves, and NPC actions.
+ * Dice rolling helpers for checks, saves, and NPC actions.
  *
  * All functions receive the UIController instance as `ui`.
  */
 
 import { esc } from '../utils/domHelpers.js';
-import { VTT_EVENTS } from '../utils/constants.js';
+import { LOG_KINDS, VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
-import { secretRollSignal } from '../state/ui-signals.js';
+import { rollVisibilitySignal } from '../state/ui-signals.js';
 
 /**
  * The composer's `mod` field, as a number. The single reader of that
@@ -29,19 +29,6 @@ export function handleDiceRoll(ui, dice = '') {
   const diceType = dice || document.querySelector('[data-dice].dbt--active')?.getAttribute('data-dice');
   if (!diceType) return;
   fireRoll(ui, parseInt(diceType.slice(1)), currentDiceModifier(), '');
-}
-
-/**
- * What the composer would roll right now, as a formula string. Reads
- * the same two controls `handleDiceRoll` does, so a saved macro
- * matches the roll the user was about to make.
- */
-export function currentDiceFormula() {
-  const activeDice = document.querySelector('[data-dice].dbt--active');
-  if (!activeDice) return '';
-  const modifier = currentDiceModifier();
-  const modStr = modifier > 0 ? `+${modifier}` : modifier < 0 ? `${modifier}` : '';
-  return `1${activeDice.getAttribute('data-dice')}${modStr}`;
 }
 
 export function rollAttributeCheck(ui, label, value) {
@@ -81,10 +68,10 @@ function formatRollLabel(base, sources) {
   return `${base} (${sources.join(', ')})`;
 }
 
-export function rollNPCAction(ui, npcId, actionIndex) {
+export function rollNPCAction(ui, npcId, actionIndex, field = 'actions') {
   const npc = ui.state.npcs.get(npcId);
   if (!npc) return;
-  const action = npc.actions?.[actionIndex];
+  const action = npc[field]?.[actionIndex];
   if (!action) return;
 
   if (action.attack_bonus !== undefined || action.damage) {
@@ -106,9 +93,9 @@ export function rollNPCAction(ui, npcId, actionIndex) {
     }
   }
 
-  ui._log('⚔️', `${esc(npc.name)} uses <b>${esc(action.name)}</b>.`);
+  ui._log(LOG_KINDS.COMBAT, `${esc(npc.name)} uses <b>${esc(action.name)}</b>.`);
   if (ui.chat) {
-    ui.chat.announceMessage(`${npc.name} uses ${action.name}: ${action.description || ''}`).catch(() => {});
+    ui.chat.announceMessage(`${npc.name} uses ${action.name}: ${action.description || ''}`);
   }
 }
 
@@ -122,33 +109,25 @@ export function getRollFormula(ui, type) {
 }
 
 /**
- * Substitute tokens in a roll formula template and simplify constant arithmetic.
+ * Fill a roll template. A token after `+` or `-` takes its sign into
+ * that operator, so `4dF+{bonus}` with -2 reads `4dF-2` and with 0
+ * reads `4dF`. A bare token, such as the pool size in `{bonus}d6`, is
+ * written as a plain number.
  */
 export function expandFormula(ui, template, ctx) {
-  const formula = _substituteTokens(template, ctx);
-  return _simplifyMath(formula);
-}
-
-function _substituteTokens(template, ctx) {
-  return template
-    .replace(/\{bonus\}/g, String(Math.round(ctx.bonus ?? 0)))
-    .replace(/\{mod\}/g,   String(Math.round(ctx.mod   ?? 0)))
-    .replace(/\{score\}/g, String(Math.round(ctx.score ?? 10)));
-}
-
-function _simplifyMath(formula) {
-  const diceMatch = formula.match(/^(\d+d\d+)(.*)$/i);
-  if (!diceMatch) return formula;
-
-  const dicePart = diceMatch[1];
-  const modPart = diceMatch[2];
-  if (!modPart) return dicePart;
-
-  const modTotal = (modPart.match(/[+-]\d+/g) || [])
-    .reduce((sum, t) => sum + parseInt(t, 10), 0);
-
-  if (modTotal === 0) return dicePart;
-  return `${dicePart}${modTotal > 0 ? '+' : ''}${modTotal}`;
+  const values = {
+    bonus: ctx.bonus ?? 0,
+    mod: ctx.mod ?? 0,
+    score: ctx.score ?? 10,
+    pips: ctx.pips ?? 0,
+  };
+  return template.replace(/([+-]?)\{(bonus|mod|score|pips)\}/g, (_match, sign, key) => {
+    const value = Math.round(values[key]);
+    if (!sign) return String(value);
+    const signed = sign === '-' ? -value : value;
+    if (signed === 0) return '';
+    return signed > 0 ? `+${signed}` : `${signed}`;
+  });
 }
 
 /**
@@ -160,9 +139,10 @@ export function fireFormulaRoll(ui, formula, label) {
     result = ui.diceRoller.roll(formula);
   } catch (err) {
     logger.error('DiceHelpers', `Failed to roll formula "${formula}":`, err.message);
-    fireRoll(ui, 20, 0, label);
-    return;
+    ui._toast(`Couldn't roll "${formula}". Try 1d20+5 or 2d6.`, 'error');
+    return false;
   }
+  ui._lastRolledFormula = formula;
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.DICE_ROLL_RESULT, {
     detail: {
       expression: `${result.formula}`,
@@ -170,9 +150,10 @@ export function fireFormulaRoll(ui, formula, label) {
       modifiers: result.modifier,
       total: result.result,
       label,
-      secret: secretRollSignal.value
+      visibility: rollVisibilitySignal.value
     }
   }));
+  return true;
 }
 
 /**
@@ -216,14 +197,16 @@ export function fireRoll(ui, sides, modifier, label) {
   const roll = Math.floor(Math.random() * sides) + 1;
   const total = roll + modifier;
   const modStr = modifier > 0 ? `+${modifier}` : modifier < 0 ? `${modifier}` : '';
+  const expression = `1d${sides}${modStr}`;
+  ui._lastRolledFormula = expression;
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.DICE_ROLL_RESULT, {
     detail: {
-      expression: `1d${sides}${modStr}`,
+      expression,
       results: [roll],
       modifiers: modifier,
       total,
       label,
-      secret: secretRollSignal.value
+      visibility: rollVisibilitySignal.value
     }
   }));
 }

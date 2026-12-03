@@ -4,15 +4,20 @@
  * the freeform textarea + `[[item:<id>]]` parsing approach.
  */
 import { h } from 'preact';
-import { useState } from 'preact/hooks';
+import { useState, useRef } from 'preact/hooks';
+import * as v from 'valibot';
 import { Modal } from '../Modal.jsx';
 import { openModal } from '../modal-host.js';
-import { EVENT_TYPES } from '../../utils/constants.js';
+import { LOG_KINDS, EVENT_TYPES } from '../../utils/constants.js';
 import { saveChildEntity } from '../child-entity-crud.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
-import { esc } from '../../utils/component.js';
+import { esc } from '../../utils/domHelpers.js';
 import { rowKey } from '../../utils/row-key.js';
 import { ItemPicker } from './ItemPicker.jsx';
+import { Field } from '../form-kit/Field.jsx';
+import { Section } from '../form-kit/Section.jsx';
+import { FormFooter } from '../form-kit/FormFooter.jsx';
+import { useFormSubmit } from '../form-kit/useFormSubmit.js';
 
 function _initialEntries(existing) {
   const arr = Array.isArray(existing?.entries) ? existing.entries : [];
@@ -51,6 +56,7 @@ function EntryRow({ row, items, onPatch, onRemove, canRemove }) {
         min: '1',
         class: 'form-input',
         'aria-label': 'Entry weight',
+        'aria-describedby': 'table-weight-help',
         value: row.weight,
         onInput: e => onPatch({ weight: Math.max(1, parseInt(e.target.value) || 1) }),
       }),
@@ -83,11 +89,15 @@ function EntryRow({ row, items, onPatch, onRemove, canRemove }) {
   );
 }
 
+const TABLE_FIELDS = Object.freeze({ name: 'table-name' });
+const tableSchema = () => v.object({ name: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a table name')) });
+
 function TableForm({ ui, editId, onClose }) {
   const existing = editId ? ui.state.tables.get(editId) : null;
   const isEdit = !!existing;
-  const [name, setName] = useState(existing?.name ?? '');
   const [rows, setRows] = useState(_initialEntries(existing));
+  const [entriesError, setEntriesError] = useState('');
+  const formRef = useRef(null);
   const items = ui.state.items;
 
   const patchRow = (i, patch) =>
@@ -95,55 +105,41 @@ function TableForm({ ui, editId, onClose }) {
   const removeRow = i => setRows(rs => rs.filter((_, idx) => idx !== i));
   const addRow = () => setRows(rs => [...rs, { _key: rowKey(), weight: 1, text: '', item_id: null }]);
 
-  const submit = async () => {
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      ui._toast?.('Table name is required', 'error');
-      return;
-    }
+  const save = async ({ name }) => {
     const entries = _serialise(rows);
-    if (entries.length === 0) {
-      ui._toast?.('Add at least one entry', 'error');
-      return;
-    }
-    const id =
-      editId ??
-      (await allocateEntityId('table', ui.state.tables));
+    setEntriesError(entries.length === 0 ? 'Add at least one entry with text or a linked item.' : '');
+    if (entries.length === 0) return false;
+    const id = editId ?? (await allocateEntityId('table', ui.state.tables));
     const ok = await saveChildEntity(ui, {
       eventType: EVENT_TYPES.TABLE,
       id,
-      entity: { name: trimmedName, entries },
+      entity: { name, entries },
       noun: 'table',
       verb: isEdit ? 'update' : 'create',
     });
-    if (ok && !isEdit)
-      ui._log?.('🎲', `Table created: <b>${esc(trimmedName)}</b> (${entries.length} entries)`);
-    if (ok) onClose();
+    if (!ok) return false;
+    if (!isEdit) ui._log?.(LOG_KINDS.DICE, `Table created: <b>${esc(name)}</b> (${entries.length} entries)`);
   };
 
-  return h('div', null, [
-    h('div', { class: 'form-group' }, [
-      h('label', { for: 'table-name' }, ['Table name ', h('span', { 'aria-hidden': 'true' }, '*')]),
-      h('input', {
-        id: 'table-name',
-        type: 'text',
-        class: 'form-input',
-        placeholder: 'e.g. Random Encounter',
-        required: true,
-        'aria-required': 'true',
-        value: name,
-        onInput: e => setName(e.target.value),
-      }),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', null, 'Entries'),
+  const { onSubmit, busy } = useFormSubmit({
+    formRef, fields: TABLE_FIELDS, schema: tableSchema(), save, onClose,
+    action: isEdit ? 'save the table' : 'add the table',
+  });
+
+  return h('form', { id: 'table-form', ref: formRef, onSubmit, noValidate: true }, [
+    h(Field, { id: 'table-name', label: 'Table name', required: true }, (attrs) =>
+      h('input', { type: 'text', ...attrs, placeholder: 'e.g. Random Encounter', defaultValue: existing?.name ?? '' })),
+    h(Section, { title: 'Entries' }, [
+      h('p', { id: 'table-weight-help', class: 'form-hint' },
+        'Weight sets how often an entry comes up. Weight 2 is twice as likely as weight 1.'),
       h(
         'div',
         {
           class: 'table-entries',
           'data-table-entries': true,
+          'aria-hidden': 'true',
           style:
-            'display:grid;grid-template-columns:64px 1fr 1fr auto;gap:var(--space-sm);align-items:center;font-size:11px;color:var(--color-text-secondary);margin-bottom:var(--space-xs);',
+            'display:grid;grid-template-columns:64px 1fr 1fr auto;gap:var(--space-sm);align-items:center;font-size:var(--font-size-xs);color:var(--color-text-secondary);margin-bottom:var(--space-xs);',
         },
         ['Weight', 'Text', 'Linked item', '']
       ),
@@ -157,6 +153,7 @@ function TableForm({ ui, editId, onClose }) {
           canRemove: rows.length > 1,
         })
       ),
+      entriesError && h('p', { class: 'form-error', role: 'alert' }, entriesError),
       h(
         'button',
         {
@@ -166,26 +163,10 @@ function TableForm({ ui, editId, onClose }) {
           onClick: addRow,
           style: 'margin-top:var(--space-sm);',
         },
-        '+ Add entry'
+        'Add entry'
       ),
     ]),
-    h('div', { class: 'form-actions' }, [
-      h(
-        'button',
-        { type: 'button', class: 'dbt', 'data-modal-close': true, onClick: onClose },
-        'Cancel'
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'dbt btn-primary',
-          id: 'table-submit',
-          onClick: submit,
-        },
-        isEdit ? 'Save' : 'Create'
-      ),
-    ]),
+    h(FormFooter, { submitLabel: 'Save table', submitId: 'table-submit', onCancel: onClose, busy }),
   ]);
 }
 
@@ -196,8 +177,9 @@ export function showTableForm(ui, editId = null) {
   return openModal((close) =>
     h(Modal, {
       id: 'table-form-modal',
-      title: isEdit ? 'Edit Rollable Table' : 'New Rollable Table',
+      title: isEdit ? 'Edit table' : 'New table',
       autoFocusSelector: '#table-name',
+      guardUnsaved: true,
       onClose: close,
     }, h(TableForm, { ui, editId, onClose: close })),
   );

@@ -1,5 +1,5 @@
 /**
- * index-sections.js - shared navigation drawer bodies.
+ * Shared navigation drawer bodies.
  *
  * The Scenes / Journal / NPCs / Items / Maps drawers are used in two places:
  * the slim `IconRail` (one drawer at a time, mobile) and the always-expanded
@@ -11,7 +11,7 @@
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import {
-  activeChannelSignal, logVersionSignal, tableModeSignal, gmPrepActiveSignal,
+  activeChannelSignal, logVersionSignal,
 } from '../state/ui-signals.js';
 import {
   handoutsSignal, pagesSignal, npcsSignal, itemsSignal,
@@ -21,8 +21,8 @@ import { getVisiblePages } from '../state/reader.js';
 import { openDoc } from './FloatingDoc.jsx';
 import { Avatar } from './Avatar.jsx';
 import { EmptyState } from './EmptyState.jsx';
+import { SceneIcon, BookIcon, BoxIcon, CONCEPT_ICONS } from './icons/index.jsx';
 import { showSceneStartModal } from './SceneStartModal.js';
-import { normalizeEmDashes } from '../utils/format.js';
 
 
 function displayNameFor(sender) {
@@ -38,7 +38,7 @@ export function ScenesDrawer({ ui }) {
     return h('div', { class: 'icon-rail__empty-compact empty-state--compact' }, [
       h(EmptyState, {
         compact: true,
-        glyph: '🎬',
+        Icon: SceneIcon,
         title: 'No scenes yet',
         cta: { label: 'Start a scene', onClick: () => showSceneStartModal(ui) },
       }),
@@ -52,7 +52,7 @@ export function ScenesDrawer({ ui }) {
         class: 'icon-rail__row',
         onClick: select(`${CHANNEL_KEYS.SCENE_PREFIX}${s.eventId}`),
       }, [
-        h('span', { class: 'icon-rail__row-title' }, normalizeEmDashes(s.sceneTitle || 'Untitled scene')),
+        h('span', { class: 'icon-rail__row-title' }, s.sceneTitle || 'Untitled scene'),
         h('span', { class: 'icon-rail__row-meta' }, `by ${displayNameFor(s.sender)}`),
       ]),
     )),
@@ -61,7 +61,7 @@ export function ScenesDrawer({ ui }) {
 
 export const JOURNAL_CATEGORIES = [
   { key: 'handouts', label: 'Handouts', match: () => null /* handouts handled separately */ },
-  { key: 'journal', label: 'Campaign Logs', match: (p) => p.kind === PAGE_KINDS.JOURNAL },
+  { key: 'journal', label: 'Notes', match: (p) => p.kind === PAGE_KINDS.JOURNAL },
   { key: 'lore', label: 'Lore', match: (p) => p.kind === PAGE_KINDS.LORE },
   { key: 'fiction', label: 'Fiction', match: (p) => p.kind === PAGE_KINDS.FICTION },
   { key: 'prep', label: 'Prep', match: (p) => p.kind === PAGE_KINDS.PREP, gmOnly: true },
@@ -84,10 +84,8 @@ export function JournalSection({ label, count, isOpen, onToggle, children, keyNa
 }
 
 export function JournalDrawer({ ui }) {
-  handoutsSignal.value; pagesSignal.value; tableModeSignal.value; gmPrepActiveSignal.value;
+  handoutsSignal.value; pagesSignal.value;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
-  const isPrep = tableModeSignal.value === 'prep' || gmPrepActiveSignal.value;
-  const isLive = !isPrep;
   const handouts = ui?.state?.handouts
     ? [...ui.state.handouts.values()].filter((ho) => ho && (isGM || ho.visible_to_players))
     : [];
@@ -106,7 +104,7 @@ export function JournalDrawer({ ui }) {
 
   // Writing a page is a player's right - `canEditPage` grants it to
   // whoever authored one - but the only creation entry was the header
-  // Create menu, behind GM + Prep. The drawer is where a player looks.
+  // Create menu, behind GM. The drawer is where a player looks.
   const writePage = ui?.showPageForm
     ? { label: 'Write a page', onClick: () => ui.showPageForm() }
     : null;
@@ -118,7 +116,7 @@ export function JournalDrawer({ ui }) {
     return h('div', { class: 'icon-rail__empty-compact empty-state--compact' }, [
       h(EmptyState, {
         compact: true,
-        glyph: '📖',
+        Icon: BookIcon,
         title: 'No journal entries yet',
         cta: addHandout ?? writePage,
         secondary: addHandout ? writePage : null,
@@ -132,7 +130,8 @@ export function JournalDrawer({ ui }) {
       class: 'icon-rail__row',
       onClick: () => openDoc('handout', ho.id),
     }, [
-      h('span', { class: 'icon-rail__row-title' }, normalizeEmDashes(ho.title || 'Untitled handout')),
+      h('span', { class: 'icon-rail__row-title' }, ho.title || 'Untitled handout'),
+      isGM && !ho.visible_to_players && h('span', { class: 'icon-rail__row-meta' }, 'Hidden'),
     ]),
   );
   const pageRow = (pg) => h('li', { key: `p-${pg.id}` },
@@ -141,14 +140,13 @@ export function JournalDrawer({ ui }) {
       class: 'icon-rail__row',
       onClick: () => openDoc('page', pg.id),
     }, [
-      h('span', { class: 'icon-rail__row-title' }, normalizeEmDashes(pg.title || 'Untitled page')),
+      h('span', { class: 'icon-rail__row-title' }, pg.title || 'Untitled page'),
     ]),
   );
 
   return h('div', { class: 'icon-rail__sections' }, [
     ...JOURNAL_CATEGORIES.flatMap((cat) => {
       if (cat.gmOnly && !isGM) return [];
-      if (cat.key === 'prep' && isLive) return [];
       const items = cat.key === 'handouts'
         ? handouts
         : pages.filter((p) => cat.match(p));
@@ -179,9 +177,8 @@ export function NPCsDrawer({ ui }) {
   const npcs = ui?.state?.npcs ? [...ui.state.npcs.values()] : [];
   if (npcs.length === 0) {
     return h(EmptyState, {
-      glyph: '👤',
+      Icon: CONCEPT_ICONS.npc,
       title: 'No NPCs yet',
-      body: 'NPCs you create here become available as tokens, encounter rosters, and dialogue speakers.',
       cta: ui?.createNPC ? { label: 'Create an NPC', onClick: () => ui.createNPC() } : null,
     });
   }
@@ -196,9 +193,9 @@ export function NPCsDrawer({ ui }) {
         class: 'icon-rail__row icon-rail__row--with-avatar',
         onClick: pick(n.id),
       }, [
-        h(Avatar, { imageUrl: n.image_url, name: normalizeEmDashes(n.name), color: n.color, size: 24 }),
+        h(Avatar, { imageUrl: n.image_url, name: n.name, color: n.color, size: 24 }),
         h('span', { class: 'icon-rail__row-body' }, [
-          h('span', { class: 'icon-rail__row-title' }, normalizeEmDashes(n.name || 'Unnamed NPC')),
+          h('span', { class: 'icon-rail__row-title' }, n.name || 'Unnamed NPC'),
           n.cr != null && h('span', { class: 'icon-rail__row-meta' }, `CR ${n.cr}`),
         ]),
       ]),
@@ -211,9 +208,8 @@ export function ItemsDrawer({ ui }) {
   const items = ui?.state?.items ? [...ui.state.items.values()] : [];
   if (items.length === 0) {
     return h(EmptyState, {
-      glyph: '📦',
+      Icon: BoxIcon,
       title: 'No items yet',
-      body: 'Catalogue weapons, armor, consumables, and magic items. Drag-and-drop into character inventories.',
       cta: ui?.createItem ? { label: 'Add an item', onClick: () => ui.createItem() } : null,
     });
   }
@@ -225,8 +221,8 @@ export function ItemsDrawer({ ui }) {
         class: 'icon-rail__row',
         onClick: pick,
       }, [
-        h('span', { class: 'icon-rail__row-title' }, normalizeEmDashes(it.name || 'Unnamed item')),
-        it.kind && h('span', { class: 'icon-rail__row-meta' }, normalizeEmDashes(it.kind)),
+        h('span', { class: 'icon-rail__row-title' }, it.name || 'Unnamed item'),
+        it.kind && h('span', { class: 'icon-rail__row-meta' }, it.kind),
       ]),
     )),
   );

@@ -1,6 +1,6 @@
 /**
- * MatrixApiAdapter registers three SDK listeners (RoomState.events,
- * Room.timeline, sync) in its constructor. stopSync() must deregister them -
+ * MatrixApiAdapter registers five SDK listeners (RoomState.events,
+ * Room.timeline, Room.myMembership, toDeviceEvent, sync) in its constructor. stopSync() must deregister them -
  * otherwise switching rooms / re-initing against a reused sdk leaks listeners
  * that keep firing and double-process events.
  */
@@ -13,12 +13,12 @@ function makeMatrixClient() {
 }
 
 describe('MatrixApiAdapter teardown', () => {
-  it('registers three SDK listeners on construct and removes them on stopSync', () => {
+  it('registers five SDK listeners on construct and removes them on stopSync', () => {
     const mc = makeMatrixClient();
     const adapter = new MatrixApiAdapter(mc, '!r:hs');
 
     const onTypes = mc.sdk.on.mock.calls.map((c) => c[0]).sort();
-    expect(onTypes).toEqual(['Room.timeline', 'RoomState.events', 'sync'].sort());
+    expect(onTypes).toEqual(['Room.myMembership', 'Room.timeline', 'RoomState.events', 'sync', 'toDeviceEvent'].sort());
 
     adapter.stopSync();
 
@@ -26,6 +26,6 @@ describe('MatrixApiAdapter teardown', () => {
     for (const [type, handler] of mc.sdk.on.mock.calls) {
       expect(mc.sdk.off).toHaveBeenCalledWith(type, handler);
     }
-    expect(mc.sdk.off).toHaveBeenCalledTimes(3);
+    expect(mc.sdk.off).toHaveBeenCalledTimes(5);
   });
 });

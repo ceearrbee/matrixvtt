@@ -1,5 +1,5 @@
 /**
- * Avatar.jsx - circular portrait with monogram fallback.
+ * Circular portrait with monogram fallback.
  *
  * Used wherever the UI shows a person (chat group header, initiative
  * strip, initiative details, party roster, NPC drawer rows).

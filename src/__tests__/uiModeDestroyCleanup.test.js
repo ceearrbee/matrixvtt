@@ -11,7 +11,10 @@ import {
   bindAutoTabToMode,
 } from '../ui/ui-mode.js';
 import { destroyUI } from '../ui/lifecycle-init.js';
-import { tablePhaseSignal, activeTabSignal, tabManuallyChosenSignal } from '../state/ui-signals.js';
+import {
+  tablePhaseSignal, activeTabSignal, tabManuallyChosenSignal,
+  mobilePaneChosenSignal, phoneDockExpandedSignal,
+} from '../state/ui-signals.js';
 import { initiativeSignal } from '../state/signals.js';
 import { TABS, UI_MODES } from '../utils/constants.js';
 
@@ -54,5 +57,13 @@ describe('destroyUI tears down ui-mode subscriptions', () => {
   it('destroyUI does not throw when cleanup functions are absent', () => {
     hydratePhase('@u:m', '!r:m', false);
     expect(() => destroyUI(makeUi())).not.toThrow();
+  });
+
+  it('forgets the phone pane choice and the open dock', () => {
+    mobilePaneChosenSignal.value = true;
+    phoneDockExpandedSignal.value = true;
+    destroyUI(makeUi());
+    expect(mobilePaneChosenSignal.value).toBe(false);
+    expect(phoneDockExpandedSignal.value).toBe(false);
   });
 });

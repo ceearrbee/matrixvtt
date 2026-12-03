@@ -49,6 +49,21 @@ describe('saveToLibrary', () => {
     expect(saveEntry).not.toHaveBeenCalled();
   });
 
+  it('stamps the campaign ruleset on saved characters, NPCs, items, and spells', async () => {
+    const ui = {
+      ...standaloneUi(),
+      state: { settings: { system: 'dnd5e' } },
+    };
+    for (const kind of [LIBRARY_KIND.CHARACTER, LIBRARY_KIND.NPC, LIBRARY_KIND.ITEM, LIBRARY_KIND.SPELL]) {
+      saveEntry.mockClear();
+      await saveToLibrary(ui, kind, { id: 'e-1', name: 'Test' });
+      expect(saveEntry).toHaveBeenCalledWith(expect.objectContaining({
+        kind,
+        system: 'dnd5e',
+      }));
+    }
+  });
+
   it('toasts an error when the save fails', async () => {
     saveEntry.mockRejectedValueOnce(new Error('too big'));
     const ui = standaloneUi();

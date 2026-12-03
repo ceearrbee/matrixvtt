@@ -1,5 +1,5 @@
 /**
- * play-actions/sources.js - pure resolvers that turn a (character,
+ * Pure resolvers that turn a (character,
  * state, ruleset) tuple into a list of "things this character can do
  * right now." Each group config in a `play_actions` section names one
  * of these sources; the section component calls `resolveGroup` and

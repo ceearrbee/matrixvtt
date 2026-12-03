@@ -1,26 +1,25 @@
 /**
- * Drawing history (Undo/Redo) tests. Drawings now live in sm.yjs.drawingsArray
- * (Y.Array). The bridge mirrors the Y.Array back to sm.drawings, but writers
- * read/write only the Y.Array - that's the source of truth.
+ * Drawing undo and redo run on the map undo history in sm.yjs.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import * as Y from 'yjs';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { YjsManager } from '../YjsManager.js';
 import {
   addDrawing,
   undoDrawing,
   redoDrawing,
   clearDrawings,
-  pushDrawingHistory,
 } from '../writer.js';
 
+const managers = [];
+afterEach(() => { managers.splice(0).forEach((m) => m.destroy()); });
+
 function makeSm() {
-  const doc = new Y.Doc();
-  const drawingsArray = doc.getArray('drawings');
+  const yjs = new YjsManager('!r:m');
+  managers.push(yjs);
+  const drawingsArray = yjs.drawingsArray;
   const sm = {
-    yjs: { drawingsArray },
-    _drawingHistory: [],
-    _drawingFuture: [],
+    yjs,
     powerLevels: { users: { '@gm:m': 50 } },
     widgetManager: { userId: '@gm:m' },
     notifyUpdate: vi.fn(),
@@ -43,18 +42,19 @@ describe('Drawing history (Undo/Redo)', () => {
   it('addDrawing appends a stroke to the Yjs array', async () => {
     const sm = makeSm();
     await addDrawing(sm, stroke1);
-    expect(sm.drawings).toContainEqual(stroke1);
+    expect(sm.drawings).toContainEqual(expect.objectContaining(stroke1));
   });
 
   it('undoDrawing removes the most recent stroke', async () => {
     const sm = makeSm();
     await addDrawing(sm, stroke1);
+    sm.yjs.undoManager.stopCapturing();
     await addDrawing(sm, stroke2);
 
     await undoDrawing(sm);
 
-    expect(sm.drawings).not.toContainEqual(stroke2);
-    expect(sm.drawings).toContainEqual(stroke1);
+    expect(sm.drawings).not.toContainEqual(expect.objectContaining(stroke2));
+    expect(sm.drawings).toContainEqual(expect.objectContaining(stroke1));
   });
 
   it('redoDrawing restores an undone stroke', async () => {
@@ -66,20 +66,17 @@ describe('Drawing history (Undo/Redo)', () => {
 
     await redoDrawing(sm);
 
-    expect(sm.drawings).toContainEqual(stroke1);
+    expect(sm.drawings).toContainEqual(expect.objectContaining(stroke1));
   });
 
-  it('adding a new stroke clears the redo (future) stack', async () => {
+  it('adding a new stroke clears the redo stack', async () => {
     const sm = makeSm();
     await addDrawing(sm, stroke1);
     await undoDrawing(sm);
-
-    expect(sm._drawingFuture).toHaveLength(1);
-
     await addDrawing(sm, stroke2);
 
-    expect(sm._drawingFuture).toHaveLength(0);
-    expect(sm.drawings).toEqual([stroke2]);
+    expect(await redoDrawing(sm)).toBe(false);
+    expect(sm.drawings).toEqual([expect.objectContaining(stroke2)]);
   });
 
   it('undo is a no-op when history is empty', async () => {
@@ -102,14 +99,5 @@ describe('Drawing history (Undo/Redo)', () => {
     await clearDrawings(sm);
 
     expect(sm.drawings).toHaveLength(0);
-  });
-
-  it('drawing history is capped at 50 snapshots', async () => {
-    const sm = makeSm();
-    for (let i = 0; i < 52; i++) {
-      pushDrawingHistory(sm);
-      sm.yjs.drawingsArray.push([{ id: 's' + i, type: 'pencil', points: [[i, i]] }]);
-    }
-    expect(sm._drawingHistory.length).toBe(50);
   });
 });

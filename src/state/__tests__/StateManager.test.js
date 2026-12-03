@@ -6,7 +6,10 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { StateManager } from '../StateManager.js';
-import { wireYjsBridges } from '../stateManager-yjs-bridges.js';
+import { wireYjsBridges, KEYED_COLLECTIONS } from '../stateManager-yjs-bridges.js';
+import * as Y from 'yjs';
+import { writeFog, addFogCells, deleteFog } from '../fog-store.js';
+import { fogSignal } from '../signals.js';
 import { createMockWidgetManager } from '../../../tests/mocks/widgetManager.mock.js';
 import { createMockStateEvent } from '../../../tests/mocks/widgetApi.mock.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
@@ -86,31 +89,16 @@ vi.mock('../../utils/errorHandling.js', async (importOriginal) => {
 });
 
 function makeStateManager(overrides = {}) {
-  const wm = createMockWidgetManager({ isStandalone: true, ...overrides });
+  const wm = createMockWidgetManager({ isWidgetStub: true, ...overrides });
   return new StateManager(wm);
 }
-
-// handleStateEvent - routing
-
-describe('handleStateEvent - routing', () => {
-  // VTT entity state rides on Yjs; handleStateEvent only routes
-  // POWER_LEVELS now. The Yjs-routed types never reach this handler.
-
-  it('routes POWER_LEVELS into sm.powerLevels', () => {
-    const sm = makeStateManager();
-    sm.handleStateEvent(
-      createMockStateEvent(EVENT_TYPES.POWER_LEVELS, { users_default: 0, users: { '@gm:m': 50 } })
-    );
-    expect(sm.powerLevels).toEqual({ users_default: 0, users: { '@gm:m': 50 } });
-  });
-});
 
 // sendStateEvent - change detection cache
 
 describe('sendStateEvent - change detection', () => {
   let sm, wm;
   beforeEach(() => {
-    wm = createMockWidgetManager({ isStandalone: false });
+    wm = createMockWidgetManager({ isWidgetStub: false });
     sm = new StateManager(wm);
   });
 
@@ -182,63 +170,34 @@ describe('StateManager permissions', () => {
   });
 });
 
-// bridgeFogCollection subscription deduplication
+// bridgeFogCollection
 
-describe('bridgeFogCollection subscription deduplication', () => {
-  it('avoids re-subscribing existing fog IDs on subsequent bridge.ids emissions', () => {
-    let idsCallback;
-    const fogSignals = new Map([
-      ['fog-1', { subscribe: vi.fn() }],
-      ['fog-2', { subscribe: vi.fn() }],
-    ]);
+describe('bridgeFogCollection', () => {
+  it('rebuilds fogSignal from the fog settings and cell maps', () => {
+    const doc = new Y.Doc();
+    const keyed = () => ({ ids: { subscribe: vi.fn() }, get: vi.fn() });
     const sm = {
-      subscriptionManager: {
-        subscribe: vi.fn((key, sig, cb) => {
-          if (key === 'yjs:fog-ids') idsCallback = cb;
-        }),
-        unsubscribe: vi.fn(),
-      },
+      subscriptionManager: { subscribe: vi.fn(), unsubscribe: vi.fn() },
       yjs: {
-        tokens: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        characters: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        npcs: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        items: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        spells: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        handouts: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        tables: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        walls: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        lights: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        pins: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        templates: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        maps: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        pages: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        assets: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        initiative: { ids: { subscribe: vi.fn() }, get: vi.fn() },
-        settings: { ids: { subscribe: vi.fn() }, get: vi.fn() },
+        doc,
+        fogMap: doc.getMap('fog'),
+        fogCellsMap: doc.getMap('fogCells'),
         drawings: { get: vi.fn() },
-        fog: {
-          ids: {},
-          get: vi.fn((id) => fogSignals.get(id)),
-        },
+        initiative: keyed(),
+        settings: keyed(),
         onDivergence: vi.fn(),
       },
     };
+    for (const field of KEYED_COLLECTIONS) sm.yjs[field] = keyed();
 
     wireYjsBridges(sm);
+    writeFog(sm.yjs, 'm1', { mode: 'hidden', revealed: ['1,1'] });
+    expect(fogSignal.value.get('m1')).toEqual({ mode: 'hidden', revealed: ['1,1'] });
 
-    // Initial emission with fog-1
-    idsCallback(['fog-1']);
-    const fog1Calls = sm.subscriptionManager.subscribe.mock.calls.filter((c) => c[0] === 'yjs:fog:fog-1').length;
-    expect(fog1Calls).toBe(1);
+    addFogCells(sm.yjs, 'm1', ['2,2']);
+    expect(fogSignal.value.get('m1').revealed).toEqual(['1,1', '2,2']);
 
-    // Second emission with same fog-1 plus fog-2
-    idsCallback(['fog-1', 'fog-2']);
-    const fog1CallsAfter = sm.subscriptionManager.subscribe.mock.calls.filter((c) => c[0] === 'yjs:fog:fog-1').length;
-    expect(fog1CallsAfter).toBe(1);
-    expect(sm.subscriptionManager.subscribe).toHaveBeenCalledWith('yjs:fog:fog-2', fogSignals.get('fog-2'), expect.any(Function));
-
-    // Third emission without fog-1 un-subscribes fog-1
-    idsCallback(['fog-2']);
-    expect(sm.subscriptionManager.unsubscribe).toHaveBeenCalledWith('yjs:fog:fog-1');
+    deleteFog(sm.yjs, 'm1');
+    expect(fogSignal.value.has('m1')).toBe(false);
   });
 });

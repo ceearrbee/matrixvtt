@@ -38,7 +38,7 @@ function makeUi() {
   });
   const ui = {
     state,
-    activityLog: [{ eventId: 'evt-old', icon: '💬', text: 'old', html: 'old', ts: '12:00' }],
+    activityLog: [{ eventId: 'evt-old', kind: 'chat', text: 'old', html: 'old', ts: '12:00' }],
     widgetManager: { userId: '@me:example.com' },
     chat: { _send: vi.fn().mockResolvedValue() },
     rollTable: vi.fn(),

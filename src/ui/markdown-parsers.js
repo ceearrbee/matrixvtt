@@ -1,9 +1,10 @@
 /**
- * markdown-parsers.js - Parse markdown-formatted character/NPC sections into state objects.
+ * Parse markdown-formatted character/NPC sections into state objects.
  *
  * All functions receive the UIController instance as `ui`.
  */
 
+import { classifyItems } from './items/classify.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
 
 /** Import a character from markdown section */
@@ -21,9 +22,10 @@ export async function importCharacterFromMarkdown(ui, section) {
   const notes = _extractPCNotes(section);
   const inventory_ids = await _extractInventoryIds(ui, section);
 
+  const isGM = typeof ui.state?.isGM === 'function' ? ui.state.isGM() : false;
   const character = {
     id: charId, type: ENTITY_TYPES.PC, name: nameMatch[1].trim(),
-    player_user_id: ui.widgetManager.userId, token_id: null,
+    player_user_id: isGM ? null : (ui.widgetManager?.userId ?? null), token_id: null,
     species, class_level, ...stats, attributes, skills,
     saving_throws, spell_slots, conditions: [], inventory_ids, notes
   };
@@ -96,8 +98,9 @@ async function _resolveOrCreateItem(ui, parsed) {
   const items = ui.state?.items;
   if (items && typeof items.values === 'function') {
     const target = _itemHash(parsed);
+    const held = classifyItems(ui).byCharacter;
     for (const existing of items.values()) {
-      if (_itemHash(existing) === target) return existing.id;
+      if (!held.has(existing.id) && _itemHash(existing) === target) return existing.id;
     }
   }
   const id = `itm-${Date.now()}-${Math.floor(Math.random() * 1000)}`;

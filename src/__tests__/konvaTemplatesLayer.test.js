@@ -1,5 +1,5 @@
 /**
- * Konva templates layer - phase 4 of the Konva migration.
+ * Konva templates layer.
  *
  * Persistent AoE templates placed by the GM. Circle, square, cone, and
  * line shapes. Diffs against `templatesSignal`.

@@ -30,7 +30,7 @@ function makeUi() {
         .mockReturnValueOnce({ rolls: [4], result: 7, modifier: 3 }),
     },
     mapRenderer: { applyDamage: vi.fn().mockResolvedValue({}) },
-    toggleCombatAction: vi.fn().mockResolvedValue({}),
+    markCombatActionUsed: vi.fn().mockResolvedValue({}),
     chat: { _send: vi.fn().mockResolvedValue({}) },
     _toast: vi.fn(),
     _log: vi.fn(),
@@ -76,9 +76,16 @@ describe('AttackModal resolve mode', () => {
     const apply = document.querySelector('#apply-damage-btn');
     expect(apply).toBeTruthy();
     expect(apply.dataset.damage).toBe('7');
+    expect(apply.classList.contains('attack-result__action')).toBe(true);
+    expect(document.querySelector('#attack-result-area [style]')).toBeNull();
 
     fireEvent.click(apply);
     await flush();
-    expect(ui.mapRenderer.applyDamage).toHaveBeenCalledWith(TARGET, 7);
+    const attackActionId = ui.chat._send.mock.calls[0][1].vtt_action.action_id;
+    expect(ui.mapRenderer.applyDamage).toHaveBeenCalledWith(TARGET, 7, {
+      action_id: attackActionId,
+      actor_token_id: ATTACKER,
+    });
+    expect(ui.markCombatActionUsed).toHaveBeenCalledWith(ATTACKER, 'action_used');
   });
 });

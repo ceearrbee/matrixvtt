@@ -16,7 +16,7 @@ export function PortraitField({ initial = '' }) {
     h('label', { class: 'form-label', for: 'entity-image-url' }, 'Portrait'),
     h('div', { style: 'display:flex;gap:var(--space-md);align-items:center;' }, [
       h('div', {
-        style: 'width:48px;height:48px;border-radius:50%;border:1px solid var(--color-border-secondary);background:var(--color-background-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;',
+        style: 'width:48px;height:48px;border-radius:50%;border:0.5px solid var(--color-border-secondary);background:var(--color-background-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;',
       }, url
         ? h('img', { src: mediaSrc(url), alt: '', style: 'width:100%;height:100%;border-radius:50%;object-fit:contain;' })
         : h('span', { style: 'font-size:var(--font-size-xs);color:var(--color-text-tertiary);' }, 'None')),

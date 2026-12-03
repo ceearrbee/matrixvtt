@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { sendChatMessage } from '../ui/ui-lifecycle.js';
+import { sendChatMessage } from '../ui/chat-send.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { speakAsSignal, chatModeSignal, chatToneSignal } from '../state/ui-signals.js';
 
@@ -87,17 +87,6 @@ describe('sendChatMessage', () => {
     await sendChatMessage(ui, '   ');
 
     expect(ui.widgetManager.sendRoomEvent).not.toHaveBeenCalled();
-  });
-
-  it('clears the input element after send', async () => {
-    const ui = makeUi();
-    ui._installDom();
-    const input = document.getElementById('chat-input');
-    input.value = 'typed';
-
-    await sendChatMessage(ui, 'typed');
-
-    expect(input.value).toBe('');
   });
 
   describe('speaking modes', () => {

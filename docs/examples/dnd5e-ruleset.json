@@ -3,7 +3,8 @@
   "vtt_version": 1,
   "system": "dnd5e",
   "meta": {
-    "name": "D&D 5e (SRD)",
+    "name": "5e SRD",
+    "summary": "Fantasy adventure with classes, spells and a d20 roll against a target number.",
     "version": "1.0.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -516,6 +517,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "hp",
         "label": "HP",
         "current_field": "hp_current",
@@ -526,6 +528,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -582,6 +585,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "label": "Attributes"
       },
       {
@@ -686,6 +690,303 @@
       "28",
       "29",
       "30"
+    ],
+    "templates": [
+      {
+        "name": "Goblin",
+        "cr": "1/4",
+        "hp_max": 7,
+        "ac": 15,
+        "speed": 30,
+        "attributes": {
+          "str": 8,
+          "dex": 14,
+          "con": 10,
+          "int": 10,
+          "wis": 8,
+          "cha": 8
+        },
+        "actions": [
+          {
+            "name": "Scimitar",
+            "attack_bonus": 4,
+            "damage": "1d6+2",
+            "damage_type": "slashing",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Kobold",
+        "cr": "1/8",
+        "hp_max": 5,
+        "ac": 12,
+        "speed": 30,
+        "attributes": {
+          "str": 7,
+          "dex": 15,
+          "con": 9,
+          "int": 8,
+          "wis": 7,
+          "cha": 8
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 4,
+            "damage": "1d4+2",
+            "damage_type": "piercing",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Orc",
+        "cr": "1/2",
+        "hp_max": 15,
+        "ac": 13,
+        "speed": 30,
+        "attributes": {
+          "str": 16,
+          "dex": 12,
+          "con": 16,
+          "int": 7,
+          "wis": 11,
+          "cha": 10
+        },
+        "actions": [
+          {
+            "name": "Greataxe",
+            "attack_bonus": 5,
+            "damage": "1d12+3",
+            "damage_type": "slashing",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Skeleton",
+        "cr": "1/4",
+        "hp_max": 13,
+        "ac": 13,
+        "speed": 30,
+        "attributes": {
+          "str": 10,
+          "dex": 14,
+          "con": 15,
+          "int": 6,
+          "wis": 8,
+          "cha": 5
+        },
+        "actions": [
+          {
+            "name": "Shortsword",
+            "attack_bonus": 4,
+            "damage": "1d6+2",
+            "damage_type": "piercing",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Zombie",
+        "cr": "1/4",
+        "hp_max": 22,
+        "ac": 8,
+        "speed": 20,
+        "attributes": {
+          "str": 13,
+          "dex": 6,
+          "con": 16,
+          "int": 3,
+          "wis": 6,
+          "cha": 5
+        },
+        "actions": [
+          {
+            "name": "Slam",
+            "attack_bonus": 3,
+            "damage": "1d6+1",
+            "damage_type": "bludgeoning",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Wolf",
+        "cr": "1/4",
+        "hp_max": 11,
+        "ac": 13,
+        "speed": 40,
+        "attributes": {
+          "str": 12,
+          "dex": 15,
+          "con": 12,
+          "int": 3,
+          "wis": 12,
+          "cha": 6
+        },
+        "actions": [
+          {
+            "name": "Bite",
+            "attack_bonus": 4,
+            "damage": "2d4+2",
+            "damage_type": "piercing",
+            "description": "Knock prone on hit (DC11 STR)"
+          }
+        ]
+      },
+      {
+        "name": "Bandit",
+        "cr": "1/8",
+        "hp_max": 11,
+        "ac": 12,
+        "speed": 30,
+        "attributes": {
+          "str": 11,
+          "dex": 12,
+          "con": 12,
+          "int": 10,
+          "wis": 10,
+          "cha": 10
+        },
+        "actions": [
+          {
+            "name": "Scimitar",
+            "attack_bonus": 3,
+            "damage": "1d6+1",
+            "damage_type": "slashing",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Guard",
+        "cr": "1/8",
+        "hp_max": 11,
+        "ac": 16,
+        "speed": 30,
+        "attributes": {
+          "str": 13,
+          "dex": 12,
+          "con": 12,
+          "int": 10,
+          "wis": 11,
+          "cha": 10
+        },
+        "actions": [
+          {
+            "name": "Spear",
+            "attack_bonus": 3,
+            "damage": "1d6+1",
+            "damage_type": "piercing",
+            "description": "Melee/ranged attack"
+          }
+        ]
+      },
+      {
+        "name": "Giant Spider",
+        "cr": "1",
+        "hp_max": 26,
+        "ac": 14,
+        "speed": 30,
+        "attributes": {
+          "str": 14,
+          "dex": 16,
+          "con": 12,
+          "int": 2,
+          "wis": 11,
+          "cha": 4
+        },
+        "actions": [
+          {
+            "name": "Bite",
+            "attack_bonus": 5,
+            "damage": "1d8+3",
+            "damage_type": "piercing",
+            "description": "+ poison (DC11 CON, 2d8)"
+          }
+        ]
+      },
+      {
+        "name": "Ogre",
+        "cr": "2",
+        "hp_max": 59,
+        "ac": 11,
+        "speed": 40,
+        "attributes": {
+          "str": 19,
+          "dex": 8,
+          "con": 16,
+          "int": 5,
+          "wis": 7,
+          "cha": 7
+        },
+        "actions": [
+          {
+            "name": "Greatclub",
+            "attack_bonus": 6,
+            "damage": "2d8+4",
+            "damage_type": "bludgeoning",
+            "description": "Melee attack"
+          }
+        ]
+      },
+      {
+        "name": "Troll",
+        "cr": "5",
+        "hp_max": 84,
+        "ac": 15,
+        "speed": 30,
+        "attributes": {
+          "str": 18,
+          "dex": 13,
+          "con": 20,
+          "int": 7,
+          "wis": 9,
+          "cha": 7
+        },
+        "actions": [
+          {
+            "name": "Claw",
+            "attack_bonus": 7,
+            "damage": "2d6+4",
+            "damage_type": "slashing",
+            "description": "Melee attack; regenerates 10 HP/turn"
+          }
+        ]
+      },
+      {
+        "name": "Young Dragon",
+        "cr": "7",
+        "hp_max": 178,
+        "ac": 18,
+        "speed": 40,
+        "attributes": {
+          "str": 23,
+          "dex": 10,
+          "con": 21,
+          "int": 14,
+          "wis": 11,
+          "cha": 19
+        },
+        "actions": [
+          {
+            "name": "Bite",
+            "attack_bonus": 10,
+            "damage": "2d10+6",
+            "damage_type": "piercing",
+            "description": "Melee attack"
+          },
+          {
+            "name": "Fire Breath",
+            "attack_bonus": 0,
+            "damage": "12d6",
+            "damage_type": "fire",
+            "description": "30ft cone, DC17 DEX halves"
+          }
+        ]
+      }
     ]
   },
   "combat": {
@@ -982,146 +1283,273 @@
   "character_form": {
     "fields": [
       {
-        "kind": "row",
+        "kind": "section",
+        "title": "Class and level",
         "fields": [
           {
-            "kind": "text",
-            "id": "species",
-            "label": "Species/Race",
-            "placeholder": "e.g., Halfling"
+            "kind": "row",
+            "fields": [
+              {
+                "kind": "text",
+                "id": "species",
+                "label": "Species/Race",
+                "help": "The character's people, such as Elf or Dwarf.",
+                "placeholder": "e.g., Halfling"
+              },
+              {
+                "kind": "text",
+                "id": "class_level",
+                "label": "Class & Level",
+                "help": "Class and level as written on the sheet, such as Fighter 3 / Wizard 2.",
+                "placeholder": "e.g., Rogue 5"
+              }
+            ]
           },
           {
-            "kind": "text",
-            "id": "class_level",
-            "label": "Class & Level",
-            "placeholder": "e.g., Rogue 5"
+            "kind": "row",
+            "fields": [
+              {
+                "kind": "number",
+                "id": "level",
+                "label": "Level",
+                "help": "Total level across all classes, 1 to 20.",
+                "default": 1,
+                "min": 1,
+                "max": 20
+              },
+              {
+                "kind": "number",
+                "id": "xp_current",
+                "label": "XP",
+                "help": "Experience points earned so far.",
+                "default": 0,
+                "min": 0
+              },
+              {
+                "kind": "number",
+                "id": "xp_next_level",
+                "label": "XP to Next",
+                "help": "Experience needed for the next level. A new character needs 300.",
+                "default": 300,
+                "min": 0
+              }
+            ]
           }
         ]
       },
       {
-        "kind": "row",
+        "kind": "section",
+        "title": "Health and defense",
+        "fields": [
+          {
+            "kind": "row",
+            "fields": [
+              {
+                "kind": "number",
+                "id": "hp_max",
+                "label": "HP Max",
+                "help": "Hit points when fully healed.",
+                "default": 30,
+                "min": 1
+              },
+              {
+                "kind": "number",
+                "id": "hp_current",
+                "label": "HP Current",
+                "help": "Hit points right now. At 0 the character falls unconscious.",
+                "default": 30,
+                "min": 0
+              },
+              {
+                "kind": "number",
+                "id": "hp_temp",
+                "label": "Temp HP",
+                "help": "Lost before normal hit points. Gone after a long rest.",
+                "default": 0,
+                "min": 0
+              }
+            ]
+          },
+          {
+            "kind": "row",
+            "fields": [
+              {
+                "kind": "number",
+                "id": "ac",
+                "label": "AC",
+                "help": "Armor Class. An attack hits when its total meets or beats this.",
+                "default": 10,
+                "min": 0
+              },
+              {
+                "kind": "number",
+                "id": "speed",
+                "label": "Speed",
+                "help": "Feet the character can move on a turn. Most have 30.",
+                "default": 30,
+                "min": 0
+              },
+              {
+                "kind": "number",
+                "id": "initiative_bonus",
+                "label": "Initiative Bonus",
+                "help": "Added to the turn-order roll. Usually the Dexterity modifier.",
+                "default": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "title": "Ability scores",
+        "fields": [
+          {
+            "kind": "attributes"
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "title": "Personality",
+        "advanced": true,
+        "fields": [
+          {
+            "kind": "row",
+            "fields": [
+              {
+                "kind": "text",
+                "id": "alignment",
+                "label": "Alignment",
+                "help": "Moral outlook, such as Lawful Good or Chaotic Neutral.",
+                "placeholder": "e.g., Chaotic Good"
+              },
+              {
+                "kind": "text",
+                "id": "background",
+                "label": "Background",
+                "help": "Life before adventuring, such as Acolyte or Sage.",
+                "placeholder": "e.g., Folk Hero"
+              }
+            ]
+          },
+          {
+            "kind": "textarea",
+            "id": "ideals",
+            "label": "Ideals",
+            "help": "Beliefs the character will not give up.",
+            "placeholder": "What drives this character.",
+            "rows": 2
+          },
+          {
+            "kind": "textarea",
+            "id": "bonds",
+            "label": "Bonds",
+            "help": "People, places or causes the character is tied to.",
+            "placeholder": "Connections to people, places, events.",
+            "rows": 2
+          },
+          {
+            "kind": "textarea",
+            "id": "flaws",
+            "label": "Flaws",
+            "help": "A weakness others can use against the character.",
+            "placeholder": "Weaknesses, vices, blind spots.",
+            "rows": 2
+          }
+        ]
+      },
+      {
+        "kind": "section",
+        "title": "Notes",
+        "fields": [
+          {
+            "kind": "textarea",
+            "id": "notes",
+            "label": "Notes",
+            "help": "Class features, feats, backstory and anything else.",
+            "placeholder": "Features, history, anything else."
+          }
+        ]
+      }
+    ]
+  },
+  "character_wizard": {
+    "steps": [
+      {
+        "id": "name",
+        "label": "Name and basics",
+        "fields": [
+          {
+            "kind": "text",
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "kind": "text",
+            "id": "species",
+            "label": "Species/Race"
+          },
+          {
+            "kind": "text",
+            "id": "class_level",
+            "label": "Class",
+            "append_field": "level"
+          },
+          {
+            "kind": "text",
+            "id": "background",
+            "label": "Background"
+          }
+        ]
+      },
+      {
+        "id": "stats",
+        "label": "Ability scores",
+        "kind": "attributes",
+        "default": 10,
+        "standard_array": [
+          15,
+          14,
+          13,
+          12,
+          10,
+          8
+        ]
+      },
+      {
+        "id": "hp",
+        "label": "Hit points and class",
         "fields": [
           {
             "kind": "number",
             "id": "level",
             "label": "Level",
-            "default": 1,
             "min": 1,
-            "max": 20
+            "default": 1
           },
-          {
-            "kind": "number",
-            "id": "xp_current",
-            "label": "XP",
-            "default": 0,
-            "min": 0
-          },
-          {
-            "kind": "number",
-            "id": "xp_next_level",
-            "label": "XP to Next",
-            "default": 300,
-            "min": 0
-          }
-        ]
-      },
-      {
-        "kind": "row",
-        "fields": [
-          {
-            "kind": "number",
-            "id": "hp_current",
-            "label": "HP Current",
-            "default": 30,
-            "min": 0
-          },
-          {
-            "kind": "number",
-            "id": "hp_temp",
-            "label": "Temp HP",
-            "default": 0,
-            "min": 0
-          },
-          {
-            "kind": "number",
-            "id": "initiative_bonus",
-            "label": "Initiative Bonus",
-            "default": 0
-          }
-        ]
-      },
-      {
-        "kind": "row",
-        "fields": [
           {
             "kind": "number",
             "id": "hp_max",
             "label": "HP Max",
-            "default": 30,
-            "min": 1
+            "min": 1,
+            "copy_to": "hp_current"
           },
           {
             "kind": "number",
             "id": "ac",
             "label": "AC",
-            "default": 10,
-            "min": 0
+            "min": 1,
+            "default": 10
           },
           {
             "kind": "number",
             "id": "speed",
             "label": "Speed",
-            "default": 30,
-            "min": 0
+            "min": 1,
+            "default": 30
           }
         ]
-      },
-      {
-        "kind": "attributes"
-      },
-      {
-        "kind": "row",
-        "fields": [
-          {
-            "kind": "text",
-            "id": "alignment",
-            "label": "Alignment",
-            "placeholder": "e.g., Chaotic Good"
-          },
-          {
-            "kind": "text",
-            "id": "background",
-            "label": "Background",
-            "placeholder": "e.g., Folk Hero"
-          }
-        ]
-      },
-      {
-        "kind": "textarea",
-        "id": "ideals",
-        "label": "Ideals",
-        "placeholder": "What drives this character.",
-        "rows": 2
-      },
-      {
-        "kind": "textarea",
-        "id": "bonds",
-        "label": "Bonds",
-        "placeholder": "Connections to people, places, events.",
-        "rows": 2
-      },
-      {
-        "kind": "textarea",
-        "id": "flaws",
-        "label": "Flaws",
-        "placeholder": "Weaknesses, vices, blind spots.",
-        "rows": 2
-      },
-      {
-        "kind": "textarea",
-        "id": "notes",
-        "label": "Notes",
-        "placeholder": "Features, history, anything else."
       }
     ]
   },
@@ -1129,6 +1557,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "hp",
         "label": "HP",
         "current_field": "hp_current",
@@ -1136,6 +1565,7 @@
       },
       {
         "kind": "stat_grid",
+        "light": true,
         "stats": [
           {
             "label": "AC",
@@ -1153,6 +1583,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "label": "Attributes",
         "collapsed": true
       },
@@ -1177,6 +1608,7 @@
       },
       {
         "kind": "action_list",
+        "light": true,
         "field": "actions",
         "title": "Actions"
       },
@@ -1515,6 +1947,7 @@
     }
   ],
   "spellcasting": {
+    "concentration_prompt": "{name} must roll a Constitution save (DC {dc}) to maintain concentration on {spell}.",
     "group_by": "level",
     "level_labels": {
       "0": "Cantrips",
@@ -1592,6 +2025,73 @@
     {
       "key": "thunder",
       "label": "Thunder"
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 9,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Sample foe, change anything.",
+      "fields": {
+        "cr": "1/8",
+        "size_category": "Medium",
+        "ac": 12,
+        "speed": 30,
+        "initiative_bonus": 2,
+        "attributes": {
+          "str": 10,
+          "dex": 14,
+          "con": 11,
+          "int": 10,
+          "wis": 12,
+          "cha": 9
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 4,
+            "damage": "1d4+2",
+            "damage_type": "piercing",
+            "description": "Melee or thrown attack"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 22,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Sample foe, change anything.",
+      "fields": {
+        "cr": "1",
+        "size_category": "Medium",
+        "ac": 14,
+        "speed": 30,
+        "initiative_bonus": 1,
+        "attributes": {
+          "str": 14,
+          "dex": 13,
+          "con": 12,
+          "int": 11,
+          "wis": 10,
+          "cha": 13
+        },
+        "actions": [
+          {
+            "name": "Shortsword",
+            "attack_bonus": 4,
+            "damage": "1d6+2",
+            "damage_type": "piercing",
+            "description": "Melee attack. Makes two attacks each turn."
+          },
+          {
+            "name": "Thrown dagger",
+            "attack_bonus": 3,
+            "damage": "1d4+1",
+            "damage_type": "piercing",
+            "description": "Ranged attack, 20 feet"
+          }
+        ]
+      }
     }
   ]
 }

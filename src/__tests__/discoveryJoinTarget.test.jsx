@@ -68,7 +68,7 @@ describe('DiscoveryScreen join field', () => {
 
     expect(confirmAndEnterRoom).not.toHaveBeenCalled();
     expect(app.setError).toHaveBeenCalledWith(
-      'discovery-error', expect.stringMatching(/room ID|alias|invite link/i),
+      'join-error', expect.stringMatching(/room ID|alias|invite link/i),
     );
   });
 

@@ -9,6 +9,7 @@ import { h, render } from 'preact';
 import { logger } from '../utils/logger.js';
 import { upsertRecentSession, removeRecentSession, saveActiveRoom } from './sessionStore.js';
 import { describeAuthError } from './auth-errors.js';
+import { endOidcSession } from './oidc-login.js';
 import { describeNetworkError } from '../utils/errorHandling.js';
 import { isConnectionLostError } from '../utils/connection-error.js';
 import { ConnectionLost } from '../ui/ConnectionLost.jsx';
@@ -16,7 +17,8 @@ import { MatrixClient } from '../client/MatrixClient.js';
 import { confirmed, confirmTyped } from '../ui/confirm-dialogs.jsx';
 import { promptKnock } from './KnockDialog.jsx';
 import { DEFAULT_RULESET_SLUG } from '../state/rulesets.js';
-import { DEFAULTS } from '../utils/constants.js';
+import { DEFAULTS, EVENT_TYPES } from '../utils/constants.js';
+import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { roomAccessFor, ENCRYPTED_ROOM_MESSAGE } from '../utils/room-access.js';
 
 export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = false, via = []) {
@@ -53,16 +55,19 @@ export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = fals
       logger.warn('StandaloneApp', `enterRoom transient failure: ${err?.message ?? err}`);
       app.appLog.add('error', `✗ rejoin failed (transient): ${err.message}`);
       const host = app.doc.getElementById('app') || app.doc.body;
-      render(h(ConnectionLost, { errorMessage: err.message }), host);
+      render(h(ConnectionLost, { errorMessage: err.message, onBackToCampaigns: () => _forgetRoomAndReload(app) }), host);
       return;
     }
 
     // Permanent failure path: clear activeRoom so reload doesn't loop
     // on a dead room, then route to discovery.
     saveActiveRoom(null);
-    if (code === 'M_FORBIDDEN' && await _tryKnock(app, roomIdOrAlias)) {
-      // Knock dispatched - surface the discovery screen so the user sees
-      // the "knock sent" status and pending-invites list.
+    const knock = code === 'M_FORBIDDEN' ? await _tryKnock(app, roomIdOrAlias, roomName) : null;
+    if (knock === 'sent') {
+      app.showScreen('knock-wait');
+      return;
+    }
+    if (knock === 'failed') {
       app.showScreen('discovery');
       return;
     }
@@ -100,28 +105,35 @@ export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = fals
  * private rooms the homeserver still rejects with M_FORBIDDEN and the
  * caller falls through to the generic error path.
  *
- * Returns true when a knock was sent; false otherwise.
+ * Returns 'sent' when a knock went out (the waiting view takes over),
+ * 'failed' when the failure was already shown on the campaigns page, and
+ * null when the player declined, so the caller shows the join error.
+ *
+ * @returns {Promise<'sent' | 'failed' | null>}
  */
-async function _tryKnock(app, idOrAlias) {
-  const { ok, reason } = await promptKnock(idOrAlias);
-  if (!ok) return false;
+async function _tryKnock(app, idOrAlias, roomName) {
+  const { ok, reason } = await promptKnock();
+  if (!ok) return null;
   try {
-    await app.auth.client.knockRoom(idOrAlias, reason);
+    const roomId = await app.auth.client.knockRoom(idOrAlias, reason);
     app.appLog.add('info', `✓ knock sent to ${idOrAlias}`);
-    app.setError(
-      'discovery-error',
-      `Knock request sent to ${idOrAlias}. You will see an invite here once a member of the room approves it.`
-    );
-    return true;
+    app.setError('discovery-error', '');
+    app.knockedRoom = { roomId: roomId || idOrAlias, name: roomName, target: idOrAlias };
+    return 'sent';
   } catch (err) {
     const code = err?.errcode || err?.data?.errcode;
     if (code === 'M_FORBIDDEN') {
-      app.setError('discovery-error', `Knock rejected: ${idOrAlias} does not allow knocks. Ask a member to invite you directly.`);
+      app.setError('discovery-error', "This campaign doesn't take join requests. Ask the GM to invite you.");
     } else {
-      app.setError('discovery-error', `Knock failed: ${describeNetworkError(err)}`);
+      app.setError('discovery-error', `Couldn't send the request: ${describeNetworkError(err)}`);
     }
-    return true; // Error was surfaced; don't fall through to the generic message.
+    return 'failed';
   }
+}
+
+function _forgetRoomAndReload(app) {
+  saveActiveRoom(null);
+  app.win.location.reload();
 }
 
 function _describeJoinError(err, idOrAlias) {
@@ -156,7 +168,7 @@ export async function startVTT(app, session, forceWizard = false) {
 
     if (isConnectionLostError(err)) {
       const host = app.doc.getElementById('app') || app.doc.body;
-      render(h(ConnectionLost, { errorMessage: err.message }), host);
+      render(h(ConnectionLost, { errorMessage: err.message, onBackToCampaigns: () => _forgetRoomAndReload(app) }), host);
       return;
     }
 
@@ -169,51 +181,51 @@ export async function handleCreateRoom(app) {
   const input = app.doc.getElementById('create-room-input');
   const name = input.value.trim() || DEFAULTS.CAMPAIGN_NAME;
   const btn = app.doc.getElementById('create-room-btn');
-  const system = app.doc.getElementById('create-room-system')?.value || DEFAULT_RULESET_SLUG;
+  const checkedSystem = app.doc.querySelector('input[name="create-room-system"]:checked');
+  const system = /** @type {HTMLInputElement | null} */ (checkedSystem)?.value || DEFAULT_RULESET_SLUG;
   const knockable = !!app.doc.getElementById('create-room-knock')?.checked;
+  const starterScene = !!app.doc.getElementById('create-room-starter')?.checked;
   btn.disabled = true;
   btn.textContent = 'Creating…';
+  app.setError('create-error', '');
   try {
     const initialState = knockable
-      ? [{ type: 'm.room.join_rules', state_key: '', content: { join_rule: 'knock' } }]
+      ? [{ type: EVENT_TYPES.JOIN_RULES, state_key: '', content: { join_rule: 'knock' } }]
       : [];
     const roomId = await app.auth.client.createRoom(name, { initialState });
     input.value = '';
-    // Seed a minimal com.vtt.settings so the room appears in the
-    // discovery screen's Active Sessions list immediately. Without
-    // this, a user who created a room but then closed/refreshed
-    // before completing the setup wizard ended up with an orphaned
-    // Matrix room invisible to MatrixVTT's discovery filter (which
-    // requires non-empty com.vtt.settings). Best-effort: a failed
-    // seed write is logged but doesn't abort the create flow - the
+    // Seed com.vtt.settings so a room closed before setup finishes still
+    // shows under Other rooms. pending_setup keeps it out of Active
+    // campaigns until setup completes and republishes the event.
     try {
-      await app.auth.client.sdk.sendStateEvent(
+      await retryOnRateLimit(() => app.auth.client.sdk.sendStateEvent(
         roomId,
-        'com.vtt.settings',
+        EVENT_TYPES.SETTINGS,
         { name, system, pending_setup: true },
         '',
-      );
+      ));
     } catch (err) {
       app.appLog.add('warn', `settings seed write failed: ${err.message}`);
     }
     // The setup wizard reads this instead of asking for a name and a
     // system the GM has already given. The seeded state event above
     // exists for discovery only - it is never loaded back into state.
-    if (app.matrixVTTClient) app.matrixVTTClient.pendingCampaign = { name, system };
+    if (app.matrixVTTClient) app.matrixVTTClient.pendingCampaign = { name, system, starterScene };
     await app.enterRoom(roomId, name, true);
   } catch (err) {
-    app.setError('discovery-error', 'Could not create room: ' + describeNetworkError(err));
+    app.setError('create-error', 'Could not create campaign: ' + describeNetworkError(err));
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Create Room';
+    btn.textContent = 'Create campaign';
   }
 }
 
 export function handleFactoryReset(app) {
   confirmTyped(
-    'Permanently delete all local data? This clears your sign-in, recent campaigns list, and all local settings. Campaign data stored on Matrix servers is NOT deleted.',
+    'This signs you out and clears your recent campaigns and settings in this browser. Your campaigns stay in their Matrix rooms.',
     'RESET',
     async () => {
+      await endOidcSession(app.auth?.oidc);
       localStorage.clear();
       sessionStorage.clear();
       // Also drop the SDK's IndexedDB sync store - it survives
@@ -222,7 +234,7 @@ export function handleFactoryReset(app) {
       await MatrixClient.deleteStoreData(app.auth?.userId);
       app.win.location.reload();
     },
-    { title: 'Factory reset', confirmText: 'Delete everything' },
+    { title: 'Clear this browser', confirmText: 'Clear' },
   );
 }
 
@@ -234,26 +246,31 @@ export async function returnToRoomList(app) {
   app.showScreen('discovery');
 }
 
-export async function leaveRoom(app) {
+export async function leaveRoom(app, { skipConfirm = false } = {}) {
   const session = app.currentSession;
-  saveActiveRoom(null);
   if (!session) {
+    saveActiveRoom(null);
     app.matrixVTTClient?.destroy();
     app.showScreen('discovery');
     return;
   }
-  const proceed = await confirmed(`Leave Matrix room "${session.roomName || session.roomId}"?`, {
-    title: 'Leave room', confirmText: 'Leave', confirmClass: 'dbt--danger',
-  });
-  if (!proceed) return;
+  const name = session.roomName || session.roomId;
+  if (!skipConfirm) {
+    const proceed = await confirmed(
+      `Leave "${name}"? It disappears from your list, and you may need a new invite from the GM to come back.`,
+      { title: 'Leave campaign', confirmText: 'Leave', confirmClass: 'dbt--danger' },
+    );
+    if (!proceed) return;
+  }
+  saveActiveRoom(null);
   app.matrixVTTClient?.destroy();
   try {
     await app.auth.client.leaveRoom(session.roomId);
-    removeRecentSession(session.userId, session.roomId);
   } catch (err) {
     app.appLog.add('error', `✗ leave room failed: ${err.message}`);
-    removeRecentSession(session.userId, session.roomId);
+    app.setError('discovery-error', `Could not leave "${name}": ${describeNetworkError(err)}. It has been removed from your list on this device.`);
   }
+  removeRecentSession(session.userId, session.roomId);
   app.currentSession = null;
   app.showScreen('discovery');
 }

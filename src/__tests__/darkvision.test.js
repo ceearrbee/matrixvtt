@@ -8,6 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { paintVision as renderVisionMask } from '../map/layers/fog.js';
 import { updateTokenPosition } from '../state/writer.js';
 import { EVENT_TYPES } from '../utils/constants.js';
+import { attachFogYjs } from '../../tests/mocks/fogYjs.mock.js';
 
 function makeCtx() {
   const calls = [];
@@ -22,6 +23,8 @@ function makeCtx() {
     lineTo: vi.fn((...a) => calls.push(['lineTo', ...a])),
     closePath: vi.fn(() => calls.push(['closePath'])),
     fill: vi.fn((rule) => calls.push(['fill', rule, this?.fillStyle])),
+    fillRect: vi.fn((...a) => calls.push(['fillRect', ...a])),
+    clip: vi.fn((rule) => calls.push(['clip', rule])),
     set fillStyle(v) { calls.push(['fillStyle', v]); },
     get fillStyle() { return calls.filter((c) => c[0] === 'fillStyle').slice(-1)[0]?.[1]; },
   };
@@ -73,7 +76,7 @@ describe('renderVisionMask darkvision tint', () => {
     expect(mr.ctx.calls.length).toBe(0);
   });
 
-  it('draws an annulus (outer arc + reverse inner arc) for darkvision pass', () => {
+  it('limits the darkvision tint to the ring between the two radii', () => {
     const mr = makeMr({
       tokens: [{ id: 't1', col: 5, row: 5, size: 1, vision_radius: 30, darkvision_radius: 60 }],
     });
@@ -82,11 +85,9 @@ describe('renderVisionMask darkvision tint', () => {
     const arcs = mr.ctx.calls.filter((c) => c[0] === 'arc');
     // Radii are scaled to pixels via (radius / unitsPerCell) * cell_px,
     // so vision=30 → 240 px and darkvision=60 → 480 px (cell_px=40, ft/cell=5).
-    const outerArc = arcs.find((c) => c[3] === 480 && c[6] !== true);
-    const reverseArc = arcs.find((c) => c[6] === true);
-    expect(outerArc).toBeDefined();
-    expect(reverseArc).toBeDefined();
-    expect(reverseArc[3]).toBe(240);
+    const radii = arcs.map((c) => c[3]);
+    expect(radii).toContain(480);
+    expect(radii).toContain(240);
   });
 });
 
@@ -110,24 +111,19 @@ describe('fog auto-reveal uses max(vision, darkvision)', () => {
         set: vi.fn((id, val) => sm.tokens.set(id, val)),
         delete: vi.fn((id) => sm.tokens.delete(id)),
       },
-      fogMap: {
-        set: vi.fn((_k, val) => { sm.fog = val; }),
-        delete: vi.fn(),
-      },
     };
-    return sm;
+    return attachFogYjs(sm);
   }
 
   it('reveals out to darkvision when it exceeds vision_radius', async () => {
     const sm = smGM({ id: 't1', col: 2, row: 2, size: 1, vision_radius: 10, darkvision_radius: 30 });
     await updateTokenPosition(sm, 't1', 3, 3);
-    expect(sm.yjs.fogMap.set).toHaveBeenCalled();
     expect(sm.fog.revealed).toContain('8,3');
   });
 
   it('does not auto-reveal when both radii are zero/absent', async () => {
     const sm = smGM({ id: 't1', col: 2, row: 2, size: 1 });
     await updateTokenPosition(sm, 't1', 3, 3);
-    expect(sm.yjs.fogMap.set).not.toHaveBeenCalled();
+    expect(sm.fog.revealed).toEqual([]);
   });
 });

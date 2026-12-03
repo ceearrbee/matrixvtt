@@ -72,6 +72,22 @@ describe('parseRoomTarget', () => {
     });
   });
 
+  describe('MatrixVTT player links', () => {
+    it('accepts the link the invite dialog copies', () => {
+      expect(parseRoomTarget('https://example.github.io/matrixvtt/app.html?join=%21abc%3Aserver.org&via=server.org'))
+        .toEqual({ ok: true, target: '!abc:server.org', via: ['server.org'] });
+    });
+
+    it('accepts a player link that names an alias', () => {
+      expect(parseRoomTarget('  https://vtt.example/app.html?join=%23game%3Aserver.org  '))
+        .toEqual({ ok: true, target: '#game:server.org', via: [] });
+    });
+
+    it('rejects a player link whose join value is not a room', () => {
+      expect(parseRoomTarget('https://vtt.example/app.html?join=hello').ok).toBe(false);
+    });
+  });
+
   describe('garbage input', () => {
     const cases = [
       '',

@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from 'preact';
 import { h } from 'preact';
 import { EmptyState } from '../ui/EmptyState.jsx';
-import { emptyStateHtml } from '../ui/empty-state-html.js';
+import { SceneIcon } from '../ui/icons/index.jsx';
 
 function mount(node) {
   const host = document.createElement('div');
@@ -36,17 +36,17 @@ describe('EmptyState component', () => {
   });
 });
 
-describe('EmptyState - Notion-pattern hero form (glyph + title + secondary)', () => {
-  it('renders glyph + title + body + primary CTA', () => {
+describe('EmptyState - hero form (icon + title + secondary)', () => {
+  it('renders icon + title + body + primary CTA', () => {
     const host = mount(h(EmptyState, {
-      glyph: '🎬',
+      Icon: SceneIcon,
       title: 'No scenes yet',
-      body: 'Start a scene to thread chat into a story beat.',
+      body: 'Start a scene to organize chat under a story beat.',
       cta: { label: 'Start a scene', onClick: () => {} },
     }));
-    expect(host.querySelector('.empty-state__glyph').textContent).toBe('🎬');
+    expect(host.querySelector('.empty-state__glyph svg')).not.toBeNull();
     expect(host.querySelector('.empty-state__title').textContent).toBe('No scenes yet');
-    expect(host.textContent).toContain('Start a scene to thread chat');
+    expect(host.textContent).toContain('Start a scene to organize chat');
     expect(host.querySelector('.empty-state__cta').textContent).toBe('Start a scene');
   });
 
@@ -63,30 +63,10 @@ describe('EmptyState - Notion-pattern hero form (glyph + title + secondary)', ()
     expect(sec).toHaveBeenCalledOnce();
   });
 
-  it('renders with only a glyph + title (no body, no CTA)', () => {
-    const host = mount(h(EmptyState, { glyph: '✨', title: 'Quiet here' }));
-    expect(host.querySelector('.empty-state__glyph').textContent).toBe('✨');
+  it('renders with only an icon + title (no body, no CTA)', () => {
+    const host = mount(h(EmptyState, { Icon: SceneIcon, title: 'Quiet here' }));
+    expect(host.querySelector('.empty-state__glyph svg')).not.toBeNull();
     expect(host.querySelector('.empty-state__title').textContent).toBe('Quiet here');
     expect(host.querySelector('button')).toBeNull();
-  });
-});
-
-describe('emptyStateHtml string helper', () => {
-  it('renders the message only when no CTA', () => {
-    const html = emptyStateHtml('No skills defined');
-    expect(html).toMatch(/No skills defined/);
-    expect(html).not.toMatch(/<button/);
-  });
-
-  it('renders a CTA button with data-empty-cta action attribute', () => {
-    const html = emptyStateHtml('No skills', { label: '+ Add Skill', action: 'add-skill' });
-    expect(html).toMatch(/<button[^>]*data-empty-cta="add-skill"[^>]*>\+ Add Skill<\/button>/);
-  });
-
-  it('escapes user-provided strings', () => {
-    const html = emptyStateHtml('<script>x</script>', { label: '"evil"', action: '<x>' });
-    expect(html).not.toMatch(/<script>/);
-    expect(html).toMatch(/&quot;evil&quot;/);
-    expect(html).toMatch(/data-empty-cta="&lt;x&gt;"/);
   });
 });

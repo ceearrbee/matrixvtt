@@ -8,13 +8,14 @@
  * action is still gated behind confirmAsync.
  */
 import { h } from 'preact';
-import { confirmAsync } from '../confirm-dialogs.jsx';
+import { confirmAsync, confirmTyped } from '../confirm-dialogs.jsx';
+import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
 import { loadSnapshot, restoreSnapshot } from '../../utils/state-snapshot.js';
 
 export function SettingsActions({ onClose }) {
   return h('div', { class: 'form-actions', style: 'margin-top: var(--space-4xl); display: flex; gap: var(--space-md);' }, [
     h('button', { type: 'button', class: 'dbt', onClick: onClose }, 'Cancel'),
-    h('button', { type: 'submit', class: 'dbt btn-primary', style: 'flex: 1;' }, 'Save Settings'),
+    h('button', { type: 'submit', class: 'dbt btn-primary', style: 'flex: 1;' }, 'Save settings'),
   ]);
 }
 
@@ -24,11 +25,11 @@ export function SettingsAdvanced({ ui, ops, isGM, onClose }) {
     h('button', {
       type: 'button', class: 'dbt',
       style: 'width: 100%;',
-      title: 'Discard local cache and re-fetch all room state from the homeserver. Useful after sync hiccups.',
+      title: 'Discard local cache and re-fetch all room state from the server. Useful after sync hiccups.',
       onClick: () => {
         onClose();
         confirmAsync(
-          'Reload from server? Discards any in-flight local edits and re-fetches all room state. Safe to use any time.',
+          'Reload from server? Re-fetches the latest state and merges it with this campaign. Safe to use any time.',
           async () => {
             if (typeof ui.state?.loadInitialState === 'function') {
               await ui.state.loadInitialState();
@@ -69,10 +70,13 @@ export function SettingsAdvanced({ ui, ops, isGM, onClose }) {
       style: 'width: 100%; color: var(--color-text-danger); border-color: var(--color-border-danger);',
       onClick: () => {
         onClose();
-        confirmAsync(
-          'Delete this campaign? Permanent erase!',
-          () => ops.deleteSession(),
-          { title: 'Delete campaign', confirmText: 'Delete', busyText: 'Deleting…', confirmClass: 'btn-primary' },
+        const name = ui.state.settings.name;
+        confirmTyped(
+          'This removes the maps, tokens, handouts and everything else in this campaign for everyone in the room. It cannot be undone.',
+          name,
+          () => Promise.resolve(ops.deleteSession()).catch((err) =>
+            showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Could not delete the campaign', err))),
+          { title: 'Delete campaign', confirmText: 'Delete campaign' },
         );
       },
     }, 'Delete campaign'),

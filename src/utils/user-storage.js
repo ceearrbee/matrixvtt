@@ -1,5 +1,5 @@
 /**
- * user-storage.js - per-user namespaced localStorage with a one-shot
+ * Per-user namespaced localStorage with a one-shot
  * legacy migration.
  *
  * Globally namespaced keys leak dice macros and tutorial-completion

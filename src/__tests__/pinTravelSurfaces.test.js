@@ -1,8 +1,6 @@
 /**
- * A door the GM cannot see is no better than the right-click-only
- * verbs P11 gave homes to. The pin form has to be able to name a
- * destination, the map has to show which pins are doors, and the
- * travel action needs a path that is not a right-click.
+ * The pin form can name a destination, the map shows which pins are
+ * doors, and travel has a path that is not a right-click.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent } from '@testing-library/preact';

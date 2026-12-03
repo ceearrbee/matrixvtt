@@ -1,5 +1,5 @@
 /**
- * homeserver.js - everything the app does with a homeserver string
+ * Everything the app does with a homeserver string
  * before it has a session: URL normalisation, well-known discovery,
  * login flows, SSO redirect, the UIA registration round, and the three
  * login shapes.
@@ -81,6 +81,22 @@ export async function register(server, body) {
 export async function requestRegisterEmailToken(server, email, clientSecret, sendAttempt) {
   const client = sdk.createClient({ baseUrl: homeserverBaseUrl(server) });
   return /** @type {any} */ (client).requestRegisterEmailToken(email, clientSecret, sendAttempt);
+}
+
+/**
+ * A guest account on `server`: kind=guest registration, then a display
+ * name. Many servers refuse guests (matrix.org does) and guests may not
+ * set a profile, so a refused name is dropped and a refused
+ * registration throws for the caller to explain.
+ */
+export async function registerGuest(server, displayName) {
+  const baseUrl = homeserverBaseUrl(server);
+  const creds = await sdk.createClient({ baseUrl }).registerGuest({});
+  if (displayName) {
+    const client = sdk.createClient({ baseUrl, accessToken: creds.access_token, userId: creds.user_id });
+    await client.setDisplayName(displayName).catch(() => {});
+  }
+  return { access_token: creds.access_token, user_id: creds.user_id };
 }
 
 export async function login(server, identifier, password) {

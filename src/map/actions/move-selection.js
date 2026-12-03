@@ -28,7 +28,7 @@ export async function moveSelectionBy(mr, ids, dCol, dRow) {
       blocked += 1;
     }
   }
-  mr.render?.();
+  mr.render();
   return { moved, blocked };
 }
 

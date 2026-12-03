@@ -1,5 +1,5 @@
 /**
- * characterFormulaContext.js - build the evaluation context a ruleset's
+ * Build the evaluation context a ruleset's
  * character-sheet formulas expect.
  *
  * Ruleset formulas like `passive_perception` reference `@wis.mod`,

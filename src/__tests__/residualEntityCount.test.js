@@ -1,12 +1,6 @@
 /**
- * _countResidualEntities is the gate that decides whether the Setup
- * Wizard's banner warns the user about existing data. Per the
- * production audit's wizard-data-loss cluster, the original count
- * excluded spells / drawings / walls / templates / pins - a user
- * could see "0 entities" and confirm a wipe that destroyed dozens
- * of unaccounted-for items.
- *
- * This test pins every collection the count must enumerate.
+ * _countResidualEntities decides whether the setup wizard warns about
+ * existing data, so it must count every collection a wipe destroys.
  */
 import { describe, it, expect } from 'vitest';
 import { _countResidualEntities } from '../ui/setup-tombstone.js';

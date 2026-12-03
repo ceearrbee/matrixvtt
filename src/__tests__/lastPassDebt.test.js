@@ -19,7 +19,7 @@ describe('constants with no readers are gone', () => {
   it('drops the tool group that was never offered as a tab', () => {
     expect(TOOL_GROUPS).not.toHaveProperty('MEASUREMENT');
     // Measure is a Navigation tool, which is where it actually lives.
-    expect(read('src/ui/MapStrip.jsx')).toMatch(/NAVIGATION\]:\s*new Set\(\['pointer', 'measure'\]\)/);
+    expect(read('src/ui/DrawToolbar.jsx')).toMatch(/NAVIGATION\]:\s*new Set\(\['pointer', 'measure'\]\)/);
   });
 });
 

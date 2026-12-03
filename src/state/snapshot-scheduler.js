@@ -1,5 +1,5 @@
 /**
- * snapshot-scheduler.js - keep the durable Yjs snapshot fresh.
+ * Keep the durable Yjs snapshot fresh.
  *
  * Durable state lives in `com.matrixvtt.yjs.snapshot` state events; live edits
  * ride the room timeline as `com.matrixvtt.yjs.update` events. Those update
@@ -55,6 +55,7 @@ export function startSnapshotScheduler(sm, {
     try {
       await publish(sm);
     } catch (err) {
+      dirty = true;
       logger.warn('SnapshotScheduler', `republish failed: ${err?.message || err}`);
     } finally {
       publishing = false;

@@ -1,12 +1,8 @@
 /**
- * Right-click on the map should:
+ * Right-click on the map:
  *  - empty cell (GM)        → map context menu (Add Token, Toggle Fog Cell)
  *  - empty cell (non-GM)    → no menu (browser context menu still suppressed)
  *  - on a token (any role)  → token context menu (View Sheet at minimum)
- *
- * Regression: the Konva phase 6/7 migration replaced the menu builder
- * with a direct call to showAddTokenDialog. This pins the restored
- * dispatch.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { showMapContextMenu, showTokenContextMenu, menuPosition } from '../map/context-menus.js';
@@ -95,9 +91,9 @@ describe('showTokenContextMenu', () => {
       expect.stringContaining('Remove Token'),
     ]));
     // Damage / heal / conditions moved to the selection bar; the menu
-    // stays within working-memory limits (<= 8 items).
+    // stays within working-memory limits (<= 9 items, including Edit token).
     expect(labels.join(' ')).not.toMatch(/Apply Damage|Add Condition/);
-    expect(labels.length).toBeLessThanOrEqual(8);
+    expect(labels.length).toBeLessThanOrEqual(9);
     const removeBtn = menu.querySelector('.context-menu-item--danger');
     expect(removeBtn).toBeTruthy();
     removeBtn.click();
@@ -152,15 +148,13 @@ describe('showTokenContextMenu', () => {
     expect(mr.removeToken).toHaveBeenCalledWith('t1');
   });
 
-  it('owner non-GM gets initiative and duplicate but no Remove Token', () => {
+  it('owner non-GM gets duplicate but no initiative entry and no Remove Token', () => {
     const tokens = new Map([['t1', { id: 't1', name: 'My PC', type: 'pc', owner_user_id: '@me:hs' }]]);
     const mr = makeMr({ isGM: false, tokens });
     const menu = showTokenContextMenu(mr, { id: 't1' }, 0, 0);
     const labels = [...menu.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
-    expect(labels).toEqual(expect.arrayContaining([
-      expect.stringContaining('Add to Initiative'),
-      expect.stringContaining('Duplicate'),
-    ]));
+    expect(labels).toEqual(expect.arrayContaining([expect.stringContaining('Duplicate')]));
+    expect(labels.some((label) => label.includes('Initiative'))).toBe(false);
     expect(menu.querySelector('.context-menu-item--danger')).toBeNull();
   });
 

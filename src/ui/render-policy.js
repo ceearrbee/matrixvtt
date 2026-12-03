@@ -1,5 +1,5 @@
 /**
- * render-policy.js - initial render.
+ * Initial render.
  * Mounts the Preact app and opens the setup wizard for a room the user
  * just created. Every other room opens straight to its chat; the
  * shell's NextSteps checklist offers setup from there.
@@ -9,6 +9,8 @@ import { mountApp } from './App.jsx';
 import { _countResidualEntities } from './setup-tombstone.js';
 import { probeRoomSnapshotState } from '../utils/room-snapshot-probe.js';
 import { decideFirstRender } from './first-render-decision.js';
+import { runSetupFlow } from './setup/save-flow.js';
+import { describeError } from '../utils/errorHandling.js';
 
 export function renderUI(ui) {
   const app = document.getElementById('app');
@@ -32,6 +34,27 @@ export function renderUI(ui) {
       residual: _countResidualEntities(ui),
       snapshotState,
     });
-    if (showWizard) ui.showFirstTimeSetup();
+    if (!showWizard) return;
+
+    const pending = ui._pendingCampaign;
+    if (pending) {
+      try {
+        await runSetupFlow(ui, {
+          kind: 'blank',
+          campaignName: pending.name || 'New campaign',
+          gameSystem: pending.system,
+          starterScene: pending.starterScene === true,
+          imports: {},
+        }, () => {
+          ui._forceWizard = false;
+          ui._pendingCampaign = null;
+        });
+        return;
+      } catch (err) {
+        // The wizard opens next so the GM can retry; say why first.
+        ui._toast(describeError('Could not finish setting up the campaign', err), 'error');
+      }
+    }
+    ui.showFirstTimeSetup();
   });
 }

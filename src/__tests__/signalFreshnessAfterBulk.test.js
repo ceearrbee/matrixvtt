@@ -30,7 +30,7 @@ function makeSm() {
     destroy() { for (const u of subs.values()) u(); subs.clear(); },
   };
   return new StateManager(
-    { isStandalone: true, getApi: () => null, userId: '@u:s' },
+    { isWidgetStub: true, getApi: () => null, userId: '@u:s' },
     subscriptionManager,
   );
 }

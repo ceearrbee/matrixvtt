@@ -11,23 +11,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMBAT_DEFAULTS } from '../utils/combat-settings.js';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const SRC = join(process.cwd(), 'src');
 const DECLARING = ['utils/combat-settings.js'];
-const RENDERING = ['ui/CombatAutomationPanel.jsx'];
+const RENDERING = ['ui/settings/CombatAutomationFields.jsx'];
 
-function sourceFiles(dir = SRC, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name === '__tests__') continue;
-      sourceFiles(full, out);
-    } else if (/\.jsx?$/.test(name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
+const sourceFiles = (dir = SRC) => listSourceFiles(dir, /\.jsx?$/);
 
 describe('every combat-automation setting has a reader', () => {
   const files = sourceFiles();

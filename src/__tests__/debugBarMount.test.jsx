@@ -63,4 +63,13 @@ describe('debug bar mount', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(host.querySelector('.debug-bar')).not.toBeNull();
   });
+
+  it('never exposes or copies the access token', () => {
+    debugModeSignal.value = true;
+    const ui = makeUi();
+    ui.widgetManager.accessToken = 'syt_secret_token_abcdef12';
+    mountApp(host, ui);
+    expect(host.querySelector('#debug-copy-token')).toBeNull();
+    expect(host.textContent).not.toContain('ef12');
+  });
 });

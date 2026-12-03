@@ -1,8 +1,6 @@
 /**
- * Silent .catch(() => {}) at Matrix-write boundaries swallows 429s,
- * permission rejections, and validation failures with no user feedback.
- * The master-readiness plan (sub-project F) calls these sites out
- * explicitly; this test pins them so they don't regress.
+ * A silent .catch(() => {}) at a Matrix-write boundary swallows 429s,
+ * permission rejections and validation failures with no user feedback.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

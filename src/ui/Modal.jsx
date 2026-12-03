@@ -1,5 +1,5 @@
 /**
- * Modal.jsx - Preact modal shell.
+ * Preact modal shell.
  *
  * Owns the overlay + dialog markup, focus trap, body-scroll lock, the
  * capture-phase Escape handler, and the unsaved-changes guard. The actual
@@ -12,6 +12,14 @@ import { useEffect, useRef } from 'preact/hooks';
 import { FOCUSABLE, trapFocusIn } from './modal-focus.js';
 import { lockBodyScroll, unlockBodyScroll } from './modal-scroll-lock.js';
 import { openModal } from './modal-host.js';
+import { readFieldValues } from './form-snapshot.js';
+
+const FIELD = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
+
+function firstFocusTarget(dialog) {
+  const body = dialog.querySelector('.modal-body');
+  return body.querySelector(FIELD) ?? body.querySelector(FOCUSABLE) ?? dialog.querySelector(FOCUSABLE);
+}
 
 export function Modal({
   id,
@@ -23,6 +31,7 @@ export function Modal({
   closeOnEscape = true,
   autoFocusSelector = null,
   isDirty = null,
+  guardUnsaved = false,
   onClose = () => {},
   children = null,
 }) {
@@ -31,10 +40,18 @@ export function Modal({
   // without re-registering it on every render.
   const handlers = useRef({ isDirty, onClose });
   handlers.current = { isDirty, onClose };
+  const initialFields = useRef('');
+
+  const hasUnsavedWork = () => {
+    const { isDirty: dirty } = handlers.current;
+    if (dirty && dirty()) return true;
+    if (!guardUnsaved) return false;
+    return readFieldValues(dialogRef.current) !== initialFields.current;
+  };
 
   const requestClose = (guarded) => {
-    const { isDirty: dirty, onClose: close } = handlers.current;
-    if (guarded && dirty && dirty()) {
+    const { onClose: close } = handlers.current;
+    if (guarded && hasUnsavedWork()) {
       openModal((discardClose) =>
         h(Modal, { id: `${id}-discard-confirm`, title: 'Discard changes?', maxWidth: '400px', onClose: discardClose }, [
           h('p', { style: 'margin-bottom: var(--space-3xl);' }, 'You have unsaved changes. Discard them?'),
@@ -53,11 +70,12 @@ export function Modal({
     const dialog = dialogRef.current;
     lockBodyScroll();
     const releaseTrap = trapFocusIn(dialog);
+    initialFields.current = readFieldValues(dialog);
     // One paint of latency lets the modal lay out before we focus, so the
     // screen reader announces the dialog rather than the trigger.
     const raf = requestAnimationFrame(() => {
       if (autoFocusSelector) dialog?.querySelector(autoFocusSelector)?.focus();
-      else dialog?.querySelector(FOCUSABLE)?.focus();
+      else firstFocusTarget(dialog)?.focus();
     });
     let escHandler = null;
     if (closeOnEscape) {
@@ -102,7 +120,7 @@ export function Modal({
         // eyebrow; every other dialog leaves it empty.
         eyebrow && h('span', { class: 'eyebrow wizard-eyebrow' }, eyebrow),
         h('h2', { id: titleId, class: headingClass }, title),
-        h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close', title: 'Close', onClick: () => requestClose(false) }, '✕'),
+        h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close', title: 'Close', onClick: () => requestClose(true) }, '✕'),
       ]),
       h('div', { class: 'modal-body' }, children),
     ]),

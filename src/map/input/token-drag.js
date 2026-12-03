@@ -1,10 +1,12 @@
 /**
- * src/map/input/token-drag.js - Konva-native token drag + preview.
+ * Konva-native token drag + preview.
  *
  * Each token's Konva.Group has `draggable: true` when the viewer can
- * move it. `dragmove` updates the local `token.col/row` (so visible
- * snap-feedback matches the legacy optimistic UX), and `dragend`
- * commits a single `state.updateTokenPosition`. Listener namespaces
+ * move it. `dragmove` records the cell under the pointer in
+ * `mr._dragPreview`, which the tokens layer draws from, and `dragend`
+ * commits a single `state.updateTokenPosition` from the stored start
+ * cell, so the wall check sees the whole move. A denied move redraws
+ * the token where it was. Listener namespaces
  * (`'.tokenDrag'`) make the wiring idempotent - re-calling on the
  * same group cleanly replaces the prior bindings.
  *
@@ -14,7 +16,8 @@
  * affordance.
  */
 
-import { showErrorNotification } from '../../utils/errorHandling.js';
+import { toast } from '../../ui/notifications.js';
+import { showErrorNotification, ErrorType } from '../../utils/errorHandling.js';
 import { moveSelectionBy } from '../actions/move-selection.js';
 
 const NS = '.tokenDrag';
@@ -44,95 +47,84 @@ export function enableTokenDrag(group, mr, tokenId) {
   group.on(`dragstart${NS}`, () => {
     mr.draggedToken = tokenId;
     mr.isDragging = true;
-    // Dragging a token that is part of a group carries the group. The
-    // origin is recorded here so dragend can turn the dragged token's
-    // travel into one delta for everyone else.
-    const selection = mr.selectedTokenIds ?? new Set();
+    mr._dragPreview = new Map();
     const t = mr.state.tokens.get(tokenId);
-    if (selection.size > 1 && selection.has(tokenId) && t) {
-      const origins = [];
+    const selection = mr.selectedTokenIds ?? new Set();
+    const carried = [];
+    if (selection.size > 1 && selection.has(tokenId)) {
       for (const id of selection) {
-        if (id === tokenId) continue;
-        const other = mr.state.tokens.get(id);
-        if (other) origins.push({ id, col: other.col, row: other.row });
+        if (id !== tokenId && mr.state.tokens.has(id)) carried.push(id);
       }
-      mr._dragGroup = { origins, col: t.col, row: t.row };
-    } else {
-      mr._dragGroup = null;
     }
+    mr._dragOrigin = t ? { col: t.col, row: t.row, carried } : null;
   });
 
   group.on(`dragmove${NS}`, () => {
     const map = mr.state.map;
-    if (!map) return;
-    const px = map.cell_px;
+    const origin = mr._dragOrigin;
     const t = mr.state.tokens.get(tokenId);
-    if (!t) return;
-    const size = t.size || 1;
-    const col = clamp(
-      Math.floor(group.x() / px - size / 2 + 0.5),
-      0, Math.max(0, map.width_cells - size),
-    );
-    const row = clamp(
-      Math.floor(group.y() / px - size / 2 + 0.5),
-      0, Math.max(0, map.height_cells - size),
-    );
-    if (col !== t.col || row !== t.row) {
-      t.col = col;
-      t.row = row;
-      // The rest of the group follows on screen while the drag is in
-      // flight. These are local writes only, the same optimistic
-      // feedback the dragged token gets; dragend does the committing.
-      dragCarried(mr, col, row, map);
-      mr.requestDragFrame();
-    }
+    if (!map || !origin || !t) return;
+    const cell = cellUnderGroup(group, t, map);
+    const shown = mr._dragPreview.get(tokenId) ?? origin;
+    if (cell.col === shown.col && cell.row === shown.row) return;
+    mr._dragPreview.set(tokenId, cell);
+    previewCarried(mr, origin, cell, map);
+    mr.requestDragFrame();
   });
 
   group.on(`dragend${NS}`, () => {
-    const t = mr.state.tokens.get(tokenId);
-    const carried = mr._dragGroup;
-    mr._dragGroup = null;
-    if (t) {
-      mr.state.updateTokenPosition(tokenId, t.col, t.row).catch(showErrorNotification);
-      if (carried) {
-        const dCol = t.col - carried.col;
-        const dRow = t.row - carried.row;
-        if (dCol !== 0 || dRow !== 0) {
-          // Roll each carried token back to where it started so the
-          // writer sees a real move and its wall check has the right
-          // origin to test against.
-          const ids = [];
-          for (const o of carried.origins) {
-            const other = mr.state.tokens.get(o.id);
-            if (!other) continue;
-            other.col = o.col;
-            other.row = o.row;
-            ids.push(o.id);
-          }
-          moveSelectionBy(mr, ids, dCol, dRow).then(({ blocked }) => {
-            if (blocked) mr._toast?.(`${blocked} token${blocked === 1 ? '' : 's'} blocked by a wall`, 'info');
-          });
-        }
-      }
-    }
+    const origin = mr._dragOrigin;
+    const cell = mr._dragPreview?.get(tokenId) ?? origin;
+    mr._dragOrigin = null;
+    mr._dragPreview = null;
     mr.draggedToken = null;
     mr.isDragging = false;
+    if (!origin) return;
+    const dCol = cell.col - origin.col;
+    const dRow = cell.row - origin.row;
+    if (dCol === 0 && dRow === 0) {
+      mr.render();
+      return;
+    }
+    mr.state.updateTokenPosition(tokenId, cell.col, cell.row)
+      .catch((err) => reportDenied(mr, err))
+      .finally(() => mr.render());
+    if (origin.carried.length === 0) return;
+    moveSelectionBy(mr, origin.carried, dCol, dRow).then(({ blocked }) => {
+      if (blocked) toast(null, `${blocked} token${blocked === 1 ? '' : 's'} blocked by a wall`, 'info');
+    });
   });
 }
 
-/** Offset every carried token by the dragged token's travel so far. */
-function dragCarried(mr, col, row, map) {
-  const carried = mr._dragGroup;
-  if (!carried) return;
-  const dCol = col - carried.col;
-  const dRow = row - carried.row;
-  for (const o of carried.origins) {
-    const other = mr.state.tokens.get(o.id);
+function cellUnderGroup(group, token, map) {
+  const px = map.cell_px;
+  const size = token.size || 1;
+  return {
+    col: clamp(Math.floor(group.x() / px - size / 2 + 0.5), 0, Math.max(0, map.width_cells - size)),
+    row: clamp(Math.floor(group.y() / px - size / 2 + 0.5), 0, Math.max(0, map.height_cells - size)),
+  };
+}
+
+function previewCarried(mr, origin, cell, map) {
+  const dCol = cell.col - origin.col;
+  const dRow = cell.row - origin.row;
+  for (const id of origin.carried) {
+    const other = mr.state.tokens.get(id);
     if (!other) continue;
     const size = other.size || 1;
-    other.col = clamp(o.col + dCol, 0, Math.max(0, map.width_cells - size));
-    other.row = clamp(o.row + dRow, 0, Math.max(0, map.height_cells - size));
+    mr._dragPreview.set(id, {
+      col: clamp(other.col + dCol, 0, Math.max(0, map.width_cells - size)),
+      row: clamp(other.row + dRow, 0, Math.max(0, map.height_cells - size)),
+    });
   }
+}
+
+function reportDenied(mr, err) {
+  if (err?.type === ErrorType.WALL_BLOCKED) {
+    toast(null, 'A wall is in the way.', 'info');
+    return;
+  }
+  showErrorNotification(err);
 }
 
 function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }

@@ -1,5 +1,5 @@
 /**
- * src/ui/log-grouping.js - pure filter + grouping pipeline for the chat log.
+ * Pure filter + grouping pipeline for the chat log.
  *
  * Extracted out of LogPanel.jsx so the component can memoize it: the panel
  * re-renders on emoji-picker opens, thread collapses, long-message expands
@@ -12,22 +12,30 @@
  *   - consecutive entries from one sender within GROUP_WINDOW_MIN collapse
  *     into one `{ kind: 'group' }` item,
  *   - scene roots and synthetic entries (dice / combat / map) always stand
- *     alone and interrupt an open group.
+ *     alone and interrupt an open group,
+ *   - entries carrying a `vtt_action` payload stand alone as `{ kind:
+ *     'action' }` so cards and turn headers can be built from them.
  */
+
+import { LOG_KINDS, ACTION_TYPES } from '../utils/constants.js';
 
 const GROUP_WINDOW_MIN = 5;
 
-// Synthesised log entries (rolls, combat events) carry these icons.
-// They render as standalone "system" rows, never group with chat, and
-// don't carry reaction/reply affordances.
-export const SYNTH_ENTRY_ICONS = new Set(['🎲', '⚔️', '💔', '💚', '🗺️']);
+// Rolls, combat and map events render as standalone "system" rows: they
+// never group with chat and carry no reaction or reply affordances.
+export const SYNTH_KINDS = new Set([LOG_KINDS.DICE, LOG_KINDS.COMBAT, LOG_KINDS.MAP]);
+
+// An announcement arrives as chat, but it is a dice or combat event to the
+// filter chips.
+function entryKind(entry) {
+  const type = entry.action?.type;
+  if (!type) return entry.kind;
+  return type === ACTION_TYPES.ROLL ? LOG_KINDS.DICE : LOG_KINDS.COMBAT;
+}
 
 export function entryMatchesFilter(entry, filter) {
-  if (filter === 'chat') return entry.icon === '💬';
-  if (filter === 'dice') return entry.icon === '🎲';
-  if (filter === 'combat') return ['⚔️', '💔', '💚'].includes(entry.icon);
-  if (filter === 'map') return entry.icon === '🗺️';
-  return true;
+  if (filter === 'ooc') return entry.msgtype === 'm.notice';
+  return filter === 'all' || entryKind(entry) === filter;
 }
 
 /**
@@ -70,7 +78,7 @@ function groupByThread(entries) {
 
 /**
  * Walk entries and emit either a chat group (header + stacked bodies from
- * one sender) or a standalone synth / scene row.
+ * one sender) or a standalone synth / scene / action row.
  * @returns {Array<Record<string, any>>}
  */
 function groupByAuthor(entries) {
@@ -85,8 +93,13 @@ function groupByAuthor(entries) {
   };
 
   for (const e of entries) {
+    if (e.action) {
+      close();
+      out.push({ kind: 'action', entry: e });
+      continue;
+    }
     const isScene = e.isSceneRoot === true;
-    const isSynth = SYNTH_ENTRY_ICONS.has(e.icon);
+    const isSynth = SYNTH_KINDS.has(e.kind);
     if (isScene || isSynth) {
       close();
       out.push({ kind: isScene ? 'scene' : 'synth', entry: e });

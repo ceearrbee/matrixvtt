@@ -4,29 +4,20 @@
  */
 
 import { h } from 'preact';
+import { useRef } from 'preact/hooks';
 import * as v from 'valibot';
-import { FormReader, applyFieldErrors } from '../../utils/ui-helpers.js';
 import { intRange } from '../../utils/form-schemas.js';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
 import { confirm } from '../../ui/confirm-dialogs.jsx';
 import { emitVttError as emitError } from '../../utils/errorHandling.js';
 import { ENTITY_TYPES } from '../../utils/constants.js';
+import { isTokenHpPublic } from '../../utils/token-visibility.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
 import { rulesetTracksHP, rulesetHasFormField } from '../../ui/entity-form/system-fields.js';
-
-/**
- * Move a token by `(dx, dy)` grid cells. Canonical helper for any
- * grid-snapped move - keyboard arrows, mobile gestures, scripts.
- * Silent no-op if the token is gone.
- */
-export async function moveTokenBy(mr, tokenId, dx, dy) {
-  const token = mr.state.tokens.get(tokenId);
-  if (!token) return;
-  const col = (token.col ?? 0) + dx;
-  const row = (token.row ?? 0) + dy;
-  await mr.state.updateToken(tokenId, { ...token, col, row });
-}
+import { Field } from '../../ui/form-kit/Field.jsx';
+import { FormFooter } from '../../ui/form-kit/FormFooter.jsx';
+import { useFormSubmit } from '../../ui/form-kit/useFormSubmit.js';
 
 export async function updateTokenSafe(mr, tokenId, updated, errorMessage) {
   try {
@@ -47,7 +38,12 @@ export async function toggleTokenVisibility(mr, tokenId) {
 export async function toggleTokenHPVisibility(mr, tokenId) {
   const token = mr.state.tokens.get(tokenId);
   if (!token) return;
-  await updateTokenSafe(mr, tokenId, { ...token, show_hp: token.show_hp === false }, 'Failed to update HP visibility');
+  await updateTokenSafe(
+    mr,
+    tokenId,
+    { ...token, show_hp: !isTokenHpPublic(token) },
+    'Failed to update HP visibility',
+  );
 }
 
 export function removeToken(mr, tokenId) {
@@ -67,7 +63,10 @@ export function removeToken(mr, tokenId) {
         emitError('Failed to remove token', e);
       }
     },
-    { id: 'remove-confirm-modal', confirmId: 'remove-confirm-btn' }
+    {
+      id: 'remove-confirm-modal', confirmId: 'remove-confirm-btn',
+      title: 'Remove token', confirmText: 'Remove token', confirmClass: 'dbt--danger',
+    }
   );
 }
 
@@ -91,7 +90,8 @@ function addTokenFields(showHP, showAC) {
 // through before; the number input allows one.
 function addTokenSchema(showHP, showAC) {
   return v.object({
-    ...(showHP ? { hp_max: intRange('HP Max', 0, 9999) } : {}),
+    name: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a token name')),
+    ...(showHP ? { hp_max: intRange('Max HP', 0, 9999) } : {}),
     ...(showAC ? { ac: intRange('AC', 0, 99) } : {}),
   });
 }
@@ -100,17 +100,9 @@ export function AddTokenForm({ mr, col, row, onClose }) {
   const systemConfig = mr.state.settings?.systemConfig;
   const showHP = rulesetTracksHP(systemConfig);
   const showAC = rulesetHasFormField(systemConfig, 'ac');
-  const onSubmit = async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fields = addTokenFields(showHP, showAC);
-    const { values: data, errors } = new FormReader(form)
-      .validate(fields, addTokenSchema(showHP, showAC));
-    if (Object.keys(errors).length > 0) {
-      applyFieldErrors(form, errors, fields);
-      return;
-    }
-    onClose();
+  const formRef = useRef(null);
+
+  const save = async (data) => {
     const tokenId = await allocateEntityId('tok', mr.state.tokens);
     const token = {
       ...data, id: tokenId, map_id: mr.state.activeMapId, col, row,
@@ -118,42 +110,35 @@ export function AddTokenForm({ mr, col, row, onClose }) {
       visible: true, size: 1,
       owner_user_id: mr.state.widgetManager.userId,
     };
-    await updateTokenSafe(mr, tokenId, token, 'Failed to add token');
+    return updateTokenSafe(mr, tokenId, token, 'Failed to add token');
   };
+  const { onSubmit, busy } = useFormSubmit({
+    formRef, fields: addTokenFields(showHP, showAC), schema: addTokenSchema(showHP, showAC),
+    save, onClose, action: 'add the token',
+  });
 
-  return h('form', { id: 'add-token-form', onSubmit }, [
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'token-name' }, ['Name ', h('span', { 'aria-hidden': 'true' }, '*')]),
-      h('input', { type: 'text', class: 'form-input', id: 'token-name', required: true }),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'token-type' }, 'Type'),
-      h('select', { class: 'form-select', id: 'token-type' }, [
-        h('option', { value: ENTITY_TYPES.PC }, 'Player Character'),
-        h('option', { value: ENTITY_TYPES.NPC }, 'NPC / Monster'),
-      ]),
-    ]),
+  return h('form', { id: 'add-token-form', ref: formRef, onSubmit, noValidate: true }, [
+    h(Field, { id: 'token-name', label: 'Name', required: true }, (attrs) =>
+      h('input', { ...attrs, type: 'text' })),
+    h(Field, { id: 'token-type', label: 'Type' }, (attrs) =>
+      h('select', { ...attrs, class: 'form-select' }, [
+        h('option', { value: ENTITY_TYPES.PC }, 'Player character'),
+        h('option', { value: ENTITY_TYPES.NPC }, 'NPC or monster'),
+      ])),
     (showHP || showAC) && h('div', { class: 'form-row' }, [
-      showHP && h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'token-hp-max' }, 'HP Max'),
-        h('input', { type: 'number', class: 'form-input', id: 'token-hp-max', defaultValue: 10 }),
-      ]),
-      showAC && h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'token-ac' }, 'AC'),
-        h('input', { type: 'number', class: 'form-input', id: 'token-ac', defaultValue: 10 }),
-      ]),
+      showHP && h(Field, { id: 'token-hp-max', label: 'Max HP' }, (attrs) =>
+        h('input', { ...attrs, type: 'number', defaultValue: 10 })),
+      showAC && h(Field, { id: 'token-ac', label: 'AC' }, (attrs) =>
+        h('input', { ...attrs, type: 'number', defaultValue: 10 })),
     ]),
-    h('div', { class: 'form-actions' }, [
-      h('button', { type: 'button', class: 'dbt', 'data-modal-close': true }, 'Cancel'),
-      h('button', { type: 'submit', class: 'dbt btn-primary' }, 'Add Token'),
-    ]),
+    h(FormFooter, { submitLabel: 'Add token', onCancel: onClose, busy }),
   ]);
 }
 
 export function showAddTokenDialog(mr, col, row) {
   openModal((close) =>
     h(Modal, {
-      id: 'add-token-modal', title: 'Add Token', maxWidth: '350px',
+      id: 'add-token-modal', title: 'Add token', maxWidth: '350px',
       autoFocusSelector: '#token-name',
       // Dirty once the user has typed a name (other fields have sensible
       // defaults; an empty name means they haven't started).

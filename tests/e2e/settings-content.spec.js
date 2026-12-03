@@ -5,14 +5,31 @@
 import { test, expect, openSettings } from './fixtures/logged-in.js';
 
 test.describe('settings modal content', () => {
-  test('GM sees the gm_user_ids textarea', async ({ page }) => {
+  // The GM list sits in the collapsed Advanced fold of Campaign settings.
+  const openAdvanced = async (page) => {
     await openSettings(page);
+    await page.locator('#settings-panel-gm details.form-section--advanced > summary', { hasText: 'Advanced' }).click();
+  };
+
+  test('GM sees the GM list under Advanced', async ({ page }) => {
+    await openSettings(page);
+    await expect(page.locator('#settings-gms')).toBeHidden();
+    await page.locator('#settings-panel-gm details.form-section--advanced > summary', { hasText: 'Advanced' }).click();
     await expect(page.locator('#settings-gms')).toBeVisible();
   });
 
   test('seeded GM user appears in the GM list', async ({ page }) => {
-    await openSettings(page);
+    await openAdvanced(page);
     await expect(page.locator('#settings-gms')).toContainText('@playwright:fake.matrix.test');
+  });
+
+  test('Backup holds export and restore, collapsed by default', async ({ page }) => {
+    await openSettings(page);
+    const backup = page.locator('#settings-panel-gm details.form-section--advanced', { hasText: 'Back up campaign' });
+    await expect(backup.getByRole('button', { name: 'Back up campaign' })).toBeHidden();
+    await backup.locator('> summary').click();
+    await expect(backup.getByRole('button', { name: 'Back up campaign' })).toBeVisible();
+    await expect(backup.getByRole('button', { name: 'Restore from backup' })).toBeVisible();
   });
 
   test('Save button is present in the action row', async ({ page }) => {

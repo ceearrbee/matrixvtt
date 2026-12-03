@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { getActiveCombatantRingAlpha } from '../map/layers/tokens.js';
+import { getActiveCombatantRingAlpha } from '../map/layers/token-group.js';
 
 describe('getActiveCombatantRingAlpha', () => {
   it('returns a value in the range [0.4, 1.0]', () => {

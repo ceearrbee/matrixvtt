@@ -1,5 +1,5 @@
 /**
- * tokens-panel.js - Token CRUD operations. The token create/edit modal
+ * Token CRUD operations. The token create/edit modal
  * itself lives in `./TokenFormModal.jsx`; this file only handles the
  * post-submit write paths.
  */
@@ -7,6 +7,7 @@
 import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
 import { EVENT_TYPES, DISPOSITIONS, ENTITY_TYPES } from '../utils/constants.js';
 import { saveChildEntity } from './child-entity-crud.js';
+import { syncHPFromToken } from '../state/hp-sync.js';
 import { TOKEN_COLORS } from '../utils/ui-constants.js';
 import { allocateEntityId } from '../utils/stable-id.js';
 import { showTokenFormModal } from './TokenFormModal.jsx';
@@ -50,6 +51,12 @@ export async function createToken(ui, data) {
     image_url: data.image_url || null,
     aura_radius: data.aura_radius || 0,
     aura_color: data.aura_color || TOKEN_COLORS.AURA_DEFAULT,
+    ...(data.facing != null ? { facing: data.facing } : {}),
+    ...(data.auras ? { auras: data.auras } : {}),
+    ...(data.trackers ? { trackers: data.trackers } : {}),
+    ...(data.variants ? { variants: data.variants } : {}),
+    ...(data.vision_radius !== undefined ? { vision_radius: data.vision_radius } : {}),
+    ...(data.darkvision_radius !== undefined ? { darkvision_radius: data.darkvision_radius } : {}),
     // Optional back-link to a record in `ui.state.items` for tokens
     // that represent a dropped/staged item on the map. Used by the GM
     // Items view to mark such tokens as "on map".
@@ -75,27 +82,24 @@ export async function updateToken(ui, tokenId, data) {
 
   const token = {
     ...existing, // Preserve existing fields like sheet_id, owner_user_id, conditions
+    ...data,
     id: tokenId, // Ensure id is always present
-    name: data.name,
-    type: data.type,
-    color: data.color,
     disposition: data.disposition || existing.disposition || DISPOSITIONS.NEUTRAL,
-    col: data.col,
-    row: data.row,
-    hp_current: data.hp_current,
-    hp_max: data.hp_max,
-    ac: data.ac,
-    size: data.size,
     image_url: data.image_url !== undefined ? data.image_url : existing.image_url,
     aura_radius: data.aura_radius !== undefined ? data.aura_radius : (existing.aura_radius || 0),
-    aura_color: data.aura_color || existing.aura_color || TOKEN_COLORS.AURA_DEFAULT
+    aura_color: data.aura_color || existing.aura_color || TOKEN_COLORS.AURA_DEFAULT,
   };
 
   const ok = await saveChildEntity(ui, {
     eventType: EVENT_TYPES.TOKEN,
     id: tokenId, entity: token, noun: 'token', verb: 'update',
   });
-  if (ok) ui.updateMapPanel();
+  if (ok) {
+    if (data.hp_current !== undefined || data.hp_max !== undefined) {
+      await syncHPFromToken(ui.state, tokenId, token);
+    }
+    ui.updateMapPanel();
+  }
 }
 
 /**

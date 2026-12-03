@@ -187,11 +187,11 @@ export const SEED_YJS_SNAPSHOT_NO_ACTORS_B64 = buildYjsSnapshotBase64(SEED_INITI
  * directly for a second page in the same context (see
  * `tests/e2e/two-browsers.spec.js`), optionally as a different user.
  */
-export async function seedPage(page, { userId, displayName } = {}) {
+export async function seedPage(page, { userId, displayName, powerLevel, roomMembers } = {}) {
   const auth = { ...SEED_AUTH, ...(userId ? { userId } : {}), ...(displayName ? { displayName } : {}) };
   await page.addInitScript({ path: FAKE_SCRIPT });
   await page.addInitScript(
-    ({ auth: seedAuth, activeRoom, initialState, yjsSnapshot }) => {
+    ({ auth: seedAuth, activeRoom, initialState, yjsSnapshot, powerLevel: pl, roomMembers: members }) => {
       localStorage.setItem('vtt-auth-session', JSON.stringify(seedAuth));
       localStorage.setItem('vtt:active-room', JSON.stringify(activeRoom));
       // Mark the tutorial as completed so it doesn't auto-start.
@@ -202,18 +202,23 @@ export async function seedPage(page, { userId, displayName } = {}) {
       // loadLatestSnapshot path picks up to hydrate sm.characters
       // / sm.npcs / sm.tokens - the only entity source the runtime
       // honours post-migration).
-      window.__VTT_E2E_CONFIG = Object.assign(window.__VTT_E2E_CONFIG || {}, {
+      const patch = {
         initialState,
         yjsSnapshot,
         userId: seedAuth.userId,
         displayName: seedAuth.displayName,
-      });
+      };
+      if (pl !== undefined) patch.powerLevel = pl;
+      if (members !== undefined) patch.roomMembers = members;
+      window.__VTT_E2E_CONFIG = Object.assign(window.__VTT_E2E_CONFIG || {}, patch);
     },
     {
       auth,
       activeRoom: SEED_ACTIVE_ROOM,
       initialState: SEED_INITIAL_STATE,
       yjsSnapshot: SEED_YJS_SNAPSHOT_B64,
+      powerLevel,
+      roomMembers,
     },
   );
   return { auth, activeRoom: SEED_ACTIVE_ROOM };

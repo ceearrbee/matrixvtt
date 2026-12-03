@@ -11,7 +11,7 @@ import { CardOverlays, pipStates } from '../ui/entity-card-overlays.jsx';
 import { ENTITY_TYPES } from '../utils/constants.js';
 
 describe('pipStates', () => {
-  it('reads a flat boolean array (applyHarm stress shape)', () => {
+  it('reads a flat boolean array (the stress shape combat writes)', () => {
     expect(pipStates({ stress: [true, false, true] }, { field: 'stress', count: 3 }))
       .toEqual([true, false, true]);
   });

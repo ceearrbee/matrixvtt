@@ -1,12 +1,13 @@
 /**
- * RulesetValidator.jsx - diagnostic panel that runs a pasted or uploaded
- * ruleset JSON through validateRuleset and lists errors + warnings
+ * Diagnostic panel that runs a pasted or uploaded
+ * ruleset file through validateRuleset and lists errors + warnings
  * inline. No save step; the panel is read-only.
  *
  * Mounted by openRulesetValidator(ui); closes the wrapper on request.
  */
 
 import { h } from 'preact';
+import { FilePickButton } from './FilePickButton.jsx';
 import { useRef, useState } from 'preact/hooks';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
@@ -32,33 +33,26 @@ function ValidatorPanel() {
       return;
     }
     // Strip the export-only marker so validator sees just the ruleset payload.
-    // eslint-disable-next-line no-unused-vars
-    const { vtt_export_type, vtt_version, ...ruleset } = parsed.value ?? {};
+    const { vtt_export_type: _exportType, vtt_version: _version, ...ruleset } = parsed.value ?? {};
     setResult(validateRuleset(ruleset));
   };
 
-  const onFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const onFile = async (file) => {
     const text = await file.text();
     if (textareaRef.current) textareaRef.current.value = text;
     run(text);
-    e.target.value = '';
   };
 
   return h('div', { style: 'display:flex;flex-direction:column;gap:var(--space-lg);' }, [
     h('div', { style: 'font-size:12px;color:var(--color-text-secondary);' },
-      `Engine spec version: ${CURRENT_SPEC_VERSION}. Paste a ruleset JSON or upload a .vttruleset.json file.`),
+      `Ruleset format version: ${CURRENT_SPEC_VERSION}. Paste the contents of a ruleset file or upload one.`),
 
     h('div', { style: 'display:flex;gap:var(--space-md);align-items:center;' }, [
-      h('label', { class: 'dbt dbt--sm', style: 'cursor:pointer;margin:0;' }, [
-        'Upload file',
-        h('input', { type: 'file', accept: '.json,.vttruleset.json', style: 'display:none;', onChange: onFileChange }),
-      ]),
+      h(FilePickButton, { label: 'Upload file', accept: '.json,.vttruleset.json', onFile }),
       h('button', {
         type: 'button', class: 'dbt dbt--sm',
         onClick: () => run(textareaRef.current?.value ?? ''),
-      }, 'Validate'),
+      }, 'Check'),
       h('button', {
         type: 'button', class: 'dbt dbt--sm',
         onClick: () => {
@@ -71,6 +65,7 @@ function ValidatorPanel() {
     h('textarea', {
       ref: textareaRef,
       class: 'form-textarea',
+      'aria-label': 'Ruleset file contents',
       rows: 12,
       placeholder: '{\n  "meta": { "name": "My System", "spec_version": "1.0" },\n  …\n}',
       style: 'width:100%;font-family:monospace;font-size:12px;',
@@ -79,7 +74,7 @@ function ValidatorPanel() {
 
     parseError && h('div', {
       style: 'padding:var(--space-md);background:var(--color-background-danger);color:var(--color-text-danger);border-radius:var(--border-radius-lg);',
-    }, `JSON parse error: ${parseError}`),
+    }, `This text is not a readable ruleset file: ${parseError}`),
 
     result && h(ResultPanel, { result }),
   ]);
@@ -112,7 +107,7 @@ function ResultPanel({ result }) {
 
 export function openRulesetValidator() {
   openModal((close) =>
-    h(Modal, { id: 'ruleset-validator-modal', title: 'Validate Ruleset', maxWidth: '720px', onClose: close },
+    h(Modal, { id: 'ruleset-validator-modal', title: 'Check ruleset file', maxWidth: '720px', onClose: close },
       h(ValidatorPanel, {}),
     ),
   );

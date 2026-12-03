@@ -3,7 +3,7 @@
  *
  * Items are cross-entity (Character.inventory_ids → Item.id). Export
  * embeds item stats inline so the file is self-contained; import
- * dedupes by name+damage+weight against existing items so re-importing
+ * dedupes by name+damage+weight against items no character holds, so re-importing
  * doesn't create duplicates.
  */
 import { describe, it, expect, vi } from 'vitest';

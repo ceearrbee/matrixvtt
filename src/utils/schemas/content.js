@@ -20,6 +20,10 @@ export function validateItem(content) {
       && typeof content.equipped !== 'boolean') {
     failValidation('Item equipped must be boolean');
   }
+  if (content.attack_bonus !== undefined && content.attack_bonus !== null
+      && !Number.isFinite(Number(content.attack_bonus))) {
+    failValidation('Item attack_bonus must be a number');
+  }
   validateImageUrlField(content, 'Item');
   return true;
 }
@@ -40,8 +44,25 @@ export function validateSpell(content) {
   if (content.prepared !== undefined && typeof content.prepared !== 'boolean') {
     failValidation('Spell prepared must be boolean');
   }
+  if (content.save_ability !== undefined && content.save_ability !== null
+      && !(typeof content.save_ability === 'string' && /^[A-Za-z ]{0,20}$/.test(content.save_ability))) {
+    failValidation('Spell save_ability must be a short ability name');
+  }
   validateImageUrlField(content, 'Spell');
   return true;
+}
+
+export const MAX_STROKE_POINTS = 5000;
+
+function isFinitePoint(p) {
+  if (typeof p === 'number') return Number.isFinite(p);
+  if (Array.isArray(p)) return p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  if (p && typeof p === 'object') return Number.isFinite(p.x) && Number.isFinite(p.y);
+  return false;
+}
+
+export function areValidStrokePoints(points) {
+  return Array.isArray(points) && points.length <= MAX_STROKE_POINTS && points.every(isFinitePoint);
 }
 
 export function validateStroke(stroke) {
@@ -55,6 +76,11 @@ export function validateStroke(stroke) {
   }
   if (stroke.type === 'pencil' && (!Array.isArray(stroke.points) || stroke.points.length === 0)) {
     failValidation('Pencil stroke must have a non-empty points array');
+  }
+  if (stroke.points !== undefined) {
+    if (!areValidStrokePoints(stroke.points)) {
+      failValidation(`Stroke points must be an array of at most ${MAX_STROKE_POINTS} finite points`);
+    }
   }
   if (stroke.color !== undefined) {
     parseOrThrow(hexColor, stroke.color, () => 'Invalid color format (must be #hex)');
@@ -86,14 +112,14 @@ export function validateTemplate(content) {
   if (!TEMPLATE_SHAPES.includes(content.shape)) {
     failValidation(`Invalid template shape: ${content.shape}`);
   }
-  if (!content.origin || typeof content.origin.col !== 'number' || typeof content.origin.row !== 'number') {
+  if (!content.origin || !Number.isFinite(content.origin.col) || !Number.isFinite(content.origin.row)) {
     failValidation('Template must have origin {col, row}');
   }
   if (content.color !== undefined) {
     parseOrThrow(hexColor, content.color, () => 'Invalid color format (must be #hex)');
   }
   for (const k of ['radius', 'length', 'width', 'rotation']) {
-    if (content[k] !== undefined && typeof content[k] !== 'number') {
+    if (content[k] !== undefined && !Number.isFinite(content[k])) {
       failValidation(`Template ${k} must be a number`);
     }
   }
@@ -107,10 +133,10 @@ export function validateWall(content) {
     failValidation('Wall must have map_id string');
   }
   const p1 = content.p1, p2 = content.p2;
-  if (!p1 || typeof p1.x !== 'number' || typeof p1.y !== 'number') {
+  if (!p1 || !Number.isFinite(p1.x) || !Number.isFinite(p1.y)) {
     failValidation('Wall must have p1 {x, y}');
   }
-  if (!p2 || typeof p2.x !== 'number' || typeof p2.y !== 'number') {
+  if (!p2 || !Number.isFinite(p2.x) || !Number.isFinite(p2.y)) {
     failValidation('Wall must have p2 {x, y}');
   }
   for (const k of ['blocks_sight', 'blocks_movement', 'is_portal', 'is_open']) {

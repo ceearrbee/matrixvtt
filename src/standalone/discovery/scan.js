@@ -1,5 +1,5 @@
 /**
- * scan.js - parallel chunked fetch of room name, VTT state and access
+ * Parallel chunked fetch of room name, VTT state and access
  * (encryption, join rule) for a list of room ids, plus the label update and deleted-recent
  * prune helper. Network-only; no DOM bootstrap.
  */

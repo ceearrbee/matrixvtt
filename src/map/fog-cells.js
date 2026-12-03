@@ -1,5 +1,5 @@
 /**
- * src/map/fog-cells.js - memoized parsing of fog revealed-cell keys.
+ * Memoized parsing of fog revealed-cell keys.
  *
  * Fog state stores revealed cells as "col,row" strings. Draw paths run
  * on every batchDraw (every token dragmove), so parsing is cached and

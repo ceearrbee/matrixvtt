@@ -21,7 +21,7 @@ vi.mock('../ui/confirm-dialogs.jsx', () => ({
   confirmTyped: (_msg, _phrase, onConfirm) => onConfirm(),
 }));
 
-import { toggleFog, revealAllFog, hideAllFog } from '../ui/gm-ops.js';
+import { toggleFog, revealAllFog, hideAllFog } from '../ui/gm/fog-ops.js';
 import * as errorHandling from '../utils/errorHandling.js';
 import { withFacade } from './helpers/withFacade.js';
 
@@ -42,6 +42,8 @@ function makeUi(sendFn, fogState = null) {
 
 describe('toggleFog', () => {
   it('reverts fog.mode when sendStateEvent throws', async () => {
+    expectConsoleError('[ErrorNotification] [state_write] Failed to toggle fog of war');
+    expectConsoleError('[ErrorNotification] Original error: Error: network');
     const ui = makeUi(vi.fn().mockRejectedValue(new Error('network')));
     ui.state.fog.mode = 'visible';
 
@@ -64,6 +66,8 @@ describe('toggleFog', () => {
 
 describe('revealAllFog', () => {
   it('reverts fog to previous value when sendStateEvent throws', async () => {
+    expectConsoleError('[ErrorNotification] [state_write] Failed to reveal fog of war');
+    expectConsoleError('[ErrorNotification] Original error: Error: network');
     const previousFog = { mode: 'hidden', revealed: ['0,0'] };
     const ui = makeUi(vi.fn().mockRejectedValue(new Error('network')), { ...previousFog });
 
@@ -86,6 +90,8 @@ describe('revealAllFog', () => {
 
 describe('hideAllFog', () => {
   it('reverts fog to previous value when sendStateEvent throws', async () => {
+    expectConsoleError('[ErrorNotification] [state_write] Failed to hide fog of war');
+    expectConsoleError('[ErrorNotification] Original error: Error: network');
     const previousFog = { mode: 'hidden', revealed: ['1,1', '0,0'] };
     const ui = makeUi(vi.fn().mockRejectedValue(new Error('network')), { ...previousFog, revealed: [...previousFog.revealed] });
 

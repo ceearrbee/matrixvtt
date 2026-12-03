@@ -16,7 +16,7 @@ import { ENTITY_TYPES } from '../utils/constants.js';
 
 function makeState() {
   const widgetManager = {
-    userId: '@gm:m', isStandalone: true, widgetApi: null,
+    userId: '@gm:m', isWidgetStub: true, widgetApi: null,
     isGM: vi.fn(() => true), roomId: '!r:m', sendStateEvent: vi.fn(async () => ({})),
   };
   const state = new StateManager(widgetManager, new SubscriptionManager());

@@ -14,6 +14,7 @@ function makeUi({ activeMapId = null } = {}) {
       activeMapId,
       tokens: new Map(),
       isGM: () => true,
+      updateToken: vi.fn().mockResolvedValue(undefined),
     },
     widgetManager: { userId: '@me:example.com', sendStateEvent: vi.fn() },
     updateMapPanel: vi.fn(),
@@ -44,11 +45,13 @@ describe('createToken - requires a map', () => {
       col: 0, row: 0, size: 1,
     });
     expect(ui._toast).not.toHaveBeenCalled();
+    expect(ui.state.updateToken).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ map_id: 'map-keep' }));
   });
 
   it('proceeds when ui.state.activeMapId resolves', async () => {
     const ui = makeUi({ activeMapId: 'map-keep' });
     await createToken(ui, { name: 'Mapped', type: 'pc', col: 0, row: 0, size: 1 });
     expect(ui._toast).not.toHaveBeenCalled();
+    expect(ui.state.updateToken).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ map_id: 'map-keep' }));
   });
 });

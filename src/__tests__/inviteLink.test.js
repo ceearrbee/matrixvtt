@@ -49,7 +49,14 @@ describe('buildShareMessage', () => {
     const msg = buildShareMessage({ roomName: 'Curse of Strahd', playerLink: 'https://vtt.example/app.html?join=x' });
     expect(msg).toContain('Curse of Strahd');
     expect(msg).toContain('https://vtt.example/app.html?join=x');
-    expect(msg).toMatch(/create a free one/i);
+    expect(msg).toMatch(/free Matrix account/i);
+    expect(msg).not.toMatch(/on the way in/i);
+  });
+
+  it('says most servers let new players create the account inside the app, without promising it', () => {
+    const msg = buildShareMessage({ playerLink: 'https://vtt.example/x' });
+    expect(msg).toMatch(/most servers let you create one inside the app/i);
+    expect(msg).not.toMatch(/element\.io/i);
   });
 
   it('falls back to a generic name', () => {

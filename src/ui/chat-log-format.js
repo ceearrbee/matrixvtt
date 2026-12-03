@@ -1,5 +1,5 @@
 /**
- * chat-log-format.js - shared body formatters for the chat send/receive
+ * Shared body formatters for the chat send/receive
  * pipeline.
  *
  * Wire format (since the persona-prefix change):
@@ -16,7 +16,8 @@
 import { esc } from '../utils/domHelpers.js';
 import { renderMarkdown, hasMarkdown } from '../utils/renderMarkdown.js';
 import { renderWikilinks } from '../utils/wikilinks.js';
-import { normalizeEmDashes } from '../utils/format.js';
+import { gmOnlyTag } from './chat-helpers.js';
+import { LOG_KINDS } from '../utils/constants.js';
 
 
 const LONG_BODY_CHARS = 600;
@@ -47,14 +48,14 @@ export function isLongBody(body) {
  */
 export function renderChatBody(body, opts = {}) {
   const { format, formatted_body, resolveEntity } = (typeof opts === 'object' && opts !== null) ? opts : {};
-  const normalizedBody = typeof body === 'string' ? normalizeEmDashes(body) : (body || '');
+  const text = body || '';
   let rendered;
   if (format === 'org.matrix.custom.html' && typeof formatted_body === 'string' && formatted_body) {
-    rendered = renderMarkdown(normalizedBody);
-  } else if (typeof normalizedBody === 'string' && hasMarkdown(normalizedBody)) {
-    rendered = renderMarkdown(normalizedBody);
+    rendered = renderMarkdown(text);
+  } else if (typeof text === 'string' && hasMarkdown(text)) {
+    rendered = renderMarkdown(text);
   } else {
-    rendered = esc(normalizedBody);
+    rendered = esc(text);
   }
 
   rendered = rendered.trim();
@@ -169,13 +170,13 @@ function stripRedundantSceneTitle(openingBody, title) {
  * @returns {string} safe HTML
  */
 export function formatSceneRootBody(title, openingBody, fmt = null, resolveEntity = null) {
-  const normTitle = normalizeEmDashes(title || 'Scene');
+  const normTitle = title || 'Scene';
   const safeTitle = esc(normTitle);
   const opts = (fmt && typeof fmt === 'object') ? { ...fmt, resolveEntity } : { resolveEntity };
-  const strippedOpening = stripRedundantSceneTitle(normalizeEmDashes(openingBody), title);
+  const strippedOpening = stripRedundantSceneTitle(openingBody, title);
   const rendered  = renderChatBody(strippedOpening, opts);
   return `<div class="log-entry--scene-root">`
-       +   `<div class="log-entry__scene-title">🎬 ${safeTitle}</div>`
+       +   `<div class="log-entry__scene-title">${safeTitle}</div>`
        +   `<div class="log-entry__scene-opening">${rendered}</div>`
        + `</div>`;
 }
@@ -187,4 +188,34 @@ export function formatEmoteLogBody(displayName, body, personaName, fmt = null, r
     return `<i>* ${rendered}</i>`;
   }
   return `<i>* <b>${esc(displayName)}</b> ${rendered}</i>`;
+}
+
+/**
+ * The log icon and safe HTML for one inbound chat message.
+ *
+ * @param {{ body: string, msgtype: string, senderName: string,
+ *   whisperToName?: string|null, personaName?: string|null,
+ *   isSceneRoot?: boolean, sceneTitle?: string|null,
+ *   visibility: object, fmt: { format?: string|null, formatted_body?: string|null, resolveEntity?: any } }} msg
+ * @returns {{ kind: string, html: string }}
+ */
+export function formatChatLogEntry(msg) {
+  const { body, msgtype, senderName, whisperToName, personaName, isSceneRoot, sceneTitle, visibility, fmt } = msg;
+  const resolveEntity = fmt?.resolveEntity ?? null;
+  const name = esc(senderName);
+  if (isSceneRoot) {
+    return { kind: LOG_KINDS.SCENE, html: formatSceneRootBody(sceneTitle, body, fmt, resolveEntity) };
+  }
+  if (whisperToName) {
+    return { kind: LOG_KINDS.CHAT, html: `<b>${name}</b>, aside to <b>${esc(whisperToName)}</b>: ${esc(body)}` };
+  }
+  if (msgtype === 'm.emote') {
+    return { kind: LOG_KINDS.CHAT, html: formatEmoteLogBody(senderName, body, personaName, fmt, resolveEntity) };
+  }
+  if (msgtype === 'm.notice') {
+    // OOC is the player talking, so it is dimmed and gets no speech bubble.
+    const html = `<span class="log-entry--ooc">((OOC)) <b>${name}</b>: ${renderChatBody(body, fmt)}</span>`;
+    return { kind: LOG_KINDS.CHAT, html: html + gmOnlyTag(visibility) };
+  }
+  return { kind: LOG_KINDS.CHAT, html: formatSayLogBody(senderName, body, personaName, fmt, resolveEntity) + gmOnlyTag(visibility) };
 }

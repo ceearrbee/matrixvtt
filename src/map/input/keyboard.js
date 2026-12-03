@@ -1,6 +1,7 @@
 
-import { moveTokenBy } from '../actions/tokens.js';
 import { moveSelectionBy } from '../actions/move-selection.js';
+import { isTypingTarget } from '../../ui/is-typing-target.js';
+import { cancelOneShotMapMode } from '../one-shot-mode.js';
 
 const ARROW_DELTAS = {
   ArrowLeft:  { dx: -1, dy: 0 },
@@ -9,8 +10,10 @@ const ARROW_DELTAS = {
   ArrowDown:  { dx: 0,  dy: 1 },
 };
 
-function isFormField(el) {
-  return el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+function mapHasFocus(mr) {
+  const container = mr.stage?.container?.() ?? mr.canvas;
+  if (!container) return true;
+  return container.contains(document.activeElement);
 }
 
 function announce(message) {
@@ -33,7 +36,7 @@ function tokenName(mr, id) {
 
 export function setupKeyboard(mr) {
   const onKeydown = (e) => {
-    if (isFormField(document.activeElement)) return;
+    if (isTypingTarget(document.activeElement)) return;
 
     if (e.code === 'Space') {
       if (!mr._spaceDown) {
@@ -45,6 +48,11 @@ export function setupKeyboard(mr) {
     }
 
     if (e.key === 'Escape') {
+      if (cancelOneShotMapMode(mr)) {
+        announce('Mode cancelled.');
+        mr.render?.();
+        return;
+      }
       if (!mr._moveMode && (mr.selectedTokenIds?.size ?? 0) > 0) {
         mr.setSelectedToken(null);
         announce('Selection cleared.');
@@ -63,7 +71,6 @@ export function setupKeyboard(mr) {
         announce('Movement cancelled.');
         mr.render?.();
       }
-      if (mr.areaSelectionMode) mr.cancelAreaSelection();
       return;
     }
 
@@ -79,7 +86,7 @@ export function setupKeyboard(mr) {
     // The first arrow press arms the move so Escape has an origin to roll
     // back to. M is not the entry point - the measure tool owns that letter
     // at the document level, and both handlers used to fire on one press.
-    if (ARROW_DELTAS[e.key] && mr.selectedToken) {
+    if (ARROW_DELTAS[e.key] && mr.selectedToken && mapHasFocus(mr)) {
       e.preventDefault();
       if (!mr._moveMode) {
         const t = mr.state.tokens.get(mr.selectedToken);
@@ -91,14 +98,11 @@ export function setupKeyboard(mr) {
       }
       const { dx, dy } = ARROW_DELTAS[e.key];
       const step = e.shiftKey ? 5 : 1;
-      const selection = [...(mr.selectedTokenIds ?? [])];
-      if (selection.length > 1) {
-        moveSelectionBy(mr, selection, dx * step, dy * step).then(({ moved, blocked }) => {
-          if (blocked) announce(`${moved} moved, ${blocked} blocked.`);
-        });
-      } else {
-        moveTokenBy(mr, mr.selectedToken, dx * step, dy * step);
-      }
+      const selection = mr.selectedTokenIds?.size > 1 ? [...mr.selectedTokenIds] : [mr.selectedToken];
+      moveSelectionBy(mr, selection, dx * step, dy * step).then(({ moved, blocked }) => {
+        if (!blocked) return;
+        announce(selection.length > 1 ? `${moved} moved, ${blocked} blocked.` : 'A wall is in the way.');
+      });
     }
   };
 

@@ -1,11 +1,11 @@
 /**
- * settings-helpers.js - Accessibility preference management.
+ * Accessibility preference management.
  *
  * Combat automation settings live in `utils/combat-settings.js`, which
  * the state layer can import without reaching into the UI layer.
  */
 
-import { STORAGE_KEYS } from '../utils/constants.js';
+import { STORAGE_KEYS, VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { themeSignal } from '../state/ui-signals.js';
 
@@ -22,7 +22,7 @@ function _set(key, settings) {
 }
 
 const ACC_KEY = STORAGE_KEYS.ACCESSIBILITY;
-const ACC_DEFAULTS = { reduced_motion: false, theme: 'auto' };
+const ACC_DEFAULTS = { reduced_motion: false, theme: 'auto', single_key_shortcuts: true };
 const ACC_CLASSES  = { reduced_motion: 'reduced-motion' };
 const VALID_THEMES = ['auto', 'dark', 'light', 'high-contrast', 'nondescript'];
 
@@ -49,7 +49,7 @@ export function setAccessibilitySetting(key, value) {
     if (cls) document.documentElement.classList.toggle(cls, value);
   }
   // Notify listeners (MapRenderer subscribes for stage colour rebuilds).
-  window.dispatchEvent(new CustomEvent('vtt:theme-change', { detail: { key, value } }));
+  window.dispatchEvent(new CustomEvent(VTT_EVENTS.THEME_CHANGE, { detail: { key, value } }));
 }
 
 export function applyAccessibilitySettings() {

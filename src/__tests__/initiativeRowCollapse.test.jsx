@@ -80,7 +80,7 @@ const KAEL = {
   hp_current: 22, hp_max: 35,
 };
 
-describe('InitiativeEntry collapse/expand (Phase 2)', () => {
+describe('InitiativeEntry collapse/expand', () => {
   it('non-current row defaults to compact: no AC, no HP-adjust', () => {
     renderEntry({ ui: makeUi(), entry: KAEL, current_index: 99, isExpanded: false, onExpand: () => {} });
     expect(host.querySelector('.ie__ac')).toBeNull();

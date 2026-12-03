@@ -1,5 +1,5 @@
 /**
- * composer/ChatCluster.jsx - the chat half of the composer row: scene
+ * The chat half of the composer row: scene
  * banner, reply chip, speaking-mode pills, tone, persona, the input
  * itself and Send.
  *
@@ -19,16 +19,14 @@ import { leaveScene } from '../scene-mode.js';
 import { showSceneStartModal } from '../SceneStartModal.js';
 import { openLongPostModal } from '../LongPostModal.js';
 import { SceneIcon, LongPostIcon, PersonIcon } from '../icons/index.jsx';
-import { readDraft, writeDraft, autoGrow } from '../chat-composer-helpers.js';
+import { readDraft, writeDraft, autoGrow, sendChatInput } from '../chat-composer-helpers.js';
 import { ChatModePills } from './dice-controls.jsx';
-import { normalizeEmDashes } from '../../utils/format.js';
 
 
 function TonePill() {
   const [open, setOpen] = useState(false);
   const tone = chatToneSignal.value;
   const label = tone?.name ?? 'Tone';
-  const swatchStyle = tone?.color ? `background:${tone.color}` : '';
   return h('div', { class: 'dice-bar__tone-anchor' }, [
     h('button', {
       type: 'button',
@@ -39,11 +37,23 @@ function TonePill() {
       title: tone ? `Tone: ${tone.name} (click to change)` : 'Pick a speaking tone',
       onClick: () => setOpen((v) => !v),
     }, [
-      tone?.color ? h('span', { class: 'tone-swatch', style: swatchStyle, 'aria-hidden': 'true' }) : null,
       label,
     ]),
     open && h(ChatTonePicker, { onClose: () => setOpen(false) }),
   ]);
+}
+
+// The phone's input is about 125px wide, so its hints are one or two words.
+function composerPlaceholder(mode, isMobile) {
+  if (mode === 'describe') return isMobile ? 'Describe' : 'Describe an action';
+  if (mode === 'ooc') return isMobile ? 'Out of character' : 'Message the table out of character';
+  return isMobile ? 'Message' : 'Message the table';
+}
+
+function PersonaHelp({ isGM }) {
+  return isGM
+    ? h(HelpIcon, { term: 'persona', label: 'What speaking as someone else does' })
+    : h(HelpIcon, { term: 'personaPlayer', label: 'What speaking as your character does' });
 }
 
 function _personaOptions(ui, isGM) {
@@ -77,10 +87,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
     if (!input) return;
     const value = input.value;
     if (!value.trim()) return;
-    ui.sendChatMessage?.(value);
-    input.value = '';
-    writeDraft(roomId, '');
-    autoGrow(input);
+    sendChatInput(input, roomId, (text) => ui.sendChatMessage(text));
   };
   // Enter sends. Shift+Enter inserts newline (default textarea behaviour).
   // Cmd/Ctrl+Enter also sends, matching common chat-UX expectations on
@@ -123,15 +130,15 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
   const personaLabel = currentPersona?.[1]?.name ?? 'You';
   const hasMeta = !!(scene || replyCtx || showChipStack);
 
-  return h('div', { class: 'dice-bar__chat-cluster' }, [
+  return h('div', { class: 'dice-bar__chat-cluster', 'data-tour': 'composer' }, [
     hasMeta && h('div', { class: 'dice-bar__composer-meta' }, [
       scene && h('div', { class: 'scene-banner', role: 'status', 'aria-live': 'polite' }, [
-        h('span', { class: 'scene-banner__icon', 'aria-hidden': 'true' }, '🎬'),
-        h('span', { class: 'scene-banner__title' }, `Posting in: ${normalizeEmDashes(scene.title)}`),
+        h('span', { class: 'scene-banner__icon', 'aria-hidden': 'true' }, h(SceneIcon, {})),
+        h('span', { class: 'scene-banner__title' }, `Posting in: ${scene.title}`),
         h('button', {
           type: 'button',
           class: 'scene-banner__leave',
-          title: 'Leave the scene; subsequent chat goes to the main timeline',
+          title: 'Leave the scene; later chat goes to the main chat',
           'aria-label': 'Leave scene',
           onClick: () => leaveScene(ui),
         }, '×'),
@@ -150,7 +157,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
       showChipStack && !scene && h('button', {
         type: 'button',
         class: 'dbt dbt--sm scene-start-btn',
-        title: 'Start a scene-thread: every chat sent while in-scene threads under it',
+        title: 'Start a scene: every chat sent while in the scene posts under it',
         'aria-label': 'Start a scene',
         onClick: () => showSceneStartModal(ui),
       }, [h(SceneIcon, {}), ' Scene']),
@@ -171,8 +178,14 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         h('span', { class: 'persona-chip__icon', 'aria-hidden': 'true' }, h(PersonIcon, {})),
         h('span', { class: 'persona-chip__label' }, personaLabel),
       ]),
-      mode !== 'ooc' && personas.length > 0
-        && h(HelpIcon, { key: 'persona-help', term: 'persona', label: 'What speaking as someone else does' }),
+      mode !== 'ooc' && currentPersona && h('button', {
+        type: 'button',
+        class: 'dbt dbt--sm persona-chip__stop',
+        'aria-label': `Stop speaking as ${personaLabel}`,
+        title: `Stop speaking as ${personaLabel}`,
+        onClick: () => ui.setSpeakAs?.(''),
+      }, '×'),
+      mode !== 'ooc' && personas.length > 0 && h(PersonaHelp, { key: 'persona-help', isGM }),
       mode !== 'ooc' && personas.length > 0 && h('select', {
         id: 'speak-as-select',
         class: `dice-bar__speak-as${personaPickerOpen ? '' : ' dice-bar__speak-as--collapsed'}`,
@@ -196,13 +209,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         ref: chatRef,
         class: 'dice-bar__chat-input chat-input--multiline',
         rows: 1,
-        placeholder: isMobile
-          ? (mode === 'describe' ? 'Describe…' : mode === 'ooc' ? 'OOC…' : 'Message…')
-          : mode === 'describe'
-            ? 'Describe… (Shift+Enter for newline · markdown supported)'
-            : mode === 'ooc'
-              ? 'Out-of-character message… (Shift+Enter for newline · markdown supported)'
-              : 'Send message… (Ctrl+K to search or run a command · /w @user to whisper (not private))',
+        placeholder: composerPlaceholder(mode, isMobile),
         autocomplete: 'off',
         'aria-label': 'Chat message input',
         title: 'Chat message input. Enter to send, Shift+Enter for newline.',
@@ -210,7 +217,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         onInput: onChatInput,
         onFocus: () => setComposerFocused(true),
         // Defer blur a tick so any in-flight click on a chip pill (Say /
-        // Describe / OOC / Tone / persona) lands before showChipStack
+        // Describe / Out of character / Tone / persona) lands before showChipStack
         // re-evaluates to false and unmounts those buttons.
         onBlur: () => setTimeout(() => setComposerFocused(false), 0),
       }),

@@ -18,7 +18,7 @@ import {
   classifyVectors, electResponder, jitterForUser,
   DIFF_SIZE_CAP_BYTES, REANSWER_DEBOUNCE_MS, PEER_TTL_MS,
 } from '../state/yjs-diff-sync.js';
-import { isRateLimitError } from '../utils/matrixRetry.js';
+import { isRateLimitError, isRetriableSendError } from '../utils/matrixRetry.js';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { bytesToBase64, base64ToBytes } from '../state/snapshot-chunks.js';
@@ -39,6 +39,7 @@ const SYNC_VECTOR_JITTER_MS = 15000;
 // risks rate limits. Merging a window's worth into one event via
 // Y.mergeUpdates is loss-free (the merged update is equivalent).
 const OUTBOUND_COALESCE_MS = 300;
+const PERSIST_DELAY_MS = 1000;
 
 export class YjsMatrixTransport {
   /**
@@ -63,9 +64,10 @@ export class YjsMatrixTransport {
 
     this._pending = new YjsPendingBuffer(roomId, { userId: matrixClient?.userId ?? null });
     this._drainTimer = null;
+    this._persistTimer = null;
     this._drainBackoffMs = DRAIN_BASE_MS;
     this._destroyed = false;
-    this._onPageHide = () => this._pending.persist();
+    this._onPageHide = () => this._persistOnPageHide();
     window.addEventListener('pagehide', this._onPageHide);
 
     // Differential sync repair state (see state/yjs-diff-sync.js).
@@ -131,12 +133,34 @@ export class YjsMatrixTransport {
     }
   }
 
+  _persistOnPageHide() {
+    if (this._coalesceTimer) {
+      clearTimeout(this._coalesceTimer);
+      this._coalesceTimer = null;
+    }
+    for (const update of this._coalesceBuffer) this._pending.add(update);
+    this._coalesceBuffer = [];
+    this._pending.persist();
+    if (!this._pending.isEmpty && this.matrixClient.status === 'connected') {
+      this._scheduleDrain(0);
+    }
+  }
+
   _bufferUpdate(update) {
     this._pending.add(update);
-    this._pending.persist();
+    this._schedulePersist();
     window.dispatchEvent(new CustomEvent(VTT_EVENTS.QUEUE_PENDING, {
       detail: { count: this._pending.count, source: 'yjs' },
     }));
+  }
+
+  // pagehide and destroy persist at once, so a short delay loses nothing.
+  _schedulePersist() {
+    if (this._persistTimer) return;
+    this._persistTimer = setTimeout(() => {
+      this._persistTimer = null;
+      this._pending.persist();
+    }, PERSIST_DELAY_MS);
   }
 
   _scheduleDrain(delayMs = this._drainBackoffMs) {
@@ -160,11 +184,9 @@ export class YjsMatrixTransport {
   }
 
   /**
-   * Re-apply updates persisted by a previous page. Must run after the
-   * initial snapshot load: YjsManager.loadSnapshot rebuilds the doc and
-   * would wipe anything applied earlier. The non-'remote' origin makes
-   * YjsManager re-emit the update through onUpdate, so it flows back
-   * out through the normal send path.
+   * Re-apply updates persisted by a previous page. The non-'remote'
+   * origin makes YjsManager re-emit the update through onUpdate, so it
+   * flows back out through the normal send path.
    */
   restorePersistedPending() {
     const bytes = this._pending.restore();
@@ -187,7 +209,7 @@ export class YjsMatrixTransport {
       const data = this._base64ToUint8(content?.data);
       if (!data || data.length === 0) return;
       this.yjsManager.handleMatrixUpdate({
-        sequenceId: content.seq,
+        sequenceId: `${event.sender ?? ''}|${content.seq}`,
         index: content.idx,
         total: content.total,
         data,
@@ -280,7 +302,7 @@ export class YjsMatrixTransport {
   }
 
   _handleSendFailure(update, err, idx, totalChunks) {
-    if (!this._isRetriableSend(err)) {
+    if (!isRetriableSendError(err)) {
       logger.error('YjsMatrixTransport',
         `dropping update after permanent send failure (chunk ${idx + 1}/${totalChunks})`, err);
       window.dispatchEvent(new CustomEvent(VTT_EVENTS.ERROR, { detail: {
@@ -303,13 +325,6 @@ export class YjsMatrixTransport {
     const delay = this._drainBackoffMs;
     this._drainBackoffMs = Math.min(this._drainBackoffMs * 2, DRAIN_MAX_MS);
     this._scheduleDrain(delay);
-  }
-
-  _isRetriableSend(err) {
-    if (isRateLimitError(err)) return true;
-    const status = err?.httpStatus ?? err?.status;
-    if (status == null) return true;
-    return status >= 500 && status < 600;
   }
 
   _startDivergenceCheck() {
@@ -359,8 +374,12 @@ export class YjsMatrixTransport {
       clearTimeout(this._drainTimer);
       this._drainTimer = null;
     }
+    clearTimeout(this._persistTimer);
+    this._persistTimer = null;
     for (const timer of this._diffTimers.values()) clearTimeout(timer);
     this._diffTimers.clear();
+    this._peers.clear();
+    this._answeredVectors.clear();
     // Best-effort final flush so the last edit isn't stranded in the buffer.
     this._flushOutbound();
     this._pending.persist();

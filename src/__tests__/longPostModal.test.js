@@ -27,6 +27,18 @@ async function open(ui) {
   return openLongPostModal({ ui });
 }
 
+describe('draft key', () => {
+  it('is one constant, shared by the composer and the modal', async () => {
+    const { STORAGE_KEY_PREFIXES } = await import('../utils/constants.js');
+    const { writeDraft } = await import('../ui/chat-composer-helpers.js');
+    writeDraft('!room:s', 'from the composer');
+    expect(sessionStorage.getItem(`${STORAGE_KEY_PREFIXES.CHAT_DRAFT}!room:s`)).toBe('from the composer');
+
+    await open(makeUi());
+    expect(document.querySelector('#long-post-textarea').value).toBe('from the composer');
+  });
+});
+
 describe('openLongPostModal', () => {
   it('preloads the existing chat draft into the textarea', async () => {
     sessionStorage.setItem('vtt:chat-draft:!room:s', 'unfinished post');

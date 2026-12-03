@@ -67,6 +67,7 @@ describe('ScenesDrawer', () => {
   it('shows the empty state when there are no scenes', () => {
     const { container } = render(h(ScenesDrawer, { ui: makeUi() }));
     expect(container.textContent).toContain('No scenes yet');
+    expect(container.textContent).toContain('Start a scene');
   });
 
   it('renders a row per scene-root (title + sender) and routes clicks to the scene channel', () => {
@@ -101,7 +102,7 @@ describe('JournalDrawer', () => {
     const { container } = render(h(JournalDrawer, { ui }));
     expect(container.textContent).toContain('Local Rumors');
     expect(container.textContent).toContain('Session Notes');
-    expect(container.textContent).toContain('Campaign Logs');
+    expect(container.textContent).toContain('Notes');
     expect(container.querySelector('[data-section="journal"]')).not.toBeNull();
 
     fireEvent.click(rowByText(container, 'Local Rumors'));

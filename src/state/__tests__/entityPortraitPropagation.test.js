@@ -19,12 +19,14 @@ function makeStateManager(userId = '@gm:m') {
   const widgetManager = {
     userId,
     roomId: '!t:srv',
-    isStandalone: true,
+    isWidgetStub: true,
     sendStateEvent: vi.fn().mockResolvedValue({}),
     getApi: () => null,
     init: vi.fn(),
   };
-  return new StateManager(widgetManager, new SubscriptionManager());
+  const sm = new StateManager(widgetManager, new SubscriptionManager());
+  sm.powerLevels = { users: { [userId]: 50 } };
+  return sm;
 }
 
 async function seed(sm, { sheets = [], npcs = [], tokens = [] } = {}) {
@@ -124,18 +126,18 @@ describe('sheet → token image_url propagation', () => {
     const tokenBefore = sm.tokens.get('tok-dragon');
     await sm.updateNPC('npc-dragon', {
       ...sm.npcs.get('npc-dragon'),
-      // Identical image_url. Other field changes intentionally to
+      // Identical image_url and HP. Other field changes intentionally to
       // prove we still touched the sheet - just not the bound token.
-      hp_max: 200,
+      ac: 24,
       image_url: url,
     });
     const tokenAfter = sm.tokens.get('tok-dragon');
 
     expect(tokenAfter.image_url).toBe(url);
     // Token object identity stays - the propagation early-outs when
-    // the URL hasn't changed, so we don't churn the Yjs entry.
+    // the URL and HP haven't changed, so we don't churn the Yjs entry.
     expect(tokenAfter).toBe(tokenBefore);
-    expect(sm.npcs.get('npc-dragon').hp_max).toBe(200);
+    expect(sm.npcs.get('npc-dragon').ac).toBe(24);
   });
 
   it('propagation also fires when the sheet had no image_url and gains one', async () => {

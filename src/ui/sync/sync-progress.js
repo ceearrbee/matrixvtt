@@ -1,5 +1,5 @@
 /**
- * sync-progress.js - aggregate every sync phase into one progress surface.
+ * Aggregate every sync phase into one progress surface.
  *
  * The app syncs in several phases: connecting / reconnecting, loading room
  * history (the backfill), draining queued writes behind a rate limit, and

@@ -1,7 +1,7 @@
 /**
  * MapForm GM controls - environment tint.
  *
- * Verifies the per-map env_tint and grid_type pickers round-trip
+ * Verifies the per-map env_tint picker round-trips
  * through submitMapForm into ui.state.updateMap.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -36,7 +36,7 @@ function makeModal({ envTint = '', gridType = 'square' } = {}) {
   return modal;
 }
 
-describe('submitMapForm - env_tint + grid_type', () => {
+describe('submitMapForm - env_tint', () => {
   let ui;
   beforeEach(() => {
     ui = {
@@ -48,31 +48,27 @@ describe('submitMapForm - env_tint + grid_type', () => {
     };
   });
 
-  it('persists env_tint and grid_type when editing an existing map', async () => {
-    const modal = makeModal({ envTint: 'cave', gridType: 'hex_pointy' });
+  it('persists env_tint when editing an existing map', async () => {
+    const modal = makeModal({ envTint: 'cave' });
     const ok = await submitMapForm(ui, modal, 'map-keep');
     expect(ok).toBe(true);
-    expect(ui.state.updateMap).toHaveBeenCalledWith('map-keep', expect.objectContaining({
-      env_tint: 'cave',
-      grid_type: 'hex_pointy',
-    }));
+    expect(ui.state.updateMap).toHaveBeenCalledWith('map-keep', expect.objectContaining({ env_tint: 'cave' }));
   });
 
   it('saves env_tint as null when the picker is set to "None"', async () => {
-    const modal = makeModal({ envTint: '', gridType: 'square' });
+    const modal = makeModal({ envTint: '' });
     await submitMapForm(ui, modal, 'map-x');
-    expect(ui.state.updateMap).toHaveBeenCalledWith('map-x', expect.objectContaining({
-      env_tint: null,
-      grid_type: 'square',
-    }));
+    expect(ui.state.updateMap).toHaveBeenCalledWith('map-x', expect.objectContaining({ env_tint: null }));
   });
 
-  it('passes env_tint and grid_type through to createMap on a new map', async () => {
-    const modal = makeModal({ envTint: 'dusk', gridType: 'hex_flat' });
+  it('passes env_tint through to createMap on a new map', async () => {
+    const modal = makeModal({ envTint: 'dusk' });
     await submitMapForm(ui, modal, '__new__');
-    expect(ui.state.createMap).toHaveBeenCalledWith(expect.objectContaining({
-      env_tint: 'dusk',
-      grid_type: 'hex_flat',
-    }));
+    expect(ui.state.createMap).toHaveBeenCalledWith(expect.objectContaining({ env_tint: 'dusk' }));
+  });
+
+  it('never writes a grid shape, which belongs to the room setting', async () => {
+    await submitMapForm(ui, makeModal({ gridType: 'hex_pointy' }), 'map-x');
+    expect(ui.state.updateMap.mock.calls[0][1]).not.toHaveProperty('grid_type');
   });
 });

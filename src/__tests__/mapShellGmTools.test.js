@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent } from '@testing-library/preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 import { loadTestMap } from './helpers/loadedMap.js';
 
@@ -28,7 +28,7 @@ function fakeUI({ isGM }) {
 describe('MapStrip - GM tool kind marker', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
-    tablePhaseSignal.value = UI_MODES.NARRATIVE; gmPrepActiveSignal.value = true;
+    tablePhaseSignal.value = UI_MODES.NARRATIVE;
     activeToolGroupSignal.value = TOOL_GROUPS.GM;
   });
 

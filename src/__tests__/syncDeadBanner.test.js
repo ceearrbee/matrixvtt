@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { showSyncDeadBanner } from '../ui/sync-status.js';
+import { showSyncDeadBanner } from '../ui/sync/sync-banner.js';
 
 function makeContainer() {
   const div = document.createElement('div');

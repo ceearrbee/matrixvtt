@@ -78,7 +78,7 @@ function _retryAtSmallerCap(ui, file, prevMax, kind) {
   return new Promise((resolve) => {
     const next = Math.max(512, Math.round(prevMax / 2));
     confirmAsync(
-      `Image still too large for this homeserver after resizing to ${prevMax} px. ` +
+      `Image still too large for this server after resizing to ${prevMax} px. ` +
       `Retry at ${next} px?`,
       async () => {
         const url = await _resizeAndUpload(ui, file, next, /* retried */ true, kind);

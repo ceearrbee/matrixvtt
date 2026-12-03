@@ -15,6 +15,7 @@ function makeUi() {
     mapRenderer: null,
     _log: () => {},
     _toast: () => {},
+    _syncDisplayName: () => {},
   };
 }
 

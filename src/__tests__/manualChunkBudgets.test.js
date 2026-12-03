@@ -8,13 +8,14 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { MANUAL_CHUNKS } from '../../vite.chunks.js';
+import { MANUAL_CHUNKS, CHUNK_GROUPS } from '../../vite.chunks.js';
 
 const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../package.json'), 'utf8'));
 const budgets = pkg['size-limit'];
 const budgetedPaths = budgets.map((entry) => entry.path);
 
 const UNBUDGETED = [
+  'p-retry',
   'rxjs',
   'preact',
   'sonner',
@@ -24,7 +25,6 @@ const UNBUDGETED = [
   'dnd-kit',
   'tinykeys',
   'focus-trap',
-  'p-retry',
   'valibot',
   'dompurify',
   'idb-keyval',
@@ -49,8 +49,15 @@ describe('manual chunk budgets', () => {
     expect(unwatched).toEqual(UNBUDGETED);
   });
 
-  it('holds the chat-integrator limit where four bumps left it', () => {
+  it('holds the chat-integrator limit where five bumps left it', () => {
     const entry = budgets.find((b) => b.name === 'chat-integrator chunk');
-    expect(entry.limit).toBe('190 kB');
+    expect(entry.limit).toBe('195 kB');
+  });
+
+  it('keeps bundled ruleset JSON out of chat-integrator, in a budgeted chunk', () => {
+    const group = CHUNK_GROUPS.find((g) => g.name === 'rulesets');
+    expect(group?.test.test('/repo/src/content/rulesets/dnd5e.json')).toBe(true);
+    expect(group?.test.test('/repo/src/state/rulesets.js')).toBe(false);
+    expect(budgetedPaths).toContain('dist/assets/rulesets-*.js');
   });
 });

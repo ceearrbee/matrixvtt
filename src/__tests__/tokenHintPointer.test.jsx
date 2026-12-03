@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup } from '@testing-library/preact';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { activeMapIdSignal, tokensSignal } from '../state/signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 
@@ -25,7 +25,6 @@ function mkUi() {
 
 beforeEach(() => {
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   activeMapIdSignal.value = 'm1';
   tokensSignal.value = new Map();

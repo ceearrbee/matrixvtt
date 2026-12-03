@@ -54,8 +54,10 @@ test.describe('player-perspective entry', () => {
       { timeout: 15_000 },
     );
 
-    // One first-run surface, not a modal on top of a tour: the
+    // One first-run surface at a time: the privacy notice, then the
     // next-steps checklist, with exactly one item for a player.
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
+    await expect(page.locator('.tour-offer')).toHaveCount(0);
     const checklist = page.locator('.next-steps');
     await expect(checklist).toBeVisible({ timeout: 15_000 });
     await expect(checklist.locator('[data-step="character"]')).toContainText(/claim/i);
@@ -91,10 +93,35 @@ test.describe('player-perspective entry', () => {
       .toBeGreaterThan(before);
   });
 
+  test('the roster keeps Create character and claims from the card', async ({ page, isMobile }) => {
+    await playerConfig(page);
+    await waitForVttShell(page);
+    await page.waitForFunction(
+      () => (window.matrixVTTClient?.state?.characters?.size ?? 0) > 0
+        && window.matrixVTTClient?.state?.isGM?.() === false,
+      null,
+      { timeout: 15_000 },
+    );
+    if (isMobile) await showMobilePane(page, 'panel');
+
+    const card = page.locator('[data-character-card="chr-aria"]');
+    await expect(card).toContainText('Free to claim', { timeout: 10_000 });
+    await expect(page.locator('.char-list [data-character-wizard]')).toHaveText('Create character');
+
+    await card.getByRole('button', { name: /^claim /i }).click();
+    await page.locator('[data-confirm]').click();
+    await page.waitForFunction(
+      (id) => window.matrixVTTClient?.state?.characters?.get('chr-aria')?.claimed_by_user_id === id,
+      PLAYER_ID,
+      { timeout: 15_000 },
+    );
+  });
+
   test('the claim step stays open in a room with no characters yet', async ({ page }) => {
     await playerConfig(page, { withCharacter: false });
     await page.goto('app.html');
 
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
     const step = page.locator('.next-steps [data-step="character"]');
     await expect(step).toBeVisible({ timeout: 15_000 });
     await expect(step).toHaveAttribute('data-done', 'false');

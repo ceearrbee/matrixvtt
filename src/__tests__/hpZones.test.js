@@ -2,15 +2,16 @@
  * HP zone classification is the
  * basis for color-blind-safe styling via [data-zone] CSS selectors.
  * Thresholds are presentation breakpoints (50% / 25%), not rule data,
- * so they live in utils, not in the active ruleset.
+ * so they live in DEFAULTS, not in the active ruleset.
  */
 import { describe, it, expect } from 'vitest';
-import { HP_ZONES, getHPZone } from '../utils/format.js';
+import { getHPZone } from '../utils/format.js';
+import { DEFAULTS } from '../utils/constants.js';
 
 describe('HP zones', () => {
   it('exposes named thresholds', () => {
-    expect(HP_ZONES.HEALTHY).toBe(0.5);
-    expect(HP_ZONES.WOUNDED).toBe(0.25);
+    expect(DEFAULTS.HP_ZONES.HEALTHY).toBe(0.5);
+    expect(DEFAULTS.HP_ZONES.WOUNDED).toBe(0.25);
   });
 
   it('classifies above 50% as healthy', () => {

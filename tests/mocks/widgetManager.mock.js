@@ -13,7 +13,7 @@ export function createMockWidgetManager(overrides = {}) {
   const mockWidgetManager = {
     userId: '@test:server',
     roomId: '!test:server',
-    isStandalone: false,
+    isWidgetStub: false,
     widgetApi: mockApi,
 
     // Methods

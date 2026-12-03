@@ -1,5 +1,5 @@
 /**
- * pan-zoom module - phase 6 of the Konva migration.
+ * pan-zoom module.
  *
  * Owns wheel-zoom (at cursor, clamped), mouse-drag pan (middle-click
  * or space+drag), one-finger touch pan, and two-finger pinch zoom.
@@ -41,6 +41,8 @@ function makeRig() {
     stage, zoom: 1, panX: 0, panY: 0,
     _isPanning: false, _spaceDown: false,
     render: vi.fn(),
+    requestRender: vi.fn(),
+    requestPanFrame: vi.fn(),
   };
   return { stage, mr, container };
 }
@@ -81,9 +83,18 @@ describe('pan-zoom module', () => {
     expect(worldY1).toBeCloseTo(worldY0);
   });
 
-  it('wheel calls render()', () => {
+  it('wheel requests one coalesced render instead of rendering per event', () => {
     rig.stage._fire('wheel', { evt: { deltaY: -100, clientX: 0, clientY: 0, preventDefault: () => {} } });
-    expect(rig.mr.render).toHaveBeenCalled();
+    expect(rig.mr.requestRender).toHaveBeenCalled();
+    expect(rig.mr.render).not.toHaveBeenCalled();
+  });
+
+  it('a pan drag only requests a pan frame, never a full render', () => {
+    rig.stage._fire('mousedown', { evt: { button: 1, clientX: 100, clientY: 100, preventDefault: () => {} } });
+    rig.stage._fire('mousemove', { evt: { button: 1, clientX: 150, clientY: 120 } });
+    expect(rig.mr.requestPanFrame).toHaveBeenCalled();
+    expect(rig.mr.render).not.toHaveBeenCalled();
+    expect(rig.mr.requestRender).not.toHaveBeenCalled();
   });
 
   it('middle-click drag starts a pan, moves, ends on mouseup', () => {

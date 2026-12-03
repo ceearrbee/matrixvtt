@@ -1,11 +1,10 @@
 /**
- * lifecycle-init.js - UIController constructor body, destroy, and
+ * UIController constructor body, destroy, and
  * window event-listener setup/teardown.
  */
 
-import { esc } from '../utils/domHelpers.js';
 import { DiceRoller } from '../dice-roller.js';
-import { isWhisperVisible } from './chat-helpers.js';
+import { logInboundChat } from './inbound-chat.js';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { registerStateEffects } from './state-effects.js';
 import { startSnapshotInterval } from '../utils/state-snapshot.js';
@@ -18,18 +17,19 @@ import {
   bindPhaseToInitiative, bindAutoTabToMode, bindAutoDrawerToMode,
   unbindPhaseFromInitiative, unbindAutoTabFromMode, unbindAutoDrawerFromMode,
 } from './ui-mode.js';
-import {
-  formatSayLogBody, formatEmoteLogBody, renderChatBody, isLongBody,
-  formatSceneRootBody,
-} from './chat-log-format.js';
 import { loadDiceMacros } from './dice-macros.js';
+import { loadRollVisibility } from './roll-visibility.js';
 import { restoreActiveScene } from './scene-mode.js';
-import { closeSetupWizard } from './SetupWizard.jsx';
 import { logger } from '../utils/logger.js';
 import { startUnreadChat } from './notify/unread-chat.js';
 import { resetTabSignal } from './notify/tab-signal.js';
 import { isMobileViewport } from './useIsMobile.js';
-import { mobilePaneSignal } from '../state/ui-signals.js';
+import { phoneLayout } from './phone-layout.js';
+import { isChatShowing } from './phone-dock.js';
+import { resetTour } from './tour/tour-state.js';
+import { resetArrivalQueue } from './arrival-queue.js';
+import { hydrateToolbarLabels } from './toolbar-labels.js';
+import { resetMapViewSignals, resetPhonePaneSignals } from '../state/ui-signals/reset.js';
 
 export function initUIController(ui, state, widgetManager, chat) {
   ui.state = state;
@@ -98,15 +98,17 @@ export function initUIController(ui, state, widgetManager, chat) {
     onState: (active) => setSyncPhase('live', active ? { label: 'Saving…', total: 0 } : null),
   });
   if (userId && roomId) {
-    hydratePhase(userId, roomId, ui.state.isGM());
+    hydratePhase(userId, roomId);
     hydrateIconRailDrawer(userId, roomId);
     hydrateLayoutMode(userId);
+    hydrateToolbarLabels(userId);
     hydrateSheetPanelWidth(userId, roomId);
     hydrateFocusMode(userId, roomId);
     loadDiceMacros(userId);
+    loadRollVisibility(userId);
     bindPhaseToInitiative(userId, roomId);
     bindAutoTabToMode(ui);
-    bindAutoDrawerToMode(ui);
+    bindAutoDrawerToMode();
   }
 }
 
@@ -121,18 +123,12 @@ function _setupCoreListeners(ui) {
   ui._onError = (e) => {
     ui._toast(/** @type {CustomEvent} */ (e).detail?.message || 'An error occurred');
   };
-  ui._onSessionReset = () => {
-    if (ui.state._cleaningUp) return;
-    closeSetupWizard();
-    ui.render();
-  };
 
   window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, ui.handleDiceRollResult);
   window.addEventListener(VTT_EVENTS.DAMAGE, ui.handleDamage);
   window.addEventListener(VTT_EVENTS.HEAL, ui.handleHeal);
   window.addEventListener(VTT_EVENTS.VIEW_SHEET, ui.handleViewSheet);
   window.addEventListener(VTT_EVENTS.ERROR, ui._onError);
-  window.addEventListener(VTT_EVENTS.SESSION_RESET, ui._onSessionReset);
 }
 
 /**
@@ -188,77 +184,27 @@ export function setupSyncListeners(ui) {
   window.addEventListener(VTT_EVENTS.QUEUE_PENDING, ui._onQueuePending);
   window.addEventListener(VTT_EVENTS.QUEUE_EMPTY, ui._onQueueEmpty);
   window.addEventListener(VTT_EVENTS.SYNC_ERROR, ui._onSyncError);
+  window.addEventListener(VTT_EVENTS.SYNC_DEAD, ui._onSyncError);
   window.addEventListener(VTT_EVENTS.SYNC_RECOVERED, ui._onSyncRecovered);
 
   ui._disposeOfflineBanner = wireOfflineBanner();
 }
 
 function _setupChatListeners(ui) {
-  ui._onChat = (e) => {
-    const detail = /** @type {CustomEvent} */ (e).detail;
-    const {
-      sender, body, speakAsTokenId, historical, whisperTo, eventId, threadOf,
-      format, formatted_body, isSceneRoot, sceneTitle,
-    } = detail;
-    const msgtype = detail.msgtype || 'm.text';
-    const myUserId = ui.widgetManager?.userId;
-    if (!isWhisperVisible({ sender, whisper_to: whisperTo }, myUserId)) return;
-
-    const tokenId = speakAsTokenId || ui._findTokenForSender(sender);
-    const token = tokenId ? ui.state.tokens.get(tokenId) : null;
-    const displayName = token?.name ?? sender?.split(':')[0]?.replace('@', '') ?? sender ?? '?';
-    // Only treat the resolved token as a persona when the event actually
-    // carried `com.vtt.speak_as_token`. The viewer-side fallback that
-    // maps a Matrix sender → owned token isn't a persona claim and must
-    // not trigger the body-already-prefixed dedup.
-    const personaName = speakAsTokenId ? (token?.name ?? null) : null;
-    const logOpts = {
-      eventId: eventId ?? null, sender, threadOf: threadOf ?? null, msgtype,
-      isSceneRoot: !!isSceneRoot, sceneTitle: sceneTitle ?? null,
-      long: isLongBody(body),
-    };
-    const resolveEntity = {
-      refs: {
-        characters: ui.state?.characters,
-        npcs: ui.state?.npcs,
-        items: ui.state?.items,
-        spells: ui.state?.spells,
-        maps: ui.state?.maps,
-      },
-      tables: ui.state?.tables,
-    };
-    const fmt = { format, formatted_body, resolveEntity };
-
-    if (isSceneRoot) {
-      ui._log('🎬', formatSceneRootBody(sceneTitle, body, fmt, resolveEntity), logOpts);
-    } else if (whisperTo) {
-      const toDisplay = whisperTo.split(':')[0].replace('@', '');
-      ui._log('💬', `<b>${esc(displayName)}</b> whispers to <b>${esc(toDisplay)}</b> (not private): ${esc(body)}`, logOpts);
-    } else if (msgtype === 'm.emote') {
-      ui._log('💭', formatEmoteLogBody(displayName, body, personaName, fmt, resolveEntity), logOpts);
-      if (!historical && tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, body);
-    } else if (msgtype === 'm.notice') {
-      // OOC: dim/italic styling, no speech bubble (out-of-character is not
-      // a thing a token says).
-      ui._log('📢', `<span class="log-entry--ooc">((OOC)) <b>${esc(displayName)}</b>: ${renderChatBody(body, fmt)}</span>`, logOpts);
-    } else {
-      ui._log('💬', formatSayLogBody(displayName, body, personaName, fmt, resolveEntity), logOpts);
-      if (!historical && tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, body);
-    }
-    // Mirror live (non-historical) chat to the polite live region so
-    // screen-reader users hear incoming messages without polling Log.
-    if (!historical) {
-      const region = document.getElementById('vtt-sr-announcements');
-      if (region) region.textContent = `${displayName}: ${body}`;
-    }
-  };
+  ui._onChat = (e) => logInboundChat(ui, /** @type {CustomEvent} */ (e).detail);
   window.addEventListener(VTT_EVENTS.CHAT_MESSAGE, ui._onChat);
 
   // Chat counts as read when the tab is in front and, on a phone, when
-  // the Chat pane is the one showing.
+  // the Chat pane or the chat dock is on screen.
   ui._disposeUnreadChat = startUnreadChat({
-    isChatVisible: () => document.visibilityState === 'visible'
-      && (!isMobileViewport() || mobilePaneSignal.value === 'chat'),
+    isChatVisible: () => {
+      if (document.visibilityState !== 'visible') return false;
+      const isMobile = isMobileViewport();
+      return isChatShowing({
+        isMobile,
+        pane: phoneLayout(ui, isMobile).pane,
+      });
+    },
   });
 }
 
@@ -269,6 +215,10 @@ export function destroyUI(ui) {
   ui._disposeUnreadChat?.();
   ui._disposeUnreadChat = null;
   resetTabSignal();
+  resetTour();
+  resetArrivalQueue();
+  resetMapViewSignals();
+  resetPhonePaneSignals();
 
   ui._disposeStateEffects?.();
   ui._disposeStateEffects = null;
@@ -306,7 +256,6 @@ function _removeCoreListeners(ui) {
   window.removeEventListener(VTT_EVENTS.HEAL, ui.handleHeal);
   window.removeEventListener(VTT_EVENTS.VIEW_SHEET, ui.handleViewSheet);
   window.removeEventListener(VTT_EVENTS.ERROR, ui._onError);
-  window.removeEventListener(VTT_EVENTS.SESSION_RESET, ui._onSessionReset);
 }
 
 function _removeSyncListeners(ui) {
@@ -314,6 +263,7 @@ function _removeSyncListeners(ui) {
   window.removeEventListener(VTT_EVENTS.QUEUE_PENDING, ui._onQueuePending);
   window.removeEventListener(VTT_EVENTS.QUEUE_EMPTY, ui._onQueueEmpty);
   window.removeEventListener(VTT_EVENTS.SYNC_ERROR, ui._onSyncError);
+  window.removeEventListener(VTT_EVENTS.SYNC_DEAD, ui._onSyncError);
   window.removeEventListener(VTT_EVENTS.SYNC_RECOVERED, ui._onSyncRecovered);
 
   ui._disposeOfflineBanner?.();

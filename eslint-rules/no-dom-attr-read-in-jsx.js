@@ -1,7 +1,7 @@
 /**
  * Flag DOM-attribute / computed-style reads inside `*.jsx` files.
  *
- * Background — Preact components subscribe to signals during render.
+ * Background: Preact components subscribe to signals during render.
  * Reading `document.documentElement.getAttribute('data-theme')` /
  * `getComputedStyle(...).getPropertyValue(...)` / `document.body.dataset.X`
  * returns the current DOM state but doesn't register a reactive
@@ -18,6 +18,8 @@
  * Inside event handlers (`onClick`, `onChange`, …) DOM reads are fine
  * because they fire on user action, not render. We skip those.
  */
+
+import { rendersWithPreact } from './preact-module.js';
 
 const BANNED_GETATTR_RECEIVERS = new Set([
   'documentElement',
@@ -70,7 +72,7 @@ export default {
     type: 'problem',
     docs: {
       description:
-        'Forbid DOM-attribute reads (document.documentElement.getAttribute, getComputedStyle, dataset access) inside Preact component render bodies — they bypass signal subscription and produce stale UI.',
+        'Forbid DOM-attribute reads (document.documentElement.getAttribute, getComputedStyle, dataset access) inside Preact component render bodies - they bypass signal subscription and produce stale UI.',
     },
     schema: [],
     messages: {
@@ -83,6 +85,7 @@ export default {
     },
   },
   create(context) {
+    if (!rendersWithPreact(context)) return {};
     return {
       // Match `document.documentElement.getAttribute(...)` etc.
       'CallExpression'(node) {

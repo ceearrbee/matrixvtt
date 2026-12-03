@@ -1,5 +1,5 @@
 /**
- * ownership.js - character claim / unclaim and the token ownership
+ * Character claim / unclaim and the token ownership
  * sync that keeps placed tokens' `owner_user_id` pointed at whoever
  * currently holds the sheet.
  */
@@ -9,9 +9,11 @@ import { confirm } from '../confirm-dialogs.jsx';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
 import { ENTITY_TYPES } from '../../utils/constants.js';
 
+export const isUnowned = (character) => !character.claimed_by_user_id && !character.player_user_id;
+
 export async function claimCharacter(ui, charId) {
   const character = ui.state.characters.get(charId);
-  if (!character || character.claimed_by_user_id) return;
+  if (!character || !isUnowned(character)) return;
 
   confirm(h('span', null, ['Claim ', h('strong', null, character.name), ' as your character?']), async () => {
     const updated = { ...character, claimed_by_user_id: ui.widgetManager.userId };
@@ -27,9 +29,11 @@ export async function claimCharacter(ui, charId) {
 
 export async function unclaimCharacter(ui, charId) {
   const character = ui.state.characters.get(charId);
-  if (!character || (!ui.state.isGM() && character.claimed_by_user_id !== ui.widgetManager.userId)) return;
+  const myId = ui.widgetManager?.userId;
+  const isOwner = character && myId && (character.claimed_by_user_id === myId || character.player_user_id === myId);
+  if (!character || (!ui.state.isGM() && !isOwner)) return;
 
-  const updated = { ...character, claimed_by_user_id: null };
+  const updated = { ...character, claimed_by_user_id: null, player_user_id: null };
 
   try {
     await ui.state.updateCharacter(charId, updated);
@@ -38,16 +42,41 @@ export async function unclaimCharacter(ui, charId) {
 }
 
 /**
+ * GM assigns ownership of a PC to a player (or clears it with a null
+ * userId). Clears `claimed_by_user_id` and syncs any placed PC tokens'
+ * `owner_user_id`. GM-only.
+ */
+export async function assignCharacterOwner(ui, charId, userId) {
+  if (!ui.state.isGM()) return;
+  const character = ui.state.characters.get(charId);
+  if (!character) return;
+  const nextOwner = userId || null;
+  try {
+    await ui.state.updateCharacter(charId, {
+      ...character,
+      player_user_id: nextOwner,
+      claimed_by_user_id: null,
+    });
+    await _syncTokenOwnership(ui, charId, nextOwner);
+  } catch (e) {
+    showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to assign character owner', e));
+  }
+}
+
+/**
  * GM assigns control of an NPC to a player (or clears it with a null
  * userId). The controlling player then sees the creature in their Party
- * roster - the model for summons, familiars, and henchmen. GM-only.
+ * roster - the model for summons, familiars, and henchmen - and owns
+ * every token placed from the NPC, so they can move it. GM-only.
  */
 export async function assignNPCController(ui, npcId, userId) {
   if (!ui.state.isGM()) return;
   const npc = ui.state.npcs.get(npcId);
   if (!npc) return;
   try {
-    await ui.state.updateNPC(npcId, { ...npc, controlled_by: userId || null });
+    const controller = userId || null;
+    await ui.state.updateNPC(npcId, { ...npc, controlled_by: controller });
+    await _syncTokenOwnership(ui, npcId, controller, ENTITY_TYPES.NPC);
   } catch (e) {
     showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to assign NPC control', e));
   }
@@ -57,10 +86,11 @@ export async function releaseNPCController(ui, npcId) {
   return assignNPCController(ui, npcId, null);
 }
 
-async function _syncTokenOwnership(ui, charId, userId) {
+/** @param {string} [tokenType] */
+async function _syncTokenOwnership(ui, sheetId, userId, tokenType = ENTITY_TYPES.PC) {
   let failed = 0;
   for (const [tid, t] of ui.state.tokens) {
-    if (t.sheet_id === charId && t.type === ENTITY_TYPES.PC) {
+    if (t.sheet_id === sheetId && t.type === tokenType) {
       try {
         await ui.state.updateToken(tid, { ...t, owner_user_id: userId });
       } catch { failed++; }

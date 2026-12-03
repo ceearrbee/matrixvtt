@@ -35,20 +35,25 @@ vi.mock('@dnd-kit/sortable', async (importOriginal) => {
     SortableContext: (props) => h('div', null, props.children),
     sortableKeyboardCoordinates: vi.fn(),
     verticalListSortingStrategy: vi.fn(),
+  horizontalListSortingStrategy: vi.fn(),
   };
 });
 
-import { InitiativeBar } from '../ui/InitiativeBar.jsx';
+import { CombatTab } from '../ui/CombatTab.jsx';
+import { initiativeSignal, tokensSignal } from '../state/signals.js';
 
 function mkUi({ order, isGM = true }) {
   const tokens = new Map(order.map((e) => [e.token_id, {
     id: e.token_id, sheet_id: `pc-${e.token_id}`, color: '#888',
     conditions: ['poisoned'], ac: 15,
   }]));
+  initiativeSignal.value = { active: true, round: 1, current_index: 0, order };
+  tokensSignal.value = tokens;
   return {
     state: {
-      initiative: { active: true, round: 1, current_index: 0, order },
+      initiative: initiativeSignal.value,
       tokens, characters: new Map(), npcs: new Map(),
+      items: new Map(), spells: new Map(),
       settings: { systemConfig: {} },
       fog: { mode: null, revealed: [] },
       isGM: () => isGM,
@@ -72,7 +77,7 @@ describe('initiative - row collapse', () => {
   ];
 
   it('inactive row hides AC + conditions by default', () => {
-    const { container } = render(h(InitiativeBar, { ui: mkUi({ order }) }));
+    const { container } = render(h(CombatTab, { ui: mkUi({ order }) }));
     const inactiveRow = rows(container).find((r) => r.getAttribute('data-token-id') === 't-finn');
     expect(inactiveRow.querySelector('.ie__ac')).toBeNull();
     expect(inactiveRow.querySelector('.ie__conditions')).toBeNull();
@@ -82,14 +87,14 @@ describe('initiative - row collapse', () => {
   });
 
   it('active row keeps the full layout', () => {
-    const { container } = render(h(InitiativeBar, { ui: mkUi({ order }) }));
+    const { container } = render(h(CombatTab, { ui: mkUi({ order }) }));
     const activeRow = rows(container).find((r) => r.getAttribute('data-token-id') === 't-aria');
     expect(activeRow.querySelector('.ie__ac')).not.toBeNull();
     expect(activeRow.querySelectorAll('.ie__hp-adjust-btn').length).toBeGreaterThan(0);
   });
 
   it('clicking the chevron toggle on an inactive row expands it', () => {
-    const { container } = render(h(InitiativeBar, { ui: mkUi({ order }) }));
+    const { container } = render(h(CombatTab, { ui: mkUi({ order }) }));
     const inactiveRow = rows(container).find((r) => r.getAttribute('data-token-id') === 't-finn');
     const chevron = inactiveRow.querySelector('.ie__expand-toggle');
     fireEvent.click(chevron);

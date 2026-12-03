@@ -1,15 +1,18 @@
 /**
- * world-writers.js - facade writers for map/fog/walls/drawings. These
+ * Facade writers for map/fog/walls/drawings. These
  * all touch map-visible state; they live together so the "commit
  * locally, send one event" pattern is in one readable file.
  */
 
 import { allocateEntityId } from '../../utils/stable-id.js';
-import { isGM, getActiveMap } from '../reader.js';
+import { isGM, getActiveMap, canDraw, canRemoveMark } from '../reader.js';
 import { segmentBlockedByWalls } from '../../utils/geometry.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
-import { validateWall, validateLight, validatePin } from '../../utils/schemas/content.js';
+import { validateWall, validateLight, validatePin, areValidStrokePoints } from '../../utils/schemas/content.js';
 import { updateSettings } from './session-writers.js';
+import { writeFog, addFogCells, deleteFog } from '../fog-store.js';
+import { setPreviewMap } from '../map-preview.js';
+import { FOG_MODES, FOG_START } from '../../utils/ui-constants.js';
 
 /**
  * Run a Valibot-backed validator on a write payload. The schemas
@@ -38,10 +41,9 @@ function requireGM(sm, action) {
 export async function updateFog(sm, fog) {
   requireGM(sm, 'change fog of war');
   // Drop any caller-supplied base_version (CRDT obviates the LWW guard).
-  const { base_version: _omit, version: _omit2, ...rest } = fog ?? {};
   const id = sm.activeMapId;
   if (!id) return;
-  sm.yjs.fogMap.set(id, rest);
+  writeFog(sm.yjs, id, fog);
 }
 
 export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
@@ -52,12 +54,12 @@ export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
   const units = sm.settings?.systemConfig?.movement?.unitsPerCell || 5;
   const radiusCells = Math.ceil(radiusFeet / units);
   const revealed = new Set(sm.fog.revealed || []);
+  const added = [];
   const centerCol = token.col + (token.size || 1) / 2;
   const centerRow = token.row + (token.size || 1) / 2;
   const cellPx = map.cell_px || 40;
   const originPx = { x: centerCol * cellPx, y: centerRow * cellPx };
   const walls = sm.walls ? [...sm.walls.values()] : [];
-  let changed = false;
 
   for (let r = -radiusCells; r <= radiusCells; r++) {
     for (let c = -radiusCells; c <= radiusCells; c++) {
@@ -72,14 +74,12 @@ export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
       const key = `${col},${row}`;
       if (!revealed.has(key)) {
         revealed.add(key);
-        changed = true;
+        added.push(key);
       }
     }
   }
 
-  if (changed) {
-    sm.yjs.fogMap.set(sm.activeMapId, { ...sm.fog, revealed: Array.from(revealed) });
-  }
+  if (added.length > 0) addFogCells(sm.yjs, sm.activeMapId, added);
 }
 
 /**
@@ -101,11 +101,20 @@ export async function switchMap(sm, id) {
   return updateSettings(sm, { ...sm.settings, active_map_id: id });
 }
 
-export async function createMap(sm, config) {
+/**
+ * A new map reaches players only when the GM shows it, so while players
+ * have a map the GM lands in a preview of the new one. A room with no
+ * map yet has nothing to hide it from and goes straight to it. Fog
+ * starts covering the whole map unless the GM asked for it lifted.
+ * @param {{ fogStart?: string }} [options]
+ */
+export async function createMap(sm, config, options = {}) {
   requireGM(sm, 'create maps');
   const id = await allocateEntityId('map', sm.maps);
   sm.yjs.mapsMap.set(id, config);
-  await switchMap(sm, id);
+  if (options.fogStart === FOG_START.REVEALED) writeFog(sm.yjs, id, { mode: FOG_MODES.VISIBLE, revealed: [] });
+  if (sm.roomMapId && sm.maps.has(sm.roomMapId)) setPreviewMap(id);
+  else await switchMap(sm, id);
   return id;
 }
 
@@ -116,9 +125,27 @@ export async function updateMap(sm, id, config) {
 
 export async function deleteMap(sm, id) {
   requireGM(sm, 'delete maps');
-  if (!sm.maps.has(id) || sm.maps.size === 1) throw new Error('Cannot delete');
-  sm.yjs.mapsMap.delete(id);
-  if (sm.activeMapId === id) await switchMap(sm, sm.maps.keys().next().value);
+  if (!sm.maps.has(id)) return;
+  if (sm.maps.size === 1) {
+    throw new VTTError(ErrorType.VALIDATION, "You can't delete the last map. Make another map first.");
+  }
+  const nextId = [...sm.maps.keys()].find((key) => key !== id);
+  const y = sm.yjs;
+  y.doc.transact(() => {
+    for (const ymap of [y.tokensMap, y.wallsMap, y.lightsMap, y.pinsMap, y.templatesMap]) {
+      for (const [key, value] of [...ymap.entries()]) {
+        if (value.map_id === id) ymap.delete(key);
+      }
+    }
+    const strokes = y.drawingsArray.toArray();
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      if (strokes[i]?.map_id === id) y.drawingsArray.delete(i, 1);
+    }
+    deleteFog(y, id);
+    y.mapsMap.delete(id);
+  }, 'map-delete');
+  if (sm.previewMapId === id) sm.previewMap(null);
+  if (sm.roomMapId === id) await switchMap(sm, nextId);
 }
 
 export async function duplicateMap(sm, id) {
@@ -150,14 +177,6 @@ export async function removeWall(sm, id) {
   sm.yjs.wallsMap.delete(id);
 }
 
-export async function clearWalls(sm) {
-  requireGM(sm, 'clear walls');
-  const ids = [...sm.walls.keys()];
-  sm.yjs.wallsMap.doc.transact(() => {
-    for (const id of ids) sm.yjs.wallsMap.delete(id);
-  });
-}
-
 export async function addLight(sm, light) {
   requireGM(sm, 'add a light');
   if (!light?.id) throw new Error('Light must have id');
@@ -165,27 +184,10 @@ export async function addLight(sm, light) {
   sm.yjs.lightsMap.set(next.id, next);
 }
 
-export async function updateLight(sm, id, patch) {
-  requireGM(sm, 'edit a light');
-  const existing = sm.lights.get(id);
-  if (!existing) return;
-  const merged = { ...existing, ...patch, id };
-  const next = _validateWritePayload(sm, merged, validateLight, 'light');
-  sm.yjs.lightsMap.set(id, next);
-}
-
 export async function removeLight(sm, id) {
   requireGM(sm, 'remove a light');
   if (!sm.lights.has(id)) return;
   sm.yjs.lightsMap.delete(id);
-}
-
-export async function clearLights(sm) {
-  requireGM(sm, 'clear lights');
-  const ids = [...sm.lights.keys()];
-  sm.yjs.lightsMap.doc.transact(() => {
-    for (const id of ids) sm.yjs.lightsMap.delete(id);
-  });
 }
 
 export async function addPin(sm, pin) {
@@ -211,51 +213,35 @@ export async function removePin(sm, id) {
 }
 
 export async function addDrawing(sm, stroke) {
-  requireGM(sm, 'draw on the map');
-  pushDrawingHistory(sm);
-  sm.yjs.drawingsArray.push([stroke]);
+  if (!canDraw(sm)) throw new VTTError(ErrorType.PERMISSION, 'The GM has turned off player drawing.');
+  if (stroke?.points !== undefined) {
+    if (!areValidStrokePoints(stroke.points)) {
+      throw new VTTError(ErrorType.VALIDATION, 'Invalid or oversized drawing stroke points');
+    }
+  }
+  sm.yjs.drawingsArray.push([{ ...stroke, author_id: sm.widgetManager?.userId }]);
 }
 
 export async function removeDrawing(sm, id) {
-  requireGM(sm, 'remove a drawing');
   const arr = sm.yjs.drawingsArray;
   const idx = arr.toArray().findIndex((s) => s.id === id);
   if (idx < 0) return;
-  pushDrawingHistory(sm);
+  if (!canRemoveMark(sm, arr.get(idx))) {
+    throw new VTTError(ErrorType.PERMISSION, 'You can only erase your own drawings.');
+  }
   arr.delete(idx, 1);
 }
 
 export async function clearDrawings(sm) {
   requireGM(sm, 'clear drawings');
-  pushDrawingHistory(sm);
   const arr = sm.yjs.drawingsArray;
   if (arr.length > 0) arr.delete(0, arr.length);
 }
 
-export async function undoDrawing(sm) {
-  requireGM(sm, 'undo a drawing');
-  if (sm._drawingHistory.length === 0) return;
-  sm._drawingFuture.push(JSON.stringify(sm.drawings));
-  _replaceDrawings(sm, JSON.parse(sm._drawingHistory.pop()));
+export function undoDrawing(sm) {
+  return sm.yjs.undo();
 }
 
-export async function redoDrawing(sm) {
-  requireGM(sm, 'redo a drawing');
-  if (sm._drawingFuture.length === 0) return;
-  sm._drawingHistory.push(JSON.stringify(sm.drawings));
-  _replaceDrawings(sm, JSON.parse(sm._drawingFuture.pop()));
-}
-
-function _replaceDrawings(sm, next) {
-  const arr = sm.yjs.drawingsArray;
-  arr.doc.transact(() => {
-    if (arr.length > 0) arr.delete(0, arr.length);
-    if (next.length > 0) arr.push(next);
-  });
-}
-
-export function pushDrawingHistory(sm) {
-  sm._drawingHistory.push(JSON.stringify(sm.drawings));
-  if (sm._drawingHistory.length > 50) sm._drawingHistory.shift();
-  sm._drawingFuture = [];
+export function redoDrawing(sm) {
+  return sm.yjs.redo();
 }

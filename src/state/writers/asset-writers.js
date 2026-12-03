@@ -12,8 +12,10 @@
 
 import { allocateEntityId } from '../../utils/stable-id.js';
 import { ASSET_KINDS, ASSET_LIBRARY_MAX_ENTRIES } from '../../utils/constants.js';
+import { isValidMxc } from '../../utils/media-cache.js';
 
 const KINDS = new Set(/** @type {string[]} */ (Object.values(ASSET_KINDS)));
+export const MAX_ASSET_NAME_LENGTH = 256;
 
 /**
  * Record an uploaded image. Returns the asset id, the existing id when
@@ -25,29 +27,31 @@ const KINDS = new Set(/** @type {string[]} */ (Object.values(ASSET_KINDS)));
  */
 export async function recordAsset(sm, asset) {
   const mxc = asset?.mxc;
-  if (typeof mxc !== 'string' || !mxc.startsWith('mxc://')) return null;
+  if (!isValidMxc(mxc)) return null;
 
   const existing = findByMxc(sm, mxc);
   if (existing) return existing;
+
+  const rawName = typeof asset.name === 'string' ? asset.name : '';
+  const name = rawName.slice(0, MAX_ASSET_NAME_LENGTH);
+  const w = Number(asset.width);
+  const width = Number.isFinite(w) && w > 0 ? w : null;
+  const h = Number(asset.height);
+  const height = Number.isFinite(h) && h > 0 ? h : null;
 
   const id = await allocateEntityId('ast', sm.assets);
   sm.yjs.assetsMap.set(id, {
     id,
     mxc,
-    name: asset.name ?? '',
-    width: Number(asset.width) || null,
-    height: Number(asset.height) || null,
+    name,
+    width,
+    height,
     kind: KINDS.has(asset.kind) ? asset.kind : ASSET_KINDS.OTHER,
     uploaded_by: sm.widgetManager?.userId ?? null,
     ts: Number(asset.ts) || Date.now(),
   });
   evictOldest(sm);
   return id;
-}
-
-export async function removeAsset(sm, id) {
-  if (!sm.assets.has(id)) return;
-  sm.yjs.assetsMap.delete(id);
 }
 
 function findByMxc(sm, mxc) {

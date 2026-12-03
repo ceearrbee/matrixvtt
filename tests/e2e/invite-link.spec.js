@@ -46,7 +46,7 @@ test.describe('invite link', () => {
     await page.goto('app.html?join=nonsense');
     await expect(page.locator('#login-form')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#invite-banner')).toHaveCount(0);
-    await expect(page.locator('#login-error')).toContainText('nonsense');
+    await expect(page.locator('#login-error')).toContainText('invite link is incomplete');
   });
 
   test('survives the reload a registration detour costs', async ({ page }) => {
@@ -62,5 +62,23 @@ test.describe('invite link', () => {
     await page.fill('#password', 'hunter2');
     await page.click('#login-form button[type="submit"]');
     await expect(page.locator('#room-preview-modal')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('pasting an invite link into the discovery Join input enters the room', async ({ page }) => {
+    await page.goto('app.html');
+    await expect(page.locator('#login-form')).toBeVisible({ timeout: 15_000 });
+    await page.fill('#username', 'playwright');
+    await page.fill('#password', 'hunter2');
+    await page.click('#login-form button[type="submit"]');
+    await expect(page.locator('#new-session-input')).toBeVisible({ timeout: 15_000 });
+
+    const pastedLink = `https://vtt.example/${JOIN_URL}`;
+    await page.fill('#new-session-input', pastedLink);
+    await page.click('#new-session-btn');
+
+    const modal = page.locator('#room-preview-modal');
+    await expect(modal).toBeVisible({ timeout: 15_000 });
+    await modal.locator('[data-confirm]').click();
+    await expect(page.locator('#screen-vtt')).toBeVisible({ timeout: 15_000 });
   });
 });

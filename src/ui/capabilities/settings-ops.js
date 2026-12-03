@@ -1,5 +1,5 @@
 /**
- * settings-ops.js - narrow capability object consumed by Settings.jsx.
+ * Narrow capability object consumed by Settings.jsx.
  *
  * Settings.jsx reads display data directly off `ui` (presets, current
  * settings, room id, chat announcements) but routes every action

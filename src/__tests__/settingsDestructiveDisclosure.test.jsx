@@ -12,6 +12,7 @@ function makeUi({ isGM = true } = {}) {
     state: {
       isGM: () => isGM,
       settings: { name: 'r', system: 'dnd5e', systemConfig: {}, gm_user_ids: ['@me:m'], grid_px: 40 },
+      roomMembers: [],
       constructor: { getGameSystemPresets: () => ({ dnd5e: { meta: { name: 'D&D 5e' } } }) },
       yjs: { doc: null },
     },
@@ -35,7 +36,7 @@ describe('Settings destructive actions', () => {
     openSettingsModal(makeUi(), ops);
     const footer = document.querySelector('.settings-modal .form-actions');
     const labels = [...footer.querySelectorAll('button')].map((b) => b.textContent.trim());
-    expect(labels).toEqual(['Cancel', 'Save Settings']);
+    expect(labels).toEqual(['Cancel', 'Save settings']);
   });
 
   it('files them under a collapsed Advanced disclosure', () => {

@@ -1,5 +1,5 @@
 /**
- * InitiativeEntry.jsx - single row in the initiative tracker.
+ * Single row in the initiative tracker.
  */
 
 import { h } from 'preact';
@@ -8,9 +8,13 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { conditionAbbr, conditionLabel } from '../state/rulesets.js';
 import { DISPOSITIONS } from '../utils/constants.js';
-import { getHPColor, getHPZone } from '../utils/format.js';
+import { TOKEN_COLORS } from '../utils/ui-constants.js';
+import { getHPZone } from '../utils/format.js';
 import { tokensSignal, charactersSignal, npcsSignal } from '../state/signals.js';
+import { keyReorderTarget } from './combat/initiative-keys.js';
+import { isTokenHpVisible } from '../utils/token-visibility.js';
 import { ShieldIcon, CombatIcon, DiceIcon, RunIcon, PlayIcon } from './icons/index.jsx';
+import { bannerOwnsTurnControls } from './combat/your-turn.js';
 
 function movementLabel(ui, entry, token) {
   const mvmt = ui.state.settings?.systemConfig?.movement ?? {};
@@ -55,7 +59,8 @@ export function InitiativeEntry({
 }) {
   tokensSignal.value; charactersSignal.value; npcsSignal.value;
   const token = ui.state.tokens.get(entry.token_id);
-  const color = token?.color || '#666666';
+  const showHp = token ? isTokenHpVisible(ui?.state, token, isGM) : isGM;
+  const color = token?.color || TOKEN_COLORS.BODY_FALLBACK;
   const disposition = token?.disposition || entry.side || DISPOSITIONS.NEUTRAL;
   const DispIcon = disposition === DISPOSITIONS.FRIENDLY ? ShieldIcon : disposition === DISPOSITIONS.HOSTILE ? CombatIcon : null;
   const hpPercent = getHPPercentage(entry);
@@ -67,6 +72,7 @@ export function InitiativeEntry({
   const condIcons = shownConds.map((c) => conditionAbbr(systemConfig, c)).join(' ');
   const condNames = shownConds.map((c) => conditionLabel(systemConfig, c)).join(', ');
   const canControl = isCurrent && (isGM || myTurn);
+  const bannerOwns = bannerOwnsTurnControls(ui.state, ui.state.initiative);
   const myUserId = ui.state.widgetManager?.userId;
   const ownsToken = token?.owner_user_id && token.owner_user_id === myUserId;
   const needsRoll = entry.initiative == null && (isGM || ownsToken);
@@ -107,61 +113,79 @@ export function InitiativeEntry({
   };
 
   const onEntryClick = (e) => {
-    if (e.target.closest('button') || e.target.hasAttribute('contenteditable')) return;
+    if (e.target.closest('button, input')) return;
     if (typeof ui.previewToken === 'function') ui.previewToken(entry.token_id);
     else ui._selectTokenAndSwitchTab(entry.token_id);
   };
 
   const onKeyDown = (e) => {
     if (!isGM) return;
-    const count = ui.state.initiative.order.length;
-    if (e.key === 'ArrowUp' && index > 0) {
-      e.preventDefault();
-      ui.reorderInitiative(index, index - 1);
-    } else if (e.key === 'ArrowDown' && index < count - 1) {
-      e.preventDefault();
-      ui.reorderInitiative(index, index + 1);
-    }
+    const target = keyReorderTarget(e.key, index, ui.state.initiative.order.length);
+    if (target === null) return;
+    e.preventDefault();
+    ui.reorderInitiative(index, target);
   };
 
-  const onInitBlur = (e) => ui.setInitiativeRoll(index, e.target.textContent?.trim());
+  const onInitBlur = (e) => {
+    const value = e.target.value.trim();
+    if (value !== '' && value !== String(entry.initiative)) ui.setInitiativeRoll(index, value);
+  };
+  const onInitKeyDown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') e.target.blur();
+  };
+
+  const onRemove = (e) => {
+    e.stopPropagation();
+    const rows = [...e.currentTarget.closest('[role="list"]').querySelectorAll('.ie')];
+    const at = rows.findIndex((r) => r.contains(e.currentTarget));
+    const next = rows[at + 1] ?? rows[at - 1] ?? null;
+    ui.removeFromInitiative(entry.token_id);
+    next?.focus();
+  };
 
   return h('div', { style: 'display:contents' }, [
-    (isCurrent && myTurn) && h('div', { class: 'your-turn-banner', 'aria-live': 'assertive' }, 'Your turn'),
+    (isCurrent && myTurn && !bannerOwns) && h('div', { class: 'your-turn-banner', 'aria-live': 'assertive' }, 'Your turn'),
     h('div', {
       class: `ie ${isCurrent ? 'cur' : ''} ${isDefeated ? 'ie--defeated' : ''}`,
       ref: setNodeRef,
       style,
       'data-token-id': entry.token_id,
       'data-index': index,
-      tabindex: 0,
+      ...attributes,
+      ...listeners,
+      tabIndex: 0,
       role: 'listitem',
+      'aria-describedby': undefined,
+      'aria-pressed': undefined,
       ...(isCurrent ? { 'aria-current': 'step' } : {}),
       'aria-label': `${entry.name}, initiative ${entry.initiative ?? '?'}${isCurrent ? ', current turn' : ''}${isDefeated ? ', defeated' : ''}.`,
       onClick: onEntryClick,
       onKeyDown,
-      ...attributes,
-      ...listeners,
     }, [
       h('div', { class: 'ie__header' }, [
         h('div', { class: 'ie__dot', style: `background:${color}`, 'aria-hidden': 'true' }),
         h('span', { class: `ie__name ${isCurrent ? 'ie__name--current' : ''}`, title: `Disposition: ${disposition}` }, [
           DispIcon && h(DispIcon, {}),
           DispIcon ? ' ' : '',
-          `${isDefeated ? '💀 ' : ''}${entry.name}`,
-          isDefeated && h('span', { class: 'ie__defeated-label', 'aria-hidden': 'true' }, ' (defeated)'),
+          entry.name,
+          isDefeated && h('span', { class: 'ie__defeated-label' }, ' (defeated)'),
         ]),
         needsRoll
           ? h('button', { class: 'ie__init ie__roll-init', title: 'Roll initiative', onClick: (e) => { e.stopPropagation(); ui.rollMyInitiative(entry.token_id); } }, [h(DiceIcon, {}), ' Roll'])
           : (entry.initiative != null && Number(entry.initiative) !== 0)
             ? isGM
-              ? h('span', { class: 'ie__init', contentEditable: true, 'data-init-roll': true, 'data-index': index, title: 'Click to edit', onBlur: onInitBlur, onPointerDown: (e) => e.stopPropagation() }, String(entry.initiative))
+              ? h('input', {
+                type: 'number', class: 'ie__init ie__init-input', 'data-init-roll': true, 'data-index': index,
+                key: `init-${entry.initiative}`, 'aria-label': `${entry.name} initiative`, defaultValue: String(entry.initiative),
+                onBlur: onInitBlur, onKeyDown: onInitKeyDown, onPointerDown: (e) => e.stopPropagation(),
+              })
               : h('span', { class: 'ie__init' }, String(entry.initiative))
             : null,
       ]),
       h('div', { class: 'ie__body' }, [
-        h('span', { class: 'ie__hp-text' }, `${entry.hp_current ?? '?'}/${entry.hp_max ?? '?'}`),
-        h('div', {
+        showHp && h('span', { class: 'ie__hp-text' }, `${entry.hp_current ?? '?'}/${entry.hp_max ?? '?'}`),
+        showHp && h('div', {
           class: 'ie__hp-bar', role: 'meter',
           'aria-label': `${entry.name} HP`,
           'aria-valuenow': entry.hp_current ?? 0,
@@ -171,7 +195,7 @@ export function InitiativeEntry({
         }, h('div', {
           class: 'ie__hp-fill',
           'data-zone': getHPZone(entry),
-          style: `width:${hpPercent}%;background:${getHPColor(hpPercent)}`,
+          style: `width:${hpPercent}%`,
         })),
         !isCompact && token?.ac != null && token.ac !== '' && h('span', { class: 'ie__ac' }, `AC ${token.ac}`),
         !isCompact && move && h('span', { class: 'ie__move', title: 'Movement remaining this turn', 'aria-label': `${move.remaining} of ${move.max} movement cells remaining` }, [h(RunIcon, {}), ` ${move.remaining}/${move.max}`]),
@@ -188,8 +212,8 @@ export function InitiativeEntry({
           }, `${delta > 0 ? '+' : ''}${delta}`))),
         !isCompact && isGM && !isCurrent && h('button', { class: 'ie__set-turn', 'data-set-turn': true, 'data-index': index, 'aria-label': `Jump to ${entry.name}'s turn`,
         title: `Jump to ${entry.name}'s turn`, onClick: (e) => { e.stopPropagation(); ui.setTurn(index); }, onPointerDown: (e) => e.stopPropagation() }, h(PlayIcon, {})),
-        !isCompact && isGM && h('button', { class: 'ie__remove', 'aria-label': 'Remove from initiative',
-        title: 'Remove from initiative', onClick: (e) => { e.stopPropagation(); ui.removeFromInitiative(entry.token_id); }, onPointerDown: (e) => e.stopPropagation() }, '×'),
+        !isCompact && isGM && h('button', { class: 'ie__remove', 'aria-label': `Remove ${entry.name} from initiative`,
+        title: 'Remove from initiative', onClick: onRemove, onPointerDown: (e) => e.stopPropagation() }, '×'),
         // Chevron toggle: inactive rows collapse to name + HP by
         // default; click reveals the rest (AC, conditions, HP nudgers,
         // etc.). Active rows hide the chevron since they always show
@@ -212,7 +236,7 @@ export function InitiativeEntry({
           onClick: (e) => { e.stopPropagation(); ui.toggleCombatAction(ae.key); },
           onPointerDown: (e) => e.stopPropagation(),
         }, ae.label)),
-        h('button', { class: 'ie__end-turn', 'aria-label': 'End turn', onClick: (e) => { e.stopPropagation(); ui.nextTurn(); }, onPointerDown: (e) => e.stopPropagation() }, [h(PlayIcon, {}), ' End']),
+        !bannerOwns && h('button', { class: 'ie__end-turn', 'aria-label': 'End turn', onClick: (e) => { e.stopPropagation(); ui.nextTurn(); }, onPointerDown: (e) => e.stopPropagation() }, [h(PlayIcon, {}), ' End turn']),
       ]),
     ]),
   ]);

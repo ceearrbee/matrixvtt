@@ -9,6 +9,9 @@
  * The validator is non-throwing - importers surface the messages.
  */
 
+import { validateCharacterWizard } from './validateCharacterWizard.js';
+import { validateStarterNpcs } from './validateStarterNpcs.js';
+
 // Must match OPS keys in engine/evaluate.js
 const KNOWN_OPS = new Set([
   '+', '-', '*', '/', 'floor', 'ceil', 'max', 'min',
@@ -36,6 +39,11 @@ export function validateRuleset(rs) {
   // Required: meta.name
   if (!rs.meta || typeof rs.meta.name !== 'string' || rs.meta.name.length === 0) {
     errors.push('meta.name is required');
+  }
+
+  // The system picker shows meta.summary, so it must be text when present.
+  if (rs.meta?.summary !== undefined && typeof rs.meta.summary !== 'string') {
+    errors.push('meta.summary must be a string');
   }
 
   // spec_version: optional (warns when absent), must be string, warn on future.
@@ -112,6 +120,9 @@ export function validateRuleset(rs) {
     }
     list.forEach((entry, i) => {
       if (!entry?.kind) errors.push(`${key}.${listName}[${i}].kind is required`);
+      if (listName === 'sections' && entry?.light !== undefined && typeof entry.light !== 'boolean') {
+        errors.push(`${key}.${listName}[${i}].light must be true or false`);
+      }
     });
   }
 
@@ -123,11 +134,23 @@ export function validateRuleset(rs) {
     } else {
       fields.forEach((f, i) => {
         if (!f?.kind) errors.push(`character_form.fields[${i}].kind is required`);
-        else if (f.kind === 'row' && !Array.isArray(f.fields)) {
-          errors.push(`character_form.fields[${i}].fields is required for row fields`);
+        else if ((f.kind === 'row' || f.kind === 'section') && !Array.isArray(f.fields)) {
+          errors.push(`character_form.fields[${i}].fields is required for ${f.kind} fields`);
+        }
+        if (f?.kind === 'section' && typeof f.title !== 'string') {
+          errors.push(`character_form.fields[${i}].title is required for section fields`);
         }
       });
     }
+  }
+
+  // Optional: character_wizard
+  if (rs.character_wizard !== undefined) {
+    validateCharacterWizard(rs.character_wizard, errors);
+  }
+
+  if (rs.starter_npcs !== undefined) {
+    validateStarterNpcs(rs.starter_npcs, errors);
   }
 
   // Optional: combat.common_actions

@@ -20,7 +20,7 @@ function mkSM({ gm = false } = {}) {
   const widgetManager = {
     sendStateEvent: vi.fn(async () => 'evt-1'),
     userId: ME,
-    isStandalone: true,
+    isWidgetStub: true,
     roomId: '!r:s',
   };
   const sm = new StateManager(widgetManager, null);
@@ -78,32 +78,20 @@ describe('combat-writers - GM gates', () => {
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('addTemplate', async () => {
+    it('addTemplate with player drawing off', async () => {
+      sm.settings = { ...sm.settings, players_can_draw: false };
       const s = vi.spyOn(sm.yjs.templatesMap, 'set');
       await expectRejectsPermission(sm.addTemplate({ id: 't-1' }));
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('updateTemplate', async () => {
-      sm.templates.set('t-1', { id: 't-1' });
-      const s = vi.spyOn(sm.yjs.templatesMap, 'set');
-      await expectRejectsPermission(sm.updateTemplate('t-1', { x: 1 }));
-      expect(s).not.toHaveBeenCalled();
-    });
-
-    it('removeTemplate', async () => {
-      sm.templates.set('t-1', { id: 't-1' });
+    it('removeTemplate of another user\'s template', async () => {
+      sm.yjs.templatesMap.set('t-1', { id: 't-1', author_id: '@other:s' });
       const s = vi.spyOn(sm.yjs.templatesMap, 'delete');
       await expectRejectsPermission(sm.removeTemplate('t-1'));
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('clearTemplates', async () => {
-      sm.templates.set('t-1', { id: 't-1' });
-      const s = vi.spyOn(sm.yjs.templatesMap, 'delete');
-      await expectRejectsPermission(sm.clearTemplates());
-      expect(s).not.toHaveBeenCalled();
-    });
   });
 
   describe('GM allowed', () => {
@@ -119,8 +107,8 @@ describe('combat-writers - GM gates', () => {
 
     it('addTemplate writes', async () => {
       const s = vi.spyOn(sm.yjs.templatesMap, 'set');
-      await sm.addTemplate({ id: 't-1', shape: 'circle' });
-      expect(s).toHaveBeenCalledWith('t-1', { id: 't-1', shape: 'circle' });
+      await sm.addTemplate({ id: 't-1', shape: 'circle', map_id: 'm1', origin: { col: 0, row: 0 } });
+      expect(s).toHaveBeenCalledWith('t-1', { id: 't-1', shape: 'circle', map_id: 'm1', origin: { col: 0, row: 0 }, author_id: ME });
     });
   });
 });
@@ -182,12 +170,6 @@ describe('world-writers - GM gates', () => {
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('clearWalls', async () => {
-      sm.walls.set('w-1', { id: 'w-1' });
-      const s = vi.spyOn(sm.yjs.wallsMap, 'delete');
-      await expectRejectsPermission(sm.clearWalls());
-      expect(s).not.toHaveBeenCalled();
-    });
   });
 
   describe('non-GM rejected (lights)', () => {
@@ -200,13 +182,6 @@ describe('world-writers - GM gates', () => {
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('updateLight', async () => {
-      sm.lights.set('l-1', { id: 'l-1' });
-      const s = vi.spyOn(sm.yjs.lightsMap, 'set');
-      await expectRejectsPermission(sm.updateLight('l-1', { bright: 20 }));
-      expect(s).not.toHaveBeenCalled();
-    });
-
     it('removeLight', async () => {
       sm.lights.set('l-1', { id: 'l-1' });
       const s = vi.spyOn(sm.yjs.lightsMap, 'delete');
@@ -214,12 +189,6 @@ describe('world-writers - GM gates', () => {
       expect(s).not.toHaveBeenCalled();
     });
 
-    it('clearLights', async () => {
-      sm.lights.set('l-1', { id: 'l-1' });
-      const s = vi.spyOn(sm.yjs.lightsMap, 'delete');
-      await expectRejectsPermission(sm.clearLights());
-      expect(s).not.toHaveBeenCalled();
-    });
   });
 
   describe('non-GM rejected (pins)', () => {
@@ -251,26 +220,20 @@ describe('world-writers - GM gates', () => {
     let sm;
     beforeEach(() => { sm = mkSM({ gm: false }); });
 
-    it('addDrawing', async () => {
+    it('addDrawing with player drawing off', async () => {
+      sm.settings = { ...sm.settings, players_can_draw: false };
       const before = sm.yjs.drawingsArray.length;
       await expectRejectsPermission(sm.addDrawing({ id: 'd-1', points: [] }));
       expect(sm.yjs.drawingsArray.length).toBe(before);
     });
 
-    it('removeDrawing', async () => {
+    it('removeDrawing of another user\'s stroke', async () => {
+      sm.yjs.drawingsArray.push([{ id: 'd-1', points: [], author_id: '@other:s' }]);
       await expectRejectsPermission(sm.removeDrawing('d-1'));
     });
 
     it('clearDrawings', async () => {
       await expectRejectsPermission(sm.clearDrawings());
-    });
-
-    it('undoDrawing', async () => {
-      await expectRejectsPermission(sm.undoDrawing());
-    });
-
-    it('redoDrawing', async () => {
-      await expectRejectsPermission(sm.redoDrawing());
     });
   });
 
@@ -280,9 +243,9 @@ describe('world-writers - GM gates', () => {
 
     it('updateFog writes', async () => {
       sm.activeMapId = 'map-1';
-      const s = vi.spyOn(sm.yjs.fogMap, 'set');
-      await sm.updateFog({ mode: 'hidden', revealed: [] });
-      expect(s).toHaveBeenCalledWith('map-1', { mode: 'hidden', revealed: [] });
+      await sm.updateFog({ mode: 'hidden', revealed: ['1,1'] });
+      expect(sm.yjs.fogMap.get('map-1')).toEqual({ mode: 'hidden' });
+      expect(sm.yjs.fogCellsMap.has('map-1|1,1')).toBe(true);
     });
 
     it('addWall writes (with valid payload shape)', async () => {

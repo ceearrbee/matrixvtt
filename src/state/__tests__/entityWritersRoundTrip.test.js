@@ -21,14 +21,13 @@ function makeStateManager(userId = '@gm:m') {
   const widgetManager = {
     userId,
     roomId: '!demo:server',
-    isStandalone: true,
+    isWidgetStub: true,
     sendStateEvent: vi.fn().mockResolvedValue({}),
     getApi: () => null,
     init: vi.fn(),
   };
   const sm = new StateManager(widgetManager, new SubscriptionManager());
-  // Mark this user as GM so writers that gate on isGM don't reject.
-  sm.settings = { ...sm.settings, gm_user_ids: [userId] };
+  sm.powerLevels = { users: { [userId]: 50 } };
   return sm;
 }
 
@@ -114,10 +113,4 @@ describe('tokens round-trip', () => {
     expect(sm.tokens.has('t1')).toBe(false);
   });
 
-  it('deleteToken removes the token from sm.tokens', async () => {
-    await sm.updateToken('t2', { id: 't2', col: 0, row: 0, size: 1 });
-    expect(sm.tokens.has('t2')).toBe(true);
-    await sm.deleteToken('t2');
-    expect(sm.tokens.has('t2')).toBe(false);
-  });
 });

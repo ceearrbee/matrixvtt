@@ -17,7 +17,6 @@ function mkUi({ hs = 'matrix.org', uid = '@u:m.org', rid = '!r:m.org', mid = 'ma
       callsLastMinute: [],
     },
     state: { activeMapId: mid },
-    _copyDebugToken: () => {},
     _clearDebugStorage: () => {},
     _hardReload: () => {},
   };

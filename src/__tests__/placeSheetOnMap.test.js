@@ -19,7 +19,7 @@ function makeUI({ activeMapId = 'map-1' } = {}) {
     activeMapId,
     updateToken: vi.fn(async (id, token) => { tokens.set(id, token); }),
   };
-  const widgetManager = { isStandalone: true, userId: '@gm:s' };
+  const widgetManager = { isWidgetStub: true, userId: '@gm:s' };
   const ui = createMinimalUI(state, widgetManager, null);
   ui._toast = vi.fn();
   return { ui, state, tokens };

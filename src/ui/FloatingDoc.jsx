@@ -1,5 +1,5 @@
 /**
- * FloatingDoc.jsx - pop-up viewer for handouts AND pages.
+ * Pop-up viewer for handouts AND pages.
  *
  * Replaces the previous two read surfaces (handout ModalFactory modal
  * and Pages right-edge drawer) with a single floating panel that:
@@ -16,18 +16,13 @@
  */
 
 import { h } from 'preact';
-import { useEffect, useRef, useMemo, useState } from "preact/hooks";
+import { useEffect, useRef } from 'preact/hooks';
+import { useFocusInAndBack } from './hooks/use-focus-in-and-back.js';
 import { openDocsSignal } from '../state/ui-signals.js';
-import { handoutsSignal, pagesSignal, mapsSignal } from '../state/signals.js';
-import { renderMarkdown } from '../utils/renderMarkdown.js';
-import { renderWikilinks } from '../utils/wikilinks.js';
-import { canEditPage } from '../state/reader.js';
-import { dispatchRollWikilink } from './tables/wikilink.js';
-import { normalizeEmDashes } from '../utils/format.js';
+import { handoutsSignal, pagesSignal } from '../state/signals.js';
+import { HandoutBody, PageBody } from './FloatingDocBodies.jsx';
 
-import { dispatchMapWikilink } from './maps/wikilink.js';
-import { ensurePageThreadRoot } from '../utils/page-comments.js';
-import { ThreadView } from './ThreadView.jsx';
+export { handleWikilinkClick } from './FloatingDocBodies.jsx';
 
 // Stagger panel positions so multiple opens don't pile up exactly.
 const STAGGER_PX = 24;
@@ -39,138 +34,13 @@ function pickInitialPosition(index) {
   };
 }
 
-function buildWikilinkRefs(ui) {
-  const titleToId = new Map();
-  for (const [id, ho] of ui.state.handouts.entries()) if (ho?.title) titleToId.set(ho.title, id);
-  const pagesByTitle = new Map();
-  for (const p of ui.state.pages.values()) if (p?.title) pagesByTitle.set(p.title, p.id);
-  return {
-    titleToId,
-    tables: ui.state.tables,
-    refs: {
-      pagesByTitle,
-      characters: ui.state.characters,
-      npcs: ui.state.npcs,
-      items: ui.state.items,
-      spells: ui.state.spells,
-      maps: ui.state.maps,
-    },
-  };
-}
-
-export function handleWikilinkClick(ui, e) {
-  const handoutLink = e.target.closest?.('a.wikilink[data-handout-id]');
-  if (handoutLink) {
-    e.preventDefault();
-    ui.openDoc('handout', handoutLink.getAttribute('data-handout-id'));
-    return;
-  }
-  const pageLink = e.target.closest?.('a.wikilink[data-page-id]');
-  if (pageLink) {
-    e.preventDefault();
-    ui.openDoc('page', pageLink.getAttribute('data-page-id'));
-    return;
-  }
-  const rollLink = e.target.closest?.('a.wikilink[data-roll-table]');
-  if (rollLink) {
-    e.preventDefault();
-    e.stopPropagation();
-    dispatchRollWikilink(ui, rollLink);
-    return;
-  }
-  const mapLink = e.target.closest?.('a.wikilink[data-map-id]');
-  if (mapLink) {
-    e.preventDefault();
-    e.stopPropagation();
-    dispatchMapWikilink(ui, mapLink);
-    return;
-  }
-  const previewLink = e.target.closest?.('a.wikilink[data-preview-kind]');
-  if (previewLink) {
-    e.preventDefault();
-    const kind = previewLink.getAttribute('data-preview-kind');
-    const id = previewLink.getAttribute('data-preview-id');
-    ({
-      character: ui.showCharacterPreview,
-      npc:       ui.showNPCPreview,
-      item:      ui.showItemPreview,
-      spell:     ui.showSpellPreview,
-    }[kind])?.(id);
-  }
-}
-
-function HandoutBody({ ui, handout }) {
-  handoutsSignal.value; // subscribe so cross-handout wikilinks re-resolve
-  const wl = useMemo(() => buildWikilinkRefs(ui), [handoutsSignal.value, pagesSignal.value, mapsSignal.value]);
-  const html = useMemo(
-    () => renderWikilinks(renderMarkdown(handout.content || ''), wl.titleToId, wl.tables, wl.refs),
-    [handout.content, wl],
-  );
-  return h('div', { class: 'floating-doc__body' }, [
-    handout.image_url && h('img', {
-      class: 'floating-doc__image',
-      src: handout.image_url,
-      alt: '',
-    }),
-    h('div', {
-      class: 'markdown floating-doc__markdown',
-      dangerouslySetInnerHTML: { __html: html },
-      onClick: (e) => handleWikilinkClick(ui, e),
-    }),
-  ]);
-}
-
-function PageBody({ ui, page }) {
-  handoutsSignal.value; pagesSignal.value; mapsSignal.value;
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const wl = useMemo(() => buildWikilinkRefs(ui), [handoutsSignal.value, pagesSignal.value, mapsSignal.value]);
-  const html = useMemo(
-    () => renderWikilinks(renderMarkdown(page.body || ''), wl.titleToId, wl.tables, wl.refs),
-    [page.body, wl],
-  );
-  const mayEdit = canEditPage(ui.state, page);
-
-  return h('div', { class: 'floating-doc__body' }, [
-    h('div', { class: 'floating-doc__chips' }, [
-      h('span', { class: 'chip' }, page.kind),
-      h('span', { class: 'chip' }, page.visibility),
-      h('span', { class: 'chip' }, `Edited ${new Date(page.updated_at).toLocaleDateString()}`),
-    ]),
-    h('div', {
-      class: 'markdown floating-doc__markdown',
-      dangerouslySetInnerHTML: { __html: html },
-      onClick: (e) => handleWikilinkClick(ui, e),
-    }),
-    h('div', { class: 'floating-doc__footer' }, [
-      mayEdit && h('button', {
-        type: 'button',
-        class: 'dbt dbt--sm',
-        onClick: () => ui.showPageForm(page.id),
-      }, 'Edit'),
-      h('button', {
-        type: 'button',
-        class: 'dbt dbt--sm',
-        onClick: async () => {
-          if (!commentsOpen) {
-            try { await ensurePageThreadRoot(ui.state, page.id); }
-            catch (err) { ui._toast?.(`Comments: ${err.message}`, 'error'); return; }
-          }
-          setCommentsOpen((v) => !v);
-        },
-      }, commentsOpen ? 'Hide comments' : 'Show comments'),
-    ]),
-    commentsOpen && page.thread_root_event_id && h('div', {
-      class: 'floating-doc__comments',
-    }, h(ThreadView, { ui, rootEventId: page.thread_root_event_id })),
-  ]);
-}
-
 function FloatingDoc({ ui, descriptor, index }) {
   const headerRef = useRef(null);
   const panelRef = useRef(null);
   const dragState = useRef({ active: false, dx: 0, dy: 0 });
   const initial = pickInitialPosition(index);
   const pos = useRef({ x: initial.x, y: initial.y });
+  useFocusInAndBack(panelRef);
 
   useEffect(() => {
     if (!panelRef.current) return;
@@ -276,7 +146,7 @@ function FloatingDoc({ ui, descriptor, index }) {
     ]);
   }
 
-  const title = normalizeEmDashes(handout?.title || page?.title || 'Untitled');
+  const title = handout?.title || page?.title || 'Untitled';
   const titleId = `floating-doc-title-${descriptor.key.replace(/[^a-z0-9]/gi, '-')}`;
 
   return h('aside', {
@@ -314,8 +184,8 @@ function FloatingDoc({ ui, descriptor, index }) {
       }, '×'),
     ]),
     handout
-      ? h(HandoutBody, { ui, handout })
-      : h(PageBody, { ui, page }),
+      ? h(HandoutBody, { ui, handout, handoutId: descriptor.id })
+      : h(PageBody, { ui, page, pageId: descriptor.id }),
   ]);
 }
 
@@ -326,8 +196,7 @@ export function FloatingDocs({ ui }) {
   // Close docs whose backing handout/page has been deleted. Only docs
   // that resolved at least once close automatically; a doc opened
   // before sync delivers its content keeps the placeholder. Skipped
-  // during sync refreshes: loadInitialState clears every collection
-  // before the snapshot refills, and that gap must not eat open docs.
+  // during sync refreshes so a half-applied load cannot eat open docs.
   const resolvedRef = useRef(new Set());
   useEffect(() => {
     if (ui.state.refreshing) return;
@@ -349,7 +218,7 @@ export function FloatingDocs({ ui }) {
   // The host stays unstyled on purpose: every panel inside is
   // fixed-positioned, and a positioned host with a z-index would open a
   // stacking context that pins them all under the chrome at --z-panel.
-  return h('div', { class: 'floating-docs', 'aria-live': 'polite' },
+  return h('div', { class: 'floating-docs' },
     docs.map((d, i) => h(FloatingDoc, { key: d.key, ui, descriptor: d, index: i })),
   );
 }

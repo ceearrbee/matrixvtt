@@ -1,5 +1,5 @@
 /**
- * NotificationLog.jsx - body for the `notifications` popup.
+ * Body for the `notifications` popup.
  *
  * Lists the session's toast history (newest first) from
  * notification-history.js. Opening the panel marks everything read,
@@ -13,7 +13,6 @@ import {
   notificationHistorySignal, markAllRead, clearNotifications,
 } from '../state/notification-history.js';
 
-const LEVEL_ICON = { info: 'ℹ️', success: '✓', warn: '⚠️', error: '✕' };
 const LEVEL_WORD = { info: 'Info', success: 'Success', warn: 'Warning', error: 'Error' };
 
 function relTime(ts, now) {
@@ -46,7 +45,6 @@ export function NotificationLog() {
             key: e.id,
             class: `notification-log__item notification-log__item--${e.level}`,
           }, [
-            h('span', { class: 'notification-log__icon', 'aria-hidden': 'true' }, LEVEL_ICON[e.level] || '•'),
             h('span', { class: 'notification-log__level' }, `${LEVEL_WORD[e.level] || e.level}: `),
             h('span', { class: 'notification-log__msg' }, e.message),
             h('span', { class: 'notification-log__time' }, relTime(e.ts, now)),

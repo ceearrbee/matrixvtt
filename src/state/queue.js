@@ -9,12 +9,13 @@
 import { stateEventsEqual, validateStateEvent } from '../utils/schemas.js';
 import { VTTError, ErrorType } from '../utils/errorHandling.js';
 import { EVENT_TYPES, STORAGE_KEYS, VTT_EVENTS } from '../utils/constants.js';
-import { canSendEventType } from './reader.js';
+import { canSendStateEventType, canSendRoomEventType } from './reader.js';
 import { stripSystemConfigForWrite } from './settings-marshal.js';
 import {
   pendingStorage, pendingKey, withinPendingCap, PENDING_MAX_BYTES,
 } from './pending-storage.js';
 import { logger } from '../utils/logger.js';
+import { isRetriableSendError } from '../utils/matrixRetry.js';
 
 const MAX_EVENT_BYTES = 63000;
 const DRAIN_DELAY_MS = 2000;
@@ -28,7 +29,7 @@ export async function sendStateEvent(sm, type, stateKey, content) {
   // sufficient power for `type`, refuse the write rather than queuing a
   // guaranteed-403 send. The homeserver remains authoritative; this is
   // an immediate-feedback shortcut and a defence against queue bloat.
-  if (!canSendEventType(sm, type)) {
+  if (!canSendStateEventType(sm, type)) {
     throw new VTTError(
       ErrorType.PERMISSION,
       `You do not have permission to send ${type} events in this room.`
@@ -58,27 +59,21 @@ export async function sendStateEvent(sm, type, stateKey, content) {
     throw new VTTError(ErrorType.VALIDATION, err?.message || `Invalid ${type} payload`, err);
   }
 
+  // A parked write for this key would land after a direct send and
+  // overwrite it, so the newer content takes the parked slot instead.
+  if (sm._retryQueue?.has(cacheKey)) {
+    enqueue(sm, type, stateKey, content, cacheKey);
+    return;
+  }
+
   try {
     const res = await sm.widgetManager.sendStateEvent(type, stateKey, content);
     sm.lastSentState?.set(cacheKey, structuredClone(content));
     return res;
   } catch (e) {
-    if (_isRetriable(e)) enqueue(sm, type, stateKey, content, cacheKey);
+    if (isRetriableSendError(e)) enqueue(sm, type, stateKey, content, cacheKey);
     else throw e;
   }
-}
-
-function _isRetriable(err) {
-  // matrix-js-sdk's MatrixError exposes the HTTP status as `httpStatus`,
-  // not `status` - a fetch-flavoured wrapper would set `status`. Check
-  // both shapes so a wrapped or unwrapped error doesn't silently
-  // demote a 429/5xx to fatal: a chunked snapshot publish that hits a
-  // 429 on a later chunk must park the chunk in the retry queue, not
-  // throw at the call site.
-  const status = err?.httpStatus ?? err?.status;
-  if (status === 429) return true;
-  if (status >= 500 && status < 600) return true;
-  return false;
 }
 
 // Room events are append-only (no stateKey dedup) and their order can
@@ -87,7 +82,7 @@ function _isRetriable(err) {
 let _roomEventSeq = 0;
 
 export async function sendRoomEvent(sm, type, content) {
-  if (!canSendEventType(sm, type)) {
+  if (!canSendRoomEventType(sm, type)) {
     throw new VTTError(
       ErrorType.PERMISSION,
       `You do not have permission to send ${type} events in this room.`
@@ -103,7 +98,7 @@ export async function sendRoomEvent(sm, type, content) {
   try {
     return await sm.widgetManager.sendRoomEvent(type, content);
   } catch (e) {
-    if (_isRetriable(e)) {
+    if (isRetriableSendError(e)) {
       _enqueueRoomEvent(sm, type, content);
       return;
     }
@@ -161,7 +156,7 @@ export async function drainRetryQueue(sm) {
       }
       sm._retryQueue.delete(key);
     } catch (e) {
-      if (_isRetriable(e)) {
+      if (isRetriableSendError(e)) {
         // 429 or 5xx - keep the item queued, back off and try again.
         _emitQueuePending(sm);
         scheduleDrain(sm);

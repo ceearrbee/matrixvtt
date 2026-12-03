@@ -3,7 +3,7 @@
  * staged position, Escape rolls back to the cell where M was pressed.
  *
  * Implementation note: the move-mode pipe is collab-safe - each arrow
- * press still publishes through moveTokenBy so other clients see the
+ * press still publishes through updateTokenPosition so other clients see the
  * movement live, but Escape writes the original col/row back as a
  * single state event, restoring the prior position without a local
  * staging buffer that could vanish on tab close.
@@ -18,7 +18,13 @@ function fakeMr({ token = { id: 't1', col: 3, row: 5, name: 'Aria' } } = {}) {
     selectedToken: token.id,
     _moveMode: false,
     state: {
+      map: { cell_px: 40, width_cells: 20, height_cells: 20 },
       tokens,
+      canMoveToken: () => true,
+      async updateTokenPosition(id, col, row) {
+        tokens.set(id, { ...tokens.get(id), col, row });
+        updates.push({ id, col, row });
+      },
       async updateToken(id, next) {
         const existing = tokens.get(id);
         const merged = { ...existing, ...next };
@@ -43,7 +49,7 @@ describe('keyboard move mode - Enter/Escape semantics', () => {
 
     press('ArrowRight');        // arms move mode, (3,5) → (4,5)
     press('ArrowRight');        // (4,5) → (5,5)
-    await Promise.resolve();    // flush microtasks for async updateToken
+    await new Promise((r) => setTimeout(r, 0));
 
     press('Escape');            // should rewrite back to (3,5)
     await new Promise((r) => setTimeout(r, 0));
@@ -58,7 +64,7 @@ describe('keyboard move mode - Enter/Escape semantics', () => {
     setupKeyboard(mr);
 
     press('ArrowDown');         // arms move mode, (3,5) → (3,6)
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     const beforeEnter = updates.length;
 
     press('Enter');

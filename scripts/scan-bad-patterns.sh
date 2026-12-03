@@ -24,19 +24,31 @@ for required in src docs .github; do
   fi
 done
 
+# scan LABEL PATTERN [EXCLUDE_PATH_REGEX]
+# Greps src/ and the HTML entry pages. Exclusions match the whole path
+# from the repo root, so a file elsewhere that happens to share a
+# basename with an allowed file is still scanned. Comment lines are
+# ignored.
 scan() {
   local label="$1"
   local pattern="$2"
-  shift 2
-  # Remaining args are extra grep options (e.g., --exclude=foo).
+  local exclude="${3:-}"
   local hits status
-  hits=$(grep -rEn "$pattern" src/ "$@") || status=$?
+  local targets=(src/)
+  shopt -s nullglob
+  targets+=(./*.html)
+  shopt -u nullglob
+  hits=$(grep -rEn "$pattern" "${targets[@]}") || status=$?
   status=${status:-0}
   if [ "$status" -ge 2 ]; then
     echo "❌ $label: grep failed (exit $status); scan is not trustworthy"
     echo
     fail=1
     return
+  fi
+  hits=$(printf '%s\n' "$hits" | sed 's|^\./||' | grep -vE '^[^:]+:[0-9]+:\s*(//|\*|/\*)' || true)
+  if [ -n "$exclude" ]; then
+    hits=$(printf '%s\n' "$hits" | grep -vE "^($exclude):" || true)
   fi
   if [ -n "$hits" ]; then
     echo "❌ $label"
@@ -46,29 +58,38 @@ scan() {
   fi
 }
 
+TESTS='src/(.*/)?__tests__/.*|src/.*\.test\.jsx?'
+
 # JSON.parse(JSON.stringify(...)) - slow deep clone, almost never needed.
-# structuredClone or a focused helper is the right answer. Tests that
-# legitimately simulate file-writer serialization are excluded.
-scan "Deep-clone via JSON round-trip" 'JSON\.parse\(JSON\.stringify\(' \
-  --exclude-dir=__tests__
+# structuredClone or a focused helper is the right answer.
+scan "Deep-clone via JSON round-trip" 'JSON\.parse\(\s*JSON\.stringify\s*\(' "$TESTS"
 
-# Bare console.log left in src/ - use utils/logger.js. The logger modules
-# themselves legitimately call console.log internally, so they're excluded.
-scan "Bare console.log in src/" 'console\.log\(' \
-  --exclude=logger.js --exclude=remoteLogger.js
+# Any console use outside the logger modules - use utils/logger.js, which
+# is the only place allowed to touch the console.
+scan "Raw console use in src/ (use utils/logger.js)" \
+  '\bconsole\s*(\.|\[)|=\s*console\b' \
+  "$TESTS|src/utils/logger\.js|src/utils/remoteLogger\.js|[^/]+\.html"
 
-# Reading `window.ui` outside the dev-helper that assigns it. That global
+# Reading `window.ui` outside the entry points that assign it. That global
 # is set only under `import.meta.env.DEV`, and every call site was
 # optional-chained, so three context-menu actions and the double-click
 # token preview did nothing at all in a production build and said
 # nothing about it. Components take `ui` as a prop; map modules read
 # `mr._ui`, which MapCanvas assigns when it creates the renderer.
-scan "Reading the dev-only window.ui global" 'window\.ui\b' \
-  --exclude-dir=__tests__ --exclude=app.js --exclude=app-client.js --exclude=globals.d.ts
+scan "Reading the dev-only window.ui global" \
+  "window\.ui\b|window\s*\[\s*['\"]ui['\"]|globalThis\.ui\b|\{[^}]*\bui\b[^}]*\}\s*=\s*(window|globalThis)\b" \
+  "$TESTS|src/app\.js|src/app-client\.js|src/globals\.d\.ts"
 
-# eval / new Function - use the AST evaluator at src/engine/evaluate.js
-# instead. Lint catches some, this catches the rest.
-scan "eval or new Function" '\beval\(|new Function\('
+# eval / Function constructor - use the AST evaluator at
+# src/engine/evaluate.js instead. ESLint's no-eval and no-new-func catch
+# the indirect forms; this catches the spellings that reach the HTML
+# entry pages too.
+scan "eval or the Function constructor" '\beval\s*\(|\bFunction\s*\(' "$TESTS"
+
+# HTML sinks in the entry pages, which no lint rule reads.
+scan "HTML sink in an HTML entry page" \
+  '\.(innerHTML|outerHTML)\s*\+?=|insertAdjacentHTML\s*\(|document\.write(ln)?\s*\(' \
+  'src/.*'
 
 # input[type=url] on a field that holds image_url. Browsers refuse to
 # submit forms whose <input type="url"> value isn't a fully-qualified
@@ -79,7 +100,7 @@ scan "eval or new Function" '\beval\(|new Function\('
 scan 'input[type="url"] on an image_url field (rejects library paths)' \
   '(id|name)[="]*"[a-zA-Z_-]*image[-_]?url"[^>]*type="url"|type="url"[^>]*(id|name)[="]*"[a-zA-Z_-]*image[-_]?url"'
 scan 'JSX `type: "url"` on an image_url input (rejects library paths)' \
-  "type:\\s*'url'.*image[-_]?url|image[-_]?url.*type:\\s*'url'"
+  "type:\\s*['\"]url['\"].*image[-_]?url|image[-_]?url.*type:\\s*['\"]url['\"]"
 
 # Account-global Matrix mutations. The app must never change anything
 # visible outside the rooms it runs in: display name and avatar are
@@ -88,19 +109,40 @@ scan 'JSX `type: "url"` on an image_url input (rejects library paths)' \
 # presence / pushers are off-limits entirely. The manager-level
 # setDisplayName methods are room-scoped wrappers and stay allowed.
 scan "Account-global Matrix API (use room-scoped member events)" \
-  'sdk\.setDisplayName\(|widgetApi\.setDisplayName\(|widgetApi\)\.setDisplayName\(|\.(setAvatarUrl|setProfileInfo|setAccountData|setPresence|setPusher|setPassword|addThreePid|setIgnoredUsers)\('
+  "sdk\.setDisplayName\s*\(|widgetApi\)?\.setDisplayName\s*\(|(\.|\[\s*['\"])(setAvatarUrl|setProfileInfo|setAccountData|setPresence|setPusher|setPassword|addThreePid|setIgnoredUsers)(['\"]\s*\])?\s*\(" \
+  "$TESTS"
 
-# Em dash - house writing rule bans it everywhere in the repo. Third-party
-# ruleset data quoting SRD text and generated docs (examples/, VitePress
-# cache) are excluded.
+# Em dash - house writing rule bans it everywhere the repo authors text.
+# Vendored content keeps its own punctuation: third-party skills under
+# .github/skills, licence texts, generated docs (examples/, VitePress
+# cache) and any node_modules.
+emdashdirs=()
+for dir in src scripts tests docs eslint-rules .github/workflows; do
+  [ -d "$dir" ] && emdashdirs+=("$dir/")
+done
 emdash=$(
-  grep -rn "$(printf '\xe2\x80\x94')" src/ --exclude-dir=rulesets 2>/dev/null
-  grep -rn "$(printf '\xe2\x80\x94')" docs/ .github/ ./*.md --include='*.md' --exclude-dir=examples --exclude-dir=.vitepress --exclude-dir=skills 2>/dev/null
+  grep -rn "$(printf '\xe2\x80\x94')" "${emdashdirs[@]}" ./*.md ./*.js ./*.mjs ./*.json \
+    --exclude-dir=node_modules --exclude-dir=examples --exclude-dir=.vitepress \
+    --exclude-dir=licences 2>/dev/null
   true
 )
 if [ -n "$emdash" ]; then
   echo "❌ Em dash (house rule: never use em dashes)"
   echo "$emdash" | sed 's/^/   /'
+  echo
+  fail=1
+fi
+
+# Room announcements are permanent posts every Matrix client shows.
+# They state what happened; they do not cheer.
+shouty=$(
+  grep -rnE "announce[A-Za-z]*\([^)]*![\`']" src/ --include=*.js --include=*.jsx \
+    --exclude-dir=__tests__ 2>/dev/null
+  true
+)
+if [ -n "$shouty" ]; then
+  echo "❌ Exclamation mark in a room announcement"
+  echo "$shouty" | sed 's/^/   /'
   echo
   fail=1
 fi
@@ -135,8 +177,9 @@ fi
 # carry an await on the same line.
 unawaited=$(grep -rnE 'canEditRoomState(\?\.)?\(' src/ --include='*.js' --include='*.jsx' 2>/dev/null \
   | grep -vE '__tests__|ClientManager\.js|WidgetManager\.js|room-adapter\.js' \
-  | grep -vE 'await ' \
-  | grep -vE ':[0-9]+:\s*(//|\*|/\*)' || true)
+  | grep -vE ':[0-9]+:\s*(//|\*|/\*)' \
+  | sed -E 's#/\*[^*]*\*/##g; s#//.*$##' \
+  | grep -vE 'await[[:space:]]+[^;]*canEditRoomState' || true)
 if [ -n "$unawaited" ]; then
   echo "❌ canEditRoomState() without await (async guard always passes)"
   echo "$unawaited" | sed 's/^/   /'

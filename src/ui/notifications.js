@@ -1,5 +1,5 @@
 /**
- * notifications.js - Toast messages and screen-reader announcements.
+ * Toast messages and screen-reader announcements.
  *
  * Toasts now delegate to the `sonner` library (mounted lazily into a
  * dedicated container on first use). The `toast(ui, message, type)`
@@ -18,8 +18,8 @@ import { addNotification } from '../state/notification-history.js';
 
 let _mounted = false;
 
-function _ensureToasterMounted() {
-  if (_mounted) return;
+export function ensureToasterMounted() {
+  if (_mounted && document.getElementById('sonner-root')) return;
   _mounted = true;
 
   // Inject Sonner's stylesheet via a <link> rather than importing CSS
@@ -82,7 +82,7 @@ export function announce(_ui, message) {
  * @param {import('../utils/constants.js').ToastLevel} [type]
  */
 export function toast(ui, message, type = 'error') {
-  _ensureToasterMounted();
+  ensureToasterMounted();
   const id = `${type}:${message}`;
   const opts = {
     id,

@@ -35,10 +35,10 @@ export class LibraryManager {
 
   /**
    * Save a new entry (or overwrite `id`) and return its state_key.
-   * @param {{kind: string, name: string, data: object, id?: string, now?: number}} entry
+   * @param {{kind: string, name: string, data: object, system?: string | null, id?: string, now?: number}} entry
    */
-  async saveEntry({ kind, name, data, id = null, now = Date.now() }) {
-    const content = buildEntryContent({ kind, name, data, now });
+  async saveEntry({ kind, name, data, system = null, id = null, now = Date.now() }) {
+    const content = buildEntryContent({ kind, name, data, system, now });
     if (entryTooLarge(content)) {
       throw new VTTError(
         ErrorType.VALIDATION,
@@ -69,6 +69,12 @@ export class LibraryManager {
     if (!roomId) throw new VTTError(ErrorType.VALIDATION, 'No library room found');
     const existing = (await this._readEntries(roomId)).find((e) => e.id === id);
     if (!existing) throw new VTTError(ErrorType.VALIDATION, 'Library entry not found');
-    await this.saveEntry({ kind: existing.kind, name, data: existing.data, id });
+    await this.saveEntry({
+      kind: existing.kind,
+      name,
+      data: existing.data,
+      system: existing.system,
+      id,
+    });
   }
 }

@@ -32,7 +32,6 @@ function makeMr(ui) {
 function confirmNow() {
   const btn = document.querySelector('#remove-confirm-btn');
   btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  return new Promise((r) => setTimeout(r, 30));
 }
 
 describe('removeToken', () => {
@@ -41,8 +40,8 @@ describe('removeToken', () => {
   it('drops the initiative entry without window.ui in scope', async () => {
     const ui = { removeFromInitiative: vi.fn().mockResolvedValue(undefined) };
     removeToken(makeMr(ui), 'tok-1');
-    await confirmNow();
-    expect(ui.removeFromInitiative).toHaveBeenCalledWith('tok-1');
+    confirmNow();
+    await vi.waitFor(() => expect(ui.removeFromInitiative).toHaveBeenCalledWith('tok-1'));
     document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
   });
 });

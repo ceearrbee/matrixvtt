@@ -16,11 +16,11 @@ import {
   removeWall,
   addPin,
   addLight,
-  updateLight,
   removeLight,
-  clearLights,
 } from '../writers/world-writers.js';
+import * as Y from 'yjs';
 import { fogSignal, activeMapIdSignal } from '../signals.js';
+import { readFog } from '../fog-store.js';
 
 function makeYMap() {
   const inner = new Map();
@@ -35,6 +35,7 @@ function makeYMap() {
 }
 
 function makeSm({ isGm = true, activeMapId = 'map-default' } = {}) {
+  const doc = new Y.Doc();
   return {
     settings: {},
     powerLevels: { users: isGm ? { '@gm:m': 50 } : {} },
@@ -46,7 +47,9 @@ function makeSm({ isGm = true, activeMapId = 'map-default' } = {}) {
     pins: new Map(),
     activeMapId,
     yjs: {
-      fogMap: makeYMap(),
+      doc,
+      fogMap: doc.getMap('fog'),
+      fogCellsMap: doc.getMap('fogCells'),
       mapsMap: makeYMap(),
       wallsMap: makeYMap(),
       lightsMap: makeYMap(),
@@ -60,17 +63,14 @@ describe('updateFog (Yjs-routed)', () => {
   it('writes through yjs.fogMap keyed by activeMapId and strips version fields', async () => {
     const sm = makeSm();
     await updateFog(sm, { mode: 'revealed', revealed: ['1,1'], base_version: 7, version: 7 });
-    const [key, persisted] = sm.yjs.fogMap.set.mock.calls[0];
-    expect(key).toBe('map-default');
-    expect(persisted.mode).toBe('revealed');
-    expect(persisted.base_version).toBeUndefined();
-    expect(persisted.version).toBeUndefined();
+    expect(sm.yjs.fogMap.get('map-default')).toEqual({ mode: 'revealed' });
+    expect(readFog(sm.yjs).get('map-default').revealed).toEqual(['1,1']);
   });
 
   it('is a no-op when activeMapId is null', async () => {
     const sm = makeSm({ activeMapId: null });
     await updateFog(sm, { mode: 'revealed' });
-    expect(sm.yjs.fogMap.set).not.toHaveBeenCalled();
+    expect(sm.yjs.fogMap.size).toBe(0);
   });
 
   it('does not throw when caller supplies a stale base_version (CRDT, no guard)', async () => {
@@ -100,7 +100,7 @@ describe('GM-only map mutations', () => {
   it('deleteMap refuses to delete the only map', async () => {
     const sm = makeSm();
     sm.maps.set('m1', { name: 'Only' });
-    await expect(deleteMap(sm, 'm1')).rejects.toThrow(/Cannot delete/);
+    await expect(deleteMap(sm, 'm1')).rejects.toThrow(/last map/);
     expect(sm.yjs.mapsMap.delete).not.toHaveBeenCalled();
   });
 
@@ -180,22 +180,6 @@ describe('lights mutations route through Yjs', () => {
     expect(sm.yjs.lightsMap.set).toHaveBeenCalledWith('l1', expect.objectContaining({ id: 'l1', radius_px: 100 }));
   });
 
-  it('updateLight merges patch and writes through yjs.lightsMap', async () => {
-    const sm = makeSm();
-    sm.lights.set('l1', { id: 'l1', x: 0, y: 0, radius_px: 50, color: 'ff0000' });
-    await updateLight(sm, 'l1', { radius_px: 80 });
-    const last = sm.yjs.lightsMap.set.mock.calls[0][1];
-    expect(last.radius_px).toBe(80);
-    expect(last.color).toBe('ff0000');
-    expect(last.id).toBe('l1');
-  });
-
-  it('updateLight is a no-op when light is unknown', async () => {
-    const sm = makeSm();
-    await updateLight(sm, 'missing', { radius_px: 80 });
-    expect(sm.yjs.lightsMap.set).not.toHaveBeenCalled();
-  });
-
   it('removeLight deletes via yjs.lightsMap', async () => {
     const sm = makeSm();
     sm.lights.set('l1', { id: 'l1' });
@@ -203,24 +187,15 @@ describe('lights mutations route through Yjs', () => {
     expect(sm.yjs.lightsMap.delete).toHaveBeenCalledWith('l1');
   });
 
-  it('clearLights deletes every entry in a single transact', async () => {
-    const sm = makeSm();
-    sm.lights.set('l1', { id: 'l1' });
-    sm.lights.set('l2', { id: 'l2' });
-    await clearLights(sm);
-    expect(sm.yjs.lightsMap.delete).toHaveBeenCalledTimes(2);
-  });
 });
 
-describe('updateFog - per-map fog (Phase 1)', () => {
+describe('updateFog - per-map fog', () => {
   it('writes fog under the active map id, not the empty key', async () => {
     const sm = makeSm();
     sm.activeMapId = 'map-keep';
     activeMapIdSignal.value = 'map-keep';
     await updateFog(sm, { mode: 'revealed', revealed: ['1,1'] });
-    const calls = sm.yjs.fogMap.set.mock.calls;
-    expect(calls[0][0]).toBe('map-keep');
-    expect(calls[0][1]).toEqual({ mode: 'revealed', revealed: ['1,1'] });
+    expect([...readFog(sm.yjs).entries()]).toEqual([['map-keep', { mode: 'revealed', revealed: ['1,1'] }]]);
   });
 
   it("reading fogSignal.value.get(activeMapId) returns that map's fog state", () => {

@@ -1,5 +1,5 @@
 /**
- * skill-bonus.js - pure helper for skill-bonus arithmetic.
+ * Pure helper for skill-bonus arithmetic.
  *
  * Extracted from Skills.jsx so the `skill_list` sheet section can
  * compute the same number without re-implementing the prof + expertise

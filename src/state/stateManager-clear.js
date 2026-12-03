@@ -3,12 +3,10 @@
  * module so the enumerated list of collections lives next to the
  * regression test that pins it (clearAllCollectionsRegression.test.js).
  *
- * Note: `clearAllState` MUST enumerate every collection on the
- * StateManager instance - entity maps, the transcripts beside them, the
- * undo stacks, and the queued work that would otherwise land after the
- * wipe. Adding a new collection without listing it here causes a
- * cross-room leak. `clearAllCollectionsRegression.test.js` walks the
- * instance and fails on anything left holding something.
+ * clearAllState must clear every collection on the StateManager: entity
+ * maps, the transcripts beside them and queued work that would land after
+ * the wipe. A collection missing here leaks into the next room;
+ * clearAllCollectionsRegression.test.js walks the instance to catch it.
  */
 
 import { resetSignals } from './state-init.js';
@@ -18,7 +16,7 @@ export const YJS_KEYED_MAPS = [
   'handoutsMap', 'tablesMap', 'pinsMap', 'templatesMap', 'wallsMap',
   'lightsMap', 'mapsMap', 'pagesMap', 'assetsMap',
 ];
-export const YJS_SINGLETON_MAPS = ['fogMap', 'initiativeMap', 'settingsMap'];
+export const YJS_SINGLETON_MAPS = ['fogMap', 'fogCellsMap', 'initiativeMap', 'settingsMap'];
 
 /**
  * Clear all local entity collections, plus optionally the Yjs Y.Maps
@@ -44,6 +42,7 @@ export function clearAllState(sm, opts = {}) {
       const arr = sm.yjs.drawingsArray;
       if (arr && arr.length > 0) arr.delete(0, arr.length);
     });
+    sm.yjs.clearUndoHistory();
   }
   sm.tokens.clear();
   sm.characters.clear();
@@ -63,10 +62,6 @@ export function clearAllState(sm, opts = {}) {
   sm.activeMapId = null;
   // The damage panel is one campaign's history, not the next one's.
   sm.damageLog = [];
-  // Undo WRITES. Left in place, Ctrl+Z after a campaign reset pushes the
-  // previous campaign's drawings back into the room that just replaced it.
-  sm._drawingHistory = [];
-  sm._drawingFuture = [];
   // The two paths that wipe a campaign - initBlankCampaign and the
   // delete-campaign flow - keep this StateManager alive, so `destroy()`
   // never runs and anything already queued would land on the far side of
@@ -75,7 +70,7 @@ export function clearAllState(sm, opts = {}) {
   resetSignals();
 }
 
-export function clearInternalSyncState(sm) {
+function clearInternalSyncState(sm) {
   // Purge local retry state when room switches, to avoid state leaks
   // during /rejoin or tombstone jumps. matrix-js-sdk's own event
   // store handles transport-level dedup; we don't keep our own set.

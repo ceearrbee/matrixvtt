@@ -57,15 +57,13 @@ describe('showFirstTimeSetup (Preact)', () => {
     expect(document.querySelector('#campaign-name')).not.toBeNull();
   });
 
-  it('names the escape hatch honestly and explains its consequence', async () => {
+  it('names the escape hatch by what it leaves behind: a chat room', async () => {
     const ui = makeUI();
 
     await ui.showFirstTimeSetup({ bypassAuthCheck: true });
 
     const skip = document.querySelector('[data-wizard-open-room]');
     expect(skip).toBeTruthy();
-    expect(skip.textContent).toMatch(/skip for now/i);
-    expect(skip.textContent).toMatch(/plain chat/i);
-    expect(skip.textContent).toMatch(/next steps/i);
+    expect(skip.textContent).toBe('Keep as chat room');
   });
 });

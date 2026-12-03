@@ -1,5 +1,5 @@
 /**
- * notification-history.js - session-scoped log of toast notifications.
+ * Session-scoped log of toast notifications.
  *
  * Every toast (info | success | warn | error) is appended here from the
  * single `toast()` funnel in src/ui/notifications.js, so the user can

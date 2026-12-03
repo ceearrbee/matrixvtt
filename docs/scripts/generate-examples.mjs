@@ -58,6 +58,7 @@ function makeShim() {
     tokens, characters, npcs, items, spells, handouts, tables, pins, templates, walls, maps,
     settings: {},
     activeMapId: null,
+    roomMapId: null,
     fog: { mode: 'hidden', revealed: [] },
     initiative: { active: false, round: 0, current_index: 0, order: [] },
     drawings: [],
@@ -78,7 +79,7 @@ function makeShim() {
       tokensMap: tokens, itemsMap: items, spellsMap: spells, handoutsMap: handouts,
       pagesMap: new Map(), tablesMap: tables, wallsMap: walls, lightsMap: new Map(),
       pinsMap: pins, templatesMap: templates,
-      settingsMap: { set: (k, v) => { sm.settings = v; sm.activeMapId = v.active_map_id; } },
+      settingsMap: { set: (k, v) => { sm.settings = v; sm.activeMapId = v.active_map_id; sm.roomMapId = v.active_map_id; } },
       fogMap: { set: (k, v) => { fogSignal.value.set(k, v); } },
       initiativeMap: { set: (k, v) => { sm.initiative = v; } },
       drawingsArray: { push: (v) => { sm.drawings = Array.isArray(v[0]) ? v[0] : v; } },
@@ -90,6 +91,7 @@ function makeShim() {
       this.walls.clear(); this.maps.clear();
       this.drawings = []; this.damageLog = []; this.roomMembers = [];
       this.activeMapId = null;
+      this.roomMapId = null;
       fogSignal.value = new Map();
     },
   };

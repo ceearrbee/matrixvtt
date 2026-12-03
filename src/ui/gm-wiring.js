@@ -1,21 +1,12 @@
 /**
- * gm-wiring.js - GM-only operations attached to the ui controller.
+ * GM-only operations attached to the ui controller.
  * Extracted from `ui-methods.js`. Thin forwards to gm-ops.js and the
  * delete-session entry in settings-panel.js.
  */
 
-import {
-  applyLongRest as applyLongRestFn,
-  adjustXP as adjustXPFn,
-  toggleFog as toggleFogFn,
-  revealAllFog as revealAllFogFn,
-  hideAllFog as hideAllFogFn,
-  healAll as healAllFn,
-  clearAllConditions as clearAllConditionsFn,
-  adjustHP as adjustHPFn,
-  adjustTokenHP as adjustTokenHPFn,
-  setHP as setHPFn,
-} from './gm-ops.js';
+import { applyLongRest as applyLongRestFn, adjustXP as adjustXPFn, adjustHP as adjustHPFn, adjustTokenHP as adjustTokenHPFn, setHP as setHPFn } from './gm/entity-ops.js';
+import { toggleFog as toggleFogFn, revealAllFog as revealAllFogFn, hideAllFog as hideAllFogFn } from './gm/fog-ops.js';
+import { healAll as healAllFn, clearAllConditions as clearAllConditionsFn } from './gm/bulk-ops.js';
 import { deleteSession as deleteSessionFn } from './gm/session-ops.js';
 
 export function attachGMMethods(ui) {

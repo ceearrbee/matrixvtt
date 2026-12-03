@@ -9,7 +9,7 @@
 import {
   tokensSignal, charactersSignal, npcsSignal, itemsSignal, spellsSignal,
   handoutsSignal, tablesSignal, mapsSignal, pagesSignal, assetsSignal, fogSignal, initiativeSignal,
-  settingsSignal, activeMapIdSignal, drawingsSignal, roomMembersSignal,
+  settingsSignal, activeMapIdSignal, roomMapIdSignal, previewMapIdSignal, drawingsSignal, roomMembersSignal,
   pendingKnocksSignal,
   pinsSignal, templatesSignal, wallsSignal, lightsSignal,
 } from './signals.js';
@@ -18,6 +18,7 @@ import {
   selectedCharacterIdSignal, selectedNPCIdSignal, selectedTokenSignal,
 } from './ui-signals.js';
 import { ReactiveMap } from './reactive-map.js';
+import { setRoomMapId, setPreviewMap } from './map-preview.js';
 import { resetSignals } from './state-init.js';
 import { YjsManager } from './YjsManager.js';
 import * as reader from './reader.js';
@@ -28,7 +29,7 @@ import * as persistence from './persistence.js';
 import { initBlankCampaign as _initBlankCampaign } from './campaign-init.js';
 import { getGameSystemPresets } from './rulesets.js';
 import { wireYjsBridges } from './stateManager-yjs-bridges.js';
-import { clearAllState, clearInternalSyncState } from './stateManager-clear.js';
+import { clearAllState } from './stateManager-clear.js';
 import { logger } from '../utils/logger.js';
 import { awaitQueueDrain as awaitQueueDrainFn } from './queue.js';
 
@@ -71,8 +72,6 @@ export class StateManager {
     this.refreshing = false;
 
     // Local-only state (non-synced)
-    this._drawingHistory = [];
-    this._drawingFuture  = [];
     this.damageLog       = [];
 
     // Wire Yjs → ReactiveMap bridges immediately. These have no async
@@ -97,16 +96,14 @@ export class StateManager {
     fogSignal.value = next;
   }
 
-  fogFor(mapId) {
-    if (!mapId) return { mode: FOG_MODES.HIDDEN, revealed: [] };
-    return fogSignal.value.get(mapId) ?? { mode: FOG_MODES.HIDDEN, revealed: [] };
-  }
   get initiative()    { return initiativeSignal.value; }
   set initiative(v)   { initiativeSignal.value = v; }
   get settings()      { return settingsSignal.value; }
   set settings(v)     { settingsSignal.value = v; }
   get activeMapId()   { return activeMapIdSignal.value; }
-  set activeMapId(v)  { activeMapIdSignal.value = v; }
+  set activeMapId(v)  { setRoomMapId(v); }
+  get roomMapId()     { return roomMapIdSignal.value; }
+  get previewMapId()  { return previewMapIdSignal.value; }
   get drawings()      { return drawingsSignal.value; }
   set drawings(v)     { drawingsSignal.value = v; }
   get roomMembers()   { return roomMembersSignal.value; }
@@ -129,12 +126,10 @@ export class StateManager {
 
   _wireYjsBridges() { wireYjsBridges(this); }
 
-  async refreshState() { return lifecycle.refreshState(this); }
   destroy() {
     this.yjs.destroy();
     return lifecycle.destroy(this);
   }
-  async _refreshMembers() { return lifecycle.refreshMembers(this); }
 
   loadInitialState() { return syncer.loadInitialState(this); }
   subscribeToStateEvents() { return syncer.subscribeToStateEvents(this); }
@@ -149,12 +144,22 @@ export class StateManager {
     return syncer.sendRoomEvent(this, type, content);
   }
 
-  async awaitQueueDrain(timeoutMs = 15000) {
-    return awaitQueueDrainFn(this, timeoutMs);
+  canSendEphemeral(type) {
+    return !this._cleaningUp && (this.widgetManager.canSendEphemeral?.(type) ?? false);
   }
 
-  handleStateEvent(event) {
-    return syncer.handleStateEvent(this, event);
+  async sendEphemeral(type, content) {
+    if (this._cleaningUp) return;
+    return this.widgetManager.sendEphemeral(type, content);
+  }
+
+  async sendGmRoomEvent(type, content) {
+    if (this._cleaningUp) return;
+    return this.widgetManager.sendGmRoomEvent(type, content, reader.getGmUserIds(this));
+  }
+
+  async awaitQueueDrain(timeoutMs = 15000) {
+    return awaitQueueDrainFn(this, timeoutMs);
   }
 
   debouncedSend(type, key, content, delay) {
@@ -175,56 +180,48 @@ export class StateManager {
   isTokenVisibleToPlayer(token, revealedSet) { return reader.isTokenVisibleToPlayer(this, token, revealedSet); }
   hasTokenForSheet(id) { return reader.hasTokenForSheet(this, id); }
   canEditEntity(entity) { return reader.canEditEntity(this, entity); }
+  canDraw()       { return reader.canDraw(this); }
+  canRemoveMark(mark) { return reader.canRemoveMark(this, mark); }
   getCurrentCharacter() { return reader.getCurrentCharacter(this); }
   getCurrentCharacterId() { return reader.getCurrentCharacterId(this); }
-  getCurrentNPC() { return reader.getCurrentNPC(this); }
-  getCurrentNPCId() { return reader.getCurrentNPCId(this); }
   getCurrentSpells() { return reader.getCurrentSpells(this); }
 
   updateToken(id, val)        { return writer.updateToken(this, id, val); }
   updateTokenPosition(id, c, r) { return writer.updateTokenPosition(this, id, c, r); }
-  deleteToken(id)             { return writer.deleteToken(this, id); }
 
   updateCharacter(id, val)    { return writer.updateCharacter(this, id, val); }
   removeCharacter(id)         { return writer.deleteCharacter(this, id); }
-  deleteCharacter(id)         { return writer.deleteCharacter(this, id); }
 
   updateNPC(id, val)          { return writer.updateNPC(this, id, val); }
   removeNPC(id)               { return writer.deleteNPC(this, id); }
-  deleteNPC(id)               { return writer.deleteNPC(this, id); }
 
   updateItem(id, val)         { return writer.updateItem(this, id, val); }
   removeItem(id)              { return writer.deleteItem(this, id); }
-  deleteItem(id)              { return writer.deleteItem(this, id); }
 
   updateSpell(id, val)        { return writer.updateSpell(this, id, val); }
   removeSpell(id)             { return writer.deleteSpell(this, id); }
-  deleteSpell(id)             { return writer.deleteSpell(this, id); }
 
   updateHandout(id, val)      { return writer.updateHandout(this, id, val); }
   removeHandout(id)           { return writer.deleteHandout(this, id); }
-  deleteHandout(id)           { return writer.deleteHandout(this, id); }
 
   updateTable(id, val)        { return writer.updateTable(this, id, val); }
   removeTable(id)             { return writer.deleteTable(this, id); }
-  deleteTable(id)             { return writer.deleteTable(this, id); }
 
   updatePage(id, val)         { return writer.updatePage(this, id, val); }
-  removePage(id)              { return writer.deletePage(this, id); }
   deletePage(id)              { return writer.deletePage(this, id); }
   setPageThreadRoot(id, eid)  { return writer.setPageThreadRoot(this, id, eid); }
 
   updateMap(id, val)          { return writer.updateMap(this, id, val); }
   deleteMap(id)               { return writer.deleteMap(this, id); }
-  setActiveMap(id)            { return writer.setActiveMap(this, id); }
   switchMap(id)               { return writer.switchMap(this, id); }
-  createMap(config)           { return writer.createMap(this, config); }
+  previewMap(id)              { if (this.isGM()) setPreviewMap(id); }
+  createMap(config, options)  { return writer.createMap(this, config, options); }
   duplicateMap(id)            { return writer.duplicateMap(this, id); }
+  calibrateMapGrid(id, patch) { return writer.calibrateMapGrid(this, id, patch); }
 
   applyGeneratedWalls(mapId)  { return writer.applyGeneratedWalls(this, mapId); }
 
   recordAsset(asset)          { return writer.recordAsset(this, asset); }
-  removeAsset(id)             { return writer.removeAsset(this, id); }
 
   updateFog(val)              { return writer.updateFog(this, val); }
 
@@ -241,27 +238,21 @@ export class StateManager {
   addWall(wall)               { return writer.addWall(this, wall); }
   updateWall(id, patch)       { return writer.updateWall(this, id, patch); }
   removeWall(id)              { return writer.removeWall(this, id); }
-  clearWalls()                { return writer.clearWalls(this); }
 
   addLight(light)             { return writer.addLight(this, light); }
-  updateLight(id, patch)      { return writer.updateLight(this, id, patch); }
   removeLight(id)             { return writer.removeLight(this, id); }
-  clearLights()               { return writer.clearLights(this); }
 
   addPin(pin)                 { return writer.addPin(this, pin); }
   updatePin(id, patch)        { return writer.updatePin(this, id, patch); }
   removePin(id)               { return writer.removePin(this, id); }
 
   addTemplate(template)       { return writer.addTemplate(this, template); }
-  updateTemplate(id, patch)   { return writer.updateTemplate(this, id, patch); }
   removeTemplate(id)          { return writer.removeTemplate(this, id); }
-  clearTemplates()            { return writer.clearTemplates(this); }
 
   recordDamage(entry)         { return writer.recordDamage(this, entry); }
 
-  initBlankCampaign(name, sys) { return _initBlankCampaign(this, name, sys); }
+  initBlankCampaign(name, sys, options) { return _initBlankCampaign(this, name, sys, options); }
 
   setCleaningUp(v) { this._cleaningUp = v; }
   _clearAllState(opts) { clearAllState(this, opts); }
-  _clearInternalSyncState() { clearInternalSyncState(this); }
 }

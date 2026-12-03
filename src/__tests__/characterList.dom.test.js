@@ -172,3 +172,37 @@ describe('<NPCSheet> - rendering', () => {
     expect(ui.clearSelectedNPC).toHaveBeenCalled();
   });
 });
+
+describe('<CharacterSheet> - Edit button visibility', () => {
+  beforeEach(() => {
+  });
+
+  it('shows Edit button to a non-GM player who owns the character without Prep mode', () => {
+    const ui = mkUi({
+      currentCharacter: makeChar({ player_user_id: '@me:s' }),
+      isGM: false,
+      canEdit: true,
+    });
+    const { container } = render(h(CharacterSheet, { ui }));
+    const editBtn = container.querySelector('[aria-label="Edit character"]');
+    expect(editBtn).toBeTruthy();
+    editBtn.click();
+    expect(ui.showEditCharacterForm).toHaveBeenCalledWith('chr-1');
+  });
+
+  it('hides Edit button from a non-GM player who does not own the character', () => {
+    const ui = mkUi({
+      currentCharacter: makeChar({ player_user_id: '@other:s' }),
+      isGM: false,
+      canEdit: false,
+    });
+    const { container } = render(h(CharacterSheet, { ui }));
+    expect(container.querySelector('[aria-label="Edit character"]')).toBeNull();
+  });
+
+  it('shows the GM an Edit button with no mode switch', () => {
+    const ui = mkUi({ currentCharacter: makeChar(), isGM: true, canEdit: true });
+    const { container } = render(h(CharacterSheet, { ui }));
+    expect(container.querySelector('[aria-label="Edit character"]')).toBeTruthy();
+  });
+});

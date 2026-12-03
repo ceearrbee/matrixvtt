@@ -1,5 +1,5 @@
 /**
- * map-controls-wiring.js - attaches thin map-control delegates onto a
+ * Attaches thin map-control delegates onto a
  * UIController instance, split out of src/ui/ui-methods.js to keep
  * that module small.
  *
@@ -15,6 +15,7 @@
 
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { pendingPlacementSignal } from '../state/signals.js';
+import { oneShotMapModeSignal } from '../state/ui-signals.js';
 
 export function attachMapControls(ui) {
   ui.updateMapPanel = () => ui.mapRenderer?.render();
@@ -32,6 +33,7 @@ export function attachMapControls(ui) {
     // otherwise the modal backdrop swallows it and the ping never
     closeAllModals();
     ui.mapRenderer._pingMode = true;
+    oneShotMapModeSignal.value = { kind: 'ping' };
   };
   ui.clearDrawings = () => ui.state.clearDrawings();
 

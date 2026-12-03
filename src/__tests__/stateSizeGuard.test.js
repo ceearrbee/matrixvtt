@@ -15,7 +15,7 @@ function makeSm() {
     widgetManager: {
       sendStateEvent: vi.fn().mockResolvedValue({}),
       getRateLimitWait: vi.fn().mockReturnValue(0),
-      isStandalone: false,
+      isWidgetStub: false,
     },
     lastSentState: new Map(),
     _retryQueue: new Map(),

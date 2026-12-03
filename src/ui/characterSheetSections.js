@@ -6,7 +6,8 @@
  *
  * Component groupings:
  *   - `./character-sheet-sections/display.js`   - basic readouts
- *   - `./character-sheet-sections/narrative.js` - interactive primitives
+ *   - `./character-sheet-sections/narrative.js` - action primitives
+ *   - `./character-sheet-sections/tracks.js`    - slot, box and pool tracks
  *   - `./character-sheet-sections/lists.js`     - larger list/action surfaces
  */
 
@@ -17,11 +18,13 @@ import {
   StressBoxes, Aspects, Wounds, Personality, PrivateNotes,
 } from './character-sheet-sections/display.js';
 import {
-  TaggedList, SlotList, BoxTrack, ResourcePool, ButtonAction, PendingModifiersList,
+  TaggedList, ButtonAction, PendingModifiersList,
 } from './character-sheet-sections/narrative.js';
+import { SlotList, BoxTrack, ResourcePool } from './character-sheet-sections/tracks.js';
 import {
-  SkillList, Currency, InventorySummary, SpellBook, PlayActions, ActionList,
+  SkillList, Currency, InventorySummary, SpellBook,
 } from './character-sheet-sections/lists.js';
+import { PlayActions, ActionList } from './character-sheet-sections/actions.js';
 
 const KINDS = {
   resource_track:  ResourceTrack,

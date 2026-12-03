@@ -12,12 +12,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { claimCharacter, unclaimCharacter } from '../ui/entity-manager.js';
+import { claimCharacter, unclaimCharacter } from '../ui/entity/ownership.js';
 import * as errorHandling from '../utils/errorHandling.js';
-
-vi.mock('../utils/ui-helpers.js', () => ({
-  FormReader: vi.fn(),
-}));
 
 // claimCharacter routes through confirm-dialogs.confirm now; auto-accept
 // so the underlying token-sync loop runs.

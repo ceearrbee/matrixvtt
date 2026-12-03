@@ -12,6 +12,8 @@
  * writer) - this function is the read-or-create side.
  */
 
+import { EVENT_TYPES } from './constants.js';
+
 /**
  * @param {import('../state/StateManager.js').StateManager} state
  * @param {string} pageId
@@ -21,7 +23,7 @@ export async function ensurePageThreadRoot(state, pageId) {
   const page = state.yjs.pagesMap.get(pageId);
   if (!page) throw new Error(`ensurePageThreadRoot: unknown page ${pageId}`);
   if (page.thread_root_event_id) return page.thread_root_event_id;
-  const res = await state.sendRoomEvent('m.room.message', {
+  const res = await state.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, {
     msgtype: 'm.notice',
     body: `Comments on: ${page.title}`,
     'com.vtt.page_thread_root': pageId,

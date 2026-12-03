@@ -5,6 +5,7 @@
  */
 
 import { EVENT_TYPES, VTT_EVENTS, YJS_EVENT_TYPES } from '../utils/constants.js';
+import { EPHEMERAL_TYPES } from '../utils/ephemeral-events.js';
 
 export const RECEIVABLE_STATE_TYPES = [
   EVENT_TYPES.SETTINGS, EVENT_TYPES.MAP, EVENT_TYPES.FOG, EVENT_TYPES.INITIATIVE,
@@ -17,14 +18,20 @@ const SENDABLE_STATE_TYPES = [...RECEIVABLE_STATE_TYPES];
 
 const ROOM_METADATA_STATE_TYPES = [
   EVENT_TYPES.ROOM_NAME,
-  'm.room.topic',
+  EVENT_TYPES.ROOM_TOPIC,
   EVENT_TYPES.POWER_LEVELS,
   EVENT_TYPES.JOIN_RULES,
+  EVENT_TYPES.GUEST_ACCESS,
   EVENT_TYPES.ROOM_ENCRYPTION,
   EVENT_TYPES.ROOM_MEMBER,
   EVENT_TYPES.TOMBSTONE,
   'org.matrix.msc3401.call.member',
 ];
+
+// MSC3819 to-device capability; direction is 'send' or 'receive'.
+export function toDeviceCapability(direction, type) {
+  return `org.matrix.msc3819.${direction}.to_device:${type}`;
+}
 
 export function buildCapabilities() {
   return [
@@ -40,16 +47,24 @@ export function buildCapabilities() {
     ...SENDABLE_STATE_TYPES.map((t) => `org.matrix.msc2762.send.state_event:${t}`),
     `org.matrix.msc2762.receive.event:${EVENT_TYPES.ROOM_MESSAGE}`,
     `org.matrix.msc2762.send.event:${EVENT_TYPES.ROOM_MESSAGE}`,
-    'org.matrix.msc2762.receive.event:m.reaction',
-    'org.matrix.msc2762.send.event:m.reaction',
+    `org.matrix.msc2762.receive.event:${EVENT_TYPES.REACTION}`,
+    `org.matrix.msc2762.send.event:${EVENT_TYPES.REACTION}`,
+    // Removing your own reaction redacts it.
+    `org.matrix.msc2762.send.event:${EVENT_TYPES.REDACTION}`,
     `org.matrix.msc2762.receive.event:${EVENT_TYPES.DAMAGE_EVENT}`,
     `org.matrix.msc2762.send.event:${EVENT_TYPES.DAMAGE_EVENT}`,
+    `org.matrix.msc2762.receive.event:${EVENT_TYPES.ACTION_EVENT}`,
+    `org.matrix.msc2762.send.event:${EVENT_TYPES.ACTION_EVENT}`,
     `org.matrix.msc2762.receive.event:${EVENT_TYPES.PING}`,
     `org.matrix.msc2762.send.event:${EVENT_TYPES.PING}`,
+    `org.matrix.msc2762.receive.event:${EVENT_TYPES.MEASURE}`,
+    `org.matrix.msc2762.send.event:${EVENT_TYPES.MEASURE}`,
+    ...EPHEMERAL_TYPES.flatMap((t) => [toDeviceCapability('send', t), toDeviceCapability('receive', t)]),
     ...ROOM_METADATA_STATE_TYPES.map((t) => `org.matrix.msc2762.receive.state_event:${t}`),
     `org.matrix.msc2762.send.state_event:${EVENT_TYPES.ROOM_MEMBER}`,
     `org.matrix.msc2762.send.state_event:${EVENT_TYPES.POWER_LEVELS}`,
     `org.matrix.msc2762.send.state_event:${EVENT_TYPES.JOIN_RULES}`,
+    `org.matrix.msc2762.send.state_event:${EVENT_TYPES.GUEST_ACCESS}`,
     // Yjs CRDT transport: all entity state rides in these. Without
     // them the widget can neither load nor publish the room snapshot.
     `org.matrix.msc2762.receive.state_event:${YJS_EVENT_TYPES.SNAPSHOT}`,
@@ -75,12 +90,13 @@ export function verifyCapabilities(widgetApi, required) {
   return missing;
 }
 
+// Every edit rides on Yjs updates and every join loads the snapshot.
 export function requiredSendCapabilities() {
   return [
-    `org.matrix.msc2762.send.state_event:${EVENT_TYPES.SETTINGS}`,
-    `org.matrix.msc2762.send.state_event:${EVENT_TYPES.TOKEN}`,
-    `org.matrix.msc2762.receive.state_event:${EVENT_TYPES.SETTINGS}`,
-    `org.matrix.msc2762.receive.state_event:${EVENT_TYPES.TOKEN}`,
+    `org.matrix.msc2762.send.event:${YJS_EVENT_TYPES.UPDATE}`,
+    `org.matrix.msc2762.receive.event:${YJS_EVENT_TYPES.UPDATE}`,
+    `org.matrix.msc2762.send.state_event:${YJS_EVENT_TYPES.SNAPSHOT}`,
+    `org.matrix.msc2762.receive.state_event:${YJS_EVENT_TYPES.SNAPSHOT}`,
   ];
 }
 

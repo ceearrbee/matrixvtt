@@ -8,7 +8,6 @@
  *   - status listeners + disposer
  *   - auth-error promotion (Session.logged_out, 401/403 from send)
  *   - sendVTTEvent gating
- *   - coalesce throttle (TOKEN) and stream throttle (DRAWING)
  *   - room-method passthroughs + their mapping logic
  *
  * Out of scope: static auth helpers (login / loginWithToken / SSO),
@@ -128,6 +127,7 @@ describe('lifecycle', () => {
   });
 
   it('start() failure sets OFFLINE and rethrows', async () => {
+    expectConsoleError('[MatrixClient] Failed to start Error: boom');
     const { client, sdk } = makeClient();
     sdk.startClient.mockRejectedValue(new Error('boom'));
     await expect(client.start()).rejects.toThrow('boom');
@@ -181,6 +181,7 @@ describe('status listeners', () => {
 
 describe('auth error', () => {
   it('Session.logged_out with M_UNKNOWN_TOKEN flips to AUTH_ERROR and emits VTT_EVENTS.ERROR', async () => {
+    expectConsoleError('[MatrixClient] Auth error detected');
     const { client, sdk } = makeClient();
     const errEvents = [];
     const handler = (e) => errEvents.push(e.detail);
@@ -205,6 +206,7 @@ describe('auth error', () => {
   });
 
   it('401 from sendVTTEvent triggers the auth-error path and rethrows', async () => {
+    expectConsoleError('[MatrixClient] Auth error detected');
     const { client, sdk } = makeClient();
     await client.start();
     sdk.fire('sync', 'PREPARED', null, {});
@@ -244,6 +246,7 @@ describe('auth error', () => {
   });
 
   it('403 with M_UNKNOWN_TOKEN still triggers the auth-error path', async () => {
+    expectConsoleError('[MatrixClient] Auth error detected');
     const { client, sdk } = makeClient();
     await client.start();
     sdk.fire('sync', 'PREPARED', null, {});
@@ -296,118 +299,15 @@ describe('sendVTTEvent dispatch', () => {
     await expect(client.sendVTTEvent('!r:s', EVENT_TYPES.SETTINGS, null, {})).rejects.toThrow('network');
     expect(client.status).toBe(CLIENT_STATUS.CONNECTED);
   });
-});
 
-// Coalesce throttle (tokens)
-
-describe('coalesce throttle', () => {
-  it('keeps the latest write per (room, type, stateKey)', async () => {
-    vi.useFakeTimers();
+  it('sends token and drawing writes at once and lets their failures reach the caller', async () => {
     const { client, sdk } = makeClient();
     await client.start();
     sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 1 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 5 });
-    await vi.advanceTimersByTimeAsync(450);
-    expect(sdk.sendStateEvent).toHaveBeenCalledTimes(1);
-    const [, , content] = sdk.sendStateEvent.mock.calls[0];
-    expect(content.col).toBe(5);
-  });
-
-  it('stamps _v as a monotonically increasing logical clock', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 1 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-2', { col: 2 });
-    await vi.advanceTimersByTimeAsync(450);
-    const v1 = sdk.sendStateEvent.mock.calls[0][2]._v;
-    const v2 = sdk.sendStateEvent.mock.calls[1][2]._v;
-    expect(typeof v1).toBe('number');
-    expect(v2).toBeGreaterThan(v1);
-  });
-
-  it('flushes one event per distinct stateKey', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 1 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-2', { col: 2 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 9 });
-    await vi.advanceTimersByTimeAsync(450);
+    sdk.sendStateEvent.mockRejectedValueOnce(new Error('network'));
+    await expect(client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 1 })).rejects.toThrow('network');
+    await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, 'd-1', { id: 'd-1' });
     expect(sdk.sendStateEvent).toHaveBeenCalledTimes(2);
-  });
-
-  it('schedules only one flush timer per burst', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 1 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 2 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.TOKEN, 'tok-1', { col: 3 });
-    // 400ms delay - single timer should drain after one advance.
-    await vi.advanceTimersByTimeAsync(400);
-    expect(sdk.sendStateEvent).toHaveBeenCalledTimes(1);
-    expect(sdk.sendStateEvent.mock.calls[0][2].col).toBe(3);
-  });
-});
-
-// Stream throttle (drawings)
-
-describe('stream throttle', () => {
-  it('drains one entry per interval tick', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, 'd1', { pts: 1 });
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, 'd2', { pts: 2 });
-    await vi.advanceTimersByTimeAsync(120);
-    expect(sdk.sendStateEvent).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(120);
-    expect(sdk.sendStateEvent).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops the interval when the queue empties', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, 'd1', {});
-    await vi.advanceTimersByTimeAsync(120);
-    await vi.advanceTimersByTimeAsync(120); // queue now empty; interval should clear
-    sdk.sendStateEvent.mockClear();
-    await vi.advanceTimersByTimeAsync(500);
-    expect(sdk.sendStateEvent).not.toHaveBeenCalled();
-  });
-
-  it('drops the oldest entry once maxQueue is reached', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    // 50 = maxQueue. Enqueue 51 to force one drop.
-    for (let i = 0; i < 51; i++) {
-      await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, `d${i}`, { i });
-    }
-    // Drain everything.
-    await vi.advanceTimersByTimeAsync(120 * 60);
-    // 51 enqueued − 1 dropped = 50 sent. First call's content should not be d0.
-    expect(sdk.sendStateEvent).toHaveBeenCalledTimes(50);
-    expect(sdk.sendStateEvent.mock.calls[0][2].i).toBe(1);
-  });
-
-  it('preserves the stateKey on each streamed call', async () => {
-    vi.useFakeTimers();
-    const { client, sdk } = makeClient();
-    await client.start();
-    sdk.fire('sync', 'PREPARED', null, {});
-    await client.sendVTTEvent('!r:s', EVENT_TYPES.DRAWING, 'd1', {});
-    await vi.advanceTimersByTimeAsync(120);
-    expect(sdk.sendStateEvent).toHaveBeenCalledWith('!r:s', EVENT_TYPES.DRAWING, {}, 'd1');
   });
 });
 

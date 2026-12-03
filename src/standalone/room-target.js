@@ -1,21 +1,35 @@
 /**
  * Normalizes join-field input into a joinable Matrix target: a raw room
- * ID, a room alias, or a matrix.to invite link (optionally URL-encoded,
- * optionally carrying ?via= routing hints).
+ * ID, a room alias, a MatrixVTT player link (?join=), or a matrix.to invite
+ * link (optionally URL-encoded, optionally carrying ?via= routing hints).
  */
 
-const ROOM_ID_PATTERN = /^![^:\s]+:\S+$/;
+import { isRoomId } from '../utils/matrix-ids.js';
+
 const ALIAS_PATTERN = /^#[^:\s]+:\S+$/;
 // eslint-disable-next-line security/detect-unsafe-regex -- anchored, optional literal prefixes plus one greedy capture; no nested quantifiers
 const MATRIX_TO_PATTERN = /^(?:https?:\/\/)?(?:www\.)?matrix\.to\/#\/(.+)$/i;
 
 const FAILURE = Object.freeze({
   ok: false,
-  error: 'Enter a room ID (!room:server.org), an alias (#room:server.org), or a matrix.to invite link.'
+  error: 'Paste the invite link you were sent, or a room address like #game:matrix.org.'
 });
 
 function isJoinableTarget(value) {
-  return ROOM_ID_PATTERN.test(value) || ALIAS_PATTERN.test(value);
+  return isRoomId(value) || ALIAS_PATTERN.test(value);
+}
+
+/** @returns {RoomTargetSuccess | null} */
+function parsePlayerLink(raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  const target = url.searchParams.get('join');
+  if (!target || !isJoinableTarget(target)) return null;
+  return { ok: /** @type {const} */ (true), target, via: url.searchParams.getAll('via').filter(Boolean) };
 }
 
 /**
@@ -31,6 +45,9 @@ export function parseRoomTarget(input) {
   if (typeof input !== 'string') return FAILURE;
   const raw = input.trim();
   if (isJoinableTarget(raw)) return { ok: true, target: raw, via: [] };
+
+  const playerLink = parsePlayerLink(raw);
+  if (playerLink) return playerLink;
 
   const match = raw.match(MATRIX_TO_PATTERN);
   if (!match) return FAILURE;

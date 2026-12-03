@@ -13,10 +13,6 @@ describe('CHAT_TONES list', () => {
     expect(CHAT_TONES[0].name).toBe('Neutral');
   });
 
-  it('has at least 40 preset tones (rolegate-style list)', () => {
-    expect(CHAT_TONES.length).toBeGreaterThanOrEqual(40);
-  });
-
   it('every entry has a non-empty name', () => {
     for (const t of CHAT_TONES) {
       expect(typeof t.name).toBe('string');

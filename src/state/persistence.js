@@ -1,5 +1,5 @@
 /**
- * persistence.js - debounced-write helpers for interactive edits.
+ * Debounced-write helpers for interactive edits.
  *
  * `debouncedSend` coalesces rapid writes (HP slider, typed fields)
  * into one Yjs commit per 400ms. `updateEntityDebounced` layers an
@@ -13,6 +13,8 @@
  */
 
 import { EVENT_TYPES } from '../utils/constants.js';
+import { showErrorNotification } from '../utils/errorHandling.js';
+import { writeFog } from './fog-store.js';
 
 const DEFAULT_DELAY_MS = 400;
 
@@ -34,7 +36,7 @@ function _key(type, stateKey) {
   return `${type}:${stateKey}`;
 }
 
-function _yjsCommit(sm, type, stateKey, content) {
+async function _yjsCommit(sm, type, stateKey, content) {
   const mapName = YJS_MAP_FOR_TYPE[type];
   if (mapName) {
     sm.yjs[mapName].set(stateKey, content);
@@ -44,19 +46,23 @@ function _yjsCommit(sm, type, stateKey, content) {
   // matching Yjs map; fog is now per-map and uses the active map's id.
   if (type === EVENT_TYPES.FOG) {
     if (!sm.activeMapId) return;
-    return sm.yjs.fogMap.set(sm.activeMapId, content);
+    return writeFog(sm.yjs, sm.activeMapId, content);
   }
   if (type === EVENT_TYPES.INITIATIVE) return sm.yjs.initiativeMap.set('', content);
   if (type === EVENT_TYPES.SETTINGS)   return sm.yjs.settingsMap.set('', content);
-  sm.sendStateEvent(type, stateKey, content);
+  await sm.sendStateEvent(type, stateKey, content);
 }
 
 export function debouncedSend(sm, type, stateKey, content, delay = DEFAULT_DELAY_MS) {
   const key = _key(type, stateKey);
   if (sm._debounceTimers.has(key)) clearTimeout(sm._debounceTimers.get(key));
-  sm._debounceTimers.set(key, setTimeout(() => {
+  sm._debounceTimers.set(key, setTimeout(async () => {
     sm._debounceTimers.delete(key);
-    _yjsCommit(sm, type, stateKey, content);
+    try {
+      await _yjsCommit(sm, type, stateKey, content);
+    } catch (err) {
+      showErrorNotification(err);
+    }
   }, delay));
 }
 

@@ -77,8 +77,8 @@ export function evaluate(node, context) {
   }
   if (typeof node !== 'object' || !('$' in node)) return null;
 
+  if (!Object.hasOwn(OPS, node.$)) return null;
   const op = OPS[node.$];
-  if (!op) return null;
 
   // Malformed AST guard: args, when present, must be an array. A
   // typo'd ruleset that passes a string or object should degrade to

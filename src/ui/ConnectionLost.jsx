@@ -1,5 +1,5 @@
 /**
- * ConnectionLost.jsx - full-screen recovery surface shown when
+ * Full-screen recovery surface shown when
  * `initVTT` (or any other critical path) fails with a transport-level
  * error. See `src/utils/connection-error.js` for the classifier.
  *
@@ -8,11 +8,12 @@
  *   - Auto-reloads when the countdown hits 0.
  *   - "Cancel" button stops the timer (user can stay on the screen).
  *   - "Reload now" button reloads immediately.
+ *   - "Back to campaigns", when the caller passes onBackToCampaigns, gives
+ *     up on this room so a room that keeps failing is not a dead end.
  *
  * Reload-loop guard: stores a `consecutive` counter in sessionStorage.
  * If more than RELOAD_LIMIT reloads happen within RELOAD_WINDOW_MS,
- * the auto-reload is suppressed and the UI switches to manual-only
- * (matches the production audit's "no silent destructive loops" rule).
+ * auto-reload stops and only Reload now remains.
  */
 
 import { h } from 'preact';
@@ -40,9 +41,9 @@ function recordReload() {
 }
 
 /**
- * @param {{ errorMessage?: string, win?: Window }} props
+ * @param {{ errorMessage?: string, win?: Window, onBackToCampaigns?: () => void }} props
  */
-export function ConnectionLost({ errorMessage = '', win = window }) {
+export function ConnectionLost({ errorMessage = '', win = window, onBackToCampaigns = null }) {
   const recentReloads = readReloadCounter();
   const inLoop = recentReloads.length >= RELOAD_LIMIT;
 
@@ -75,7 +76,10 @@ export function ConnectionLost({ errorMessage = '', win = window }) {
       h('p', { class: 'connection-lost__body' }, inLoop
         ? 'Couldn’t recover after several reload attempts. Check your network and try again.'
         : 'The app couldn’t finish loading. This usually means the network dropped briefly. Reloading should recover it.'),
-      errorMessage && h('p', { class: 'connection-lost__detail' }, errorMessage),
+      errorMessage && h('details', { class: 'connection-lost__detail' }, [
+        h('summary', null, 'Technical details'),
+        h('p', null, errorMessage),
+      ]),
       h('div', { class: 'connection-lost__actions' }, [
         h('button', {
           type: 'button',
@@ -87,6 +91,11 @@ export function ConnectionLost({ errorMessage = '', win = window }) {
           class: 'dbt',
           onClick: () => setCancelled(true),
         }, `Cancel (auto-reload in ${secsLeft}s)`),
+        onBackToCampaigns && h('button', {
+          type: 'button',
+          class: 'dbt',
+          onClick: () => { setCancelled(true); onBackToCampaigns(); },
+        }, 'Back to campaigns'),
       ]),
     ]),
   ]);

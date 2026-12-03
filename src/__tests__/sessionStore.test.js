@@ -23,6 +23,24 @@ describe('standalone session store', () => {
     sessionStorage.clear();
   });
 
+  it('round-trips the OIDC record so a restored session can refresh its token', () => {
+    const oidc = { clientId: 'cid', issuer: 'https://a/', tokenEndpoint: 'https://a/token', refreshToken: 'rt' };
+    saveAuthSession({ ...AUTH, oidc });
+    expect(loadAuthSession().oidc).toEqual(oidc);
+  });
+
+  it('round-trips the guest flag and omits it for a normal session', () => {
+    saveAuthSession({ ...AUTH, guest: true });
+    expect(loadAuthSession().guest).toBe(true);
+    saveAuthSession(AUTH);
+    expect(loadAuthSession()).not.toHaveProperty('guest');
+  });
+
+  it('stores no oidc key for a password session', () => {
+    saveAuthSession(AUTH);
+    expect(loadAuthSession()).not.toHaveProperty('oidc');
+  });
+
   describe('auth session', () => {
     it('persists auth in localStorage so it survives browser restarts', () => {
       saveAuthSession(AUTH);

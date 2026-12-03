@@ -44,9 +44,17 @@ test.describe('command palette', () => {
     );
   });
 
-  test('tells the user it exists, from the composer they are already looking at', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'the phone composer drops the Ctrl+K hint; there is no Ctrl key to press');
+  test('keeps the composer placeholder plain', async ({ page, isMobile }) => {
     await waitForVttReady(page);
-    await expect(page.locator('#chat-input')).toHaveAttribute('placeholder', /Ctrl\+K/);
+    await expect(page.locator('#chat-input'))
+      .toHaveAttribute('placeholder', isMobile ? 'Message' : 'Message the table');
+  });
+
+  test('teaches Ctrl+K in the keyboard help', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the phone has no Ctrl key; its header hides the shortcuts button');
+    await waitForVttReady(page);
+    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+    await expect(page.locator('#kbd-help-modal')).toContainText('Ctrl+K');
+    await expect(page.locator('#kbd-help-modal')).toContainText('/w @user');
   });
 });

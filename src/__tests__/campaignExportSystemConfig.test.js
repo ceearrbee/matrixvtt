@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { exportCampaign, importCampaign } from '../ui/import-export.js';
+import { exportCampaign, importCampaign } from '../state/campaign-sync.js';
 
 function mockMap() {
   const m = new Map();

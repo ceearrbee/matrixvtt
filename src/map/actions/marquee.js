@@ -9,6 +9,8 @@
 import { MARQUEE_MODES } from '../../utils/ui-constants.js';
 import { tokensInRect } from '../token-marquee.js';
 import { completeFogArea } from './fog.js';
+import { oneShotMapModeSignal } from '../../state/ui-signals.js';
+import { recordCalibrationBox } from './grid-calibration.js';
 
 // A press that barely moved is a click, not a drag, so the marquee
 // hands it back rather than replacing the selection with nothing.
@@ -26,6 +28,7 @@ export function startAreaSelection(mr, mode) {
   mr.areaSelectionMode = mode;
   mr.areaSelectionStart = null;
   mr.areaSelectionCurrent = null;
+  oneShotMapModeSignal.value = { kind: 'area', mode };
   const c = mr.stage?.container?.() ?? mr.canvas;
   if (c?.style) c.style.cursor = 'crosshair';
   if (mode === MARQUEE_MODES.REVEAL) mr._toast?.('Drag to reveal area', 'info');
@@ -64,7 +67,14 @@ export async function completeAreaSelection(mr) {
     x2: mr.areaSelectionCurrent.x, y2: mr.areaSelectionCurrent.y,
   };
   const mode = mr.areaSelectionMode;
+  if (mode === MARQUEE_MODES.CALIBRATE) {
+    recordCalibrationBox(mr, rect);
+    return;
+  }
   mr.areaSelectionMode = mr.areaSelectionStart = mr.areaSelectionCurrent = null;
+  if (oneShotMapModeSignal.value?.kind === 'area') {
+    oneShotMapModeSignal.value = null;
+  }
 
   if (mode === MARQUEE_MODES.SELECT) {
     commitSelection(mr, rect);

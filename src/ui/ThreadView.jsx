@@ -5,11 +5,15 @@ import { logVersionSignal, replyContextSignal } from '../state/ui-signals.js';
 import { reactionsSignal } from '../state/signals.js';
 import { EmojiPicker } from './EmojiPicker.jsx';
 import { sendChatMessage } from './chat-send.js';
+import { sendReaction, toggleReaction } from './reactions.js';
+import { SYNTH_KINDS } from './log-grouping.js';
+import { LogKindIcon } from './LogKindIcon.jsx';
+import { unesc } from '../utils/domHelpers.js';
 
 const QUICK_REACTS = ['👍', '👎', '❤️', '😂'];
-const SYNTH_ENTRY_ICONS = new Set(['🎲', '⚔️', '💔', '💚']);
 
 function TrustedMarkup({ class: cls, html }) {
+  // eslint-disable-next-line vtt/no-raw-html-interpolation -- log producers escape user fields with esc() (logPanelEscaping.test.js)
   return h('span', { class: cls, dangerouslySetInnerHTML: { __html: html } });
 }
 
@@ -17,30 +21,6 @@ function authorOf(sender) {
   if (!sender) return 'Someone';
   const idx = sender.indexOf(':');
   return idx > 1 ? sender.slice(1, idx) : sender;
-}
-
-async function _sendReaction(ui, targetEventId, key) {
-  try {
-    await ui.state.sendRoomEvent('m.reaction', {
-      'm.relates_to': { rel_type: 'm.annotation', event_id: targetEventId, key },
-    });
-  } catch (e) {
-    ui._toast?.(`Reaction failed: ${e.message}`, 'error');
-  }
-}
-
-async function _toggleReaction(ui, entry, reaction) {
-  const myId = ui.widgetManager?.userId;
-  const mine = reaction.senders?.includes(myId);
-  if (mine && reaction.myReactionEventId) {
-    try {
-      await ui.widgetManager.redactEvent(reaction.myReactionEventId);
-    } catch (e) {
-      ui._toast?.(`Redact failed: ${e.message}`, 'error');
-    }
-  } else {
-    await _sendReaction(ui, entry.eventId, reaction.key);
-  }
 }
 
 /**
@@ -76,7 +56,7 @@ export function ThreadView({ ui, rootEventId }) {
 
   const renderRow = (e) => {
     const rowReactions = e.eventId ? (reactions.get(e.eventId) ?? []) : [];
-    const isSynth = SYNTH_ENTRY_ICONS.has(e.icon);
+    const isSynth = SYNTH_KINDS.has(e.kind);
     return h('div', { class: 'log-row thread-row', 'data-event-id': e.eventId ?? undefined, key: e.eventId ?? e.ts }, [
       !isSynth && h('div', { class: 'thread-row__author' }, [
         h('span', { class: 'thread-row__avatar', 'aria-hidden': 'true', title: e.sender || '' },
@@ -85,7 +65,7 @@ export function ThreadView({ ui, rootEventId }) {
         h('span', { class: 'thread-row__ts' }, e.ts),
       ]),
       h('div', { class: 'log-entry' }, [
-        isSynth && h('span', { class: 'log-icon' }, e.icon),
+        isSynth && h(LogKindIcon, { kind: e.kind }),
         h(TrustedMarkup, { class: 'log-body', html: e.html }),
         isSynth && h('span', { class: 'log-ts' }, e.ts),
       ]),
@@ -96,17 +76,17 @@ export function ThreadView({ ui, rootEventId }) {
           class: 'reaction-badge thread-reaction-badge',
           'data-key': r.key,
           title: r.senders.join(', '),
-          onClick: () => _toggleReaction(ui, e, r),
+          onClick: () => toggleReaction(ui, e, r),
         }, `${r.key} ${r.count}`)),
       ),
-      e.eventId && !SYNTH_ENTRY_ICONS.has(e.icon) && h('div', { class: 'log-quick-react' }, [
+      e.eventId && !isSynth && h('div', { class: 'log-quick-react' }, [
         ...QUICK_REACTS.map((char) => h('button', {
           key: char,
           type: 'button',
           class: 'quick-react-btn',
           title: `React with ${char}`,
           'aria-label': `React with ${char}`,
-          onClick: () => _sendReaction(ui, e.eventId, char),
+          onClick: () => sendReaction(ui, e.eventId, char),
         }, char)),
         h('button', {
           type: 'button',
@@ -125,7 +105,7 @@ export function ThreadView({ ui, rootEventId }) {
       e.eventId && pickerOpenForEventId === e.eventId && h(EmojiPicker, {
         anchorRect: pickerAnchorRect,
         onPick: (char) => {
-          _sendReaction(ui, e.eventId, char);
+          sendReaction(ui, e.eventId, char);
           closePicker();
         },
         onClose: closePicker,
@@ -140,21 +120,21 @@ export function ThreadView({ ui, rootEventId }) {
     replyContextSignal.value = {
       rootEventId,
       rootSender: root?.sender ?? '',
-      rootPreview: (root?.text ?? '').slice(0, 60),
+      rootPreview: unesc(root?.text ?? '').slice(0, 60),
     };
     await sendChatMessage(ui, text);
     setReplyText('');
   };
 
   if (!root && replies.length === 0) {
-    return h('div', { class: 'thread-view thread-view--empty' }, 'Thread not found.');
+    return h('div', { class: 'thread-view thread-view--empty' }, 'Scene not found.');
   }
 
   return h('div', { class: 'thread-view' }, [
     root && h('div', { class: 'thread-view__root' }, renderRow(root)),
     replies.length > 0 && h('div', { class: 'thread-view__replies' }, replies.map(renderRow)),
     h('form', { class: 'thread-view__reply-input', onSubmit: onSendReply }, [
-      h('label', { for: 'thread-reply-input', class: 'sr-only' }, 'Reply in thread'),
+      h('label', { for: 'thread-reply-input', class: 'sr-only' }, 'Reply'),
       h('input', {
         type: 'text',
         id: 'thread-reply-input',
@@ -162,7 +142,7 @@ export function ThreadView({ ui, rootEventId }) {
         placeholder: 'Reply…',
         value: replyText,
         autocomplete: 'off',
-        'aria-label': 'Reply in thread',
+        'aria-label': 'Reply',
         onInput: (ev) => setReplyText(ev.target.value),
       }),
       h('button', {

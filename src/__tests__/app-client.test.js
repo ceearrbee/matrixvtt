@@ -130,6 +130,56 @@ describe('MatrixVTTClient', () => {
     expect(client.ui._forceWizard).toBeFalsy();
   });
 
+  it('clears a stale pending_setup flag on a room it did not just create', async () => {
+    const clearStalePendingSetup = vi.fn().mockResolvedValue(true);
+    vi.doMock('../state/campaign-listing.js', () => ({ clearStalePendingSetup }));
+    vi.doMock('../client/ClientManager.js', () => ({
+      ClientManager: class { setCredentials() {} async init() {} }
+    }));
+    vi.doMock('../state/StateManager.js', () => ({
+      StateManager: class { async init() {} }
+    }));
+    vi.doMock('../ui/ui-methods.js', () => ({
+      createUI: () => ({ render: () => {}, destroy: () => {} })
+    }));
+    vi.doMock('../chat-integrator.js', () => ({
+      ChatIntegrator: class { init() {} destroy() {} }
+    }));
+
+    const { MatrixVTTClient } = await import('../app-client.js');
+    const client = new MatrixVTTClient();
+    await client.initVTT('https://matrix.example.com', 'secret', '@me:s', '!room:s', false);
+
+    expect(clearStalePendingSetup).toHaveBeenCalledWith(client.state);
+  });
+
+  it('leaves pending_setup alone while the setup wizard is about to run', async () => {
+    const clearStalePendingSetup = vi.fn().mockResolvedValue(true);
+    vi.doMock('../state/campaign-listing.js', () => ({ clearStalePendingSetup }));
+    vi.doMock('../client/ClientManager.js', () => ({
+      ClientManager: class {
+        setCredentials() {}
+        async init() {}
+        async getRoomState() { return []; }
+      }
+    }));
+    vi.doMock('../state/StateManager.js', () => ({
+      StateManager: class { async init() {} }
+    }));
+    vi.doMock('../ui/ui-methods.js', () => ({
+      createUI: () => ({ render: () => {}, destroy: () => {} })
+    }));
+    vi.doMock('../chat-integrator.js', () => ({
+      ChatIntegrator: class { init() {} destroy() {} }
+    }));
+
+    const { MatrixVTTClient } = await import('../app-client.js');
+    const client = new MatrixVTTClient();
+    await client.initVTT('https://matrix.example.com', 'secret', '@me:s', '!room:s', true);
+
+    expect(clearStalePendingSetup).not.toHaveBeenCalled();
+  });
+
   it('rethrows initialization errors from the client stack', async () => {
     vi.doMock('../client/ClientManager.js', () => ({
       ClientManager: class {

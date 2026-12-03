@@ -19,7 +19,7 @@ function makeUi(roomId = '!room:example.org', userId = '@gm:example.org') {
       widgetManager: { roomId, userId },
     },
     _toast: vi.fn(),
-    _log: vi.fn((icon, html, opts) => logged.push({ icon, html, opts })),
+    _log: vi.fn((kind, html, opts) => logged.push({ kind, html, opts })),
     _sent: sent,
     _logged: logged,
   };
@@ -44,10 +44,10 @@ describe('scene-mode', () => {
     expect(content.msgtype).toBe('m.notice');
     expect(content['com.vtt.scene_root']).toBe(true);
     expect(content['com.vtt.scene_title']).toBe('The Drowned Chapel');
-    expect(content.body).toContain('🎬 The Drowned Chapel');
+    expect(content.body).toContain('The Drowned Chapel');
     expect(content.body).toContain('Doors creak open.');
     expect(content.format).toBe('org.matrix.custom.html');
-    expect(content.formatted_body).toContain('🎬 The Drowned Chapel');
+    expect(content.formatted_body).toContain('The Drowned Chapel');
   });
 
   it('startScene with no opening still posts (title-only)', async () => {
@@ -55,7 +55,7 @@ describe('scene-mode', () => {
     const scene = await startScene(ui, 'Quick Cut');
     expect(scene).toBeTruthy();
     const content = ui.state.sendRoomEvent.mock.calls[0][1];
-    expect(content.body).toBe('🎬 Quick Cut');
+    expect(content.body).toBe('Quick Cut');
   });
 
   it('startScene refuses a blank title', async () => {
@@ -101,10 +101,10 @@ describe('scene-mode', () => {
     const ui = makeUi();
     await startScene(ui, 'The Drowned Chapel', 'Doors creak open.');
     expect(ui._log).toHaveBeenCalledTimes(1);
-    const [icon, html, opts] = ui._log.mock.calls[0];
-    expect(icon).toBe('🎬');
+    const [kind, html, opts] = ui._log.mock.calls[0];
+    expect(kind).toBe('scene');
     expect(html).toContain('log-entry--scene-root');
-    expect(html).toContain('🎬 The Drowned Chapel');
+    expect(html).toContain('The Drowned Chapel');
     expect(html).toContain('Doors creak open');
     expect(opts.isSceneRoot).toBe(true);
     expect(opts.sceneTitle).toBe('The Drowned Chapel');
@@ -113,6 +113,8 @@ describe('scene-mode', () => {
   });
 
   it('startScene does NOT local-echo on a failed send', async () => {
+    expectConsoleError('[SceneMode] startScene send failed: Error: boom');
+    expectConsoleError("[describeError] Couldn't start the scene Error: boom");
     const ui = makeUi();
     ui.state.sendRoomEvent = vi.fn(async () => { throw new Error('boom'); });
     const scene = await startScene(ui, 'A');

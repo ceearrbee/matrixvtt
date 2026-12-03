@@ -4,6 +4,7 @@
   "system": "pbta",
   "meta": {
     "name": "Powered by the Apocalypse (generic)",
+    "summary": "Story-driven play: roll two dice plus a stat for a full hit, partial hit or miss.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -123,6 +124,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "harm",
         "label": "Harm",
         "current_field": "harm_current",
@@ -130,6 +132,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -145,6 +148,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -275,6 +279,54 @@
       "label": "Scarred",
       "abbr": "Sr",
       "description": "A debility on presence and rapport."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 3,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. One solid hit drops him.",
+      "fields": {
+        "attributes": {
+          "cool": 1,
+          "hard": -1,
+          "hot": 0,
+          "sharp": 2,
+          "weird": -1
+        },
+        "harm_current": 3,
+        "harm_max": 3,
+        "actions": [
+          {
+            "name": "Hit with a club",
+            "attack_bonus": -1,
+            "description": "When he lands a blow it costs you 1 harm."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 6,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Drops at 6 harm.",
+      "fields": {
+        "attributes": {
+          "cool": 2,
+          "hard": 1,
+          "hot": 1,
+          "sharp": 0,
+          "weird": -1
+        },
+        "harm_current": 6,
+        "harm_max": 6,
+        "actions": [
+          {
+            "name": "Cut with a blade",
+            "attack_bonus": 1,
+            "description": "When he lands a blow it costs you 2 harm."
+          }
+        ]
+      }
     }
   ]
 }

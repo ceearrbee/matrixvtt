@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import * as Y from 'yjs';
 import { migrateUnscopedEntities } from '../migration-unscoped.js';
+import { readFog } from '../fog-store.js';
 
 function makeYMap(initial = {}) {
   const inner = new Map(Object.entries(initial));
@@ -17,17 +19,20 @@ function makeYMap(initial = {}) {
 }
 
 function makeSm({ isGm = true, mapId = 'map-1' } = {}) {
+  const doc = new Y.Doc();
+  doc.getMap('fog').set('', { mode: 'hidden', revealed: ['1,1'] });
   return {
     powerLevels: { users: isGm ? { '@gm:m': 50 } : {} },
     widgetManager: { userId: '@gm:m' },
     yjs: {
-      doc: { transact: (fn) => fn() },
+      doc,
       wallsMap:    makeYMap({ w1: { id: 'w1', p1: { x: 0, y: 0 }, p2: { x: 1, y: 0 } } }),
       lightsMap:   makeYMap({ l1: { id: 'l1', x: 0, y: 0, radius_px: 50 } }),
       pinsMap:     makeYMap({ p1: { id: 'p1', col: 1, row: 1, label: 'X' } }),
       templatesMap: makeYMap({ t1: { id: 't1', shape: 'circle', origin: { col: 0, row: 0 } } }),
       tokensMap:   makeYMap({ tk1: { id: 'tk1', col: 0, row: 0 } }),
-      fogMap:      makeYMap({ '': { mode: 'hidden', revealed: [] } }),
+      fogMap:      doc.getMap('fog'),
+      fogCellsMap: doc.getMap('fogCells'),
       mapsMap:     makeYMap({ [mapId]: { id: mapId, name: 'Only' } }),
     },
     activeMapId: mapId,
@@ -48,8 +53,7 @@ describe('migrateUnscopedEntities', () => {
   it('moves legacy fog from key "" to the active map id and deletes the legacy key', () => {
     const sm = makeSm({ mapId: 'm-only' });
     migrateUnscopedEntities(sm);
-    expect(sm.yjs.fogMap.set).toHaveBeenCalledWith('m-only', expect.objectContaining({ mode: 'hidden' }));
-    expect(sm.yjs.fogMap.delete).toHaveBeenCalledWith('');
+    expect([...readFog(sm.yjs).entries()]).toEqual([['m-only', { mode: 'hidden', revealed: ['1,1'] }]]);
   });
 
   it('is a no-op when called as a non-GM', () => {

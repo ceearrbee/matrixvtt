@@ -1,5 +1,5 @@
 /**
- * preview-modals.js - read-only-but-interactive popups for entities
+ * Read-only-but-interactive popups for entities
  * (PC / NPC) and items.
  *
  * Each helper reads a ruleset-declared section list (`<x>_preview` or
@@ -22,18 +22,18 @@ import { h } from 'preact';
 import { useRef, useLayoutEffect } from 'preact/hooks';
 import { Modal } from '../Modal.jsx';
 import { openModal } from '../modal-host.js';
-import { renderSectionList, renderPrivateNotesSection } from '../characterSheetSections.js';
+import { renderSheetBody, usesLightSheets } from '../sheet-light-mode.js';
 import { renderItemCardSections } from '../item-card-sections.js';
 import { renderSpellPreviewSections } from '../spell-preview-sections.js';
 import { fireFormulaRoll, getRollFormula, expandFormula } from '../dice-helpers.js';
-import { ENTITY_TYPES } from '../../utils/constants.js';
-import { esc } from '../../utils/component.js';
+import { LOG_KINDS, ENTITY_TYPES } from '../../utils/constants.js';
+import { esc } from '../../utils/domHelpers.js';
 
 function _previewSections(ui, kind) {
   const cfg = ui.state.settings.systemConfig;
   if (!cfg) return [];
   if (kind === 'character') return cfg.character_preview?.sections ?? cfg.character_sheet?.sections ?? [];
-  if (kind === 'npc')       return cfg.npc_preview?.sections       ?? cfg.npc_sheet?.sections       ?? cfg.character_sheet?.sections ?? [];
+  if (kind === ENTITY_TYPES.NPC)       return cfg.npc_preview?.sections       ?? cfg.npc_sheet?.sections       ?? cfg.character_sheet?.sections ?? [];
   if (kind === 'item')      return cfg.item_preview?.sections      ?? cfg.item_card?.sections       ?? [];
   if (kind === 'spell')     return cfg.spell_preview?.sections     ?? cfg.spell_card?.sections      ?? [];
   return [];
@@ -72,8 +72,7 @@ function _renderEntityPreview(ui, entity, kind, close) {
       subtitle && h('div', { class: 'preview-modal__sub' }, subtitle),
     ]),
     h('div', { class: 'preview-modal__body' }, [
-      ...renderSectionList(ui, entity, sections),
-      renderPrivateNotesSection(ui, entity),
+      ...renderSheetBody(ui, entity, sections, usesLightSheets(ui.state.settings)),
     ]),
     h('div', { class: 'preview-modal__footer form-actions' }, [
       h('button', {
@@ -83,7 +82,7 @@ function _renderEntityPreview(ui, entity, kind, close) {
           if (isPC) ui.selectCharacterById?.(entity.id);
           else ui.selectNPCById?.(entity.id);
         },
-      }, 'View Full Sheet'),
+      }, 'View full sheet'),
       ui.state.canEditEntity?.(entity) && h('button', {
         class: 'dbt', type: 'button',
         onClick: () => {
@@ -132,6 +131,7 @@ function PreviewBody({ bodyHtml, modifier, canEdit, onEdit, onAction }) {
     return () => root.removeEventListener('click', onAction);
   }, []);
   return h('div', { class: `preview-modal ${modifier}`, ref: rootRef }, [
+    // eslint-disable-next-line vtt/no-raw-html-interpolation -- renderItemCardSections and renderSpellPreviewSections escape every field (itemCardEscaping.test.js)
     h('div', { class: 'preview-modal__body', dangerouslySetInnerHTML: { __html: bodyHtml || '<p class="muted-small">No details.</p>' } }),
     h('div', { class: 'preview-modal__footer form-actions' }, [
       canEdit && h('button', { class: 'dbt', type: 'button', onClick: onEdit }, 'Edit'),
@@ -223,12 +223,12 @@ async function _castSpell(ui, spellId, casterId) {
   if (!spell) return;
   const caster = casterId ? ui.state.characters?.get?.(casterId) : ui.state.getCurrentCharacter?.();
   if (spell.level === 0 || spell.level == null) {
-    ui._log?.('🪄', `${esc(String(caster?.name ?? 'Caster'))} casts <b>${esc(String(spell.name ?? 'spell'))}</b>`);
+    ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster?.name ?? 'Caster'))} casts <b>${esc(String(spell.name ?? 'spell'))}</b>`);
     _fireSpellEffects(ui, spell, caster);
     return;
   }
   if (!caster) {
-    ui._log?.('🪄', `<b>${esc(String(spell.name ?? 'spell'))}</b> cast (no character context)`);
+    ui._log?.(LOG_KINDS.NOTE, `<b>${esc(String(spell.name ?? 'spell'))}</b> cast (no character context)`);
     _fireSpellEffects(ui, spell, null);
     return;
   }
@@ -241,7 +241,7 @@ async function _castSpell(ui, spellId, casterId) {
   }
   const next = { ...caster, spell_slots: { ...slots, [slotKey]: { ...slot, used: (slot.used ?? 0) + 1 } } };
   await ui.state.updateCharacter?.(caster.id, next);
-  ui._log?.('🪄', `${esc(String(caster.name))} casts <b>${esc(String(spell.name))}</b> (level ${spell.level} slot)`);
+  ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster.name))} casts <b>${esc(String(spell.name))}</b> (level ${spell.level} slot)`);
   _fireSpellEffects(ui, spell, caster);
 }
 
@@ -267,7 +267,7 @@ function _announceSpellSave(ui, spell, casterId) {
   const dc = caster?.spell_save_dc;
   const ability = String(spell.save_ability || '').toUpperCase();
   const dcText = dc ? ` DC ${dc}` : '';
-  ui._log?.('🛡', `<b>${esc(String(spell.name ?? 'Spell'))}</b> - ${ability} save${dcText}`);
+  ui._log?.(LOG_KINDS.NOTE, `<b>${esc(String(spell.name ?? 'Spell'))}</b> - ${ability} save${dcText}`);
 }
 
 async function _consumeItem(ui, itemId) {
@@ -275,5 +275,5 @@ async function _consumeItem(ui, itemId) {
   if (!item) return;
   const nextQty = Math.max(0, (item.quantity ?? 1) - 1);
   await ui.state.updateItem?.(itemId, { ...item, quantity: nextQty });
-  ui._log?.('🧪', `Used <b>${esc(String(item.name ?? 'item'))}</b>${nextQty === 0 ? ' (last one)' : ` - ${nextQty} left`}`);
+  ui._log?.(LOG_KINDS.NOTE, `Used <b>${esc(String(item.name ?? 'item'))}</b>${nextQty === 0 ? ' (last one)' : ` - ${nextQty} left`}`);
 }

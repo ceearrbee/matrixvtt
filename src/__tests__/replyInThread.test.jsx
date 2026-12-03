@@ -70,7 +70,7 @@ describe('D4 reply-in-thread - LogPanel ↪ button sets replyContextSignal', () 
   it('clicking ↪ on a top-level row sets replyContextSignal to the row eventId', async () => {
     const ui = makeUi({
       activityLog: [
-        { icon: '💬', html: 'hello', text: 'hello world', ts: '12:00', eventId: '$evt1', sender: '@alice:m', threadOf: null },
+        { kind: 'chat', html: 'hello', text: 'hello world', ts: '12:00', eventId: '$evt1', sender: '@alice:m', threadOf: null },
       ],
     });
     render(h(LogPanel, { ui }), host);
@@ -88,11 +88,23 @@ describe('D4 reply-in-thread - LogPanel ↪ button sets replyContextSignal', () 
     });
   });
 
+  it('the preview shows escaped entities as the characters they stand for', async () => {
+    const ui = makeUi({
+      activityLog: [
+        { kind: 'chat', html: 'x', text: 'Bran&#39;s &lt;axe&gt; &amp; &quot;shield&quot;', ts: '12:00', eventId: '$evt1', sender: '@alice:m', threadOf: null },
+      ],
+    });
+    render(h(LogPanel, { ui }), host);
+    openRow(host);
+    await act(async () => { host.querySelector('.log-actions__reply').click(); });
+    expect(replyContextSignal.value.rootPreview).toBe('Bran\'s <axe> & "shield"');
+  });
+
   it('clicking ↪ on a thread reply roots the context at the parent, not the reply', async () => {
     const ui = makeUi({
       activityLog: [
-        { icon: '💬', html: 'root', text: 'root msg', ts: '12:00', eventId: '$root', sender: '@alice:m', threadOf: null },
-        { icon: '💬', html: 'reply', text: 'reply msg', ts: '12:01', eventId: '$reply', sender: '@bob:m', threadOf: '$root' },
+        { kind: 'chat', html: 'root', text: 'root msg', ts: '12:00', eventId: '$root', sender: '@alice:m', threadOf: null },
+        { kind: 'chat', html: 'reply', text: 'reply msg', ts: '12:01', eventId: '$reply', sender: '@bob:m', threadOf: '$root' },
       ],
     });
     render(h(LogPanel, { ui }), host);
@@ -112,7 +124,7 @@ describe('D4 reply-in-thread - LogPanel ↪ button sets replyContextSignal', () 
     const longText = 'a'.repeat(80);
     const ui = makeUi({
       activityLog: [
-        { icon: '💬', html: 'x', text: longText, ts: '12:00', eventId: '$e', sender: '@a:m', threadOf: null },
+        { kind: 'chat', html: 'x', text: longText, ts: '12:00', eventId: '$e', sender: '@a:m', threadOf: null },
       ],
     });
     render(h(LogPanel, { ui }), host);
@@ -171,6 +183,8 @@ describe('D4 reply-in-thread - sendChatMessage includes m.relates_to when contex
   });
 
   it('leaves replyContextSignal intact if send throws', async () => {
+    expectConsoleError('[ErrorNotification] [network] Chat send failed: network fail');
+    expectConsoleError('[ErrorNotification] Original error: Error: network fail');
     replyContextSignal.value = { rootEventId: '$root', rootSender: '@alice:m', rootPreview: 'hello' };
     const ui = makeUi();
     ui.state.sendRoomEvent = vi.fn().mockRejectedValue(new Error('network fail'));

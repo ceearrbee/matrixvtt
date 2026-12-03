@@ -109,13 +109,14 @@ describe('ClientManager.canEditRoomState', () => {
     expect(await m.canEditRoomState()).toBe(false);
   });
 
-  it('returns false fail-closed when the room is not in the SDK cache', async () => {
+  it('rejects without caching when the room is not in the SDK cache and the state read fails', async () => {
     withRoomMember(null);
     const { ClientManager } = await import('../ClientManager.js');
     const m = new ClientManager();
     m.setCredentials('h', 't', '@u:m', '!r:m');
     await m.init();
-    expect(await m.canEditRoomState()).toBe(false);
+    await expect(m.canEditRoomState()).rejects.toMatchObject({ name: 'VTTError' });
+    expect(m._canEditCache.expiry).toBe(0);
   });
 
   it('caches the result for 30s - second call does not re-read from the SDK', async () => {
@@ -195,5 +196,47 @@ describe('ClientManager.destroy', () => {
     expect(adapterStop).toHaveBeenCalled();
     expect(clientStop).toHaveBeenCalled();
     expect(m.widgetApi).toBeNull();
+  });
+});
+
+describe('ClientManager.redactEvent', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.restoreAllMocks();
+  });
+
+  async function readyManager(redactEvent) {
+    const { mockClient } = makeManagerWithMocks();
+    mockClient.sdk.redactEvent = redactEvent;
+    const { ClientManager } = await import('../ClientManager.js');
+    const manager = new ClientManager();
+    manager.setCredentials('https://matrix.example.com', 'tok', '@me:example.com', '!room:example.com');
+    await manager.init();
+    return manager;
+  }
+
+  it('redacts through the SDK', async () => {
+    const redact = vi.fn().mockResolvedValue({ event_id: '$r' });
+    const manager = await readyManager(redact);
+    await manager.redactEvent('$target');
+    expect(redact).toHaveBeenCalledWith('!room:example.com', '$target');
+  });
+
+  it('retries after a 429 and then succeeds', async () => {
+    const limited = Object.assign(new Error('slow down'), {
+      errcode: 'M_LIMIT_EXCEEDED', data: { retry_after_ms: 1 },
+    });
+    const redact = vi.fn().mockRejectedValueOnce(limited).mockResolvedValue({ event_id: '$r' });
+    const manager = await readyManager(redact);
+    await expect(manager.redactEvent('$target')).resolves.toEqual({ event_id: '$r' });
+    expect(redact).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a refusal that is not a rate limit', async () => {
+    const forbidden = Object.assign(new Error('no'), { errcode: 'M_FORBIDDEN' });
+    const redact = vi.fn().mockRejectedValue(forbidden);
+    const manager = await readyManager(redact);
+    await expect(manager.redactEvent('$target')).rejects.toBe(forbidden);
+    expect(redact).toHaveBeenCalledTimes(1);
   });
 });

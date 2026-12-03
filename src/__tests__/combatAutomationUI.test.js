@@ -1,12 +1,11 @@
 /**
- * Combat automation settings panel UI.
- * Refactored to test the Preact component semantically.
+ * Combat automation controls in Campaign settings, Advanced.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, fireEvent, screen } from '@testing-library/preact';
-import { CombatAutomationPanel } from '../ui/CombatAutomationPanel.jsx';
+import { CombatAutomationFields } from '../ui/settings/CombatAutomationFields.jsx';
 import { STORAGE_KEYS } from '../utils/constants.js';
 
 beforeEach(() => {
@@ -17,7 +16,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('CombatAutomationPanel', () => {
+describe('CombatAutomationFields', () => {
   const ui = {
     state: {
       isGM: () => true,
@@ -25,7 +24,7 @@ describe('CombatAutomationPanel', () => {
   };
 
   it('renders checkboxes for automation options', () => {
-    render(h(CombatAutomationPanel, { ui }));
+    render(h(CombatAutomationFields, { ui }));
     
     expect(screen.getByLabelText(/Announce rounds/i)).toBeTruthy();
     expect(screen.getByLabelText(/Auto-reveal fog on move/i)).toBeTruthy();
@@ -37,14 +36,14 @@ describe('CombatAutomationPanel', () => {
       auto_reveal_fog: true,
     }));
 
-    render(h(CombatAutomationPanel, { ui }));
+    render(h(CombatAutomationFields, { ui }));
 
     expect(screen.getByLabelText(/Auto-reveal fog on move/i).checked).toBe(true);
     expect(screen.getByLabelText(/Announce rounds/i).checked).toBe(false);
   });
 
   it('saves setting to localStorage when checkbox toggled', () => {
-    render(h(CombatAutomationPanel, { ui }));
+    render(h(CombatAutomationFields, { ui }));
     
     const checkbox = screen.getByLabelText(/Auto-reveal fog on move/i);
     fireEvent.click(checkbox);
@@ -58,7 +57,7 @@ describe('CombatAutomationPanel', () => {
       auto_announce_round: true,
     }));
 
-    render(h(CombatAutomationPanel, { ui }));
+    render(h(CombatAutomationFields, { ui }));
     
     const checkbox = screen.getByLabelText(/Announce rounds/i);
     fireEvent.click(checkbox); // toggles to false
@@ -68,7 +67,7 @@ describe('CombatAutomationPanel', () => {
   });
 
   it('updates initiative mode in localStorage', () => {
-    render(h(CombatAutomationPanel, { ui }));
+    render(h(CombatAutomationFields, { ui }));
     
     const select = screen.getByLabelText(/Initiative mode/i);
     fireEvent.change(select, { target: { value: 'side' } });

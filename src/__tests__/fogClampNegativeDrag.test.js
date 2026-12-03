@@ -24,27 +24,25 @@ function makeMr({ start, current, mode = 'reveal' }) {
 
 function keysFromCall(mr) {
   const last = mr.state.updateFog.mock.calls.at(-1);
-  return last ? Array.from(last[0]?.revealed || []) : [];
+  return last ? Array.from(last[0]?.revealed || []).sort() : [];
+}
+
+function cellKeys(cols, rows) {
+  const keys = [];
+  for (const r of rows) for (const c of cols) keys.push(`${c},${r}`);
+  return keys.sort();
 }
 
 describe('fog area selection clamps to map bounds', () => {
-  it('drag starting past the panned origin produces no negative keys', async () => {
+  it('drag starting past the panned origin reveals from cell 0,0 with no negative keys', async () => {
     const mr = makeMr({ start: { x: -120, y: -200 }, current: { x: 80, y: 80 } });
     await completeAreaSelection(mr);
-    for (const key of keysFromCall(mr)) {
-      const [c, r] = key.split(',').map(Number);
-      expect(c).toBeGreaterThanOrEqual(0);
-      expect(r).toBeGreaterThanOrEqual(0);
-    }
+    expect(keysFromCall(mr)).toEqual(cellKeys([0, 1, 2], [0, 1, 2]));
   });
 
   it('drag past the bottom-right edge clamps to the last in-bounds cell', async () => {
     const mr = makeMr({ start: { x: 80, y: 80 }, current: { x: 9999, y: 9999 } });
     await completeAreaSelection(mr);
-    for (const key of keysFromCall(mr)) {
-      const [c, r] = key.split(',').map(Number);
-      expect(c).toBeLessThanOrEqual(4);
-      expect(r).toBeLessThanOrEqual(4);
-    }
+    expect(keysFromCall(mr)).toEqual(cellKeys([2, 3, 4], [2, 3, 4]));
   });
 });

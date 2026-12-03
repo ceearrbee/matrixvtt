@@ -73,3 +73,23 @@ describe('queue._isRetriable - recognises matrix-js-sdk httpStatus', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('queue parks writes the client could not send while offline', () => {
+  it('parks a write refused because the client is offline', async () => {
+    const sm = mkSm({ sendImpl: vi.fn().mockRejectedValue(new Error('Cannot send event in status: offline')) });
+    await expect(sendStateEvent(sm, EVENT_TYPES.INITIATIVE, '', { active: false, round: 0, current_index: 0, order: [] })).resolves.toBeUndefined();
+    expect(sm._retryQueue.size).toBe(1);
+  });
+
+  it('parks a write whose fetch failed with no HTTP status', async () => {
+    const sm = mkSm({ sendImpl: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) });
+    await expect(sendStateEvent(sm, EVENT_TYPES.INITIATIVE, '', { active: false, round: 0, current_index: 0, order: [] })).resolves.toBeUndefined();
+    expect(sm._retryQueue.size).toBe(1);
+  });
+
+  it('still throws a 403 at the caller', async () => {
+    const sm = mkSm({ sendImpl: vi.fn().mockRejectedValue(matrixError(403, 'Forbidden')) });
+    await expect(sendStateEvent(sm, EVENT_TYPES.INITIATIVE, '', { active: false, round: 0, current_index: 0, order: [] })).rejects.toThrow();
+    expect(sm._retryQueue.size).toBe(0);
+  });
+});

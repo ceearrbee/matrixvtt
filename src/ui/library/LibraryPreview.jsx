@@ -12,6 +12,7 @@ import { previewSectionsFor } from '../preview/preview-modals.js';
 import { renderItemCardSections } from '../item-card-sections.js';
 import { renderSpellPreviewSections } from '../spell-preview-sections.js';
 import { mediaSrc } from '../../utils/media-src.js';
+import { formatRulesetLabel } from '../../library/sources.js';
 import { rulesetFacts, mapFacts, genericFacts } from './preview-facts.js';
 
 function FactGrid({ facts }) {
@@ -27,6 +28,7 @@ function FactGrid({ facts }) {
 
 function CardHtml({ html, fallback }) {
   if (!html) return h(FactGrid, { facts: fallback });
+  // eslint-disable-next-line vtt/no-raw-html-interpolation -- renderItemCardSections and renderSpellPreviewSections escape every field (itemCardEscaping.test.js)
   return h('div', { class: 'library-preview__card', dangerouslySetInnerHTML: { __html: html } });
 }
 
@@ -82,6 +84,10 @@ export function LibraryPreview({ ui, entry, sourceLabel = null }) {
     ? mediaSrc(data.image_url)
     : null;
   const updated = formatUpdated(entry.updated_at);
+  const currentSystem = ui?.state?.settings?.system || '';
+  const systemConfig = ui?.state?.settings?.systemConfig || null;
+  const sysLabel = entry.system ? formatRulesetLabel(entry.system, systemConfig) : '';
+  const isOther = Boolean(currentSystem && entry.system && entry.system !== currentSystem);
   return h('div', { class: 'library-preview', 'data-library-preview': entry.id }, [
     h('div', { class: 'library-preview__head' }, [
       portrait && h('img', { class: 'library-preview__avatar', src: portrait, alt: '', loading: 'lazy' }),
@@ -89,6 +95,10 @@ export function LibraryPreview({ ui, entry, sourceLabel = null }) {
         h('div', { class: 'library-preview__name' }, entry.name),
         h('div', { class: 'library-preview__meta' }, [
           h('span', { class: 'library-preview__badge' }, KIND_LABELS[entry.kind] ?? entry.kind),
+          sysLabel && h('span', {
+            class: `library-preview__badge${isOther ? ' library-preview__badge--other' : ''}`,
+            'data-library-preview-system': entry.system,
+          }, isOther ? `${sysLabel} (other ruleset)` : sysLabel),
           sourceLabel && h('span', null, sourceLabel),
           updated && h('span', null, `Updated ${updated}`),
         ].filter(Boolean)),

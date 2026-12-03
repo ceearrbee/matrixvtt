@@ -67,6 +67,14 @@ describe('setup wizard, stripped to one decision', () => {
     expect(document.body.textContent).not.toMatch(/01 - Start/);
   });
 
+  it('offers the systems as radio cards, with the change-later hint', async () => {
+    await openWizard();
+    const picker = document.querySelector('fieldset#campaign-system');
+    expect(picker.querySelector('legend').textContent).toContain('Game system');
+    expect(picker.querySelectorAll('input[type="radio"]').length).toBe(1);
+    expect(picker.textContent).toContain('You can change this later in Settings.');
+  });
+
   it('states what the selected system ships, at the picker', async () => {
     await openWizard();
     expect(document.querySelector('#campaign-system-note').textContent.length).toBeGreaterThan(10);

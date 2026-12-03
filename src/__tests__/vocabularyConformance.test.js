@@ -28,6 +28,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { tokenize } from 'espree';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join, relative } from 'node:path';
 
@@ -45,12 +46,11 @@ function* walk(dir) {
 }
 
 const IDENT_TOKEN = /^[a-z0-9][a-z0-9._:/@#-]*$/;
-const LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\\n]|\\.)*)`/g;
 
 /** @returns {string|null} the copy, or null when the literal is an identifier. */
 function userFacing(raw) {
   if (/^\.{1,2}\//.test(raw)) return null;              // import specifier
-  const s = raw.replace(/\$\{[^}]*\}/g, ' ').trim();     // drop interpolations
+  const s = raw.replace(/\$\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim(); // drop interpolations
   if (!/[A-Za-z]/.test(s)) return null;
   if (!/\s/.test(s) && s.includes('.')) return null;     // Session.logged_out
   if (s.split(/\s+/).every((t) => IDENT_TOKEN.test(t))) return null;
@@ -60,7 +60,7 @@ function userFacing(raw) {
 const TERMS = [
   {
     canonical: 'Campaign',
-    retired: /\bsessions?\b/i,
+    retired: /\bsessions?\b|\bThis table\b|\bThe table\b|\bLeave game\b|\brun a game\b|\bReturn to room list\b/i,
     // The login sense, which keeps the word. Each is individually
     // reviewable, which is what makes "session" safe to corner.
     allow: [
@@ -68,15 +68,20 @@ const TERMS = [
       'Your session has expired. Please sign in again.',
       'Restoring session…',
       'Permanently delete all local data? This clears your sign-in, recent campaigns list, and all local settings. Campaign data stored on Matrix servers is NOT deleted.',
+      // "The table" here is the people playing, which the chat box addresses.
+      'Message the table',
+      'Message the table out of character',
     ],
   },
   {
     canonical: 'Scene',
-    // "The forum" and "the scene forum" named the Scenes surface twice
-    // more. "Thread" survives: it is the Matrix concept, and it reads
-    // as a verb in "a scene threads chat under a story beat".
-    retired: /\bforums?\b/i,
-    allow: [],
+    // A story beat in the chat is a Scene, in the left rail, the composer,
+    // the menus and the replies under it. "Thread" is the protocol's word
+    // for it, and "forum" an older one.
+    retired: /\bforums?\b|\bthreads?\b/i,
+    allow: [
+      'Denied: cannot modify private page thread root',
+    ],
   },
   {
     canonical: 'Chat',
@@ -87,23 +92,28 @@ const TERMS = [
   },
 ];
 
-/** Scan per line: gives file:line for free, and avoids a regex literal
- *  in chat-send.js mis-lexing as one enormous string. */
+/** Literal copy from the real token stream, so a template that spans
+ *  lines or sits next to another template is read as itself. */
+function literalsOf(text) {
+  const tokens = tokenize(text, { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true }, loc: true });
+  const out = [];
+  for (const t of tokens) {
+    if (t.type === 'String') out.push({ raw: t.value.slice(1, -1), line: t.loc.start.line });
+    else if (t.type === 'Template') out.push({ raw: t.value.replace(/^[`}]|(\$\{|`)$/g, ''), line: t.loc.start.line });
+    else if (t.type === 'JSXText') out.push({ raw: t.value, line: t.loc.start.line });
+  }
+  return out;
+}
+
 function offences(term) {
   const found = [];
   for (const file of walk(srcRoot)) {
-    const lines = readFileSync(file, 'utf8').split('\n');
-    lines.forEach((line, i) => {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
-      const code = line.replace(/(^|[^:])\/\/.*$/, '$1');
-      for (const m of code.matchAll(LITERAL)) {
-        const copy = userFacing(m[1] ?? m[2] ?? m[3] ?? '');
-        if (!copy || !term.retired.test(copy)) continue;
-        if (term.allow.includes(copy)) continue;
-        found.push(`${relative(srcRoot, file)}:${i + 1}  ${copy.slice(0, 80)}`);
-      }
-    });
+    for (const { raw, line } of literalsOf(readFileSync(file, 'utf8'))) {
+      const copy = userFacing(raw);
+      if (!copy || !term.retired.test(copy)) continue;
+      if (term.allow.includes(copy)) continue;
+      found.push(`${relative(srcRoot, file)}:${line}  ${copy.slice(0, 80)}`);
+    }
   }
   return found;
 }
@@ -123,6 +133,13 @@ describe('vocabulary conformance', () => {
     expect(userFacing('./gm/session-ops.js')).toBeNull();
     expect(userFacing('Session.logged_out')).toBeNull();
     expect(userFacing('com.vtt.tone')).toBeNull();
+  });
+
+  it('catches the labels the Scene rename retired', () => {
+    for (const old of ['Threads', 'Start a thread', 'No threads yet', 'Untitled thread', 'Reply in thread', 'Leave thread', 'Thread title is required']) {
+      const term = TERMS.find((t) => t.canonical === 'Scene');
+      expect(term.retired.test(old), old).toBe(true);
+    }
   });
 
   it('classifies sentence copy as copy, interpolations and all', () => {

@@ -46,7 +46,7 @@ describe('bootstrap parks a ?join= invite', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(loadPendingInvite()).toBeNull();
     expect(history.replaceState).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('nonsense');
+    expect(container.textContent).toContain('invite link is incomplete');
   });
 });
 

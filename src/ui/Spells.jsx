@@ -1,5 +1,5 @@
 /**
- * Spells.jsx - spellbook tab. Renders spell slots, grouped spell cards by
+ * Spellbook tab. Renders spell slots, grouped spell cards by
  * level, and long-rest/add-spell controls.
  */
 
@@ -166,7 +166,7 @@ export function Spells({ ui }) {
       canPlayerEdit && h('button', {
         class: 'dbt dbt--sm', title: 'Restore HP and all spell slots', 'aria-label': 'Take long rest',
         onClick: () => ui.applyLongRest(),
-      }, '😴 Long Rest'),
+      }, 'Long rest'),
     ]),
     hasSpellSystem && h(SpellSlots, { ui, spellSlots, canEdit: canPlayerEdit }),
     spells.length === 0

@@ -14,7 +14,7 @@ describe('shared bridge contract', () => {
 
     const { WidgetManager } = await import('../widget/WidgetManager.js');
     const manager = new WidgetManager();
-    manager.initStandalone();
+    manager._initStandalone();
 
     expect(manager.isAppClient).toBe(false);
     expect(manager.userIdResolved).toBe(true);
@@ -112,44 +112,28 @@ describe('shared bridge contract', () => {
     const { WidgetManager } = await import('../widget/WidgetManager.js');
     const { ClientManager } = await import('../client/ClientManager.js');
 
+    // Only these may differ. Mode-only helpers carry an underscore prefix.
     const modeSpecific = new Set([
-      'init', 'setCredentials',
-      'extractWidgetContext', 'initStandalone', 'subscribeToTombstone',
+      'init',
+      // Standalone is handed its credentials; the widget host keeps them.
+      'setCredentials',
+      // The widget's read adapter over the host API, used only inside it.
+      'vttApi',
     ]);
-    const surface = (cls) => Object.getOwnPropertyNames(cls.prototype)
-      .filter((n) => typeof Object.getOwnPropertyDescriptor(cls.prototype, n)?.value === 'function')
-      .filter((n) => n !== 'constructor' && !n.startsWith('_') && !modeSpecific.has(n))
-      .sort();
+    // Methods, accessors and instance fields: shared code reads all three.
+    const surface = (cls) => {
+      const proto = Object.getOwnPropertyNames(cls.prototype)
+        .filter((n) => {
+          const d = Object.getOwnPropertyDescriptor(cls.prototype, n);
+          return typeof d?.value === 'function' || d?.get || d?.set;
+        });
+      const fields = Object.keys(new cls());
+      return [...new Set([...proto, ...fields])]
+        .filter((n) => n !== 'constructor' && !n.startsWith('_') && !modeSpecific.has(n))
+        .sort();
+    };
 
     expect(surface(ClientManager)).toEqual(surface(WidgetManager));
-  });
-
-  it('WidgetManager exposes roomIdsSupported as undefined by default', async () => {
-    vi.doMock('@matrix-widget-toolkit/api', () => ({
-      WidgetApiImpl: { create: vi.fn() }
-    }));
-    const { WidgetManager } = await import('../widget/WidgetManager.js');
-    const manager = new WidgetManager();
-    expect(manager.roomIdsSupported).toBeUndefined();
-  });
-
-  it('ClientManager.roomIdsSupported is always true', async () => {
-    vi.doMock('../client/MatrixClient.js', () => ({
-      MatrixClient: class {
-        constructor() { 
-          this.sdk = { getCapabilities: vi.fn().mockResolvedValue({}) };
-        }
-        start() { return Promise.resolve(); }
-      }
-    }));
-    vi.doMock('../client/MatrixApiAdapter.js', () => ({
-      MatrixApiAdapter: class { stopSync() {} }
-    }));
-    const { ClientManager } = await import('../client/ClientManager.js');
-    const manager = new ClientManager();
-    manager.setCredentials('https://example.com', 'tok', '@u:example.com', '!r:example.com');
-    await manager.init();
-    expect(manager.roomIdsSupported).toBe(true);
   });
 
   it('WidgetManager.getEarliestRetryTime() returns 0', async () => {

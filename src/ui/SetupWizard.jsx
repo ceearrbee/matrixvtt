@@ -1,5 +1,5 @@
 /**
- * SetupWizard.jsx - first-time-setup Preact component. Blank-campaign
+ * First-time-setup Preact component. Blank-campaign
  * choice + optional imports + confirm button. The save orchestration
  * is in `./setup/save-flow.js`; this component only collects the
  * user's choice and passes it in.
@@ -10,13 +10,17 @@ import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { useRef, useState } from 'preact/hooks';
 import { MODAL_WIDTHS } from '../utils/ui-constants.js';
-import { confirmTyped } from './confirm-dialogs.jsx';
+import { chosen } from './confirm-dialogs.jsx';
 import { _countResidualEntities } from './setup-tombstone.js';
 import { runSetupFlow } from './setup/save-flow.js';
+import { checkBeforeReplace, UNREADABLE_ROOM_MESSAGE } from './setup/replace-guard.js';
 import { HelpIcon } from './HelpIcon.jsx';
 import { docsHref } from '../utils/docs-link.js';
 import { READABLE_ROOM_NOTICE } from '../utils/room-access.js';
-import { describeRulesetContent, DEFAULT_RULESET_SLUG } from '../state/rulesets.js';
+import { VTT_EVENTS } from '../utils/constants.js';
+import { DEFAULT_RULESET_SLUG } from '../state/rulesets.js';
+import { RulesetCards } from './RulesetCards.jsx';
+import { StarterSceneCheckbox } from './StarterSceneCheckbox.jsx';
 
 const MODAL_ID = 'setup-wizard';
 
@@ -32,18 +36,13 @@ function ResidualBanner({ residualCount, onResume }) {
   if (!residualCount) return null;
   return h(Fragment, null, [
     h('div', { class: 'wizard-banner' }, [
-      h('strong', null, 'Existing VTT data found:'),
-      ` this room already has ${residualCount} entities. Click `,
-      h('em', null, 'Resume this campaign'),
-      ' below to keep them, or pick ',
-      h('em', null, 'Blank Campaign'),
-      ' to erase and start fresh.',
-      h(HelpIcon, { term: 'tombstone', label: 'How deletion works on Matrix' }),
+      h('strong', null, 'This room already holds a campaign.'),
+      ' Resume it to keep the existing campaign, or create a new campaign to replace it.',
     ]),
     h('button', {
       type: 'button', class: 'dbt wizard-resume-btn',
       onClick: onResume,
-    }, `Resume this campaign: keep all ${residualCount} entities`),
+    }, 'Resume this campaign'),
   ]);
 }
 
@@ -60,26 +59,18 @@ function CampaignSummary({ presets, pending }) {
 function CampaignFields({ presets, refs, system, onSystemChange }) {
   return h(Fragment, null, [
     h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'campaign-name' }, 'Campaign Name'),
+      h('label', { class: 'form-label', for: 'campaign-name' }, 'Campaign name'),
       h('input', {
         type: 'text', class: 'form-input', id: 'campaign-name',
-        placeholder: 'My Epic Campaign',
+        placeholder: 'My epic campaign',
         ref: refs.name,
       }),
     ]),
     h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'campaign-system' }, [
-        'Game System',
-        h(HelpIcon, { term: 'ruleset' }),
-      ]),
-      h('select', {
-        class: 'form-select', id: 'campaign-system', ref: refs.system,
-        value: system,
-        onChange: (e) => onSystemChange(e.target.value),
-      }, Object.entries(presets).map(([key, preset]) =>
-        h('option', { key, value: key }, preset.meta?.name ?? preset.name ?? key))),
-      h('p', { id: 'campaign-system-note', class: 'form-hint' },
-        describeRulesetContent(system, presets[system])),
+      h(RulesetCards, {
+        id: 'campaign-system', presets, value: system, onChange: onSystemChange,
+        legendExtra: h(HelpIcon, { term: 'ruleset' }),
+      }),
     ]),
   ]);
 }
@@ -88,19 +79,20 @@ function ImportDisclosure({ refs }) {
   return h('details', { class: 'wizard-imports' }, [
     h('summary', null, 'Import existing content'),
     h('div', { class: 'wizard-box wizard-box--imports' }, [
-      ImportRow({ label: 'Full campaign archive', hint: '.json, overrides all other options', slug: 'campaign', refKey: refs.campaignFile, accept: '.json,application/json' }),
-      ImportRow({ label: 'Custom ruleset', hint: '.vttruleset.json, overrides the game system', slug: 'ruleset', refKey: refs.rulesetFile, accept: '.json,.vttruleset.json' }),
-      ImportRow({ label: 'Characters', hint: '.md exported from MatrixVTT', slug: 'characters', refKey: refs.charsFile, accept: '.md,.markdown,.txt' }),
-      ImportRow({ label: 'NPCs', hint: '.md exported from MatrixVTT', slug: 'npcs', refKey: refs.npcsFile, accept: '.md,.markdown,.txt' }),
+      ImportRow({ label: 'Full campaign archive', hint: 'a campaign backup, overrides all other options', slug: 'campaign', refKey: refs.campaignFile, accept: '.json,application/json' }),
+      ImportRow({ label: 'Custom ruleset', hint: 'a ruleset file, overrides the game system', slug: 'ruleset', refKey: refs.rulesetFile, accept: '.json,.vttruleset.json' }),
+      ImportRow({ label: 'Characters', hint: 'text exported from MatrixVTT', slug: 'characters', refKey: refs.charsFile, accept: '.md,.markdown,.txt' }),
+      ImportRow({ label: 'NPCs', hint: 'text exported from MatrixVTT', slug: 'npcs', refKey: refs.npcsFile, accept: '.md,.markdown,.txt' }),
     ]),
   ]);
 }
 
-function BlankOptions({ presets, refs, pending, system, onSystemChange }) {
+function BlankOptions({ presets, refs, pending, system, onSystemChange, starterScene, onStarterChange }) {
   return h('div', { class: 'wizard-options' }, [
     pending
       ? h(CampaignSummary, { presets, pending })
       : h(CampaignFields, { presets, refs, system, onSystemChange }),
+    h(StarterSceneCheckbox, { id: 'wizard-starter', checked: starterScene, onChange: onStarterChange }),
     h(ImportDisclosure, { refs }),
   ]);
 }
@@ -120,8 +112,11 @@ function ImportRow({ label, hint, slug, refKey, accept }) {
 
 function SetupWizardBody({ ui, close }) {
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const askingRef = useRef(false);
   const pending = ui._pendingCampaign ?? null;
   const [system, setSystem] = useState(pending?.system ?? DEFAULT_RULESET_SLUG);
+  const [starterScene, setStarterScene] = useState(pending?.starterScene === true);
   const residualCount = _countResidualEntities(ui);
   const presets = ui.state.constructor.getGameSystemPresets();
 
@@ -130,6 +125,10 @@ function SetupWizardBody({ ui, close }) {
     campaignFile: useRef(null), rulesetFile: useRef(null),
     charsFile: useRef(null), npcsFile: useRef(null),
   };
+
+  const isNewPendingRoom = Boolean(
+    (pending || ui.state?.settings?.pending_setup) && residualCount === 0,
+  );
 
   // Non-destructive exit: close the wizard and proceed with whatever
   // state the room has. Doubles as "Resume existing session" (residual
@@ -140,31 +139,60 @@ function SetupWizardBody({ ui, close }) {
     close();
   };
 
+  // Closing a brand-new unconfigured room asks what to do with it. A
+  // dismissal of the question leaves the wizard open, and Escape also
+  // reaches this wizard while the question is open, hence the guard.
+  const onCancel = async () => {
+    const asksAboutRoom = isNewPendingRoom && ui.widgetManager?.isAppClient;
+    let leave = false;
+    if (asksAboutRoom) {
+      if (askingRef.current) return;
+      askingRef.current = true;
+      let choice;
+      try {
+        choice = await chosen(
+          `Setup is not finished, so "${pending?.name || 'this campaign'}" is not a campaign yet. ` +
+          'Keep it as a chat room, or leave the room?',
+          {
+            id: 'close-new-campaign-choice', title: 'Close setup',
+            choices: [
+              { value: 'keep', label: 'Keep as chat room' },
+              { value: 'leave', label: 'Leave room', className: 'dbt--danger' },
+            ],
+          },
+        );
+      } finally {
+        askingRef.current = false;
+      }
+      if (!choice) return;
+      leave = choice === 'leave';
+    }
+    ui._forceWizard = false;
+    ui._pendingCampaign = null;
+    close();
+    if (leave) {
+      window.dispatchEvent(new CustomEvent(VTT_EVENTS.LEAVE_ROOM, { detail: { skipConfirm: true } }));
+    }
+  };
+
   const onConfirm = async () => {
     if (busy) return;
+    setBusy(true);
+    setProblem('');
 
-    if (residualCount > 0) {
-      const proceed = await new Promise((resolve) => {
-        const message = `This room has ${residualCount} live entit${residualCount === 1 ? 'y' : 'ies'} ` +
-          `(tokens, characters, items, spells, drawings, walls, templates, pins, pages, lights, maps, …). ` +
-          `Loading this campaign will permanently remove ALL of them. ` +
-          `If you'd rather keep the existing data, Cancel and choose "Resume this campaign".`;
-        confirmTyped(
-          message,
-          'DELETE',
-          () => resolve(true),
-          { title: 'Wipe room data', confirmText: 'Wipe', confirmClass: 'dbt--danger', onCancel: () => resolve(false) },
-        );
-      });
-      if (!proceed) return;
+    const check = await checkBeforeReplace(ui, residualCount);
+    if (check !== 'go') {
+      if (check === 'unreadable') setProblem(UNREADABLE_ROOM_MESSAGE);
+      setBusy(false);
+      return;
     }
 
-    setBusy(true);
     /** @type {import('./setup/save-flow.js').WizardChoice} */
     const choice = {
       kind: 'blank',
-      campaignName: pending?.name || refs.name.current?.value || 'New Campaign',
+      campaignName: pending?.name || refs.name.current?.value || 'New campaign',
       gameSystem: system,
+      starterScene,
       imports: {
         campaign: refs.campaignFile.current?.files?.[0],
         ruleset: refs.rulesetFile.current?.files?.[0],
@@ -185,12 +213,13 @@ function SetupWizardBody({ ui, close }) {
     title: 'Create your campaign',
     eyebrow: 'MatrixVTT',
     maxWidth: MODAL_WIDTHS.LARGE,
-    // Dismissing is "open the room as-is", never "leave the room".
-    onClose: onResume,
+    guardUnsaved: true,
+    // Dismissing an existing room opens it as-is; a brand-new pending room cleans up.
+    onClose: onCancel,
   }, [
     h(ResidualBanner, { residualCount, onResume }),
     h('p', { class: 'editorial-body wizard-intro' }, [
-      'An empty map and no entities, ready to build from scratch. Everything here is reversible - you can wipe and reseed at any time. ',
+      'You start with an empty table and add maps, characters and pages from there. ',
       h('a', {
         class: 'help-link help-link--inline',
         href: docsHref('guide/gm-quickstart'),
@@ -198,14 +227,18 @@ function SetupWizardBody({ ui, close }) {
       }, 'Read the GM quickstart'),
     ]),
     h('p', { class: 'form-hint wizard-readable' }, READABLE_ROOM_NOTICE),
-    h(BlankOptions, { presets, refs, pending, system, onSystemChange: setSystem }),
+    h(BlankOptions, {
+      presets, refs, pending, system, onSystemChange: setSystem,
+      starterScene, onStarterChange: setStarterScene,
+    }),
+    problem && h('p', { class: 'form-error', role: 'alert' }, problem),
     h('div', { class: 'form-actions wizard-actions' }, [
       h('button', {
         type: 'button', class: 'standalone-link-btn',
         'data-wizard-open-room': '',
         onClick: onResume,
         disabled: busy,
-      }, 'Skip for now - the room stays plain chat, and Next steps offers setup later'),
+      }, 'Keep as chat room'),
       h('button', {
         type: 'button', class: 'dbt btn-primary',
         onClick: onConfirm,
@@ -216,8 +249,7 @@ function SetupWizardBody({ ui, close }) {
 }
 
 // Module-level disposer so `closeSetupWizard()` can tear down a mounted
-// wizard from outside this module (e.g. SESSION_RESET in
-// lifecycle-init.js).
+// wizard before a new one opens.
 let _disposeWizard = null;
 
 export function renderSetupWizard(ui) {

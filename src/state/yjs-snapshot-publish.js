@@ -35,15 +35,24 @@ import { probeRoomSnapshotState } from '../utils/room-snapshot-probe.js';
 // seed the room.
 const MIN_USEFUL_SNAPSHOT_BYTES = 64;
 
+// canEditRoomState is async; an unawaited call is a truthy Promise and
+// lets PL-0 players attempt the publish (server 403s every one). A failed
+// read skips this publish and the next one reads again.
+async function canPublish(sm) {
+  try {
+    return !!(await sm?.widgetManager?.canEditRoomState?.());
+  } catch {
+    return false;
+  }
+}
+
 /**
  * @param {object} sm
  * @param {{force?: boolean}} [opts] force skips the unchanged-vector check
  * @returns {Promise<boolean>} true if every chunk was sent; false if any failed.
  */
 export async function publishYjsSnapshot(sm, { force = false } = {}) {
-  // canEditRoomState is async; an unawaited call is a truthy Promise
-  // and lets PL-0 players attempt the publish (server 403s every one).
-  if (!(await sm?.widgetManager?.canEditRoomState?.())) return false;
+  if (!(await canPublish(sm))) return false;
 
   // Boot and manual republish paths call in without any doc change; a
   // publish of an identical doc only bloats the room state.
@@ -133,7 +142,7 @@ async function _clearStaleGenerations(sm, marker) {
  * @returns {Promise<boolean>} true iff a republish happened and landed.
  */
 export async function republishSnapshotIfMissing(sm) {
-  if (!(await sm?.widgetManager?.canEditRoomState?.())) return false;
+  if (!(await canPublish(sm))) return false;
   const api = sm.widgetManager.getApi?.();
   if (!api) return false;
 

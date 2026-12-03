@@ -62,6 +62,8 @@ describe('static build - GitHub Pages base path', () => {
       expect(policy, `${entry} CSP missing form-action`).toMatch(/form-action\s+'self'/);
       expect(policy, `${entry} CSP missing object-src 'none'`).toMatch(/object-src\s+'none'/);
       expect(policy, `${entry} CSP missing default-src 'self'`).toMatch(/default-src\s+'self'/);
+      const scriptSrc = policy.split(';').find((d) => d.trim().startsWith('script-src'));
+      expect(scriptSrc, `${entry} script-src still allows any inline script`).not.toContain("'unsafe-inline'");
     }
   });
 
@@ -240,5 +242,30 @@ describe('static build - GitHub Pages base path', () => {
     expect(existsSync(resolve(DIST, 'diag.html'))).toBe(false);
     expect(existsSync(resolve(DIST, 'mockups'))).toBe(false);
     expect(existsSync(resolve(DIST, 'matrix_vtt_mockup.html'))).toBe(false);
+  });
+});
+
+describe('static build - widget entry stays off the client SDK', () => {
+  const ASSETS = resolve(DIST, 'assets');
+  const STATIC_IMPORT = /(?:from|import)\s*"\.\/([^"]+\.js)"/g;
+
+  function staticGraph(entryFile) {
+    const seen = new Set();
+    const queue = [entryFile];
+    while (queue.length > 0) {
+      const file = queue.pop();
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const src = readFileSync(resolve(ASSETS, file), 'utf8');
+      for (const [, dep] of src.matchAll(STATIC_IMPORT)) queue.push(dep);
+    }
+    return [...seen];
+  }
+
+  it('the widget page never statically loads matrix-js-sdk', () => {
+    const html = readFileSync(resolve(DIST, 'index.html'), 'utf8');
+    const entry = html.match(/src="[^"]*assets\/(widget-[^"]+\.js)"/)[1];
+    expect(staticGraph(entry).filter((f) => f.startsWith('matrix-sdk-'))).toEqual([]);
+    expect(html).not.toMatch(/modulepreload[^>]+matrix-sdk-/);
   });
 });

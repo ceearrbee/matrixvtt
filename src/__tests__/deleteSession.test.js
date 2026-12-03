@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { deleteSession } from '../ui/gm/session-ops.js';
 import { EVENT_TYPES, VTT_EVENTS } from '../utils/constants.js';
+import { getRoomState } from '../widget/room-adapter.js';
 
 vi.mock('../utils/logger.js', () => ({ logger: { warn: vi.fn(), error: vi.fn(), log: vi.fn() } }));
 
@@ -19,7 +20,7 @@ function makeUI({ failureCount = 0 } = {}) {
 
   const widgetManager = {
     isAppClient: true,
-    isStandalone: false,
+    isWidgetStub: false,
     sendStateEvent: vi.fn(async (type, id, content) => {
       callNum += 1;
       sent.push({ type, id, content, n: callNum });
@@ -99,4 +100,35 @@ describe('deleteSession (§5 regression - 429 recovery)', () => {
     // DELETE_SESSION fires after all tombstones have landed.
     expect(dispatched).toContain(VTT_EVENTS.DELETE_SESSION);
   }, 20000);
+});
+
+describe('deleteSession when one room-state type read fails', () => {
+  function widgetWithFailingNpcRead() {
+    return {
+      roomId: '!r:x',
+      _roomIdsSupported: true,
+      widgetApi: {
+        receiveStateEvents: vi.fn(async (type) => {
+          if (type === EVENT_TYPES.NPC) throw Object.assign(new Error('rate'), { httpStatus: 429 });
+          if (type === EVENT_TYPES.TOKEN) return [{ type, state_key: 'tok0', content: { id: 'tok0' }, event_id: '$t' }];
+          return [];
+        }),
+      },
+    };
+  }
+
+  it('the widget room-state read rejects instead of returning a partial list', async () => {
+    await expect(getRoomState(widgetWithFailingNpcRead())).rejects.toBeTruthy();
+  });
+
+  it('tombstones from local state instead of the partial room list', async () => {
+    const ui = makeUI();
+    const wm = widgetWithFailingNpcRead();
+    ui.widgetManager.getRoomState = () => getRoomState(wm);
+
+    await deleteSession(ui);
+
+    const keys = new Set(ui.sent.map((e) => `${e.type}:${e.id}`));
+    expect(keys.size).toBe(17);
+  });
 });

@@ -9,7 +9,7 @@
  * no game-system hard-coded here.
  */
 
-import { esc } from '../utils/component.js';
+import { esc } from '../utils/domHelpers.js';
 import { renderMarkdown } from '../utils/renderMarkdown.js';
 import { dispatchSections } from './section-dispatcher.js';
 
@@ -35,7 +35,7 @@ function sectionCastSpell({ spell }) {
     : '';
   return `<button type="button" class="dbt dbt--sm spell-preview__action"
     data-spell-action="cast" data-spell-id="${esc(String(spell?.id ?? ''))}"
-    aria-label="Cast ${esc(String(spell?.name ?? 'spell'))}">🪄 Cast${slot}</button>`;
+    aria-label="Cast ${esc(String(spell?.name ?? 'spell'))}">Cast${slot}</button>`;
 }
 
 function sectionSpellDamageRoll({ spell }) {
@@ -49,7 +49,7 @@ function sectionSpellDamageRoll({ spell }) {
 
 function sectionSpellSaveRoll({ spell }) {
   if (!spell?.save_ability) return '';
-  const ability = String(spell.save_ability).toUpperCase();
+  const ability = esc(String(spell.save_ability).toUpperCase());
   return `<button type="button" class="dbt dbt--sm spell-preview__action"
     data-spell-action="save" data-spell-id="${esc(String(spell?.id ?? ''))}"
     aria-label="Announce ${ability} save"> ${ability} Save</button>`;

@@ -3,23 +3,18 @@ import { h, render } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { AuthScreen } from './AuthScreen.jsx';
 import { DiscoveryScreen } from './DiscoveryScreen.jsx';
-import { saveAuthSession, loadAuthSession, saveActiveRoom, loadActiveRoom } from './sessionStore.js';
+import { KnockWaiting } from './KnockWaiting.jsx';
+import { saveAuthSession, loadAuthSession, loadActiveRoom } from './sessionStore.js';
 import { ErrorBoundary } from '../ui/ErrorBoundary.jsx';
-import { clearPendingForUser } from '../state/pending-storage.js';
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { getAccessibilitySettings, setAccessibilitySetting } from '../ui/settings-helpers.js';
 import { docsHref } from '../utils/docs-link.js';
 import { consumePendingInvite, loadPendingInvite } from './pending-invite.js';
-import { MatrixClient } from '../client/MatrixClient.js';
+import { activateTokenRefresher } from '../client/token-refresh.js';
+import { activateOidcSession, endOidcSession } from './oidc-login.js';
+import { clearLocalSession } from './local-session.js';
 
-const TAGLINE =
-  'A browser-only virtual tabletop. Your campaigns live in Matrix rooms: no server to run, no data to lose.';
-
-const PITCH = [
-  'Your campaigns live in Matrix rooms.',
-  'No server to run, no data to lose.',
-  'Open source, runs entirely in your browser.',
-];
+const TAGLINE = 'A virtual tabletop that runs in your browser, with no download and no server. A free Matrix account is all you need.';
 
 // A user needing a different theme or reduced motion must not have to
 // get through login and discovery first; the in-app panel writes the
@@ -52,6 +47,19 @@ function SidebarA11yControls() {
   ]);
 }
 
+function TroubleSigningIn({ onFactoryReset }) {
+  return h('details', { class: 'sidebar-epilogue' }, [
+    h('summary', null, 'Trouble signing in?'),
+    h('p', null, 'This clears what MatrixVTT saved in this browser, including any saved sign-in. Your campaigns stay in their rooms.'),
+    h('button', {
+      type: 'button',
+      id: 'factory-reset-btn',
+      class: 'standalone-side-btn standalone-side-btn--danger',
+      onClick: onFactoryReset,
+    }, 'Clear this browser'),
+  ]);
+}
+
 function StandaloneSidebar({ screen, onSignOut, onFactoryReset }) {
   const baseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
   return h('aside', { class: 'standalone-sidebar', 'aria-label': 'MatrixVTT navigation' }, [
@@ -64,8 +72,6 @@ function StandaloneSidebar({ screen, onSignOut, onFactoryReset }) {
       }),
       h('h1', { class: 'standalone-title' }, 'MatrixVTT'),
       h('p', { class: 'standalone-tagline' }, TAGLINE),
-      h('ul', { class: 'standalone-pitch', 'aria-label': 'What MatrixVTT is' },
-        PITCH.map((line) => h('li', null, line))),
     ]),
     screen === 'discovery' && h('div', { class: 'standalone-sidebar-actions' }, [
       h('button', {
@@ -74,20 +80,13 @@ function StandaloneSidebar({ screen, onSignOut, onFactoryReset }) {
         class: 'standalone-side-btn',
         onClick: onSignOut,
       }, 'Sign out'),
-      h('button', {
-        type: 'button',
-        id: 'factory-reset-btn',
-        class: 'standalone-side-btn standalone-side-btn--danger',
-        title: 'Permanently delete ALL local data and logout',
-        onClick: onFactoryReset,
-      }, 'Factory reset'),
+      h(TroubleSigningIn, { onFactoryReset }),
     ]),
+    screen === 'login' && h(TroubleSigningIn, { onFactoryReset }),
     screen === 'login' && h('details', { class: 'sidebar-epilogue' }, [
       h('summary', null, 'How is my data stored?'),
       h('p', null,
-        'Your Matrix homeserver stores all campaign data (maps, tokens, characters) natively within Matrix room state. MatrixVTT requires no third-party databases.'),
-      h('p', null,
-        'Because MatrixVTT syncs in real-time, heavy actions may trigger your homeserver’s API rate limits. MatrixVTT automatically queues and retries events when rate-limited.'),
+        'Each campaign is kept in a Matrix room on the server you sign in to. This site has no database of its own and never sees your password.'),
     ]),
     h(SidebarA11yControls, null),
     h('nav', { class: 'standalone-sidenav', 'aria-label': 'Reference links' }, [
@@ -127,6 +126,7 @@ export function StandaloneShell({ app }) {
   // AuthScreen's form submit takes; setLoginError renders inside
   // AuthScreen, which only exists when the login screen is showing.
   app.setLoginError = setLoginError;
+  app.resetAuth = () => setAuth(null);
 
   useEffect(() => {
     // Initial bootstrap
@@ -136,6 +136,7 @@ export function StandaloneShell({ app }) {
       return;
     }
 
+    activateOidcSession(app, savedAuth);
     const client = new app.MatrixClient({
       homeserver: savedAuth.homeserver,
       accessToken: savedAuth.accessToken,
@@ -146,6 +147,8 @@ export function StandaloneShell({ app }) {
       accessToken: savedAuth.accessToken,
       userId: savedAuth.userId,
       displayName: savedAuth.displayName || savedAuth.userId,
+      oidc: savedAuth.oidc,
+      guest: savedAuth.guest,
       client,
     };
     setAuth(authObj);
@@ -168,6 +171,8 @@ export function StandaloneShell({ app }) {
   }, []);
 
   const onLogin = (newAuth) => {
+    // A password, SSO or guest login must not inherit an earlier OIDC refresher.
+    if (!newAuth.oidc) activateTokenRefresher(null);
     setAuth(newAuth);
     app.auth = newAuth;
     const persisted = saveAuthSession(newAuth);
@@ -182,20 +187,8 @@ export function StandaloneShell({ app }) {
 
   const onSignOut = async () => {
     if (auth?.client) await auth.client.logout().catch(() => {});
-    app.matrixVTTClient?.destroy();
-    try {
-      await MatrixClient.deleteStoreData(auth?.userId);
-    } catch {
-      // ignore
-    }
-    // Unsent work belongs to the session that made it; a signed-out
-    // account must not leave writes waiting for the next one.
-    clearPendingForUser(auth?.userId ?? null);
-    saveAuthSession(null);
-    saveActiveRoom(null);
-    setAuth(null);
-    app.auth = null;
-    app.currentSession = null;
+    if (auth?.oidc) await endOidcSession(auth.oidc);
+    await clearLocalSession(app);
     setScreen('login');
   };
 
@@ -218,7 +211,7 @@ export function StandaloneShell({ app }) {
 
   return h('div', { class: 'standalone-shell' }, [
     h(StandaloneSidebar, { screen, onSignOut, onFactoryReset }),
-    h('main', { class: 'standalone-main' }, [
+    h('main', { id: 'standalone-main', class: 'standalone-main', tabindex: -1 }, [
       screen === 'login' && h(AuthScreen, { app, onLogin, externalError: loginError, invited: !!loadPendingInvite() }),
       screen === 'discovery' && storageNotice && h('div', {
         id: 'storage-notice', class: 'auth-hint', role: 'status',
@@ -230,6 +223,7 @@ export function StandaloneShell({ app }) {
         }, 'Dismiss'),
       ]),
       screen === 'discovery' && h(DiscoveryScreen, { app }),
+      screen === 'knock-wait' && app.knockedRoom && h(KnockWaiting, { app, knock: app.knockedRoom }),
       screen === 'loading' && h('div', { class: 'vtt-loading' }, [
         h('div', { class: 'loading-spinner' }),
         h('p', null, 'Restoring session…'),

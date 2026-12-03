@@ -99,6 +99,9 @@ describe('resolveAttack', () => {
       .mockReturnValueOnce({ rolls: [15], result: 18, modifier: 3 })
       .mockReturnValueOnce({ rolls: [5], result: 7, modifier: 2 });
     await resolveAttack(ui, ATK, TGT, { name: 'Axe', attack_bonus: 3, damage: '1d8+2' }, null);
-    expect(ui.chat._send).toHaveBeenCalledWith(expect.stringContaining('Fighter'));
+    expect(ui.chat._send).toHaveBeenCalledWith(
+      expect.stringContaining('Fighter'),
+      { vtt_action: expect.objectContaining({ type: 'attack' }) },
+    );
   });
 });

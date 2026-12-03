@@ -1,5 +1,5 @@
 /**
- * src/map/layers/speech-bubbles.js - Konva speech-bubble layer.
+ * Konva speech-bubble layer.
  *
  * Mirrors the pings-layer shape: own a Konva.Layer, expose
  * `addBubble(x, y, body)`. Each bubble is a Konva.Label (bg + text)
@@ -18,6 +18,7 @@
 
 import Konva from 'konva';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
+import { MAP_COLORS } from '../../utils/ui-constants.js';
 
 const BUBBLE_LIFETIME_MIN_MS = 5000;
 const BUBBLE_MS_PER_CHAR = 90;
@@ -59,7 +60,7 @@ export function createSpeechBubblesLayer(stage, mr) {
     const colors = mr?._colors || {};
     const fill = colors.bubbleBg || 'rgba(0, 0, 0, 0.78)';
     const stroke = colors.bubbleBorder || 'rgba(255, 255, 255, 0.5)';
-    const textFill = colors.bubbleText || '#ffffff';
+    const textFill = colors.bubbleText || MAP_COLORS.INK;
 
     const label = new Konva.Label({
       x,

@@ -113,10 +113,7 @@ Key-value structures for discrete data lookups.
 }
 ```
 
-Resolution primitive: `lookupTable(table, key, { clamp })`
-- `clamp: 'nearest'`: Bound to closest defined key.
-- `clamp: 'floor'`: Bound to highest key ≤ input.
-- Default: Exact match or `null`.
+Formulas read a table with `{ "$": "lookup", "args": ["<table>", <key>] }`. The key is matched exactly and a miss yields `null`, so a table needs an entry for every key a formula can ask for (list every level, not only the levels where the value changes).
 
 ---
 
@@ -170,7 +167,7 @@ Defines damage processing semantics.
 "harm_model": { "type": "wounds", "thresholds": [ { "tier": "light", "max": 4 } ] }
 ```
 
-Resolution primitive: `applyHarm(harmModel, entity, amount, kind?)`. Returns updated entity state.
+The validator accepts all four types. At the table, combat damage and healing honor `stress` (filling and clearing boxes on the token or its sheet); every other type falls back to the HP pool.
 
 ---
 
@@ -233,9 +230,12 @@ Defines spell categorization and tracking.
 "spellcasting": {
   "group_by": "level",
   "level_labels": { "0": "Cantrips", "1": "1st Level" },
-  "slot_levels": [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  "slot_levels": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "concentration_prompt": "{name} must roll a Constitution save (DC {dc}) to maintain concentration on {spell}."
 }
 ```
+
+`concentration_prompt` is announced when damage lands on a character concentrating on a spell. `{dc}` comes from the `concentration_dc` formula. A ruleset without the prompt or the formula announces nothing.
 
 ---
 
@@ -330,9 +330,14 @@ Configures NPC generation parameters.
   "has_alignment": true,
   "cr_values": ["0", "1/8"],
   "size_categories": ["Tiny", "Small"],
-  "creature_types": ["Beast"]
+  "creature_types": ["Beast"],
+  "templates": [
+    { "name": "Goblin", "hp_max": 7, "ac": 15, "attributes": { "dex": 14 } }
+  ]
 }
 ```
+
+`templates` is optional. Each entry is a partial NPC the GM can create in one click from the GM tab's NPC templates panel; a ruleset without it shows an empty panel.
 
 ---
 
@@ -351,7 +356,7 @@ Configures combat order resolution.
 
 ## State Machines
 
-Manages iterative state updates. Resolution primitive: `runStateMachine(spec, state, input, extras?)`.
+Describes iterative state updates. The validator checks the shape, but nothing at the table runs a state machine yet: a ruleset can declare one as data only.
 
 ```jsonc
 "state_machines": {

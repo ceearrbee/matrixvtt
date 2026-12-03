@@ -18,8 +18,9 @@ function makeUi({ patchEntity = vi.fn(), announceMessage = vi.fn(), ...rest } = 
       settings: { gm_user_ids: ['@gm:example.org'], systemConfig: {} },
       canEditEntity: () => true,
       isGM: () => true,
+      roomMembers: [{ userId: '@gm:example.org', displayname: 'GM' }],
     },
-    widgetManager: { userId: '@gm:example.org', displayName: 'GM' },
+    widgetManager: { userId: '@gm:example.org' },
     ...rest,
   };
 }

@@ -4,6 +4,7 @@
   "system": "ose",
   "meta": {
     "name": "Old-School Essentials (OSR)",
+    "summary": "Classic dungeon crawling with seven classes and simple, fast rules.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -438,6 +439,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "hp",
         "label": "HP",
         "current_field": "hp_current",
@@ -445,6 +447,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -477,6 +480,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -656,6 +660,62 @@
       "label": "Sleeping",
       "abbr": "Sl",
       "description": "Asleep and helpless until woken."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 4,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Morale 7. Saves D14 W15 P16 B17 S18.",
+      "fields": {
+        "ac": 12,
+        "hd": "1",
+        "level": 1,
+        "attributes": {
+          "str": 10,
+          "int": 9,
+          "wis": 10,
+          "dex": 12,
+          "con": 10,
+          "cha": 9
+        },
+        "actions": [
+          {
+            "name": "Short sword",
+            "attack_bonus": 0,
+            "damage": "1d6",
+            "damage_type": "slashing",
+            "description": "Melee attack"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 9,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Morale 8. Saves D12 W13 P14 B15 S16.",
+      "fields": {
+        "ac": 14,
+        "hd": "2",
+        "level": 2,
+        "attributes": {
+          "str": 13,
+          "int": 10,
+          "wis": 11,
+          "dex": 12,
+          "con": 12,
+          "cha": 14
+        },
+        "actions": [
+          {
+            "name": "Sword",
+            "attack_bonus": 1,
+            "damage": "1d8",
+            "damage_type": "slashing",
+            "description": "Melee attack"
+          }
+        ]
+      }
     }
   ]
 }

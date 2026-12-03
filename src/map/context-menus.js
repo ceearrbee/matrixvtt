@@ -1,8 +1,7 @@
 /**
  * Right-click context menus for the map.
  *
- * Re-introduced after the Konva phase 6/7 migration deleted the
- * previous builder. Two entry points: `showTokenContextMenu` for a
+ * Two entry points: `showTokenContextMenu` for a
  * right-click that hits a token, `showMapContextMenu` for a right-click
  * on empty space (GM-only). Each builds a `.context-menu` div appended
  * to `document.body`; a single outside-click / Escape handler closes
@@ -12,6 +11,8 @@
 import { esc } from '../utils/domHelpers.js';
 import { destinationOf, runTravel } from './actions/pin-travel.js';
 import { selectedTokenSignal } from '../state/ui-signals.js';
+import { VTT_EVENTS, ENTITY_TYPES } from '../utils/constants.js';
+import { isTokenHpPublic } from '../utils/token-visibility.js';
 
 function closeAnyOpenMenu() {
   document.querySelectorAll('.context-menu').forEach((m) => m.remove());
@@ -83,7 +84,9 @@ export function menuPosition(x, y, menuWidth, menuHeight, viewportWidth, viewpor
   };
 }
 
-function _mountMenu({ id, ariaLabel, screenX, screenY, items }) {
+// `above` is a screen y the menu must end at, for a menu opened from
+// something docked low on the screen; it is lifted by its own height.
+function _mountMenu({ id, ariaLabel, screenX, screenY, items, above = null }) {
   closeAnyOpenMenu();
   if (items.length === 0) return null;
   const menu = document.createElement('div');
@@ -91,10 +94,12 @@ function _mountMenu({ id, ariaLabel, screenX, screenY, items }) {
   menu.id = id;
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', ariaLabel);
+  // eslint-disable-next-line vtt/no-raw-html-interpolation -- _renderMenu escapes every label with esc()
   menu.innerHTML = _renderMenu(items);
   document.body.appendChild(menu);
   const { left, top } = menuPosition(
-    screenX, screenY, menu.offsetWidth, menu.offsetHeight, window.innerWidth, window.innerHeight,
+    screenX, above === null ? screenY : above - menu.offsetHeight,
+    menu.offsetWidth, menu.offsetHeight, window.innerWidth, window.innerHeight,
   );
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
@@ -142,12 +147,12 @@ export function showPinContextMenu(mr, pin, screenX, screenY) {
  * selects the token; the menu keeps the less frequent structure and
  * lifecycle actions.
  */
-export function showTokenContextMenu(mr, token, screenX, screenY) {
+export function showTokenContextMenu(mr, token, screenX, screenY, { above = null } = {}) {
   const tokenData = mr.state.tokens.get(token.id) || token;
   const isGM = !!mr.state.isGM?.();
   const selfId = mr.state.widgetManager?.userId ?? null;
   const isOwner = tokenData?.owner_user_id != null && tokenData.owner_user_id === selfId;
-  const isNPC = tokenData?.type === 'npc';
+  const isNPC = tokenData?.type === ENTITY_TYPES.NPC;
 
   // Right-click is the menu and nothing else. Selecting here as well
   // popped the TokenActionBar alongside it - eleven affordances from
@@ -169,7 +174,7 @@ export function showTokenContextMenu(mr, token, screenX, screenY) {
   items.push({
     label: 'View Sheet',
     action: () => {
-      window.dispatchEvent(new CustomEvent('vtt:view-sheet', { detail: { tokenId: token.id } }));
+      window.dispatchEvent(new CustomEvent(VTT_EVENTS.VIEW_SHEET, { detail: { tokenId: token.id } }));
     },
   });
 
@@ -180,6 +185,10 @@ export function showTokenContextMenu(mr, token, screenX, screenY) {
         selectedTokenSignal.value = token.id;
         mr.setSelectedToken?.(token.id);
       },
+    });
+    items.push({
+      label: 'Edit token',
+      action: () => ui?.showTokenForm?.(token.id),
     });
   }
 
@@ -200,11 +209,13 @@ export function showTokenContextMenu(mr, token, screenX, screenY) {
     },
   });
 
-  if (isGM || isOwner) {
+  if (isGM) {
     const inOrder = mr.state.initiative?.order?.some((e) => e.token_id === token.id);
     items.push(inOrder
       ? { label: 'Remove from Initiative', action: () => ui?.removeFromInitiative?.(token.id) }
       : { label: 'Add to Initiative', action: () => ui?.addTokenToInitiative?.(token.id) });
+  }
+  if (isGM || isOwner) {
     items.push({ label: 'Duplicate Token', action: () => ui?.duplicateToken?.(token.id) });
     items.push(tokenData?.facing != null
       ? { label: 'Clear Facing', action: () => mr._clearFacing?.(token.id) }
@@ -214,7 +225,7 @@ export function showTokenContextMenu(mr, token, screenX, screenY) {
 
   if (isGM) {
     if (isNPC) {
-      const hpShown = tokenData.show_hp !== false;
+      const hpShown = isTokenHpPublic(tokenData);
       items.push({
         label: hpShown ? 'Hide HP from players' : 'Show HP to players',
         action: () => mr.toggleTokenHPVisibility?.(token.id),
@@ -230,6 +241,6 @@ export function showTokenContextMenu(mr, token, screenX, screenY) {
   return _mountMenu({
     id: 'token-context-menu',
     ariaLabel: `Actions for ${tokenData?.name || 'token'}`,
-    screenX, screenY, items,
+    screenX, screenY, items, above,
   });
 }

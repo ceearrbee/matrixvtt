@@ -1,5 +1,5 @@
 /**
- * ui-methods.js - attaches all UIController render/setup/delegation methods
+ * Attaches all UIController render/setup/delegation methods
  * onto a given `ui` object. Separated so tests can construct a minimal ui
  * without triggering the full UIController lifecycle (window listeners,
  * DiceRoller, chat bindings).
@@ -13,28 +13,19 @@ import { attachCombatMethods } from './combat-wiring.js';
 import { attachDataMethods } from './data-wiring.js';
 import { attachGMMethods } from './gm-wiring.js';
 import { STORAGE_KEYS } from '../utils/constants.js';
-import {
-  renderUI as renderUIFn,
-  initUIController as initUIControllerFn,
-  destroyUI as destroyUIFn,
-  sendChatMessage as sendChatMessageFn,
-} from './ui-lifecycle.js';
+import { renderUI as renderUIFn } from './render-policy.js';
+import { initUIController as initUIControllerFn, destroyUI as destroyUIFn } from './lifecycle-init.js';
+import { sendChatMessage as sendChatMessageFn } from './chat-send.js';
 import { announce as announceFn, toast as toastFn } from './notifications.js';
 import { log as logFn, findTokenForSender as findTokenForSenderFn } from './log-panel.js';
-import { downloadMarkdown as downloadMarkdownFn } from './import-export.js';
-import { renderTemplatePicker as renderTemplatePickerFn } from './entity-forms.js';
+import { downloadMarkdown as downloadMarkdownFn } from './markdown-io.js';
 import {
   tombstoneOldEntities as tombstoneOldEntitiesFn,
   saveInitialState as saveInitialStateFn,
 } from './first-time-setup.js';
-import {
-  toggleDebugMode as toggleDebugModeFn,
-  copyDebugToken as copyDebugTokenFn,
-  syncDisplayName as syncDisplayNameFn,
-  updateSyncBanner as updateSyncBannerFn,
-  clearDebugStorage as clearDebugStorageFn,
-  hardReload as hardReloadFn,
-} from './sync-status.js';
+import { toggleDebugMode as toggleDebugModeFn, clearDebugStorage as clearDebugStorageFn, hardReload as hardReloadFn } from './sync/debug-bar.js';
+import { syncDisplayName as syncDisplayNameFn } from './sync/display-name.js';
+import { updateSyncBanner as updateSyncBannerFn } from './sync/sync-banner.js';
 import {
   selectToken as selectTokenFn,
   selectTokenAndSwitchTab,
@@ -53,12 +44,10 @@ import {
   calcModifier,
   deriveCharacterSaves,
 } from './character-calculations.js';
-import {
-  selectCharacterById as selectCharacterByIdFn,
-  selectNPCById as selectNPCByIdFn,
-} from './entity-manager.js';
-import { isMyCombatTurn } from './combat-manager.js';
-import { secretRollSignal, speakAsSignal } from "../state/ui-signals.js";
+import { selectCharacterById as selectCharacterByIdFn, selectNPCById as selectNPCByIdFn } from './entity/selection.js';
+import { isMyCombatTurn } from './combat/turn-flow.js';
+import { speakAsSignal } from '../state/ui-signals.js';
+import { setRollVisibility } from './roll-visibility.js';
 
 export function attachUIMethods(ui) {
   ui.render = () => renderUIFn(ui);
@@ -84,18 +73,17 @@ export function attachUIMethods(ui) {
   attachCombatMethods(ui);
   attachGMMethods(ui);
 
-  ui._log = (icon, html, opts) => logFn(ui, icon, html, opts);
+  ui._log = (kind, html, opts) => logFn(ui, kind, html, opts);
   ui._findTokenForSender = (userId) => findTokenForSenderFn(ui, userId);
   ui.sendChatMessage = (value) => sendChatMessageFn(ui, value);
   ui.downloadMarkdown = (content, filename) => downloadMarkdownFn(ui, content, filename);
-  ui._renderTemplatePicker = () => renderTemplatePickerFn(ui);
   ui._tombstoneOldEntities = (tokens, chars, npcs, items, handouts, tables, maps) =>
     tombstoneOldEntitiesFn(ui, tokens, chars, npcs, items, handouts, tables, maps);
   ui.saveInitialState = () => saveInitialStateFn(ui);
   ui.kickUser = (userId, reason) => ui.widgetManager?.kickUser?.(userId, reason);
   ui.banUser = (userId, reason) => ui.widgetManager?.banUser?.(userId, reason);
-  ui.undoDrawing = () => { if (ui.state.isGM()) return ui.state.undoDrawing(); };
-  ui.redoDrawing = () => { if (ui.state.isGM()) return ui.state.redoDrawing(); };
+  ui.undoDrawing = () => ui.state.undoDrawing();
+  ui.redoDrawing = () => ui.state.redoDrawing();
   ui._getSystemAttrs = () => ui.state?.settings?.systemConfig?.attributes ?? [];
   ui._announce = (msg) => announceFn(ui, msg);
   ui._toast = (msg, type) => toastFn(ui, msg, type);
@@ -103,7 +91,7 @@ export function attachUIMethods(ui) {
   ui._calcModifier = (s) => calcModifier(ui.state.settings.systemConfig, s);
   ui._deriveCharacterSaves = (c) => deriveCharacterSaves(ui.state.settings.systemConfig, c);
   ui._isMyCombatTurn = () => isMyCombatTurn(ui);
-  ui.toggleSecretRoll = () => { secretRollSignal.value = !secretRollSignal.value; };
+  ui.setRollVisibility = (mode) => setRollVisibility(ui.widgetManager?.userId, mode);
   ui._startTurnTimer = () => startTurnTimer(ui);
   ui._stopTurnTimer = () => stopTurnTimer(ui);
 
@@ -119,7 +107,6 @@ export function attachUIMethods(ui) {
     },
   });
   ui.toggleDebugMode = () => toggleDebugModeFn(ui);
-  ui._copyDebugToken = () => copyDebugTokenFn(ui);
   ui._clearDebugStorage = () => clearDebugStorageFn(ui);
   ui._hardReload = () => hardReloadFn();
 
@@ -128,14 +115,6 @@ export function attachUIMethods(ui) {
 
   ui._collectSpellSlots = (modal) => collectSpellSlots(ui, modal);
   ui._collectAttributeValues = (modal) => collectAttributeValues(ui, modal);
-
-  ui._setupTemplatePickerHandlers = (root = document) => {
-    root.querySelector('#template-select')?.addEventListener('change', (e) => ui.applyCharacterTemplate(e.target.value));
-    root.querySelector('#delete-template-btn')?.addEventListener('click', () => {
-      const val = root.querySelector('#template-select')?.value;
-      if (val) ui.deleteCharacterTemplate(val);
-    });
-  };
 
   return ui;
 }

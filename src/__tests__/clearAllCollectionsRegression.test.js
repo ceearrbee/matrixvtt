@@ -7,10 +7,7 @@
  *
  *   - `damageLog`, room content, so the old campaign's hits stayed in
  *     the panel;
- *   - `_drawingHistory` / `_drawingFuture`, the drawing undo stacks -
- *     the worst of them, because undo WRITES: after "New Campaign" the
- *     GM pressing Ctrl+Z pushed the previous campaign's drawings back
- *     into the wiped room;
+ *   - the map undo history, since undo writes to the room;
  *   - `_debounceTimers`, so a queued state write could land after the
  *     wipe and re-create what had just been deleted.
  *
@@ -41,6 +38,7 @@ function makeStateManager() {
     wallsMap: doc.getMap('w'), lightsMap: doc.getMap('l'), mapsMap: doc.getMap('m'),
     pagesMap: doc.getMap('pa'), fogMap: doc.getMap('f'), initiativeMap: doc.getMap('in'),
     settingsMap: doc.getMap('se'), drawingsArray: doc.getArray('d'),
+    clearUndoHistory: vi.fn(),
   });
   return sm;
 }
@@ -77,12 +75,9 @@ describe('clearAllState enumerates every collection', () => {
     expect(stillHolding(sm)).toEqual([]);
   });
 
-  it('drops the drawing undo stack, so undo cannot write the old campaign back', () => {
-    sm._drawingHistory = [JSON.stringify([{ id: 'old-stroke' }])];
-    sm._drawingFuture = [JSON.stringify([{ id: 'old-redo' }])];
+  it('drops the map undo history, so undo cannot write the old campaign back', () => {
     clearAllState(sm, { clearYjs: true });
-    expect(sm._drawingHistory).toEqual([]);
-    expect(sm._drawingFuture).toEqual([]);
+    expect(sm.yjs.clearUndoHistory).toHaveBeenCalled();
   });
 
   it('cancels queued writes so none can land after the wipe', () => {

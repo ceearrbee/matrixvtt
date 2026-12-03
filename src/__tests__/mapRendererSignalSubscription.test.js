@@ -59,11 +59,11 @@ describe('MapRenderer subscribes to signals, not globalBus', () => {
     mr.destroy();
   });
 
-  it('render fires when tokensSignal changes', async () => {
-    const before = renderSpy.mock.calls.length;
+  it('a drag frame fires when tokensSignal changes', async () => {
+    const dragSpy = vi.spyOn(mr, 'renderDragFrame');
     tokensSignal.value = new Map([['t1', { name: 'T' }]]);
     await vi.runAllTimersAsync();
-    expect(renderSpy.mock.calls.length).toBeGreaterThan(before);
+    expect(dragSpy).toHaveBeenCalled();
   });
 
   it('render fires when fogSignal changes', async () => {

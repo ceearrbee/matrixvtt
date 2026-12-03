@@ -1,6 +1,7 @@
 {
   "meta": {
-    "name": "FATE Core",
+    "name": "Fate",
+    "summary": "Story-first play where aspects and fate points steer a four-dice roll.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -188,6 +189,7 @@
     "sections": [
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -224,6 +226,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -255,6 +258,7 @@
       },
       {
         "kind": "box_track",
+        "light": true,
         "field": "stress",
         "label": "Stress",
         "tracks": [
@@ -405,6 +409,89 @@
       "label": "Boosted",
       "abbr": "Bs",
       "description": "Holding a temporary boost to spend."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Nameless NPC: one stress box.",
+      "fields": {
+        "aspects": [
+          "Always Watching the Stairs",
+          "Paid Too Little to Be Brave"
+        ],
+        "attributes": {
+          "careful": 2,
+          "clever": 1,
+          "flashy": 0,
+          "forceful": 1,
+          "quick": 2,
+          "sneaky": 3
+        },
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "fate_points": 1,
+        "fate_refresh": 1,
+        "actions": [
+          {
+            "name": "Quick stab",
+            "attack_bonus": 2,
+            "description": "Roll 4dF+2 (Quick). Shifts over the defence become stress."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Named NPC: three stress boxes.",
+      "fields": {
+        "aspects": [
+          "Runs the Gang from the Shadows",
+          "Never Pays Twice"
+        ],
+        "attributes": {
+          "careful": 1,
+          "clever": 2,
+          "flashy": 2,
+          "forceful": 3,
+          "quick": 0,
+          "sneaky": 1
+        },
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "stunts": [
+          "Because I lead from the front, I get +2 to Forceful when I attack beside an ally."
+        ],
+        "fate_points": 2,
+        "fate_refresh": 2,
+        "actions": [
+          {
+            "name": "Heavy blow",
+            "attack_bonus": 3,
+            "description": "Roll 4dF+3 (Forceful). Shifts over the defence become stress."
+          }
+        ]
+      }
     }
   ]
 }

@@ -5,9 +5,9 @@
  *                aria-disabled and clicks no-op.
  *   - Narrative: toolbar present and unlocked, defaulting to the Navigation
  *                group; drawing/wall tools surface when the user switches
- *                groups (or enters prep). The map shares the column with chat.
- *   - Prep:      group tabs unlocked; user can switch Nav / Draw / GM.
- *                Represented by narrative phase + gmPrepActiveSignal=true.
+ *                groups. The map shares the column with chat.
+ *   - GM:        group tabs unlocked; the GM can switch Nav / Draw / Map
+ *                setup in any phase.
  *
  * The point of progressive disclosure is that only the *active group's*
  * tools render at any time - no more "everything on screen at once."
@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { MapStrip } from '../ui/MapStrip.jsx';
-import { tablePhaseSignal, gmPrepActiveSignal, activeToolGroupSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, activeToolGroupSignal } from '../state/ui-signals.js';
 import { activeMapIdSignal, mapsSignal, tokensSignal } from '../state/signals.js';
 import { UI_MODES, TOOL_GROUPS } from '../utils/constants.js';
 
@@ -48,13 +48,11 @@ function toolIds(container) {
 
 beforeEach(() => {
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
 });
 afterEach(() => {
   cleanup();
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
-  gmPrepActiveSignal.value = false;
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   activeMapIdSignal.value = null;
   mapsSignal.value = new Map();
@@ -89,7 +87,6 @@ describe('MapStrip toolbar - contextual groups', () => {
 
   it('Prep mode: switching to the Drawing group surfaces pencil / line / rect / circle', () => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     const { container } = render(h(MapStrip, { ui: mkUi({ isGM: true }) }));
     // Default group is Navigation, so drawing tools are hidden.
     expect(toolIds(container)).not.toContain('pencil');
@@ -100,19 +97,16 @@ describe('MapStrip toolbar - contextual groups', () => {
     }
   });
 
-  it('Prep mode: switching to the GM group reveals wall + template-circle for GMs', () => {
+  it('Prep mode: switching to the GM group reveals the wall tool for GMs', () => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     const { container } = render(h(MapStrip, { ui: mkUi({ isGM: true }) }));
     fireEvent.click(container.querySelector(`[data-tool-group="${TOOL_GROUPS.GM}"]`));
     const ids = toolIds(container);
     expect(ids).toContain('wall');
-    expect(ids).toContain('template-circle');
   });
 
   it('non-GMs never see the GM group tab', () => {
     tablePhaseSignal.value = UI_MODES.NARRATIVE;
-    gmPrepActiveSignal.value = true;
     const { container } = render(h(MapStrip, { ui: mkUi({ isGM: false }) }));
     expect(container.querySelector(`[data-tool-group="${TOOL_GROUPS.GM}"]`)).toBeNull();
   });

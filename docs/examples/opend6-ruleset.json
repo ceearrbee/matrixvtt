@@ -4,6 +4,7 @@
   "system": "opend6",
   "meta": {
     "name": "OpenD6 (generic)",
+    "summary": "Roll a pool of six-sided dice, with one wild die that can explode or backfire.",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -378,6 +379,7 @@
     "sections": [
       {
         "kind": "resource_track",
+        "light": true,
         "id": "body_points",
         "label": "Body Points",
         "current_field": "body_points_current",
@@ -385,6 +387,7 @@
       },
       {
         "kind": "play_actions",
+        "light": true,
         "label": "Actions",
         "groups": [
           {
@@ -400,6 +403,7 @@
       },
       {
         "kind": "attributes",
+        "light": true,
         "collapsed": true
       },
       {
@@ -521,6 +525,68 @@
       "label": "Mortally Wounded",
       "abbr": "MW",
       "description": "Dying; unconscious and losing ground each round."
+    }
+  ],
+  "starter_npcs": [
+    {
+      "name": "Pip Harker, lookout",
+      "hp": 12,
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Body Points are a sample total.",
+      "fields": {
+        "attributes": {
+          "reflexes": 3,
+          "coordination": 3,
+          "physique": 2,
+          "knowledge": 2,
+          "perception": 3,
+          "presence": 2
+        },
+        "body_points_current": 12,
+        "body_points_max": 12,
+        "skills": {
+          "brawling": 3,
+          "search": 4
+        },
+        "actions": [
+          {
+            "name": "Club",
+            "attack_bonus": 3,
+            "damage": "3d6",
+            "damage_type": "bashing",
+            "description": "Brawling 3D. Damage is Physique 2D plus the club 1D."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Ordo Vane, leader",
+      "hp": 18,
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Body Points are a sample total.",
+      "fields": {
+        "attributes": {
+          "reflexes": 3,
+          "coordination": 3,
+          "physique": 3,
+          "knowledge": 2,
+          "perception": 3,
+          "presence": 4
+        },
+        "body_points_current": 18,
+        "body_points_max": 18,
+        "skills": {
+          "melee_combat": 4,
+          "command": 5
+        },
+        "actions": [
+          {
+            "name": "Shortsword",
+            "attack_bonus": 4,
+            "damage": "4d6",
+            "damage_type": "slashing",
+            "description": "Melee combat 4D. Damage is Physique 3D plus the sword 1D."
+          }
+        ]
+      }
     }
   ]
 }

@@ -6,9 +6,9 @@ import {
 import { Avatar } from './Avatar.jsx';
 import { KnockRequests } from './KnockRequests.jsx';
 import { EmptyState } from './EmptyState.jsx';
+import { CONCEPT_ICONS } from './icons/index.jsx';
 import { conditionAbbr, conditionLabel } from '../state/rulesets.js';
 import { TABS } from '../utils/constants.js';
-import { normalizeEmDashes } from '../utils/format.js';
 
 function _findTokenFor(ui, entityId) {
   if (!entityId || !ui?.state?.tokens) return null;
@@ -31,7 +31,7 @@ function HpBar({ current, max }) {
 
 function RosterCard({ ui, entity, isNPC = false }) {
   const token = _findTokenFor(ui, entity.id);
-  const name = normalizeEmDashes(entity.name || (isNPC ? 'Unnamed NPC' : 'Unnamed character'));
+  const name = entity.name || (isNPC ? 'Unnamed NPC' : 'Unnamed character');
   const subtitleParts = [];
   if (entity.race) subtitleParts.push(entity.race);
   if (entity.class_name) {
@@ -74,7 +74,7 @@ function RosterCard({ ui, entity, isNPC = false }) {
         size: 40,
       }),
       h('div', { class: 'party-roster__meta' }, [
-        h('div', { class: 'party-roster__name' }, normalizeEmDashes(name)),
+        h('div', { class: 'party-roster__name' }, name),
         subtitle && h('div', { class: 'party-roster__subtitle' }, subtitle),
       ]),
     ]),
@@ -130,15 +130,18 @@ export function PartyRoster({ ui }) {
     : [];
 
   if (characters.length === 0 && companions.length === 0) {
+    const emptyBody = ui?.state?.isGM?.() === true
+      ? 'Characters appear here once you or your players create one.'
+      : 'Create a character, or wait for the GM to give you one.';
     return h('section', {
       class: 'party-roster',
       'aria-label': 'Party roster',
     }, [h(KnockRequests, { ui }), h(EmptyState, {
-      glyph: '🎭',
+      Icon: CONCEPT_ICONS.party,
       title: 'No characters yet',
-      body: 'Add a character to populate the roster. Creatures a GM hands you (summons, familiars, henchmen) appear here too.',
+      body: emptyBody,
       cta: ui?.createCharacter
-        ? { label: 'Create a character', onClick: () => ui.createCharacter() }
+        ? { label: 'Create character', onClick: () => ui.createCharacter() }
         : null,
     })]);
   }

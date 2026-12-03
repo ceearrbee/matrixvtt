@@ -7,7 +7,7 @@
  */
 
 import Konva from 'konva';
-import { EVENT_TYPES, ENTITY_TYPES } from './utils/constants.js';
+import { EVENT_TYPES, ENTITY_TYPES, VTT_EVENTS } from './utils/constants.js';
 import { logger } from './utils/logger.js';
 import { readThemeColors } from './map/theme-colors.js';
 import {
@@ -18,32 +18,30 @@ import { effect } from '@preact/signals';
 import { createStage, destroyStage, resizeStage, syncStageTransform, fitToViewport } from './map/stage.js';
 import { setupLayers } from './map/setup-layers.js';
 import { setupTools, buildStroke } from './map/input/tools.js';
-import { cellToPixel } from './utils/grid-coords.js';
+import { cancelBrushStroke } from './map/actions/fog-brush.js';
+import { tokenCentre } from './map/token-geometry.js';
+import { gridTypeOf } from './utils/grid-coords.js';
+import { playActionFloat } from './map/actions/action-float.js';
 import { setupPanZoom, zoomAround, ZOOM_STEP } from './map/input/pan-zoom.js';
 import { setupKeyboard } from './map/input/keyboard.js';
-import { selectedTokenIdsSignal } from './state/ui-signals.js';
+import { selectedTokenIdsSignal, oneShotMapModeSignal, viewAsPlayerSignal } from './state/ui-signals.js';
 import {
   selectOne, selectMany, toggleInSelection, primaryOf,
 } from './map/token-selection.js';
 import { attachMapActions } from './map/map-actions-wiring.js';
 import { panToToken } from './map/layers/tokens.js';
+import { getActiveCombatantRingAlpha } from './map/layers/token-group.js';
+import { prefersReducedMotion } from './utils/reduced-motion.js';
 import { FrameBatcher } from './state/YjsSignalBridge.js';
-import { DEFAULT_PING_COLOR } from './utils/ui-constants.js';
+import { DEFAULT_PING_COLOR, MAP_COLORS } from './utils/ui-constants.js';
+import { clearRemoteMeasures } from './map/shared-measure.js';
+import { sendEphemeralEvent } from './utils/ephemeral-events.js';
+import { syncActiveMapTool } from './map/tool-groups.js';
 
-const batcherProto = /** @type {any} */ (FrameBatcher.prototype);
-if (!batcherProto.schedule) {
-  batcherProto.schedule = function () {
-    this.request();
-  };
-}
-if (!batcherProto.cancel) {
-  batcherProto.cancel = function () {
-    this._pending = false;
-  };
-}
+const TURN_PULSE_FRAME_MS = 50;
 
 export const MAP_RENDERER_DEFAULTS = {
-  drawColor: '#ff4444',
+  drawColor: MAP_COLORS.DRAW_DEFAULT,
   drawWidth: 3,
 };
 
@@ -68,6 +66,8 @@ export class MapRenderer {
     this.areaSelectionMode = null;
     this.areaSelectionStart = null;
     this.areaSelectionCurrent = null;
+    // The fog brush stroke in progress, painted by the overlays layer.
+    this._fogBrush = null;
 
     this._touchDragPreview = null;
     this._layerSyncers = [];
@@ -92,12 +92,18 @@ export class MapRenderer {
     // them as instance fields rather than dynamic any.
     /** @type {import('konva').default.Layer | null} */
     this._tokensLayer = null;
+    /** @type {any} */
+    this._activeTurnRing = null;
+    this._lastPulseAt = -Infinity;
     /** @type {(() => void) | null} */
     this._disposeTokensLayer = null;
     /** @type {{ addPing: (x: number, y: number, color?: string) => void } | null} */
     this._pingsApi = null;
+    this._remoteMeasures = new Map();
     /** @type {{ addBubble: (x: number, y: number, body: string) => void, layer: any, destroy: () => void } | null} */
     this._speechBubblesApi = null;
+    /** @type {{ addFloat: (x: number, y: number, text: string, colorKey: string) => void, layer: any, destroy: () => void } | null} */
+    this._actionFloatsApi = null;
     /** @type {(() => void) | null} */
     this._syncTokensLayer = null;
 
@@ -113,27 +119,31 @@ export class MapRenderer {
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
 
-    /** @type {any} */
     this._renderBatcher = new FrameBatcher(() => this.render());
     this._dragBatcher = new FrameBatcher(() => this.renderDragFrame());
+    this._panBatcher = new FrameBatcher(() => this.renderPanFrame());
 
     let primed = false;
     this._disposeEffect = effect(() => {
-      // Deep observation for high-frequency state
-      Array.from(tokensSignal.value.values());
       drawingsSignal.value;
-
-      // Surface level for static state
       fogSignal.value; activeMapIdSignal.value;
       wallsSignal.value; templatesSignal.value;
       pinsSignal.value; mapsSignal.value;
+      viewAsPlayerSignal.value;
 
       if (primed) this.requestRender();
       else primed = true;
     });
 
+    let tokensPrimed = false;
+    this._disposeTokensEffect = effect(() => {
+      tokensSignal.value;
+      if (tokensPrimed) this.requestDragFrame();
+      else tokensPrimed = true;
+    });
+
     this._onThemeChange = () => { this._colors = readThemeColors(); this.render(); };
-    window.addEventListener('vtt:theme-change', this._onThemeChange);
+    window.addEventListener(VTT_EVENTS.THEME_CHANGE, this._onThemeChange);
 
     this._disposeFitEffect = effect(() => {
       const id = activeMapIdSignal.value;
@@ -152,16 +162,27 @@ export class MapRenderer {
   }
 
   requestRender() {
-    this._renderBatcher.schedule();
+    this._renderBatcher.request();
+  }
+
+  /** A pan moves the stage, not its contents, so no layer needs a re-sync. */
+  requestPanFrame() {
+    this._panBatcher.request();
+  }
+
+  renderPanFrame() {
+    syncStageTransform(this);
+    this.stage?.batchDraw();
   }
 
   destroy() {
-    window.removeEventListener('vtt:theme-change', this._onThemeChange);
+    window.removeEventListener(VTT_EVENTS.THEME_CHANGE, this._onThemeChange);
     window.removeEventListener('resize', this._onResize);
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._disposeFitEffect?.();
     this._disposeEffect?.();
+    this._disposeTokensEffect?.();
     this._disposeTools?.();
     this._disposePanZoom?.();
     this._disposeKeyboard?.();
@@ -169,8 +190,11 @@ export class MapRenderer {
     for (const d of this._layerDisposers) d();
     this._layerDisposers = [];
     this.cancelCombatFrame();
-    this._renderBatcher?.cancel?.();
+    this._renderBatcher.cancel();
+    this._dragBatcher.cancel();
+    this._panBatcher.cancel();
     this._tokenImages?.clear();
+    clearRemoteMeasures(this);
     destroyStage(this);
   }
 
@@ -221,7 +245,12 @@ export class MapRenderer {
     return buildStroke(this, start, end, pencilPoints);
   }
 
-  setTool(name) { this.activeTool = name; this.render(); }
+  setTool(name) {
+    if (this._fogBrush && name !== this.activeTool) cancelBrushStroke(this);
+    this.activeTool = name;
+    syncActiveMapTool(name);
+    this.render();
+  }
 
   /**
    * Selects a single token and synchronizes primary selection signals.
@@ -283,48 +312,37 @@ export class MapRenderer {
   }
 
   /**
-   * Drive the active-combatant turn-ring pulse without re-rendering
-   * the whole map. The previous implementation was an unconditional
-   * 60 fps RAF that called `this.render()` (and therefore every
-   * layer's sync()), which dominated the per-frame cost in busy
-   * combats. Now: a Konva.Animation that only mutates the active
-   * turnRing's opacity and triggers a tokens-layer batchDraw -
-   * everything else (map-bg, walls, drawings, fog, …) sits idle.
+   * Pulse the active combatant's turn ring by changing its opacity and
+   * redrawing only the tokens layer. The tokens layer sync keeps
+   * `_activeTurnRing` pointing at the current combatant's ring.
    */
   scheduleCombatFrame() {
-    if (this._combatAnim) return;
-    const layer = this._tokensLayer;
-    if (!layer) return;
-    const findActiveTurnRing = () => {
-      const init = this.state?.initiative;
-      if (!init?.active) return null;
-      const id = init.order?.[init.current_index]?.token_id;
-      if (!id) return null;
-      const anyLayer = /** @type {any} */ (layer);
-      const group = this._syncTokensLayer ? anyLayer.findOne((n) => n.attrs?.['data-token-id'] === id) : null;
-      if (group) return /** @type {any} */ (group).findOne('.turnRing');
-      const children = layer.getChildren();
-      for (const c of children) {
-        const turn = /** @type {any} */ (c).findOne?.('.turnRing');
-        if (turn?.visible()) return turn;
-      }
-      return null;
-    };
-    this._combatAnim = new Konva.Animation((frame) => {
-      const ring = findActiveTurnRing();
-      if (!ring || !ring.visible()) return false; // skip layer batchDraw
-      const t = frame?.time ?? performance.now();
-      // Same pulse formula getActiveCombatantRingAlpha used.
-      ring.opacity(0.7 + 0.3 * Math.cos((2 * Math.PI * t) / 1500));
-    }, layer);
+    if (this._combatAnim || !this._tokensLayer || prefersReducedMotion()) return;
+    this._lastPulseAt = -Infinity;
+    this._combatAnim = new Konva.Animation(
+      (frame) => this.pulseTurnRing(frame?.time ?? performance.now()),
+      this._tokensLayer,
+    );
     this._combatAnim.start();
   }
+
+  /** Returns false to tell Konva the frame needs no redraw. */
+  pulseTurnRing(time) {
+    const ring = this._activeTurnRing;
+    if (!ring?.visible()) return false;
+    if (time - this._lastPulseAt < TURN_PULSE_FRAME_MS) return false;
+    this._lastPulseAt = time;
+    ring.opacity(getActiveCombatantRingAlpha(time));
+    return true;
+  }
+
   cancelCombatFrame() {
     if (this._combatAnim) { this._combatAnim.stop(); this._combatAnim = null; }
   }
 
   cancelAreaSelection() {
     this.areaSelectionMode = this.areaSelectionStart = this.areaSelectionCurrent = null;
+    if (oneShotMapModeSignal.value?.kind === 'area') oneShotMapModeSignal.value = null;
     this.render();
   }
 
@@ -339,25 +357,13 @@ export class MapRenderer {
    */
   showSpeechBubble(tokenId, body) {
     if (!this._speechBubblesApi) return;
-    const token = this.state.tokens?.get?.(tokenId);
-    if (!token) return;
-    const map = this.state.map;
-    if (!map) return;
-    if (typeof token.col !== 'number' || typeof token.row !== 'number') return;
-    const gridType = map.grid_type || 'square';
-    const size = token.size || 1;
-    let x;
-    let y;
-    if (size === 1) {
-      const p = cellToPixel(map, token.col, token.row, gridType);
-      x = p.x;
-      y = p.y;
-    } else {
-      const cellPx = map.cell_px || 40;
-      x = (token.col + size / 2) * cellPx;
-      y = (token.row + size / 2) * cellPx;
-    }
-    this._speechBubblesApi.addBubble(x, y, body);
+    const centre = tokenCentre(this.state.map, this.state.tokens?.get?.(tokenId), gridTypeOf(this.state));
+    if (centre) this._speechBubblesApi.addBubble(centre.x, centre.y, body);
+  }
+
+  /** Float a live combat result ("-8", "+5", "miss") over its target token. */
+  showActionFloat(action) {
+    playActionFloat(this, action);
   }
 
   broadcastPing(x, y, color) {
@@ -367,7 +373,7 @@ export class MapRenderer {
     if (!map || !this.state.sendRoomEvent) return;
     const x_frac = Math.round((x / (map.width_cells * map.cell_px)) * 10000);
     const y_frac = Math.round((y / (map.height_cells * map.cell_px)) * 10000);
-    this.state.sendRoomEvent(EVENT_TYPES.PING, {
+    sendEphemeralEvent(this.state, EVENT_TYPES.PING, {
       x_frac, y_frac, color: safeColor, ts: Date.now(),
     }).catch((err) => logger.warn('MapRenderer', 'broadcastPing send failed', err));
   }

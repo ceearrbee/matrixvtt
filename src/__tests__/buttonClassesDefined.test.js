@@ -8,17 +8,11 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const ROOT = process.cwd();
 
-function walk(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
-    else if (/\.(js|jsx)$/.test(entry.name) && !full.includes('__tests__')) out.push(full);
-  }
-  return out;
-}
+const walk = (dir) => listSourceFiles(dir, /\.jsx?$/);
 
 describe('button class conformance', () => {
   it('every referenced dbt--*/btn-* class is defined in a stylesheet', () => {
@@ -28,7 +22,7 @@ describe('button class conformance', () => {
     ].join('\n');
 
     const referenced = new Set();
-    for (const file of walk(path.join(ROOT, 'src/ui'))) {
+    for (const file of walk(path.join(ROOT, 'src'))) {
       const src = fs.readFileSync(file, 'utf8');
       for (const m of src.matchAll(/(?<![\w-])(dbt--[a-z][a-z-]*|btn-[a-z][a-z-]*)\b/g)) {
         referenced.add(m[1]);
@@ -36,7 +30,8 @@ describe('button class conformance', () => {
     }
     expect(referenced.size).toBeGreaterThan(0);
 
-    const undefinedClasses = [...referenced].filter((cls) => !css.includes(`.${cls}`));
+    const definedIn = (cls) => new RegExp(`\\.${cls}(?![\\w-])`).test(css);
+    const undefinedClasses = [...referenced].filter((cls) => !definedIn(cls));
     expect(undefinedClasses).toEqual([]);
   });
 });

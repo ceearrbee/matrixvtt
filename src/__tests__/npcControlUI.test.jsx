@@ -3,19 +3,13 @@
  * hand a creature (summon / familiar / henchman) to a player, who then
  * sees it in their Party roster. Players never see the picker.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { NPCSheet } from '../ui/NPCSheet.jsx';
-import { tableModeSignal } from '../state/ui-signals.js';
-
-beforeEach(() => {
-  tableModeSignal.value = 'prep';
-});
 
 afterEach(() => {
   cleanup();
-  tableModeSignal.value = 'prep';
 });
 
 function mkUi({ isGM = true, controlledBy = null } = {}) {
@@ -24,6 +18,7 @@ function mkUi({ isGM = true, controlledBy = null } = {}) {
     state: {
       isGM: () => isGM,
       npcs: new Map([['npc-fam', npc]]),
+      tokens: new Map(),
       selectedNPCId: 'npc-fam',
       settings: { systemConfig: {} },
       roomMembers: [
@@ -72,16 +67,14 @@ describe('NPC sheet control picker', () => {
     expect(container.querySelector('[data-npc-control]')).toBeNull();
   });
 
-  it('hides authoring chrome (Controlled by and Place button) in live mode', () => {
-    tableModeSignal.value = 'prep';
-    const prepResult = render(h(NPCSheet, { ui: mkUi() }));
-    expect(prepResult.container.querySelector('[data-npc-control]')).not.toBeNull();
-    expect(prepResult.container.querySelector('#npc-place-btn')).not.toBeNull();
-    cleanup();
+  it('shows a GM the Controlled by picker and Place button with no mode switch', () => {
+    const { container } = render(h(NPCSheet, { ui: mkUi() }));
+    expect(container.querySelector('[data-npc-control]')).not.toBeNull();
+    expect(container.querySelector('#npc-place-btn')).not.toBeNull();
+  });
 
-    tableModeSignal.value = 'live';
-    const liveResult = render(h(NPCSheet, { ui: mkUi() }));
-    expect(liveResult.container.querySelector('[data-npc-control]')).toBeNull();
-    expect(liveResult.container.querySelector('#npc-place-btn')).toBeNull();
+  it('keeps the Place button from a player', () => {
+    const { container } = render(h(NPCSheet, { ui: mkUi({ isGM: false }) }));
+    expect(container.querySelector('#npc-place-btn')).toBeNull();
   });
 });

@@ -39,7 +39,7 @@ function makeUi(myTurn = () => false) {
 
 const turn = (idx) => ({
   active: true, round: 1, current_index: idx,
-  order: [{ name: 'Aria', token_id: 't1' }, { name: 'Brox', token_id: 't2' }],
+  order: [{ id: 'e1', name: 'Aria', token_id: 't1' }, { id: 'e2', name: 'Brox', token_id: 't2' }],
 });
 
 beforeEach(() => {

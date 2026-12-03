@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { esc } from '../domHelpers.js';
+import { esc, unesc } from '../domHelpers.js';
 
 describe('esc', () => {
   it('escapes <', () => expect(esc('<')).toBe('&lt;'));
@@ -58,5 +58,28 @@ describe('esc - pre-escaped and script-like input', () => {
     expect(result).not.toContain('</script>');
     expect(result).not.toContain('<script>');
     expect(result).toContain('&lt;/script&gt;');
+  });
+});
+
+describe('unesc', () => {
+  it('reverses every entity esc writes', () => {
+    const raw = `a&b<c>d"e'f <script>`;
+    expect(unesc(esc(raw))).toBe(raw);
+  });
+
+  it('decodes an apostrophe in a name', () => expect(unesc('Bran&#39;s turn')).toBe("Bran's turn"));
+
+  it('decodes in a single pass, so an escaped entity stays literal', () => {
+    expect(unesc('&amp;lt;')).toBe('&lt;');
+    expect(unesc('&amp;#39;')).toBe('&#39;');
+  });
+
+  it('leaves unknown entities and plain text alone', () => {
+    expect(unesc('&copy; &#x27; plain')).toBe('&copy; &#x27; plain');
+  });
+
+  it('handles null and undefined', () => {
+    expect(unesc(null)).toBe('');
+    expect(unesc(undefined)).toBe('');
   });
 });

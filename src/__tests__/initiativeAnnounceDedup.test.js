@@ -59,7 +59,7 @@ describe('initiative announcer dedup', () => {
   });
 
   it('announces again when current_index advances', () => {
-    const order = [{ name: 'Aria' }, { name: 'Kael' }];
+    const order = [{ id: 'a', name: 'Aria' }, { id: 'k', name: 'Kael' }];
     ui.state.initiative = { active: true, round: 1, current_index: 0, order };
     initiativeSignal.value = { ...ui.state.initiative };
     ui.state.initiative = { active: true, round: 1, current_index: 1, order };
@@ -75,6 +75,27 @@ describe('initiative announcer dedup', () => {
     ui.state.initiative = { active: true, round: 2, current_index: 0, order };
     initiativeSignal.value = { ...ui.state.initiative };
     expect(ui._log).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays quiet when a re-sort moves the current combatant to a new index', () => {
+    const aria = { id: 'a', name: 'Aria' };
+    const kael = { id: 'k', name: 'Kael' };
+    ui.state.initiative = { active: true, round: 1, current_index: 0, order: [aria, kael] };
+    initiativeSignal.value = { ...ui.state.initiative };
+    ui.state.initiative = { active: true, round: 1, current_index: 1, order: [kael, aria] };
+    initiativeSignal.value = { ...ui.state.initiative };
+    expect(ui._log).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the next combatant when the current one is removed', () => {
+    const aria = { id: 'a', name: 'Aria' };
+    const kael = { id: 'k', name: 'Kael' };
+    ui.state.initiative = { active: true, round: 1, current_index: 0, order: [aria, kael] };
+    initiativeSignal.value = { ...ui.state.initiative };
+    ui.state.initiative = { active: true, round: 1, current_index: 0, order: [kael] };
+    initiativeSignal.value = { ...ui.state.initiative };
+    expect(ui._log).toHaveBeenCalledTimes(2);
+    expect(ui._log.mock.calls[1][1]).toContain('Kael');
   });
 });
 

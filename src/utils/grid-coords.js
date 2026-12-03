@@ -1,5 +1,5 @@
 /**
- * grid-coords.js - single source of truth for converting a token's (col, row)
+ * Single source of truth for converting a token's (col, row)
  * integer coordinates into a pixel centre on the map canvas. Used by both
  * render passes and hit-testing so click-to-select works regardless of grid
  * orientation.
@@ -37,4 +37,15 @@ export function cellToPixel(map, col, row, gridType = 'square') {
   }
   // square default
   return { x: (c + 0.5) * size, y: (r + 0.5) * size };
+}
+
+/**
+ * The grid shape in play: the room setting, else square. The room
+ * setting is the one source. Maps once saved a `grid_type` of their own,
+ * always 'square' from the old form, so reading it would flip a hex room
+ * to square; those values are ignored. Every reader goes through here.
+ * @param {{ settings?: { grid_type?: string } | null } | null | undefined} state
+ */
+export function gridTypeOf(state) {
+  return state?.settings?.grid_type || 'square';
 }

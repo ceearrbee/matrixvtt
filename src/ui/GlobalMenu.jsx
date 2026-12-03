@@ -1,5 +1,5 @@
 /**
- * GlobalMenu.jsx - the consolidated global-actions menu.
+ * The consolidated global-actions menu.
  *
  * Renders the rows from buildGlobalMenuItems as a simple button list.
  * Mounted two ways: as a desktop FloatingPopup (popup name `globalMenu`,

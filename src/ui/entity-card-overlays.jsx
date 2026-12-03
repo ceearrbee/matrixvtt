@@ -1,12 +1,12 @@
 /**
- * entity-card-overlays.jsx - ruleset-driven status line for character
+ * Ruleset-driven status line for character
  * and NPC cards. Rulesets declare `character_card.overlays[]` with the
  * same vocabulary as `token.overlays[]` (resource_bar, pip_track,
  * badge); the card renders the DOM equivalent of what the map draws on
  * tokens. Unknown kinds silently skip.
  */
 import { h } from 'preact';
-import { getHPColor } from '../utils/ui-helpers.js';
+import { getHPColor } from '../utils/format.js';
 
 export function pipStates(entity, config) {
   const raw = entity?.[config.field];

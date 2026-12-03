@@ -1,11 +1,6 @@
 /**
- * `docs/examples/*-ruleset.json` is generated from the ruleset presets,
- * but the committed copies were last regenerated in August and still
- * carry the pre-P14 conditions shape (`icon`, an emoji) where the
- * source now carries `abbr`. conditionsBelongToTheSystem pins the
- * source only, so a green suite said nothing about the copies, and
- * deploy.yml regenerates them into the shipped site without ever
- * comparing. The repo and the deployed docs already disagree.
+ * `docs/examples/*-ruleset.json` is generated from the ruleset presets;
+ * the committed copies must match what the generator writes today.
  */
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';

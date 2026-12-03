@@ -97,6 +97,82 @@ describe('AuthScreen flow discovery', () => {
   });
 });
 
+describe('AuthScreen SSO-only server', () => {
+  const SSO_ONLY = [{ type: 'm.login.sso' }];
+  const hiddenFields = () => root.querySelector('#username').closest('[hidden]')
+    && root.querySelector('#password').closest('[hidden]');
+  const submitButtons = () => [...root.querySelectorAll('button[type="submit"]')];
+
+  it('hides the username and password fields and makes SSO the primary action', async () => {
+    const app = makeApp();
+    app.MatrixClient.getLoginFlows.mockResolvedValue(SSO_ONLY);
+    mount(app);
+    await flush();
+
+    expect(hiddenFields()).toBeTruthy();
+    const sso = root.querySelector('#sso-btn');
+    expect(sso.classList.contains('btn-primary')).toBe(true);
+    expect(submitButtons().map((b) => b.textContent)).not.toContain('Sign in');
+    expect(root.querySelector('#sso-only-hint').textContent).toMatch(/single sign-on/i);
+  });
+
+  it('still takes an access token, and never asks for a username', async () => {
+    const app = makeApp();
+    app.MatrixClient.getLoginFlows.mockResolvedValue(SSO_ONLY);
+    app.MatrixClient.loginWithToken.mockRejectedValue(new Error('stop here'));
+    mount(app);
+    await flush();
+
+    const form = root.querySelector('#login-form');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    const message = root.querySelector('#login-error').textContent;
+    expect(message).not.toMatch(/username/i);
+    expect(message).toMatch(/access token|SSO/i);
+
+    root.querySelector('#access-token').value = 'syt_abc';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(app.MatrixClient.loginWithToken).toHaveBeenCalledWith('https://matrix.org', 'syt_abc');
+  });
+
+  it('keeps the password form and a secondary SSO button when both are offered', async () => {
+    mount(makeApp());
+    await flush();
+
+    expect(root.querySelector('#username').closest('[hidden]')).toBeNull();
+    expect(root.querySelector('#password').closest('[hidden]')).toBeNull();
+    expect(root.querySelector('#sso-btn').classList.contains('btn-primary')).toBe(false);
+    expect(submitButtons().map((b) => b.textContent)).toContain('Sign in');
+    expect(root.querySelector('#sso-only-hint')).toBeNull();
+  });
+
+  it('keeps the form usable when the probe fails', async () => {
+    const app = makeApp();
+    app.MatrixClient.getLoginFlows.mockRejectedValue(new Error('blip'));
+    mount(app);
+    await flush();
+
+    expect(root.querySelector('#username').closest('[hidden]')).toBeNull();
+    expect(submitButtons().map((b) => b.textContent)).toContain('Sign in');
+  });
+});
+
+describe('AuthScreen server address wording', () => {
+  it('labels the field Server address and names it that when it is empty', async () => {
+    mount(makeApp());
+    await flush();
+    expect(root.querySelector('label[for="hs-url"]').textContent).toBe('Server address');
+
+    root.querySelector('#hs-url').value = '';
+    root.querySelector('#username').value = 'alice';
+    root.querySelector('#password').value = 'pw';
+    root.querySelector('#login-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+    expect(root.querySelector('#login-error').textContent).toBe('Server address is required.');
+  });
+});
+
 describe('AuthScreen login rate limit', () => {
   it('disables the submit button for retry_after_ms with a countdown', async () => {
     vi.useFakeTimers();
@@ -159,9 +235,78 @@ describe('invite banner', () => {
     expect(el.querySelector('#show-register-btn')).not.toBeNull();
   });
 
+  it('says the GM may need to approve the player instead of promising entry', async () => {
+    const el = mount(makeApp(), { invited: true });
+    await flush();
+    const banner = el.querySelector('#invite-banner').textContent;
+    expect(banner).toMatch(/GM .*approve/i);
+    expect(banner).not.toMatch(/land in the game/i);
+    expect(banner).toContain('No account? Use Create account below.');
+  });
+
   it('stays out of the way for a normal sign-in', async () => {
     const el = mount(makeApp());
     await flush();
     expect(el.querySelector('#invite-banner')).toBeNull();
+  });
+});
+
+describe('AuthScreen homeserver', () => {
+  it('keeps the homeserver field and access token behind Advanced', async () => {
+    mount(makeApp());
+    await flush();
+    const advanced = root.querySelector('details.auth-advanced');
+    expect(advanced.open).toBe(false);
+    expect(advanced.querySelector('#hs-url')).not.toBeNull();
+    expect(advanced.querySelector('#access-token')).not.toBeNull();
+  });
+
+  it('signs a full Matrix ID in on its own server', async () => {
+    const app = makeApp();
+    app.MatrixClient.login.mockRejectedValue(new Error('stop here'));
+    mount(app);
+    await flush();
+    app.MatrixClient.discoverHomeserver.mockClear();
+
+    root.querySelector('#username').value = '@ana:example.org';
+    root.querySelector('#password').value = 'hunter2';
+    root.querySelector('#login-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await flush();
+
+    expect(app.MatrixClient.discoverHomeserver).toHaveBeenCalledWith('https://example.org');
+  });
+
+  it('resolves the homeserver from a full Matrix ID before starting SSO', async () => {
+    const app = makeApp();
+    mount(app);
+    await flush();
+    app.MatrixClient.discoverHomeserver.mockResolvedValueOnce('https://hs.other.org');
+
+    root.querySelector('#username').value = '@alice:other.org';
+    root.querySelector('#sso-btn').click();
+    await flush();
+
+    expect(app.MatrixClient.discoverHomeserver).toHaveBeenCalledWith('https://other.org');
+    expect(app.resolvedHs).toBe('https://hs.other.org');
+    expect(app.startSSOLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the active server on the form and expands Advanced on Change server', async () => {
+    const app = makeApp();
+    mount(app);
+    await flush();
+
+    const hint = root.querySelector('#login-server-hint');
+    expect(hint).not.toBeNull();
+    expect(hint.textContent).toContain('matrix.org');
+
+    const userInput = root.querySelector('#username');
+    userInput.value = '@alice:other.org';
+    userInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(hint.textContent).toContain('other.org');
+
+    root.querySelector('#change-server-btn').click();
+    expect(root.querySelector('details.auth-advanced').open).toBe(true);
   });
 });

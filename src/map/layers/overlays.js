@@ -1,5 +1,5 @@
 /**
- * src/map/layers/overlays.js - Konva transient overlay layer.
+ * Konva transient overlay layer.
  *
  * Covers the short-lived UI that
  * doesn't fit anywhere else: AoE preview rings, area-selection
@@ -18,6 +18,8 @@ import { getTokensInCircle, getTokensInCone } from '../../utils/geometry.js';
 import { marqueeColors } from '../token-marquee.js';
 import { measureDistanceCells } from '../../utils/hexGrid.js';
 import { activeMapIdSignal, mapsSignal } from '../../state/signals.js';
+import { MAP_COLORS, MARQUEE_MODES } from '../../utils/ui-constants.js';
+import { gridTypeOf } from '../../utils/grid-coords.js';
 
 const CELL_FEET = 5;
 
@@ -31,6 +33,7 @@ export function createOverlaysLayer(stage, mr) {
       const ctx = context._context;
       paintAoEHighlight(ctx, mr);
       paintAreaSelection(ctx, mr);
+      paintFogBrush(ctx, mr);
       paintMeasure(ctx, mr);
     },
   });
@@ -65,7 +68,7 @@ export function paintAoEHighlight(ctx, mr) {
   const dy = ey - sy;
   const distFeet = (Math.sqrt(dx * dx + dy * dy) / cellPx) * CELL_FEET;
 
-  const gridType = mr.state?.settings?.grid_type;
+  const gridType = gridTypeOf(mr.state);
   const activeId = activeMapIdSignal.value;
   const activeTokens = new Map(
     [...mr.state.tokens].filter(([, t]) => t?.map_id === activeId),
@@ -106,11 +109,33 @@ function paintAreaSelection(ctx, mr) {
   ctx.setLineDash([]);
 }
 
+// The squares a brush stroke has covered so far, tinted like the
+// rectangle: one path, one fill, one stroke, however long the stroke.
+export function paintFogBrush(ctx, mr) {
+  const stroke = mr._fogBrush;
+  const map = mr.state?.map;
+  if (!stroke || !map) return;
+  const { fill, stroke: line } = marqueeColors(stroke.reveal ? MARQUEE_MODES.REVEAL : MARQUEE_MODES.HIDE);
+  const px = map.cell_px;
+  const { squares } = stroke;
+  ctx.beginPath();
+  for (let i = 0; i < squares.length; i += 2) ctx.rect(squares[i] * px, squares[i + 1] * px, px, px);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1 / (mr.zoom || 1);
+  ctx.stroke();
+}
+
 function paintMeasure(ctx, mr) {
-  if (!mr._measureStart || !mr._measureEnd) return;
-  const { x: x1, y: y1 } = mr._measureStart;
-  const { x: x2, y: y2 } = mr._measureEnd;
-  ctx.strokeStyle = '#f7c948';
+  if (mr._measureStart && mr._measureEnd) paintMeasureLine(ctx, mr, mr._measureStart, mr._measureEnd);
+  for (const { start, end } of mr._remoteMeasures.values()) paintMeasureLine(ctx, mr, start, end);
+}
+
+function paintMeasureLine(ctx, mr, start, end) {
+  const { x: x1, y: y1 } = start;
+  const { x: x2, y: y2 } = end;
+  ctx.strokeStyle = MAP_COLORS.MEASURE_LINE;
   ctx.setLineDash([6, 3]);
   ctx.beginPath();
   ctx.moveTo(x1, y1);
@@ -119,7 +144,7 @@ function paintMeasure(ctx, mr) {
   ctx.setLineDash([]);
   const cellPx = mr.state?.map?.cell_px || 40;
   const cellFeet = mr.state?.map?.cell_feet || CELL_FEET;
-  const gridType = mr.state?.settings?.grid_type;
+  const gridType = gridTypeOf(mr.state);
   const cells = measureDistanceCells({ x: x1, y: y1 }, { x: x2, y: y2 }, { gridType, cellPx });
   const feet = Math.round(cells * cellFeet);
   ctx.fillStyle = 'white';

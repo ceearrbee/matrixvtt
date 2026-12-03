@@ -8,12 +8,12 @@ import { useState } from 'preact/hooks';
 import { Modal } from '../ui/Modal.jsx';
 import { openModal } from '../ui/modal-host.js';
 
-function KnockDialogBody({ idOrAlias, onDecide }) {
+function KnockDialogBody({ onDecide }) {
   const [reason, setReason] = useState('');
   return h('div', null, [
     h('p', { style: 'margin-bottom: var(--space-xl);' },
-      `This room is private. Send a knock request to ${idOrAlias} so a member can approve your join?`),
-    h('label', { for: 'knock-reason' }, 'Reason (optional)'),
+      'This campaign is private. Ask to join and the GM can let you in.'),
+    h('label', { for: 'knock-reason' }, 'Note for the GM (optional)'),
     h('input', {
       id: 'knock-reason', class: 'form-input', type: 'text',
       'data-knock-reason': true, autocomplete: 'off',
@@ -21,16 +21,15 @@ function KnockDialogBody({ idOrAlias, onDecide }) {
     }),
     h('div', { class: 'form-actions', style: 'margin-top: var(--space-2xl);' }, [
       h('button', { type: 'button', class: 'dbt', 'data-cancel': true, onClick: () => onDecide(false, '') }, 'Cancel'),
-      h('button', { type: 'button', class: 'dbt btn-primary', 'data-confirm': true, onClick: () => onDecide(true, reason) }, 'Send knock'),
+      h('button', { type: 'button', class: 'dbt btn-primary', 'data-confirm': true, onClick: () => onDecide(true, reason) }, 'Send request'),
     ]),
   ]);
 }
 
 /**
- * @param {string} idOrAlias
  * @returns {Promise<{ok: boolean, reason: string}>}
  */
-export function promptKnock(idOrAlias) {
+export function promptKnock() {
   return new Promise((resolve) => {
     let decided = false;
     openModal((close) => h(Modal, {
@@ -42,7 +41,6 @@ export function promptKnock(idOrAlias) {
         if (!decided) resolve({ ok: false, reason: '' });
       },
     }, [h(KnockDialogBody, {
-      idOrAlias,
       onDecide: (ok, reason) => {
         decided = true;
         close();

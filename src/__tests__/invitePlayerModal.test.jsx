@@ -70,6 +70,15 @@ describe('player link', () => {
   });
 });
 
+describe('intro copy', () => {
+  it('does not promise instant entry, since the GM may approve requests first', async () => {
+    showInvitePlayerModal(makeUI('knock'));
+    await vi.waitFor(() => expect($('#invite-player-link')).not.toBeNull());
+    expect(text()).not.toMatch(/land in this campaign/i);
+    expect(text()).toMatch(/approve their request/i);
+  });
+});
+
 describe('access state', () => {
   it('says the link is enough on a knockable room, with no switch offered', async () => {
     showInvitePlayerModal(makeUI('knock'));
@@ -96,7 +105,8 @@ describe('access state', () => {
     showInvitePlayerModal(ui);
     await vi.waitFor(() => expect(text()).toMatch(/only players you invite/i));
     $('#allow-knock-btn').click();
-    await vi.waitFor(() => expect(document.querySelector('.auth-error')?.textContent).toMatch(/nope/));
+    await vi.waitFor(() => expect(document.querySelector('.auth-error')?.textContent)
+      .toBe('Could not change who can join: Something went wrong. Try again.'));
     expect($('#allow-knock-btn')).not.toBeNull();
     expect(text()).toMatch(/only players you invite/i);
   });

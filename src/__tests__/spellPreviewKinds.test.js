@@ -1,7 +1,7 @@
 /**
  * Spell-preview section kinds, parallel to item-card kinds:
  *   - spell_meta         → level + school + casting time line
- *   - cast_spell         → "🪄 Cast" button (data-spell-action="cast")
+ *   - cast_spell         → "Cast" button (data-spell-action="cast")
  *   - spell_damage_roll  → "🎲 Damage" button (hidden if no damage)
  *   - spell_save_roll    → "Save DC" announce button (hidden if no save)
  *   - description / higher_level → markdown text blocks

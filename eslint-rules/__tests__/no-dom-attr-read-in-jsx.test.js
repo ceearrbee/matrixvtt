@@ -3,9 +3,14 @@ import rule from '../no-dom-attr-read-in-jsx.js';
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } });
 
-tester.run('no-dom-attr-read-in-jsx', rule, {
+function withJsx({ valid, invalid }) {
+  return { valid: valid.map(asJsx), invalid: invalid.map(asJsx) };
+}
+const asJsx = (c) => (typeof c === 'string' ? { code: c, filename: '/repo/src/ui/Comp.jsx' } : { filename: '/repo/src/ui/Comp.jsx', ...c });
+
+tester.run('no-dom-attr-read-in-jsx', rule, withJsx({
   valid: [
-    // Reading inside an event handler is fine — fires on action, not render.
+    // Reading inside an event handler is fine - fires on action, not render.
     `const el = h('button', { onClick: () => document.documentElement.getAttribute('data-theme') });`,
     `const el = h('div', { onChange: () => getComputedStyle(document.body).getPropertyValue('--x') });`,
     `const obj = { onClick: () => document.body.dataset.theme };`,
@@ -37,4 +42,4 @@ tester.run('no-dom-attr-read-in-jsx', rule, {
       errors: [{ messageId: 'domAttrRead' }],
     },
   ],
-});
+}));

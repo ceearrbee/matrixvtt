@@ -3,7 +3,6 @@
  *
  * Tests that _checkTombstone:
  *  - returns true/false correctly
- *  - stops the sync loop (_syncActive = false)
  *  - dispatches vtt:room-upgraded with the replacement room ID
  */
 
@@ -42,13 +41,6 @@ describe('MatrixApiAdapter._checkTombstone', () => {
     expect(adapter._checkTombstone([makeTombstoneEvent('!new:example.org')])).toBe(true);
   });
 
-  it('sets _syncActive to false when tombstone found', () => {
-    const adapter = makeAdapter();
-    adapter._syncActive = true;
-    adapter._checkTombstone([makeTombstoneEvent('!new:example.org')]);
-    expect(adapter._syncActive).toBe(false);
-  });
-
   it('dispatches vtt:room-upgraded with the replacement room ID', () => {
     const adapter = makeAdapter();
     const { events, cleanup } = collectEvents(VTT_EVENTS.ROOM_UPGRADED);
@@ -64,12 +56,5 @@ describe('MatrixApiAdapter._checkTombstone', () => {
     adapter._checkTombstone([{ type: EVENT_TYPES.TOMBSTONE, state_key: '', content: {} }]);
     cleanup();
     expect(events[0].detail.replacementRoomId).toBeNull();
-  });
-
-  it('does not modify _syncActive when no tombstone found', () => {
-    const adapter = makeAdapter();
-    adapter._syncActive = true;
-    adapter._checkTombstone([{ type: EVENT_TYPES.TOKEN, state_key: '', content: {} }]);
-    expect(adapter._syncActive).toBe(true);
   });
 });

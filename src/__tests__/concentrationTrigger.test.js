@@ -1,41 +1,35 @@
 /**
- * When damage is applied to a token whose linked character is
- * concentrating on a spell (level ≥ 1, prepared, concentration: true),
- * combat.js emits an m.notice chat message with the ruleset-derived
- * concentration DC and the spell name. Skipped when no character is
- * linked, when the character isn't concentrating, or when the active
- * ruleset doesn't declare a concentration_dc formula.
+ * When damage lands on a token whose linked character is concentrating
+ * on a spell, combat.js announces the ruleset's concentration prompt
+ * with the ruleset-derived DC. Both the wording and the DC come from the
+ * ruleset; a ruleset missing either announces nothing.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { applyDamage, applyDamageToTokens } from '../map/actions/combat.js';
+import { VTT_EVENTS } from '../utils/constants.js';
+import dnd5e from '../content/rulesets/dnd5e.json';
 
-const FIVE_E_CONCENTRATION_DC = {
-  formulas: {
-    concentration_dc: {
-      $: 'max',
-      args: [10, { $: 'floor', args: [{ $: '/', args: ['@damage', 2] }] }],
-    },
-  },
+const FIVE_E_CONCENTRATION = {
+  formulas: { concentration_dc: dnd5e.formulas.concentration_dc },
+  spellcasting: { concentration_prompt: dnd5e.spellcasting.concentration_prompt },
 };
 
-function makeMr({ systemConfig = FIVE_E_CONCENTRATION_DC, tokens = new Map(), characters = new Map(), spells = new Map() } = {}) {
+function makeMr({ systemConfig = FIVE_E_CONCENTRATION, tokens = new Map(), characters = new Map(), spells = new Map() } = {}) {
   const sendRoomEvent = vi.fn().mockResolvedValue(undefined);
-  const updateToken = vi.fn().mockResolvedValue(undefined);
   return {
-    sendRoomEvent,
     state: {
       tokens,
       characters,
       spells,
       settings: { systemConfig },
-      widgetManager: { sendRoomEvent, userId: '@gm:s' },
+      widgetManager: { userId: '@gm:s' },
       sendRoomEvent,
-      updateToken,
+      updateToken: vi.fn().mockResolvedValue(undefined),
     },
   };
 }
 
-function setupConcentrating({ damageDamageHelper, damage = 5, hpMax = 30 } = {}) {
+function setupConcentrating({ hpMax = 30 } = {}) {
   const tokens = new Map();
   const characters = new Map();
   const spells = new Map();
@@ -45,77 +39,89 @@ function setupConcentrating({ damageDamageHelper, damage = 5, hpMax = 30 } = {})
   return makeMr({ tokens, characters, spells });
 }
 
-describe('concentration trigger on damage', () => {
-  beforeEach(() => {
-    // Ensure window for VTT_EVENTS.DAMAGE dispatch
-    if (!globalThis.window) globalThis.window = globalThis;
-  });
+let announced;
+const onAnnounce = (e) => announced.push(e.detail.message);
 
-  it('damages a concentrating PC and emits an m.notice with DC 10 (damage 5)', async () => {
+beforeEach(() => {
+  announced = [];
+  window.addEventListener(VTT_EVENTS.ANNOUNCE, onAnnounce);
+});
+afterEach(() => window.removeEventListener(VTT_EVENTS.ANNOUNCE, onAnnounce));
+
+const chatMessages = (mr) => mr.state.sendRoomEvent.mock.calls.filter(([type]) => type === 'm.room.message');
+
+describe('concentration prompt on damage', () => {
+  it('announces the ruleset prompt with DC 10 for 5 damage', async () => {
     const mr = setupConcentrating();
     await applyDamage(mr, 'tok1', 5);
-    const calls = mr.state.widgetManager.sendRoomEvent.mock.calls;
-    const chatCall = calls.find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeTruthy();
-    expect(chatCall[1]).toMatchObject({ msgtype: 'm.notice' });
-    expect(chatCall[1].body).toContain('Aria');
-    expect(chatCall[1].body).toContain('Bless');
-    expect(chatCall[1].body).toContain('DC 10');
+    expect(announced).toEqual([
+      'Aria must roll a Constitution save (DC 10) to maintain concentration on Bless.',
+    ]);
   });
 
-  it('damages 24 → DC 12 (max(10, floor(24/2)))', async () => {
+  it('is not an out-of-character notice', async () => {
+    const mr = setupConcentrating();
+    await applyDamage(mr, 'tok1', 5);
+    expect(chatMessages(mr)).toEqual([]);
+  });
+
+  it('takes the DC from the ruleset formula: 24 damage is DC 12', async () => {
     const mr = setupConcentrating({ hpMax: 100 });
     await applyDamage(mr, 'tok1', 24);
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall[1].body).toContain('DC 12');
+    expect(announced[0]).toContain('DC 12');
   });
 
-  it('does not announce for a non-concentrating PC', async () => {
+  it('takes the wording from the ruleset', async () => {
     const mr = setupConcentrating();
-    // Mark spell as not prepared
+    mr.state.settings.systemConfig = {
+      ...FIVE_E_CONCENTRATION,
+      spellcasting: { concentration_prompt: '{name} holds {spell} against DC {dc}' },
+    };
+    await applyDamage(mr, 'tok1', 5);
+    expect(announced).toEqual(['Aria holds Bless against DC 10']);
+  });
+
+  it('announces nothing when the ruleset has no prompt', async () => {
+    const mr = setupConcentrating();
+    mr.state.settings.systemConfig = { formulas: FIVE_E_CONCENTRATION.formulas };
+    await applyDamage(mr, 'tok1', 5);
+    expect(announced).toEqual([]);
+    expect(chatMessages(mr)).toEqual([]);
+  });
+
+  it('announces nothing when the ruleset has no concentration_dc formula', async () => {
+    const mr = setupConcentrating();
+    mr.state.settings.systemConfig = { ...FIVE_E_CONCENTRATION, formulas: {} };
+    await applyDamage(mr, 'tok1', 5);
+    expect(announced).toEqual([]);
+  });
+
+  it('announces nothing for a character who is not concentrating', async () => {
+    const mr = setupConcentrating();
     mr.state.spells.get('spl1').prepared = false;
     await applyDamage(mr, 'tok1', 5);
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeUndefined();
+    expect(announced).toEqual([]);
   });
 
-  it('does not announce when token has no linked character', async () => {
+  it('announces nothing when the token has no linked character', async () => {
     const tokens = new Map();
     tokens.set('tok-npc', { id: 'tok-npc', name: 'Goblin', hp_current: 10, hp_max: 10 });
     const mr = makeMr({ tokens });
     await applyDamage(mr, 'tok-npc', 3);
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeUndefined();
+    expect(announced).toEqual([]);
   });
 
-  it('does not announce when ruleset has no concentration_dc formula', async () => {
-    const mr = setupConcentrating();
-    mr.state.settings.systemConfig = { formulas: {} };
-    await applyDamage(mr, 'tok1', 5);
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeUndefined();
-  });
-
-  it('applyDamageToTokens bulk path also triggers the prompt', async () => {
+  it('is announced from the bulk damage path too', async () => {
     const mr = setupConcentrating();
     await applyDamageToTokens(mr, ['tok1'], 7);
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeTruthy();
-    expect(chatCall[1].body).toContain('Bless');
+    expect(announced).toHaveLength(1);
+    expect(announced[0]).toContain('Bless');
   });
 
-  it('writer failure does not block the concentration prompt from being skipped', async () => {
-    // If updateToken rejects, applyDamage early-returns; no concentration message either.
+  it('is not announced when the damage write fails', async () => {
     const mr = setupConcentrating();
     mr.state.updateToken = vi.fn().mockRejectedValue(new Error('rate limit'));
     await applyDamage(mr, 'tok1', 5).catch(() => {});
-    const chatCall = mr.state.widgetManager.sendRoomEvent.mock.calls
-      .find(([type]) => type === 'm.room.message');
-    expect(chatCall).toBeUndefined();
+    expect(announced).toEqual([]);
   });
 });

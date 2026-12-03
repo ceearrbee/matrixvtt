@@ -1,5 +1,5 @@
 /**
- * setup-tombstone.js - planning + execution of the bulk delete that
+ * Planning + execution of the bulk delete that
  * `deleteSession` and the first-time-setup wizard run to clear a room's
  * prior state.
  *
@@ -12,13 +12,9 @@ import { logger } from '../utils/logger.js';
 
 export function _countResidualEntities(ui) {
   const s = ui.state;
-  // Sum every collection a tombstone sweep will touch. The original
-  // count excluded spells / drawings / walls / templates / pins,
-  // which let the wizard's residual banner under-count the room.
-  // A user could see "0 entities" and confirm a wipe that destroyed
-  // dozens of unaccounted-for items. Per the production audit's
-  // wizard-data-loss cluster: keep this list aligned with every
-  // entity-typed collection on StateManager.
+  // Sum every collection a tombstone sweep will touch, so the wipe
+  // confirmation never under-counts what it destroys. Keep this list
+  // aligned with every entity-typed collection on StateManager.
   const drawings = Array.isArray(s.drawings) ? s.drawings.length : 0;
   return (s.tokens?.size ?? 0)
     + (s.characters?.size ?? 0)

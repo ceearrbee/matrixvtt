@@ -1,5 +1,5 @@
 /**
- * src/map/layers/drawings.js - Konva drawings layer.
+ * Konva drawings layer.
  *
  * One Konva shape per committed stroke
  * from `drawingsSignal`; an extra transient preview shape while the
@@ -11,6 +11,7 @@
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { drawingsSignal, activeMapIdSignal, mapsSignal } from '../../state/signals.js';
+import { MAP_COLORS } from '../../utils/ui-constants.js';
 
 export function createDrawingsLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -18,7 +19,7 @@ export function createDrawingsLayer(stage, mr) {
 
   const shapes = new Map();
 
-  let previewRef = makeShape({ type: 'pencil', color: '#fff', width: 1, points: [] });
+  let previewRef = makeShape({ type: 'pencil', color: MAP_COLORS.INK, width: 1, points: [] });
   previewRef.name('preview');
   previewRef.visible(false);
   layer.add(previewRef);
@@ -26,7 +27,7 @@ export function createDrawingsLayer(stage, mr) {
   let _lastCommittedSig = '';
 
   function applyStroke(shape, s) {
-    shape.stroke(s.color || '#fff');
+    shape.stroke(s.color || MAP_COLORS.INK);
     shape.strokeWidth(Number.isFinite(s.width) && s.width > 0 ? s.width : 1);
     shape.lineCap('round');
     shape.lineJoin('round');

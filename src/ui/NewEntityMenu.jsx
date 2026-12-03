@@ -20,6 +20,8 @@ import {
  * @param {any} ui
  */
 function groups(ui) {
+  const spellSchools = ui.state?.settings?.systemConfig?.spell_schools;
+  const hasSpells = Array.isArray(spellSchools) && spellSchools.length > 0;
   return [
     {
       title: 'Actors',
@@ -33,7 +35,7 @@ function groups(ui) {
       title: 'Content',
       items: [
         { key: 'item', label: 'Item', Icon: BoxIcon, run: () => ui.showItemForm(null) },
-        { key: 'spell', label: 'Spell', Icon: CONCEPT_ICONS.spell, run: () => ui.showSpellForm(null) },
+        ...(hasSpells ? [{ key: 'spell', label: 'Spell', Icon: CONCEPT_ICONS.spell, run: () => ui.showSpellForm(null) }] : []),
         { key: 'table', label: 'Roll table', Icon: DiceIcon, run: () => ui.showTableForm(null) },
       ],
     },

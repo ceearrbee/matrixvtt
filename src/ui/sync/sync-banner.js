@@ -1,5 +1,5 @@
 /**
- * sync-banner.js - ephemeral banner at the bottom of the screen
+ * Ephemeral banner at the bottom of the screen
  * showing queue depth and/or a rate-limit countdown. Updated when
  * queue/rate-limit state changes via `ui._updateSyncBanner()`.
  *
@@ -16,6 +16,11 @@ const BANNER_ID = 'rate-limit-banner';
 // devtools, but ownership lives here so `getElementById(...).remove()`
 // is never the cleanup path.
 let _banner = null;
+let _text = null;
+let _status = null;
+
+const RATE_LIMITED_ANNOUNCEMENT = 'The server asked us to slow down. Your changes will send shortly.';
+const SENDING_ANNOUNCEMENT = 'Sending your queued changes.';
 
 function _getSyncBannerText(queueCount, rateLimitSeconds) {
   const rateLimited = rateLimitSeconds > 0;
@@ -43,12 +48,18 @@ export function updateSyncBanner(ui) {
     _banner = document.createElement('div');
     _banner.id = BANNER_ID;
     _banner.className = 'rate-limit-banner';
-    _banner.setAttribute('role', 'status');
-    _banner.setAttribute('aria-live', 'polite');
+    _text = document.createElement('span');
+    _text.setAttribute('aria-hidden', 'true');
+    _status = document.createElement('span');
+    _status.className = 'sr-only';
+    _status.setAttribute('role', 'status');
+    _banner.append(_text, _status);
     document.body.appendChild(_banner);
   }
 
-  _banner.textContent = _getSyncBannerText(queueCount, ui._rateLimitSeconds);
+  _text.textContent = _getSyncBannerText(queueCount, ui._rateLimitSeconds);
+  const announcement = ui._rateLimitSeconds > 0 ? RATE_LIMITED_ANNOUNCEMENT : SENDING_ANNOUNCEMENT;
+  if (_status.textContent !== announcement) _status.textContent = announcement;
 
   if (ui._rateLimitSeconds > 0 && !ui._rateLimitInterval) {
     ui._rateLimitInterval = setInterval(() => {
@@ -75,7 +86,7 @@ export function showSyncDeadBanner(container, onReconnect) {
   banner.setAttribute('role', 'alert');
   banner.className = 'sync-dead-banner';
   banner.innerHTML = `
-    <span>Lost connection to Matrix updates. The sync loop has stopped.</span>
+    <span>Lost connection to the game. Changes from others won't show until you reconnect.</span>
     <button data-reconnect-btn class="dbt btn-primary">Reconnect</button>
   `;
   banner.querySelector('[data-reconnect-btn]').addEventListener('click', () => {

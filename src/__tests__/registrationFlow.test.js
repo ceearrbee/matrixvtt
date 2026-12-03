@@ -1,10 +1,11 @@
 /**
  * Pure UIA registration flow machine (no DOM, no network).
  *
- * Supported stages are the script-free ones: dummy, terms,
- * registration token, email. recaptcha needs Google script origins
- * the static CSP forbids, so flows requiring it are unsupported and
- * the UI keeps the element.io exit.
+ * Supported stages: dummy, terms, registration token, email and
+ * recaptcha. recaptcha runs in the homeserver's own fallback popup, so
+ * the static CSP never loads the Google scripts. Flows that need any
+ * other stage (msisdn, sso) are unsupported and the UI keeps the
+ * element.io exit.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -16,7 +17,7 @@ import {
 const UIA = {
   session: 'sess1',
   flows: [
-    { stages: ['m.login.recaptcha', 'm.login.dummy'] },
+    { stages: ['m.login.msisdn', 'm.login.dummy'] },
     { stages: ['m.login.registration_token', 'm.login.terms'] },
   ],
   params: {
@@ -32,19 +33,25 @@ const UIA = {
 };
 
 describe('pickSupportedFlow', () => {
-  it('skips recaptcha flows and picks the first fully supported one', () => {
+  it('skips msisdn flows and picks the first fully supported one', () => {
     expect(pickSupportedFlow(UIA.flows)).toEqual(['m.login.registration_token', 'm.login.terms']);
   });
 
+  it('picks a recaptcha flow', () => {
+    expect(pickSupportedFlow([{ stages: ['m.login.recaptcha', 'm.login.dummy'] }]))
+      .toEqual(['m.login.recaptcha', 'm.login.dummy']);
+  });
+
   it('returns null when every flow needs an unsupported stage', () => {
-    expect(pickSupportedFlow([{ stages: ['m.login.recaptcha'] }])).toBeNull();
+    expect(pickSupportedFlow([{ stages: ['m.login.msisdn'] }])).toBeNull();
+    expect(pickSupportedFlow([{ stages: ['m.login.recaptcha', 'm.login.sso'] }])).toBeNull();
     expect(pickSupportedFlow([])).toBeNull();
     expect(pickSupportedFlow(undefined)).toBeNull();
   });
 
-  it('the supported set is exactly the script-free stages', () => {
+  it('the supported set is the five stages the panel can run', () => {
     expect([...SUPPORTED_STAGES].sort()).toEqual([
-      'm.login.dummy', 'm.login.email.identity',
+      'm.login.dummy', 'm.login.email.identity', 'm.login.recaptcha',
       'm.login.registration_token', 'm.login.terms',
     ]);
   });
@@ -60,7 +67,7 @@ describe('beginFlow / nextStage / applyUiaUpdate', () => {
   });
 
   it('beginFlow marks unsupported servers', () => {
-    const flow = beginFlow({ session: 's', flows: [{ stages: ['m.login.recaptcha'] }] });
+    const flow = beginFlow({ session: 's', flows: [{ stages: ['m.login.msisdn'] }] });
     expect(flow.supported).toBe(false);
     expect(nextStage(flow)).toBeNull();
   });
@@ -71,6 +78,27 @@ describe('beginFlow / nextStage / applyUiaUpdate', () => {
     expect(nextStage(flow)).toBe('m.login.terms');
     flow = applyUiaUpdate(flow, { session: 'sess1', completed: ['m.login.registration_token', 'm.login.terms'] });
     expect(nextStage(flow)).toBeNull();
+  });
+});
+
+describe('recaptcha stage', () => {
+  const CAPTCHA_UIA = {
+    session: 'c1',
+    flows: [{ stages: ['m.login.recaptcha', 'm.login.dummy'] }],
+    params: { 'm.login.recaptcha': { public_key: 'abc' } },
+  };
+
+  it('is the next stage of a recaptcha flow, then dummy', () => {
+    let flow = beginFlow(CAPTCHA_UIA);
+    expect(flow.supported).toBe(true);
+    expect(nextStage(flow)).toBe('m.login.recaptcha');
+    flow = applyUiaUpdate(flow, { session: 'c1', completed: ['m.login.recaptcha'] });
+    expect(nextStage(flow)).toBe('m.login.dummy');
+  });
+
+  it('resubmits with only the type and the session', () => {
+    expect(authDictFor('m.login.recaptcha', { session: 'c1' }, { token: 'x', sid: 'y' }))
+      .toEqual({ type: 'm.login.recaptcha', session: 'c1' });
   });
 });
 

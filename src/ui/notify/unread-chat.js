@@ -8,17 +8,19 @@
  * background).
  */
 
-import { signal } from '@preact/signals';
+import { signal, effect } from '@preact/signals';
 import { VTT_EVENTS } from '../../utils/constants.js';
 import { setUnreadCount } from './tab-signal.js';
 
 export const unreadChatSignal = signal(0);
 
 export function startUnreadChat({ isChatVisible }) {
-  const clearIfReading = () => {
-    if (!isChatVisible()) return;
+  const clearUnread = () => {
     unreadChatSignal.value = 0;
     setUnreadCount(0);
+  };
+  const clearIfReading = () => {
+    if (isChatVisible()) clearUnread();
   };
 
   const onMessage = (e) => {
@@ -29,11 +31,21 @@ export function startUnreadChat({ isChatVisible }) {
     setUnreadCount(unreadChatSignal.value);
   };
 
+  // A pane switch changes what isChatVisible reads from signals; clear
+  // on the edge into view, not on every re-run.
+  let wasVisible = null;
+  const stopWatching = effect(() => {
+    const visible = isChatVisible();
+    if (visible && wasVisible === false) clearUnread();
+    wasVisible = visible;
+  });
+
   window.addEventListener(VTT_EVENTS.CHAT_MESSAGE, onMessage);
   document.addEventListener('visibilitychange', clearIfReading);
   window.addEventListener('focus', clearIfReading);
 
   return () => {
+    stopWatching();
     window.removeEventListener(VTT_EVENTS.CHAT_MESSAGE, onMessage);
     document.removeEventListener('visibilitychange', clearIfReading);
     window.removeEventListener('focus', clearIfReading);

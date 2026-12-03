@@ -1,15 +1,15 @@
 /**
- * src/map/layers/fog.js - Konva fog + vision mask layer.
+ * Konva fog + vision mask layer.
  *
- * Two shapes stacked:
+ * Two shapes stacked, vision first so its eraser never reaches the fog:
  *
  *   1. Fog-of-war mask - a single Konva.Shape that fills the map rect
  *      and cuts holes for revealed cells via an evenodd sub-path (the
  *      same trick the Canvas2D implementation used). Layer opacity
  *      differentiates GM (~0.45, see-through) from players (1.0).
  *   2. Vision mask - non-GM-only darkness plus an optional darkvision
- *      annulus, both clipped by sight-blocking walls via shadow quads.
- *      This replaces `src/map/render/vision.js`.
+ *      annulus, both clipped by sight-blocking walls via shadow quads
+ *      (one clip per wall, so overlapping shadows cannot cancel).
  *
  * Both shapes use `sceneFunc` + the underlying Canvas2D context so the
  * path logic from the legacy renderer translates verbatim.
@@ -26,6 +26,7 @@ import { FOG_MODES } from '../../utils/ui-constants.js';
 import { UI_MODES } from '../../utils/constants.js';
 import { lightsAsVisionOrigins } from '../vision-light.js';
 import { parseRevealedCells, createRevealedCellsCache } from '../fog-cells.js';
+import { drawsGmView } from '../view-as-player.js';
 
 const SHADOW_EXTEND = 10000;
 const DARKNESS_FILL = 'rgba(0, 0, 0, 0.85)';
@@ -36,19 +37,21 @@ export function createFogLayer(stage, mr) {
   stage.add(layer);
 
   const getRevealedCells = createRevealedCellsCache();
-  const fogShape = new Konva.Shape({
-    name: 'fog',
-    listening: false,
-    sceneFunc: (context) => paintFog(context._context, mr, getRevealedCells),
-  });
-  layer.add(fogShape);
-
+  // Vision paints first: it erases its lit regions with destination-out,
+  // and drawing fog afterwards keeps that eraser off the fog of war.
   const visionShape = new Konva.Shape({
     name: 'vision',
     listening: false,
     sceneFunc: (context) => paintVision(context._context, mr),
   });
   layer.add(visionShape);
+
+  const fogShape = new Konva.Shape({
+    name: 'fog',
+    listening: false,
+    sceneFunc: (context) => paintFog(context._context, mr, getRevealedCells),
+  });
+  layer.add(fogShape);
 
   function sync() {
     const activeId = activeMapIdSignal.value;
@@ -101,52 +104,85 @@ export function paintFog(ctx, mr, getCells = parseRevealedCells) {
   // the table is in conversation. Player fog stays fully opaque - it's
   // a hide-vs-reveal contract, not a stylistic dial.
   const gmAlpha = tablePhaseSignal.value === UI_MODES.NARRATIVE ? 0.3 : 0.45;
-  ctx.fillStyle = mr.state?.isGM?.() ? `rgba(0, 0, 0, ${gmAlpha})` : 'rgba(0, 0, 0, 1)';
+  ctx.fillStyle = drawsGmView(mr) ? `rgba(0, 0, 0, ${gmAlpha})` : 'rgba(0, 0, 0, 1)';
   ctx.fill('evenodd');
 }
 
 export function paintVision(ctx, mr) {
   const map = mr.state?.map;
   if (!map) return;
-  if (mr.state?.isGM?.()) return;
+  if (drawsGmView(mr)) return;
 
-  const tokenOrigins = collectVisionOrigins(mr);
-  const lightOrigins = lightsAsVisionOrigins(mr.state?.lights);
+  const mapId = mr.state.activeMapId;
+  const tokenOrigins = collectVisionOrigins(mr, mapId);
+  const lightOrigins = lightsAsVisionOrigins(onMap(mr.state?.lights, mapId));
   const origins = [...tokenOrigins, ...lightOrigins];
   if (origins.length === 0) return;
 
-  const walls = collectBlockingWalls(mr);
+  const walls = collectBlockingWalls(mr, mapId);
   const { width_cells: wc, height_cells: hc, cell_px: px } = map;
   const w = wc * px;
   const h = hc * px;
 
-  ctx.beginPath();
-  ctx.rect(0, 0, w, h);
-  for (const o of origins) {
-    const outer = Math.max(o.bright, o.dark);
-    carveVisionRegion(ctx, o.x, o.y, outer, walls, w, h);
-  }
   ctx.fillStyle = DARKNESS_FILL;
-  ctx.fill('evenodd');
-
-  const hasDarkvision = origins.some((o) => o.dark > o.bright);
-  if (!hasDarkvision) return;
-
-  ctx.beginPath();
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
   for (const o of origins) {
-    if (o.dark <= o.bright) continue;
-    carveAnnulus(ctx, o.x, o.y, o.bright, o.dark, walls, w, h);
+    paintSeenRegion(ctx, o, Math.max(o.bright, o.dark), 0, walls, w, h);
   }
+  ctx.restore();
+
+  const darkvision = origins.filter((o) => o.dark > o.bright);
+  if (darkvision.length === 0) return;
   ctx.fillStyle = DARKVISION_TINT;
-  ctx.fill('evenodd');
+  for (const o of darkvision) paintSeenRegion(ctx, o, o.dark, o.bright, walls, w, h);
 }
 
-function collectVisionOrigins(mr) {
+// Fill the ring between `inner` and `outer` that the origin can see.
+// Each wall shadow is its own clip, and clips intersect, so overlapping
+// shadows and overlapping origins never cancel each other out.
+function paintSeenRegion(ctx, o, outer, inner, walls, w, h) {
+  if (outer <= 0) return;
+  const extend = Math.max(w, h) + SHADOW_EXTEND;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(o.x + outer, o.y);
+  ctx.arc(o.x, o.y, outer, 0, Math.PI * 2);
+  ctx.clip();
+  if (inner > 0) {
+    clipOutside(ctx, w, h, () => {
+      ctx.moveTo(o.x + inner, o.y);
+      ctx.arc(o.x, o.y, inner, 0, Math.PI * 2);
+    });
+  }
+  for (const wall of walls) {
+    clipOutside(ctx, w, h, () => drawShadowQuad(ctx, o.x, o.y, wall.p1, wall.p2, extend));
+  }
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.fill();
+  ctx.restore();
+}
+
+function clipOutside(ctx, w, h, drawShape) {
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  drawShape();
+  ctx.clip('evenodd');
+}
+
+function onMap(collection, mapId) {
+  if (!collection) return [];
+  return [...collection.values()].filter((item) => item?.map_id === mapId);
+}
+
+function collectVisionOrigins(mr, mapId) {
   const out = [];
   const cellPx = mr.state?.map?.cell_px ?? 40;
   const myId = mr.state?.widgetManager?.userId ?? null;
   const unitsPerCell = mr.state?.settings?.systemConfig?.movement?.unitsPerCell || 5;
-  for (const t of mr.state.tokens.values()) {
+  for (const t of onMap(mr.state.tokens, mapId)) {
     const bright = typeof t.vision_radius === 'number' ? t.vision_radius : 0;
     const dark = typeof t.darkvision_radius === 'number' ? t.darkvision_radius : 0;
     if (bright <= 0 && dark <= 0) continue;
@@ -162,37 +198,14 @@ function collectVisionOrigins(mr) {
   return out;
 }
 
-function collectBlockingWalls(mr) {
-  const walls = mr.state?.walls;
-  if (!walls) return [];
+function collectBlockingWalls(mr, mapId) {
   const out = [];
-  for (const w of walls.values()) {
+  for (const w of onMap(mr.state?.walls, mapId)) {
     if (w?.blocks_sight === false) continue;
     if (!w?.p1 || !w?.p2) continue;
     out.push(w);
   }
   return out;
-}
-
-function carveVisionRegion(ctx, ox, oy, radius, walls, mapW, mapH) {
-  if (radius <= 0) return;
-  ctx.moveTo(ox + radius, oy);
-  ctx.arc(ox, oy, radius, 0, Math.PI * 2);
-  for (const wall of walls) {
-    drawShadowQuad(ctx, ox, oy, wall.p1, wall.p2, Math.max(mapW, mapH) + SHADOW_EXTEND);
-  }
-}
-
-function carveAnnulus(ctx, ox, oy, inner, outer, walls, mapW, mapH) {
-  ctx.moveTo(ox + outer, oy);
-  ctx.arc(ox, oy, outer, 0, Math.PI * 2);
-  if (inner > 0) {
-    ctx.moveTo(ox + inner, oy);
-    ctx.arc(ox, oy, inner, 0, Math.PI * 2, true);
-  }
-  for (const wall of walls) {
-    drawShadowQuad(ctx, ox, oy, wall.p1, wall.p2, Math.max(mapW, mapH) + SHADOW_EXTEND);
-  }
 }
 
 function drawShadowQuad(ctx, ox, oy, p1, p2, extend) {

@@ -30,6 +30,30 @@ export function normalizeHomeserver(input) {
   return `${scheme}://${host}`;
 }
 
+export const DEFAULT_HOMESERVER = 'https://matrix.org';
+
+/**
+ * A full Matrix ID (`@ana:example.org`) names its own server, so it wins
+ * over the homeserver field while that field still holds the default.
+ */
+export function homeserverForLogin(hsField, username) {
+  const fromId = /^@[^:\s]+:(\S+)$/.exec(String(username || '').trim())?.[1];
+  const field = normalizeHomeserver(hsField);
+  if (fromId && (!field || field === DEFAULT_HOMESERVER)) return normalizeHomeserver(fromId);
+  return field;
+}
+
+/**
+ * A refused bare username may belong to an account on another server, so
+ * the message says which server was tried and how to name another.
+ */
+export function loginErrorWithServer(message, err, username, homeserver) {
+  const code = err?.errcode || err?.data?.errcode;
+  if (code !== 'M_FORBIDDEN' || String(username).includes(':')) return message;
+  const host = String(homeserver).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return `${message} MatrixVTT tried ${host}. If your account is on another server, sign in as @name:your.server.`;
+}
+
 export async function finishSSOLogin(app, homeserver, loginToken) {
   try {
     const authResult = await app.MatrixClient.loginWithSSOToken(homeserver, loginToken);
@@ -55,8 +79,17 @@ export async function finishSSOLogin(app, homeserver, loginToken) {
 }
 
 export function startSSOLogin(app) {
-  const hs = app.resolvedHs || normalizeHomeserver(app.doc.getElementById('hs-url').value);
-  if (!hs) return app.setLoginError('Homeserver URL is required.');
+  const hsField = app.doc.getElementById('hs-url')?.value || '';
+  const username = app.doc.getElementById('username')?.value || '';
+  const targetHs = homeserverForLogin(hsField, username);
+  const hs = (
+    app.resolvedHs
+    && (!targetHs || normalizeHomeserver(hsField) === targetHs || app.resolvedHsSource === targetHs)
+  )
+    ? app.resolvedHs
+    : targetHs;
+  if (!hs) return app.setLoginError('Server address is required.');
+  app.resolvedHs = hs;
   // Persist the in-flight homeserver so the SSO callback can recover
   // it even if the redirect strips the `hs` URL parameter (some IdPs
   // do).

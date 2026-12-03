@@ -36,7 +36,7 @@ export function readInviteFromUrl(location) {
   if (invite) return { invite, error: '' };
   return {
     invite: null,
-    error: `That invite link points at "${join}", which isn't a Matrix room ID (!room:server), alias (#room:server) or matrix.to link. Ask whoever sent it for a fresh link.`,
+    error: 'That invite link is incomplete or damaged. Ask whoever sent it for a fresh link.',
   };
 }
 

@@ -39,9 +39,9 @@ describe('<LogPanel> threaded replies (D1-D3)', () => {
   });
 
   const baseLog = [
-    { icon: '💬', html: 'first', text: 'first', ts: '12:00', eventId: '$root', sender: '@a:m', threadOf: null },
-    { icon: '💬', html: 'second', text: 'second', ts: '12:01', eventId: '$reply', sender: '@b:m', threadOf: '$root' },
-    { icon: '💬', html: 'third', text: 'third', ts: '12:02', eventId: '$flat', sender: '@a:m', threadOf: null },
+    { kind: 'chat', html: 'first', text: 'first', ts: '12:00', eventId: '$root', sender: '@a:m', threadOf: null },
+    { kind: 'chat', html: 'second', text: 'second', ts: '12:01', eventId: '$reply', sender: '@b:m', threadOf: '$root' },
+    { kind: 'chat', html: 'third', text: 'third', ts: '12:02', eventId: '$flat', sender: '@a:m', threadOf: null },
   ];
 
   it('renders top-level rows for $root and $flat but not $reply as a top-level row', () => {
@@ -118,9 +118,9 @@ describe('<LogPanel> threaded replies (D1-D3)', () => {
   it('plural toggle label shows "N replies" for multiple replies', () => {
     const ui = makeUi({
       activityLog: [
-        { icon: '💬', html: 'root', text: 'root', ts: '12:00', eventId: '$r', sender: '@a:m', threadOf: null },
-        { icon: '💬', html: 'r1', text: 'r1', ts: '12:01', eventId: '$r1', sender: '@b:m', threadOf: '$r' },
-        { icon: '💬', html: 'r2', text: 'r2', ts: '12:02', eventId: '$r2', sender: '@c:m', threadOf: '$r' },
+        { kind: 'chat', html: 'root', text: 'root', ts: '12:00', eventId: '$r', sender: '@a:m', threadOf: null },
+        { kind: 'chat', html: 'r1', text: 'r1', ts: '12:01', eventId: '$r1', sender: '@b:m', threadOf: '$r' },
+        { kind: 'chat', html: 'r2', text: 'r2', ts: '12:02', eventId: '$r2', sender: '@c:m', threadOf: '$r' },
       ],
     });
     render(h(LogPanel, { ui }), host);
@@ -132,8 +132,8 @@ describe('<LogPanel> threaded replies (D1-D3)', () => {
   it('orphan reply (root not in top) renders flat', () => {
     const ui = makeUi({
       activityLog: [
-        { icon: '💬', html: 'orphan', text: 'orphan', ts: '12:01', eventId: '$orphan', sender: '@b:m', threadOf: '$missing' },
-        { icon: '💬', html: 'other', text: 'other', ts: '12:02', eventId: '$other', sender: '@a:m', threadOf: null },
+        { kind: 'chat', html: 'orphan', text: 'orphan', ts: '12:01', eventId: '$orphan', sender: '@b:m', threadOf: '$missing' },
+        { kind: 'chat', html: 'other', text: 'other', ts: '12:02', eventId: '$other', sender: '@a:m', threadOf: null },
       ],
     });
     render(h(LogPanel, { ui }), host);

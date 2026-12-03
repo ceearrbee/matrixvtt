@@ -1,5 +1,5 @@
 /**
- * room-discovery.js - standalone-mode discovery screen bootstrap.
+ * Standalone-mode discovery screen bootstrap.
  *
  * `loadDiscovery` is the single entry point the standalone app
  * reaches from auth / leave / delete-session paths. It sets up the
@@ -93,9 +93,9 @@ export async function loadDiscovery(app) {
     const truncated = allRoomIds.length - roomIds.length;
     if (truncated > 0) {
       app.setError(
-        'discovery-error',
-        `Scanned ${roomIds.length} most-recent rooms; ${truncated} more weren't checked. ` +
-        `Paste a room ID below to open any room directly.`,
+        'discovery-notice',
+        `Showing your ${roomIds.length} most recent rooms. ${truncated} more were not checked. ` +
+        `To open one of those, paste its link under Join a campaign.`,
       );
     }
   } catch (err) {

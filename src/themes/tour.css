@@ -1,0 +1,61 @@
+/* Guided tour: a popover beside the element a step describes, and the
+   one-row offer that starts it. Flat surfaces, hairline borders. */
+.tour-popover {
+  position: fixed;
+  z-index: var(--z-popup);
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-xl) var(--space-2xl);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+  border: 0.5px solid var(--color-border-primary);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--elev-3);
+}
+.tour-popover__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+.tour-popover__body {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+.tour-popover__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+.tour-popover__count {
+  margin-right: auto;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+[data-tour-active] {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* Docked row, like the room notice and the checklist. */
+.tour-offer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-lg);
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  background: var(--color-background-secondary);
+}
+.tour-offer__text {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-popover { transition: top 120ms ease-out, left 120ms ease-out; }
+}

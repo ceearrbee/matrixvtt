@@ -1,5 +1,5 @@
 /**
- * character-calculations.js - Modifier, saving throw, and skill computations.
+ * Modifier, saving throw, and skill computations.
  *
  * All functions receive the UIController instance as `ui`.
  */

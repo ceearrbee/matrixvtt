@@ -1,5 +1,5 @@
 /**
- * scene-mode.js - start / leave / persist the active scene-thread.
+ * Start / leave / persist the active scene-thread.
  *
  * A "scene" is a long-running Matrix thread the user explicitly opens
  * for play-by-post-style group narration. The opening event uses a
@@ -18,6 +18,8 @@ import { renderMarkdown } from '../utils/renderMarkdown.js';
 import { esc } from '../utils/domHelpers.js';
 import { logger } from '../utils/logger.js';
 import { formatSceneRootBody, isLongBody } from './chat-log-format.js';
+import { describeError } from '../utils/errorHandling.js';
+import { LOG_KINDS, EVENT_TYPES } from '../utils/constants.js';
 
 const STORAGE_PREFIX = 'vtt:active-scene:';
 
@@ -92,9 +94,9 @@ export async function startScene(ui, title, openingPost) {
     return null;
   }
   const plainBody = trimmedPost
-    ? `🎬 ${trimmedTitle}\n\n${trimmedPost}`
-    : `🎬 ${trimmedTitle}`;
-  const formattedBody = `<h3>🎬 ${esc(trimmedTitle)}</h3>${trimmedPost ? renderMarkdown(trimmedPost) : ''}`;
+    ? `${trimmedTitle}\n\n${trimmedPost}`
+    : trimmedTitle;
+  const formattedBody = `<h3>${esc(trimmedTitle)}</h3>${trimmedPost ? renderMarkdown(trimmedPost) : ''}`;
   const content = {
     msgtype: 'm.notice',
     body: plainBody,
@@ -105,15 +107,15 @@ export async function startScene(ui, title, openingPost) {
   };
   let res;
   try {
-    res = await ui.state.sendRoomEvent('m.room.message', content);
+    res = await ui.state.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, content);
   } catch (err) {
     logger.error('SceneMode', 'startScene send failed:', err);
-    ui._toast?.(`Couldn't start scene: ${err.message}`, 'error');
+    ui._toast?.(describeError("Couldn't start the scene", err), 'error');
     return null;
   }
   const eventId = res?.event_id;
   if (!eventId) {
-    ui._toast?.("Couldn't start scene: no event id returned", 'error');
+    ui._toast?.("Couldn't start the scene: the server did not confirm it", 'error');
     return null;
   }
   const scene = { eventId, title: trimmedTitle };
@@ -141,7 +143,7 @@ export async function startScene(ui, title, openingPost) {
     format: content.format,
     formatted_body: content.formatted_body,
   }, resolveEntity);
-  ui._log?.('🎬', html, {
+  ui._log?.(LOG_KINDS.SCENE, html, {
     eventId,
     sender: ui.state.widgetManager?.userId ?? null,
     isSceneRoot: true,

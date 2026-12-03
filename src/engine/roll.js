@@ -33,7 +33,13 @@ const MAX_COUNT = 100;
 const MIN_SIDES = 2;
 const MAX_SIDES = 1000;
 
+export const MAX_ROLL_GROUPS = 20;
+export const MAX_NOTATION_LENGTH = 512;
+
 export function rollNotation(notation, { rng = Math.random, maxExplosions = 100 } = {}) {
+  if (typeof notation === 'string' && notation.length > MAX_NOTATION_LENGTH) {
+    throw new Error(`notation exceeds max length (${MAX_NOTATION_LENGTH})`);
+  }
   if (typeof notation === 'string') {
     const grouped = notation.replace(/\s+/g, '').toLowerCase().match(GROUPED);
     if (grouped) return rollGroupsKeepHighest(grouped, { rng, maxExplosions });
@@ -41,8 +47,9 @@ export function rollNotation(notation, { rng = Math.random, maxExplosions = 100 
 
   const parsed = parseNotation(notation);
 
-  const { rolls, complication } = rollPool(parsed, rng, maxExplosions);
-  const effective = applyReroll(rolls, parsed, rng);
+  const { rolls, chains, complication } = rollPool(parsed, rng, maxExplosions);
+  applyReroll(rolls, chains, parsed, rng);
+  const effective = parsed.successOp ? chains.flat() : chains.map(sumOf);
   const kept = applyKeepDrop(effective, parsed);
 
   return summarise({ parsed, rolls, kept, complication });
@@ -60,6 +67,9 @@ function rollGroupsKeepHighest(match, options) {
   const parts = body.split('|');
   if (parts.length < 2) {
     throw new Error(`grouped notation needs at least two groups: {${body}}`);
+  }
+  if (parts.length > MAX_ROLL_GROUPS) {
+    throw new Error(`grouped notation exceeds max groups (${MAX_ROLL_GROUPS})`);
   }
 
   const groups = parts.map((part) => rollNotation(part, options));
@@ -114,17 +124,20 @@ function parseNotation(notation) {
 
 /**
  * Roll every die in the pool. Handles both "explode all" (`!`) and wild-
- * die (`w`). Returns the full roll history plus a complication flag when
- * the wild die rolled a 1.
+ * die (`w`). Returns the full roll history, each die's explosion chain,
+ * and a complication flag when the wild die rolled a 1.
  */
 function rollPool({ count, sides, fudge, explodeAll, wild }, rng, maxExplosions) {
   const rolls = [];
+  const chains = [];
   let complication = false;
 
   for (let i = 0; i < count; i++) {
     const isWildDie = wild && i === 0;
     let value = rollOne(sides, rng, fudge);
     rolls.push(value);
+    const chain = [value];
+    chains.push(chain);
 
     // Wild die rolled 1 - one-shot flag. Subsequent explosions fire only
     // on max, so they can't remove the 1 afterwards.
@@ -139,28 +152,33 @@ function rollPool({ count, sides, fudge, explodeAll, wild }, rng, maxExplosions)
     while (value === sides && explosions < maxExplosions) {
       value = rollOne(sides, rng, false);
       rolls.push(value);
+      chain.push(value);
       explosions += 1;
     }
   }
 
-  return { rolls, complication };
+  return { rolls, chains, complication };
 }
 
 /**
- * Replace any die at or below the reroll threshold with a single new
- * roll. Both the original and the replacement stay in `rolls` for
- * display; the returned `effective` array is what summation uses.
+ * Replace any roll at or below the reroll threshold with a single new
+ * roll, in place in its chain. Both the original and the replacement
+ * stay in `rolls` for display.
  */
-function applyReroll(rolls, { rerollThreshold, sides, fudge }, rng) {
-  const effective = [...rolls];
-  if (rerollThreshold === null || fudge) return effective;
-  for (let i = 0; i < effective.length; i++) {
-    if (effective[i] > rerollThreshold) continue;
-    const replacement = rollOne(sides, rng, false);
-    rolls.push(replacement);
-    effective[i] = replacement;
+function applyReroll(rolls, chains, { rerollThreshold, sides, fudge }, rng) {
+  if (rerollThreshold === null || fudge) return;
+  for (const chain of chains) {
+    for (let i = 0; i < chain.length; i++) {
+      if (chain[i] > rerollThreshold) continue;
+      const replacement = rollOne(sides, rng, false);
+      rolls.push(replacement);
+      chain[i] = replacement;
+    }
   }
-  return effective;
+}
+
+function sumOf(values) {
+  return values.reduce((a, b) => a + b, 0);
 }
 
 /**
@@ -173,11 +191,13 @@ function applyKeepDrop(effective, { keepDropKind, keepDropN }) {
   const indexed = effective.map((value, index) => ({ value, index }));
   indexed.sort((a, b) => a.value - b.value);
 
+  const total = indexed.length;
+  const n = Math.min(keepDropN, total);
   let surviving;
-  if (keepDropKind === 'kh')      surviving = indexed.slice(-keepDropN);
-  else if (keepDropKind === 'kl') surviving = indexed.slice(0, keepDropN);
-  else if (keepDropKind === 'dh') surviving = indexed.slice(0, -keepDropN);
-  else if (keepDropKind === 'dl') surviving = indexed.slice(keepDropN);
+  if (keepDropKind === 'kh')      surviving = indexed.slice(total - n);
+  else if (keepDropKind === 'kl') surviving = indexed.slice(0, n);
+  else if (keepDropKind === 'dh') surviving = indexed.slice(0, total - n);
+  else if (keepDropKind === 'dl') surviving = indexed.slice(n);
 
   const keepSet = new Set(surviving.map((x) => x.index));
   return effective.filter((_, index) => keepSet.has(index));
@@ -203,7 +223,7 @@ function summarise({ parsed, rolls, kept, complication }) {
     return { ...base, modifier: 0, successes, total: successes };
   }
 
-  const sum = kept.reduce((a, b) => a + b, 0);
+  const sum = sumOf(kept);
   return { ...base, modifier: parsed.modifier, total: sum + parsed.modifier };
 }
 

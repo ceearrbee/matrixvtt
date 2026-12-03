@@ -1,18 +1,15 @@
 /**
  * Shared warning surface for CharacterSheet / NPCSheet when the ruleset
  * is loaded but declares no `character_sheet.sections` / `npc_sheet.sections`.
- * Fail loud, not silent.
  */
 import { h } from 'preact';
 import { EmptyState } from './EmptyState.jsx';
+import { ENTITY_TYPES } from '../utils/constants.js';
 
 export function SheetMissingSectionsWarning({ entityKind }) {
-  const which = entityKind === 'npc'
-    ? '`npc_sheet.sections` or `character_sheet.sections`'
-    : '`character_sheet.sections`';
+  const noun = entityKind === ENTITY_TYPES.NPC ? 'NPC' : 'character';
   return h(EmptyState, {
-    glyph: '⚠',
-    title: 'No sheet sections declared',
-    body: `The active ruleset is loaded but defines no ${which} array. The body of this sheet is empty - check the ruleset configuration.`,
+    title: 'No sheet layout',
+    body: `This game system doesn't describe a ${noun} sheet, so there is nothing to show here. The GM can pick another game system in Settings.`,
   });
 }

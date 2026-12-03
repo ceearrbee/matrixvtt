@@ -26,18 +26,20 @@ test.describe('invite modal', () => {
   });
 
   test('states who can get in and can switch an invite-only room to join requests', async ({ page }) => {
+    await page.addInitScript(() => {
+      const config = window.__VTT_E2E_CONFIG;
+      config.initialState = [
+        ...config.initialState,
+        { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'invite' } },
+      ];
+    });
     const modal = await openInviteModal(page);
     const access = modal.locator('#invite-access-state');
-    await expect(access).toBeVisible();
+    await expect(access).toContainText(/only players you invite/i);
 
-    const switchBtn = modal.locator('#allow-knock-btn');
-    if (await switchBtn.count()) {
-      await switchBtn.click();
-      await expect(access).toContainText(/ask to join/i);
-      const sent = await page.evaluate(() => window.__VTT_E2E_SENT_EVENTS || []);
-      expect(sent.some((e) => e.type === 'm.room.join_rules')).toBe(true);
-    } else {
-      await expect(access).toContainText(/join/i);
-    }
+    await modal.locator('#allow-knock-btn').click();
+    await expect(access).toContainText(/ask to join/i);
+    const sent = await page.evaluate(() => window.__VTT_E2E_SENT_EVENTS || []);
+    expect(sent.some((e) => e.type === 'm.room.join_rules' && e.content?.join_rule === 'knock')).toBe(true);
   });
 });

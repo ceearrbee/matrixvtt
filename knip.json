@@ -1,16 +1,17 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": [
-    "src/app-client.js",
-    "src/standalone/bootstrap.js",
-    "src/matrix-widget-stub.js",
+    "src/app-client.js!",
+    "src/standalone/bootstrap.js!",
+    "src/matrix-widget-stub.js!",
     "src/__tests__/**/*.test.js",
     "src/**/__tests__/**/*.test.js",
     "tests/mocks/**/*.js",
     "tests/e2e/**/*.{js,ts}"
   ],
   "project": [
-    "src/**/*.{js,jsx}"
+    "src/**/*.{js,jsx}!",
+    "!src/**/__tests__/**!"
   ],
   "ignore": [
     "src/utils/no-op.js",

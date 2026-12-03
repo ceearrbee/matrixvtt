@@ -1,5 +1,5 @@
 /**
- * DiscoveryScreen "Show all joined rooms" expansion.
+ * DiscoveryScreen "Show other rooms" expansion.
  *
  * Default discovery shows only rooms with non-empty com.vtt.settings
  * ("Active Sessions"). A toggle below that list expands to show the
@@ -98,5 +98,16 @@ describe('Discovery - Other Joined Rooms expansion', () => {
     const joinBtn = otherList.querySelector('.room-join');
     expect(joinBtn).toBeTruthy();
     expect(joinBtn.closest('.room-card').textContent).toContain('Chat Room');
+  });
+
+  it('excludes rooms with pending_setup: true from Active campaigns', () => {
+    const app = mountShell();
+    renderActiveSessions(app, 2, [
+      vttRoom('!a:x', 'Real Campaign'),
+      { id: '!b:x', name: 'Half Baked', vttState: { name: 'Half Baked', system: 'dnd5e', pending_setup: true } },
+    ]);
+    const active = document.getElementById('active-list');
+    expect(active.textContent).toContain('Real Campaign');
+    expect(active.textContent).not.toContain('Half Baked');
   });
 });

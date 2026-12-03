@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { exportCampaign, importCampaign } from '../ui/import-export.js';
+import { exportCampaign, importCampaign } from '../state/campaign-sync.js';
 import { fogSignal } from '../state/signals.js';
 
 function mockMap() {

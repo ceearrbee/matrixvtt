@@ -1,5 +1,5 @@
 /**
- * icons/index.jsx - line-stroke SVG icons in the marketing page's
+ * Line-stroke SVG icons in the marketing page's
  * vocabulary (see site/matrixvtt.html). Every icon:
  *
  *   - inherits colour via `stroke="currentColor"`
@@ -42,9 +42,11 @@ export const MapsIcon = () => h(Svg, {}, [
 ]);
 
 
-export const LeaveIcon = () => h(Svg, {}, [
-  h('path', { d: 'M 10 4 L 6 8 L 10 12' }),
-  h('line', { x1: 6, y1: 8, x2: 14, y2: 8 }),
+export const CampaignsIcon = () => h(Svg, {}, [
+  h('rect', { x: 2.5, y: 2.5, width: 4.5, height: 4.5, rx: 0.75 }),
+  h('rect', { x: 9, y: 2.5, width: 4.5, height: 4.5, rx: 0.75 }),
+  h('rect', { x: 2.5, y: 9, width: 4.5, height: 4.5, rx: 0.75 }),
+  h('rect', { x: 9, y: 9, width: 4.5, height: 4.5, rx: 0.75 }),
 ]);
 
 // Sheet tabs
@@ -101,16 +103,6 @@ export const TemplateIcon = () => h(Svg, {}, [
 export const PingIcon = () => h(Svg, {}, [
   h('circle', { cx: 8, cy: 8, r: 2, fill: 'currentColor' }),
   h('circle', { cx: 8, cy: 8, r: 5 }),
-]);
-
-export const UndoIcon = () => h(Svg, {}, [
-  h('path', { d: 'M 7 5 L 3 5 L 3 9' }),
-  h('path', { d: 'M 3 5 Q 9 5 11 9 Q 13 13 8 13' }),
-]);
-
-export const RedoIcon = () => h(Svg, {}, [
-  h('path', { d: 'M 9 5 L 13 5 L 13 9' }),
-  h('path', { d: 'M 13 5 Q 7 5 5 9 Q 3 13 8 13' }),
 ]);
 
 export const EditIcon = () => h(Svg, {}, [
@@ -208,11 +200,6 @@ const PeopleIcon = () => h(Svg, {}, [
   h('path', { d: 'M 10.5 8.7 Q 14 8.8 14 12' }),
 ]);
 
-export const ImportExportIcon = () => h(Svg, {}, [
-  h('path', { d: 'M 5 9 L 5 3 M 3 5 L 5 3 L 7 5' }),
-  h('path', { d: 'M 11 7 L 11 13 M 9 11 L 11 13 L 13 11' }),
-]);
-
 export const DamageIcon = () => h(Svg, {}, [
   // Impact burst - radiating strokes.
   h('path', { d: 'M 8 2 L 8 5 M 8 11 L 8 14 M 2 8 L 5 8 M 11 8 L 14 8' }),
@@ -260,21 +247,6 @@ export const SheetIcon = () => h(Svg, {}, [
   h('line', { x1: 6, y1: 5.5, x2: 10, y2: 5.5 }),
   h('line', { x1: 6, y1: 8, x2: 10, y2: 8 }),
   h('line', { x1: 6, y1: 10.5, x2: 8.5, y2: 10.5 }),
-]);
-
-export const WrenchIcon = () => h(Svg, {}, [
-  h('path', { d: 'M 9.5 6.5 L 3 13 L 4.5 14.5 L 11 8 Q 13.5 8.5 14 6 Q 14.3 4.5 13 3.5 L 11 5.5 L 9.5 4 L 11.5 2 Q 9 1.5 8 3.5 Q 7.2 5.2 9.5 6.5 Z' }),
-]);
-
-export const GearIcon = () => h(Svg, {}, [
-  h('circle', { cx: 8, cy: 8, r: 2.5 }),
-  h('path', { d: 'M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4' }),
-]);
-
-export const WhisperIcon = () => h(Svg, {}, [
-  h('path', { d: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z' }),
-  h('path', { d: 'M5 7h6' }),
-  h('path', { d: 'M1.5 14.5 14.5 1.5' }),
 ]);
 
 export const StarIcon = () => h(Svg, {}, [
@@ -366,8 +338,7 @@ const SpellIcon = () => h(Svg, {}, [
   h('path', { d: 'M 12 11 L 12.6 12.4 L 14 13 L 12.6 13.6 L 12 15 L 11.4 13.6 L 10 13 L 11.4 12.4 Z' }),
 ]);
 
-// A rising bar step: a trained skill, distinct from the WrenchIcon
-// that means the GM prep workspace.
+// A rising bar step: a trained skill.
 const SkillIcon = () => h(Svg, {}, [
   h('line', { x1: 3.5, y1: 12.5, x2: 3.5, y2: 9.5 }),
   h('line', { x1: 8, y1: 12.5, x2: 8, y2: 6.5 }),
@@ -377,11 +348,10 @@ const SkillIcon = () => h(Svg, {}, [
 /**
  * One icon per concept.
  *
- * These seven glyphs used to collide: the create menu and the
- * companion tabs disagreed about whether the single-person or the
- * group glyph meant "NPC", and the wrench meant both the prep
- * workspace and Skills. Picking from one map makes a collision a
- * duplicate value here rather than a drift between two files.
+ * These glyphs used to collide: the create menu and the companion tabs
+ * disagreed about whether the single-person or the group glyph meant
+ * "NPC". Picking from one map makes a collision a duplicate value here
+ * rather than a drift between two files.
  */
 export const CONCEPT_ICONS = Object.freeze({
   character: PersonIcon,
@@ -390,5 +360,4 @@ export const CONCEPT_ICONS = Object.freeze({
   journal: BookIcon,
   spell: SpellIcon,
   skill: SkillIcon,
-  prep: WrenchIcon,
 });

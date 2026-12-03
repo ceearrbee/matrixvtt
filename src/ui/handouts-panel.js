@@ -1,5 +1,5 @@
 /**
- * handouts-panel.js - Handouts tab component and rendering.
+ * Handouts tab component and rendering.
  */
 
 import { h } from 'preact';
@@ -88,7 +88,7 @@ export function showHandoutForm(ui, editId = null) {
   const existing = editId ? ui.state.handouts.get(editId) : null;
   const isEdit = !!existing;
   openModal((close) =>
-    h(Modal, { id: 'handout-form-modal', title: isEdit ? 'Edit Handout' : 'Add Handout', autoFocusSelector: '#handout-title', onClose: close },
+    h(Modal, { id: 'handout-form-modal', title: isEdit ? 'Edit handout' : 'Add handout', autoFocusSelector: '#handout-title', guardUnsaved: true, onClose: close },
       h(HandoutForm, { ui, editId, existing, onClose: close }),
     ),
   );
@@ -104,8 +104,7 @@ export async function toggleHandoutVisibility(ui, id) {
   const handout = ui.state.handouts.get(id);
   if (!handout || !ui.state.isGM()) return;
   const wasVisible = !!handout.visible_to_players;
-  handout.visible_to_players = !wasVisible;
-  await ui.state.updateHandout(id, handout);
+  await ui.state.updateHandout(id, { ...handout, visible_to_players: !wasVisible });
 }
 
 // Tables (showTableForm, rollTable, deleteTable) live in `src/ui/tables/`
@@ -117,5 +116,5 @@ export function deleteHandout(ui, id) {
   const name = handout?.title || 'this handout';
   confirm(h('span', null, ['Delete handout ', h('strong', null, name), '?']), async () => {
     await ui.state.removeHandout(id);
-  });
+  }, { title: 'Delete handout', confirmText: 'Delete handout', confirmClass: 'dbt--danger' });
 }

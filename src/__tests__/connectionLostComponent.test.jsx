@@ -78,3 +78,26 @@ describe('ConnectionLost component', () => {
     expect(host.textContent).toContain('Couldn’t recover');
   });
 });
+
+describe('ConnectionLost way out', () => {
+  beforeEach(() => { sessionStorage.clear(); });
+
+  it('offers Back to campaigns when given a way back, even after the reload loop', () => {
+    const { fakeWin, host } = setup();
+    sessionStorage.setItem('vtt:connection-lost-reloads', JSON.stringify([Date.now(), Date.now()]));
+    const onBack = vi.fn();
+    act(() => render(h(ConnectionLost, { win: fakeWin, onBackToCampaigns: onBack }), host));
+    const back = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Back to campaigns');
+    act(() => back.click());
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the raw error behind a closed Technical details disclosure', () => {
+    const { fakeWin, host } = setup();
+    act(() => render(h(ConnectionLost, { win: fakeWin, errorMessage: 'fetch failed' }), host));
+    const details = host.querySelector('details');
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain('fetch failed');
+    expect(details.querySelector('summary').textContent).toBe('Technical details');
+  });
+});

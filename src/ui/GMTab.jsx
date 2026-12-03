@@ -1,8 +1,8 @@
 /**
  * GMTab - GM-only modal panel. Owns sub-navigation across the GM tools
- * (Tables, Combat, Fog, Environment, Templates, Import/Export, Damage Log,
- * Add Entities). Opened from the header `GM` button via
- * `openGMPanelModal`.
+ * (Tables, Environment, Damage Log). Opened from the header `GM` button
+ * via `openGMPanelModal`. Backup lives in Settings, bulk heal and clear
+ * conditions in the command palette.
  */
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
@@ -10,31 +10,18 @@ import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { MODAL_WIDTHS } from '../utils/ui-constants.js';
 import { logger } from '../utils/logger.js';
-import { createGMOps } from './capabilities/gm-ops.js';
 import { plSplitFailedSignal } from '../state/ui-signals.js';
 import { ensurePlayerPowerLevels } from './setup-persistence.js';
 import { TablesPanel } from './gm/panels/TablesPanel.jsx';
-import { CombatPanel } from './gm/panels/CombatPanel.jsx';
-import { FogPanel } from './gm/panels/FogPanel.jsx';
 import { EnvironmentPanel } from './gm/panels/EnvironmentPanel.jsx';
-import { TemplatesPanel } from './gm/panels/TemplatesPanel.jsx';
-import { ImportExportPanel } from './gm/panels/ImportExportPanel.jsx';
 import { DamageLogPanel } from './gm/panels/DamageLogPanel.jsx';
-import { AddEntitiesPanel } from './gm/panels/AddEntitiesPanel.jsx';
-import {
-  DiceIcon, PlusIcon, CombatIcon, FogIcon, EnvironmentIcon,
-  CONCEPT_ICONS, ImportExportIcon, DamageIcon,
-} from './icons/index.jsx';
+import { DiceIcon, EnvironmentIcon, DamageIcon } from './icons/index.jsx';
 
+/** @type {Array<{ id: string, label: string, Icon: any, Component: (props: { ui: any, onClose?: () => void }) => any }>} */
 const SUBNAV = [
   { id: 'tables', label: 'Tables', Icon: DiceIcon, Component: TablesPanel },
-  { id: 'add', label: 'Add', Icon: PlusIcon, Component: AddEntitiesPanel },
-  { id: 'combat', label: 'Combat', Icon: CombatIcon, Component: CombatPanel },
-  { id: 'fog', label: 'Fog', Icon: FogIcon, Component: FogPanel },
   { id: 'env', label: 'Environment', Icon: EnvironmentIcon, Component: EnvironmentPanel },
-  { id: 'templates', label: 'NPC templates', Icon: CONCEPT_ICONS.npc, Component: TemplatesPanel },
-  { id: 'io', label: 'Import/Export', Icon: ImportExportIcon, Component: ImportExportPanel },
-  { id: 'damage', label: 'Damage Log', Icon: DamageIcon, Component: DamageLogPanel },
+  { id: 'damage', label: 'Damage log', Icon: DamageIcon, Component: DamageLogPanel },
 ];
 
 function SubNavButton({ entry, active, onClick }) {
@@ -72,12 +59,11 @@ export function PlSplitWarning({ ui }) {
   ]);
 }
 
-export function GMTab({ ui }) {
+export function GMTab({ ui, onClose }) {
   const [active, setActive] = useState('tables');
 
   if (!ui.state.isGM()) return null;
 
-  const gm = createGMOps(ui);
   const entry = SUBNAV.find(e => e.id === active) ?? SUBNAV[0];
   const Panel = entry.Component;
 
@@ -91,7 +77,7 @@ export function GMTab({ ui }) {
         role: 'tablist',
         'aria-label': 'GM tool sections',
         style:
-          'display:flex;flex-wrap:wrap;gap:var(--space-xs);padding:var(--space-md);border-bottom:1px solid var(--color-border-primary);',
+          'display:flex;flex-wrap:wrap;gap:var(--space-xs);padding:var(--space-md);border-bottom:0.5px solid var(--color-border-primary);',
       },
       SUBNAV.map(e =>
         h(SubNavButton, {
@@ -102,7 +88,7 @@ export function GMTab({ ui }) {
         })
       )
     ),
-    h('div', { class: 'gm-tab__body', role: 'tabpanel' }, h(Panel, { ui, gm })),
+    h('div', { class: 'gm-tab__body', role: 'tabpanel' }, h(Panel, { ui, onClose })),
   ]);
 }
 
@@ -114,7 +100,7 @@ export function openGMPanelModal(ui) {
   }
   openModal((close) =>
     h(Modal, { id: 'gm-panel-modal', title: 'GM tools', maxWidth: MODAL_WIDTHS.LARGE, onClose: close },
-      h(GMTab, { ui }),
+      h(GMTab, { ui, onClose: close }),
     ),
   );
 }

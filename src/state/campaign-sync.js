@@ -1,5 +1,5 @@
 /**
- * campaign-sync.js - bulk seed + transport for full-campaign
+ * Bulk seed + transport for full-campaign
  * import/export.
  *
  * Lives in the state layer because both `importCampaign` (local-only
@@ -12,6 +12,8 @@
 
 import { FOG_MODES } from '../utils/ui-constants.js';
 import { fogSignal } from './signals.js';
+import { writeFog } from './fog-store.js';
+import { KEYED_COLLECTIONS } from './stateManager-yjs-bridges.js';
 
 const CAMPAIGN_FORMAT_VERSION = 1;
 
@@ -21,20 +23,11 @@ const CAMPAIGN_FORMAT_VERSION = 1;
 export function exportCampaign(state) {
   const mapOf = (m) => Array.from(m.entries()).map(([id, v]) => ({ id, ...v }));
   return {
+    vtt_export_type: 'campaign',
     version: CAMPAIGN_FORMAT_VERSION,
     exported_at: Date.now(),
     settings: { ...state.settings },
-    maps: mapOf(state.maps),
-    tokens: mapOf(state.tokens),
-    characters: mapOf(state.characters),
-    npcs: mapOf(state.npcs),
-    items: mapOf(state.items),
-    spells: mapOf(state.spells),
-    handouts: mapOf(state.handouts),
-    tables: mapOf(state.tables),
-    pins: mapOf(state.pins),
-    walls: mapOf(state.walls ?? new Map()),
-    templates: mapOf(state.templates ?? new Map()),
+    ...Object.fromEntries(KEYED_COLLECTIONS.map((field) => [field, mapOf(state[field] ?? new Map())])),
     fog: Object.fromEntries(
       Array.from(fogSignal.value.entries()).map(([id, f]) => [
         id,
@@ -43,7 +36,7 @@ export function exportCampaign(state) {
     ),
     initiative: { ...state.initiative, order: [...(state.initiative?.order ?? [])] },
     drawings: [...(state.drawings ?? [])],
-    activeMapId: state.activeMapId ?? null,
+    activeMapId: state.roomMapId ?? null,
   };
 }
 
@@ -64,18 +57,9 @@ export function importCampaign(state, data) {
   };
 
   state.settings = { ...state.settings, ...data.settings };
-  state.maps.replace(buildMap(data.maps));
-  state.tokens.replace(buildMap(data.tokens));
-  state.characters.replace(buildMap(data.characters));
-  state.npcs.replace(buildMap(data.npcs));
-  state.items.replace(buildMap(data.items));
-  state.spells.replace(buildMap(data.spells));
-  state.handouts.replace(buildMap(data.handouts));
-  state.tables.replace(buildMap(data.tables));
-  
-  if (state.pins) state.pins.replace(buildMap(data.pins));
-  if (state.walls) state.walls.replace(buildMap(data.walls));
-  if (state.templates) state.templates.replace(buildMap(data.templates));
+  for (const field of KEYED_COLLECTIONS) {
+    state[field]?.replace(buildMap(data[field]));
+  }
 
   const rawFog = data.fog ?? { mode: FOG_MODES.HIDDEN, revealed: [] };
   if (rawFog.mode !== undefined) {
@@ -114,19 +98,17 @@ export async function syncCampaignToMatrix(state, onProgress) {
   tick('settings');
   await wait();
 
-  await _syncCollection(state.maps,       (id, v) => state.updateMap(id, v),       tick, 'map');
-  await _syncCollection(state.characters, (id, v) => state.updateCharacter(id, v), tick, 'character');
-  await _syncCollection(state.npcs,       (id, v) => state.updateNPC(id, v),       tick, 'npc');
-  await _syncCollection(state.items,      (id, v) => state.updateItem(id, v),      tick, 'item');
-  await _syncCollection(state.spells,     (id, v) => state.updateSpell(id, v),     tick, 'spell');
-  await _syncCollection(state.tokens,     (id, v) => state.updateToken(id, v),     tick, 'token');
+  // Import replaces the room, so each Yjs map is made to match the
+  // imported collection exactly, stale ids included.
+  for (const field of KEYED_COLLECTIONS) {
+    _replaceYjsCollection(state, field);
+    tick(field);
+  }
+  await wait();
 
   // Push all per-map fog entries to Yjs in one transaction.
-  state.yjs.fogMap.doc.transact(() => {
-    for (const [mapId, fogState] of fogSignal.value) {
-      const { base_version: _a, version: _b, ...rest } = fogState ?? {};
-      state.yjs.fogMap.set(mapId, rest);
-    }
+  state.yjs.doc.transact(() => {
+    for (const [mapId, fogState] of fogSignal.value) writeFog(state.yjs, mapId, fogState);
   });
   tick('fog');
   await wait();
@@ -142,13 +124,17 @@ export async function syncCampaignToMatrix(state, onProgress) {
     if (arr.length > 0) arr.delete(0, arr.length);
     if (state.drawings.length > 0) arr.push([...state.drawings]);
   });
+  state.yjs.clearUndoHistory();
   tick('drawings');
 }
 
-async function _syncCollection(map, writer, tick, label) {
-  for (const [id, content] of map) {
-    await writer(id, content);
-    tick?.(`${label} ${id}`);
-    await new Promise((r) => setTimeout(r, 100));
-  }
+function _replaceYjsCollection(state, field) {
+  const ymap = state.yjs[`${field}Map`];
+  const local = state[field] ?? new Map();
+  state.yjs.doc.transact(() => {
+    for (const id of [...ymap.keys()]) {
+      if (!local.has(id)) ymap.delete(id);
+    }
+    for (const [id, content] of local) ymap.set(id, content);
+  });
 }

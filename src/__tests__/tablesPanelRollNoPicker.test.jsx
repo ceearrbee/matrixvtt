@@ -23,7 +23,7 @@ function makeUi() {
   const ui = {
     state,
     activityLog: [
-      { eventId: 'evt-1', icon: '💬', text: 'old', html: 'old', ts: '11:59' },
+      { eventId: 'evt-1', kind: 'chat', text: 'old', html: 'old', ts: '11:59' },
     ],
     widgetManager: { userId: '@me:example.com' },
     chat: { _send: vi.fn().mockResolvedValue() },

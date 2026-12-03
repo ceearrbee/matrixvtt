@@ -1,14 +1,12 @@
 /**
  * mr.setSelectedToken must propagate to ALL signal-backed selection
- * fields so the Sheet / NPC panels follow the map click. The bug
- * before this fix: clicking a different token while already on the
- * Sheet tab left the sheet stuck on the previous entity because
- * `setSelectedToken` only wrote `mr.selectedToken` (no signal).
+ * fields so the Sheet / NPC panels follow the map click. Writing only
+ * `mr.selectedToken` (no signal) leaves the Sheet tab stuck on the
+ * previous entity when a different token is clicked.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   selectedCharacterIdSignal, selectedNPCIdSignal, selectedTokenSignal,
-  secretRollSignal,
 } from '../state/ui-signals.js';
 
 // Reproduce just the setSelectedToken behavior from MapRenderer, with
@@ -100,24 +98,5 @@ describe('setSelectedToken propagates to signal-backed selection fields', () => 
     const mr = buildMr();
     mr.setSelectedToken('tok-x');
     expect(mr.render).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('secretRollSignal', () => {
-  it('toggle flips the signal value', async () => {
-    const { secretRollSignal: sig } = await import('../state/ui-signals.js');
-    sig.value = false;
-    // Match the toggle implementation in ui-methods.js
-    sig.value = !sig.value;
-    expect(sig.value).toBe(true);
-    sig.value = !sig.value;
-    expect(sig.value).toBe(false);
-  });
-
-  it('default value is false', () => {
-    expect(secretRollSignal).toBeDefined();
-    // Reset to default in case prior tests changed it
-    secretRollSignal.value = false;
-    expect(secretRollSignal.value).toBe(false);
   });
 });

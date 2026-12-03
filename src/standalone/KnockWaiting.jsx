@@ -1,0 +1,73 @@
+/**
+ * Shown after a join request is sent. The GM answers a knock by inviting
+ * the player, and an invite arrives through the same invite watch the
+ * campaigns page uses, so this view watches it too and offers the join
+ * the moment the invite for this room shows up.
+ */
+import { h } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { startInvitePolling } from './discovery/invite-polling.js';
+import { enterRoom } from './session.js';
+import { isRoomId } from '../utils/matrix-ids.js';
+
+const RETRY_MS = 10000;
+
+// A readable name, else the alias the player typed, else plain words.
+function roomLabel({ name, target }) {
+  if (name && !isRoomId(name)) return `"${name}"`;
+  if (target?.startsWith('#')) return `"${target}"`;
+  return 'this campaign';
+}
+
+/** @param {{ app: any, knock: { roomId: string, name: string, target: string } }} props */
+export function KnockWaiting({ app, knock }) {
+  const [letIn, setLetIn] = useState(false);
+  const label = roomLabel(knock);
+
+  useEffect(() => {
+    const client = app.auth.client;
+    let alive = true;
+    let retry;
+    // The invite watch only reports invites that arrive after it starts,
+    // so the current list is read once up front and again after a failure.
+    const check = async () => {
+      clearTimeout(retry);
+      try {
+        const invites = await client.getInvitedRooms();
+        if (alive && invites.some((inv) => inv.roomId === knock.roomId)) setLetIn(true);
+      } catch {
+        if (alive) retry = setTimeout(check, RETRY_MS);
+      }
+    };
+    startInvitePolling(app, client, check);
+    // Abort only this watch: the campaigns page starts its own on the way back.
+    const mine = app.inviteAbort;
+    check();
+    return () => {
+      alive = false;
+      clearTimeout(retry);
+      mine?.abort();
+    };
+  }, []);
+
+  return h('div', { class: 'discovery-card knock-waiting', role: 'status' }, [
+    h('h2', { class: 'section-heading' }, letIn ? 'The GM let you in' : 'Request sent'),
+    letIn
+      ? h('p', null, `You are invited to ${label}. Join to open it.`)
+      : [
+        h('p', null, `Your request to join ${label} was sent. The GM sees it and can let you in.`),
+        h('p', { class: 'room-empty' },
+          'When they do, the room shows up under Pending invites on the campaigns page. ' +
+          'You can keep this page open and it will tell you.'),
+      ],
+    h('div', { class: 'form-actions' }, [
+      h('button', {
+        type: 'button', class: letIn ? 'dbt' : 'dbt btn-primary', onClick: () => app.showScreen('discovery'),
+      }, 'Back to campaigns'),
+      letIn && h('button', {
+        type: 'button', class: 'dbt btn-primary',
+        onClick: () => enterRoom(app, knock.roomId, knock.name),
+      }, `Join ${label}`),
+    ]),
+  ]);
+}

@@ -5,6 +5,7 @@
  */
 
 import { logger } from './utils/logger.js';
+import { EVENT_TYPES } from './utils/constants.js';
 
 class WidgetApi {
   constructor() {
@@ -62,7 +63,7 @@ class WidgetApi {
   async sendTextMessage(text, msgtype = 'm.text') {
     logger.log('Widget API', `sendTextMessage:`, text);
 
-    return this.sendRoomEvent('m.room.message', {
+    return this.sendRoomEvent(EVENT_TYPES.ROOM_MESSAGE, {
       msgtype: msgtype,
       body: text
     });
@@ -79,7 +80,7 @@ class WidgetApi {
     if (window.parent === window.self) {
       setTimeout(() => {
         this.emit('timeline', {
-          type: 'm.room.message',
+          type: EVENT_TYPES.ROOM_MESSAGE,
           sender: '@testuser:matrix.org',
           content: {
             msgtype: 'm.text',

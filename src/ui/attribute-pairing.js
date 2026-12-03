@@ -1,5 +1,5 @@
 /**
- * attribute-pairing.js - slot_list ↔ attributes key pairing.
+ * `slot_list` ↔ attributes key pairing.
  *
  * Some systems name their attribute slots per character: Risus pairs
  * the `cliches` slot_list with the cliché-dice attributes through

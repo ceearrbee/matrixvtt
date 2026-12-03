@@ -95,7 +95,7 @@ describe('ClientManager.canEditRoomState - sync race fallback', () => {
     expect(await m.getUserPowerLevel()).toBe(50);
   });
 
-  it('getUserPowerLevel falls back to roomState and returns 0 on failure', async () => {
+  it('getUserPowerLevel falls back to roomState and rejects on failure', async () => {
     const roomState = vi.fn().mockRejectedValue(new Error('403'));
     makeMocks({ sdkRoom: null, roomState });
 
@@ -104,6 +104,6 @@ describe('ClientManager.canEditRoomState - sync race fallback', () => {
     m.setCredentials('https://m', 'tok', '@me:m', '!room:m');
     await m.init();
 
-    expect(await m.getUserPowerLevel()).toBe(0);
+    await expect(m.getUserPowerLevel()).rejects.toMatchObject({ name: 'VTTError' });
   });
 });

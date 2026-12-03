@@ -113,4 +113,22 @@ describe('PartyRoster', () => {
     expect(container.querySelector('.party-roster__card')).toBeNull();
     expect(container.textContent).toContain('No characters yet');
   });
+
+  it('tells a new player to create a character or wait for the GM', () => {
+    const ui = mkUi();
+    ui.state.characters = new Map();
+    ui.state.npcs = new Map();
+    ui.state.isGM = () => false;
+    const { container } = render(h(PartyRoster, { ui }));
+    expect(container.textContent).toContain('Create a character, or wait for the GM to give you one.');
+  });
+
+  it('does not tell the GM to wait for the GM', () => {
+    const ui = mkUi();
+    ui.state.characters = new Map();
+    ui.state.npcs = new Map();
+    ui.state.isGM = () => true;
+    const { container } = render(h(PartyRoster, { ui }));
+    expect(container.textContent).not.toContain('wait for the GM');
+  });
 });

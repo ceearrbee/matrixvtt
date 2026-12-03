@@ -4,13 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!--
-    Static GitHub Pages can only deliver CSP via meta. `script-src` keeps
-    `'unsafe-inline'` because the bootstrap (top-frame redirect, theme
-    preload, SW registration) lives inline. The directives that *do*
-    enforce - base-uri, form-action, object-src, plus the constrained
-    default-src - close `<base href>` hijack, form exfil, and
-    `<object>`/`<embed>` injection without needing the inline-script
-    extraction. Tightening script-src further is tracked as a follow-up.
+    Static GitHub Pages can only deliver CSP via meta. The production
+    build (vite.csp.js) replaces `script-src 'unsafe-inline'` with hashes
+    of the inline scripts; the dev server keeps it so edits reload.
   -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>MatrixVTT</title>

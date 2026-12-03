@@ -1,5 +1,5 @@
 /**
- * EmojiPicker.jsx - floating emoji picker with search, category tabs, and click-to-pick grid.
+ * Floating emoji picker with search, category tabs, and click-to-pick grid.
  *
  * @param {{ onPick: (char: string) => void, onClose?: () => void, anchorRect?: DOMRect | { top: number, left: number, bottom: number } }} props
  */
@@ -9,6 +9,17 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import emojis from '../content/emojis.json' with { type: 'json' };
 
 const CATEGORIES = ['people', 'nature', 'food', 'activity', 'travel', 'objects', 'symbols', 'flags'];
+
+const CATEGORY_NAMES = {
+  people: 'People',
+  nature: 'Nature',
+  food: 'Food',
+  activity: 'Activity',
+  travel: 'Travel',
+  objects: 'Objects',
+  symbols: 'Symbols',
+  flags: 'Flags',
+};
 
 const CATEGORY_LABELS = {
   people: '🙂',
@@ -132,7 +143,9 @@ export function EmojiPicker({ onPick, onClose, anchorRect }) {
               {
                 type: 'button',
                 class: `category-tab${activeCategory === cat ? ' category-tab--active' : ''}`,
-                title: cat,
+                title: CATEGORY_NAMES[cat],
+                'aria-label': CATEGORY_NAMES[cat],
+                'aria-pressed': String(activeCategory === cat),
                 onClick: () => setActiveCategory(cat),
                 style: {
                   flex: '1',
@@ -151,6 +164,15 @@ export function EmojiPicker({ onPick, onClose, anchorRect }) {
             ),
           ),
         ),
+      filtered.length === 0 && h(
+        'div',
+        {
+          class: 'emoji-empty',
+          role: 'status',
+          style: { padding: '12px 4px', color: 'var(--color-text-secondary)', fontSize: '13px' },
+        },
+        'No matches',
+      ),
       h(
         'div',
         {

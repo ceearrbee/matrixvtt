@@ -4,7 +4,7 @@
  * see "Sora: …" instead of just the actual sender.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { sendChatMessage } from '../ui/ui-lifecycle.js';
+import { sendChatMessage } from '../ui/chat-send.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { speakAsSignal, chatModeSignal, chatToneSignal } from '../state/ui-signals.js';
 

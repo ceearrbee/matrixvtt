@@ -98,3 +98,11 @@ describe('evaluate - path traversal safety', () => {
     expect(evaluate('@stats.str.mod', { stats: { str: { mod: 4 } } })).toBe(4);
   });
 });
+
+describe('evaluate - inherited operator names', () => {
+  it('returns null for Object.prototype keys used as operators', () => {
+    for (const name of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) {
+      expect(evaluate({ $: name, args: [1] }, {})).toBeNull();
+    }
+  });
+});

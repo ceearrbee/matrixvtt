@@ -1,5 +1,5 @@
 /**
- * src/map/layers/walls.js - Konva walls layer (GM visual only).
+ * Konva walls layer (GM visual only).
  *
  * Draws each wall segment as a
  * Konva.Line; open doors (`blocks_sight === false`) render dashed +
@@ -8,13 +8,14 @@
  * state lives on `mr.drawing`, so MapRenderer.render() calls sync()
  * per frame.
  *
- * The line-of-sight darkness mask (non-GM vision cone) stays on
- * Canvas2D for now - that's phase 5's fog problem.
+ * The line-of-sight darkness mask (non-GM vision cone) is drawn by the
+ * fog layer, not here.
  */
 
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { wallsSignal, activeMapIdSignal, mapsSignal } from '../../state/signals.js';
+import { drawsGmView } from '../view-as-player.js';
 
 const DOOR_COLOR = 'rgba(120, 200, 140, 0.7)';
 const WALL_COLOR = 'rgba(255, 140, 60, 0.7)';
@@ -36,7 +37,7 @@ export function createWallsLayer(stage, mr) {
   let _lastCommittedSig = '';
 
   function isGM() {
-    return !!mr.state?.isGM?.();
+    return drawsGmView(mr);
   }
 
   function syncCommitted() {

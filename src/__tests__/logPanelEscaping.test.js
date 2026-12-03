@@ -7,14 +7,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { log } from '../ui/log-panel.js';
-import { createNPCFromTemplate } from '../ui/entity-manager.js';
+import { createNPCFromTemplate } from '../ui/entity/placement.js';
 
 function makeUI() {
   const entries = [];
   return {
     _log: (icon, html) => entries.push({ icon, html }),
     _entries: entries,
-    state: { npcs: new Map() },
+    state: { npcs: new Map(), updateNPC: vi.fn(async () => undefined) },
     widgetManager: {
       sendStateEvent: vi.fn(async () => 'evt-1'),
     },

@@ -5,6 +5,10 @@
  * ID's origin server is the best available hint (same heuristic Element
  * uses); it can be wrong if that server has since left the room.
  */
+export function isRoomId(value) {
+  return typeof value === 'string' && /^![^:\s]+:\S+$/.test(value);
+}
+
 export function viaServersFor(idOrAlias) {
   if (typeof idOrAlias !== 'string' || !idOrAlias.startsWith('!')) return [];
   const sep = idOrAlias.indexOf(':');

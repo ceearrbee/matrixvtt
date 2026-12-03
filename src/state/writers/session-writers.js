@@ -1,5 +1,5 @@
 /**
- * session-writers.js - session-level settings and active-map switching.
+ * Session-level settings.
  */
 
 import { isGM } from '../reader.js';
@@ -16,9 +16,4 @@ export async function updateSettings(sm, next) {
   const { systemConfig, _system_missing: _drop, ...rest } = next ?? {};
   const isBuiltin = !!getGameSystemPresets()[rest.system];
   sm.yjs.settingsMap.set('', isBuiltin || !systemConfig ? rest : { ...rest, systemConfig });
-}
-
-export async function setActiveMap(sm, mapId) {
-  const next = { ...sm.settings, active_map_id: mapId };
-  return updateSettings(sm, next);
 }

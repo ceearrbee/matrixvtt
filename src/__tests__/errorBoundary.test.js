@@ -40,3 +40,28 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: /sign out and reload/i })).toBeTruthy();
   });
 });
+
+describe('ErrorBoundary sign out and reload', () => {
+  it('signs out without wiping unsent edits, private notes or preferences', async () => {
+    const { saveAuthSession, loadAuthSession, saveActiveRoom, loadActiveRoom } = await import('../standalone/sessionStore.js');
+    const { fireEvent } = await import('@testing-library/preact');
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
+    localStorage.clear();
+    saveAuthSession({ homeserver: 'https://hs', accessToken: 't', userId: '@u:hs' });
+    saveActiveRoom({ roomId: '!r:hs' });
+    localStorage.setItem('vtt:yjs-pending:!r:hs::@u:hs', '["update"]');
+    localStorage.setItem('mxvtt:private-notes:@u:hs:!r:hs', '{"c1":"secret"}');
+    localStorage.setItem('vtt:accessibility', '{"theme":"light"}');
+
+    render(h(ErrorBoundary, null, h(ThrowingChild)));
+    fireEvent.click(screen.getByRole('button', { name: /sign out and reload/i }));
+
+    expect(loadAuthSession()).toBeNull();
+    expect(loadActiveRoom()).toBeNull();
+    expect(localStorage.getItem('vtt:yjs-pending:!r:hs::@u:hs')).toBe('["update"]');
+    expect(localStorage.getItem('mxvtt:private-notes:@u:hs:!r:hs')).toBe('{"c1":"secret"}');
+    expect(localStorage.getItem('vtt:accessibility')).toBe('{"theme":"light"}');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});

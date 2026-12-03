@@ -33,7 +33,7 @@ beforeEach(() => {
   replyContextSignal.value = null;
 });
 
-describe('DiceBar - chip stack (Phase 6)', () => {
+describe('DiceBar - chip stack', () => {
   it('chips are hidden when the composer is unfocused and no scene/reply is active', () => {
     const { container } = render(h(DiceBar, { ui: mkUi() }));
     expect(container.querySelector('.chat-mode-pills, [data-chat-mode]')).toBeNull();

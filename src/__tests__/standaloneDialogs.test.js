@@ -26,7 +26,7 @@ describe('no native dialogs in standalone first-run paths', () => {
 
 describe('promptKnock', () => {
   it('resolves with the typed reason on Send', async () => {
-    const result = promptKnock('!private:hs');
+    const result = promptKnock();
     await flush();
 
     const input = document.querySelector('[data-knock-reason]');
@@ -40,7 +40,7 @@ describe('promptKnock', () => {
   });
 
   it('resolves ok:false on cancel', async () => {
-    const result = promptKnock('!private:hs');
+    const result = promptKnock();
     await flush();
     document.querySelector('[data-cancel]').click();
     expect(await result).toEqual({ ok: false, reason: '' });

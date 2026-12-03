@@ -4,10 +4,12 @@
  * gated; this readout is the instrument, not the compaction.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as Y from 'yjs';
-import fs from 'node:fs';
 import { yjsDocDiagnostics, formatBytes } from '../state/yjs-diagnostics.js';
+import { openSettingsModal as openSettingsModalReal } from '../ui/Settings.jsx';
+
+const openSettingsModal = /** @type {any} */ (openSettingsModalReal);
 
 describe('yjsDocDiagnostics', () => {
   it('reports encoded size, client count, and total operations', () => {
@@ -45,9 +47,31 @@ describe('formatBytes', () => {
 });
 
 describe('About panel wiring', () => {
-  it('renders the diagnostics readout', () => {
-    const src = fs.readFileSync('src/ui/Settings.jsx', 'utf8');
-    expect(src).toContain('yjsDocDiagnostics');
-    expect(src).toContain('data-yjs-diagnostics');
+  afterEach(() => {
+    document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
+  });
+
+  function openAbout(doc) {
+    const ui = /** @type {any} */ ({
+      state: { isGM: () => false, settings: { name: 'Room', gm_user_ids: [] }, roomMembers: [], yjs: doc ? { doc } : null },
+      widgetManager: { roomId: '!r:hs', getApi: () => null },
+      chat: {},
+    });
+    openSettingsModal(ui, { saveSettings: vi.fn() }, { initialSection: 'about' });
+    return document.querySelector('[data-yjs-diagnostics]');
+  }
+
+  it('renders the live document readout', () => {
+    const doc = new Y.Doc();
+    doc.getMap('tokens').set('a', 1);
+    const d = yjsDocDiagnostics(doc);
+    const readout = openAbout(doc);
+    expect(readout?.textContent).toBe(
+      `${formatBytes(d.encodedBytes)} encoded · ${d.totalClock} operations · ${d.clients} client ids`,
+    );
+  });
+
+  it('says not connected without a document', () => {
+    expect(openAbout(null)?.textContent).toBe('Not connected');
   });
 });

@@ -11,7 +11,8 @@ import { createUI } from './ui/ui-methods.js';
 import { ChatIntegrator } from './chat-integrator.js';
 import { showErrorNotification } from './utils/errorHandling.js';
 import { renderFatalError } from './utils/appErrorView.js';
-import { showSyncDeadBanner } from './ui/sync-status.js';
+import { showSyncDeadBanner } from './ui/sync/sync-banner.js';
+import { roomUpgradedHandler } from './ui/room-upgraded.js';
 import { applyAccessibilitySettings } from './ui/settings-helpers.js';
 import { logger } from './utils/logger.js';
 import { VTT_EVENTS } from './utils/constants.js';
@@ -67,7 +68,11 @@ export class MatrixVTT {
       logger.log('MatrixVTT', 'Initialized');
     } catch (error) {
       showErrorNotification(error);
-      this.showError('Failed to initialize: ' + error.message);
+      this.showError({
+        title: "MatrixVTT couldn't start",
+        hint: 'Try again. If it keeps happening, close the widget and open it again.',
+        details: String(error.stack || error),
+      });
     }
   }
 
@@ -121,19 +126,14 @@ function _setupGlobalListeners(doc, win) {
     renderFatalError(app, {
       title: 'Widget permissions denied',
       lines: e.detail?.missing ?? [],
-      hint: 'MatrixVTT needs these permissions to sync the table. Reopen the widget and accept all permission prompts.',
+      hint: 'MatrixVTT needs these permissions to sync the campaign. Reopen the widget and accept all permission prompts.',
     });
   }, { once: true });
 
-  win.addEventListener(VTT_EVENTS.ROOM_UPGRADED, (e) => {
-    const app = doc.getElementById('app');
-    if (!app) return;
-    renderFatalError(app, {
-      title: 'Room upgraded',
-      lines: e.detail?.replacementRoomId ? [e.detail.replacementRoomId] : [],
-      hint: 'The Matrix room has been migrated. Add the VTT widget to the new room.',
-    });
-  }, { once: true });
+  win.addEventListener(VTT_EVENTS.ROOM_UPGRADED, roomUpgradedHandler(
+    () => doc.getElementById('app'),
+    { hint: 'This campaign moved to a new Matrix room. Add the MatrixVTT widget to the room above to keep playing.' },
+  ), { once: true });
 
   win.addEventListener(VTT_EVENTS.SYNC_DEAD, () => {
     showSyncDeadBanner(doc.body, () => win.location.reload());

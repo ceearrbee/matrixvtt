@@ -1,5 +1,5 @@
 /**
- * DiceBar.jsx - the composer row: dice quick-roll, the latest result,
+ * The composer row: dice quick-roll, the latest result,
  * and the chat composer mounted beside them.
  *
  *   - Quick-roll (behind `Dice ▾`): d4 … d20, mod input, Roll button.
@@ -15,9 +15,11 @@ import { initiativeSignal } from '../state/signals.js';
 import { QuickTray } from './QuickTray.jsx';
 import { ComposerActionsPopover } from './ComposerActionsPopover.jsx';
 import { useIsMobile } from './useIsMobile.js';
-import { GearIcon, PlayIcon } from './icons/index.jsx';
+import { DiceIcon, PlayIcon } from './icons/index.jsx';
 import { ChatCluster } from './composer/ChatCluster.jsx';
-import { DiceButtons, ModifierRow, ExtraRolls } from './composer/dice-controls.jsx';
+import {
+  DiceButtons, ModifierField, RollButton, DiceHelp, AdvantageButtons, ExtraRolls,
+} from './composer/dice-controls.jsx';
 
 /**
  * Dice-result sink. `ui._latestDiceResult` is built by
@@ -32,6 +34,7 @@ function DiceResult({ html }) {
     'aria-live': 'polite',
     'aria-atomic': 'true',
     title: 'Latest roll result',
+    // eslint-disable-next-line vtt/no-raw-html-interpolation -- roll HTML escapes name, total and label with esc() (diceResultEscaping.test.js)
     dangerouslySetInnerHTML: { __html: html },
   });
 }
@@ -66,29 +69,32 @@ export function DiceBar({ ui }) {
     return () => ro.disconnect();
   }, [isMobile]);
   const isGM = ui.state.isGM();
+  const myTurn = typeof ui?._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
+  const canEndTurn = combatActive && (isGM || myTurn);
 
-  // Mobile composer extras spliced into the chat cluster (single row): gear
-  // toggles the floating ComposerActionsPopover (dice + adv/dis + macros +
-  // secret + IC/OOC), and next-turn surfaces inline only when combat is
-  // active (frequent enough to skip a popover tap).
+  // Mobile composer extras spliced into the chat cluster (single row): the
+  // Dice button toggles the floating ComposerActionsPopover, and end-turn
+  // surfaces inline only when combat is active for the GM or current turn
+  // owner.
   const mobileExtras = isMobile ? [
-    combatActive && h('button', {
+    canEndTurn && h('button', {
       key: 'next-turn',
       type: 'button',
       class: 'dbt dbt--sm composer-next-turn',
-      'aria-label': 'Next turn',
-      title: 'Next turn',
+      'aria-label': 'End turn',
+      title: 'End turn',
       onClick: () => ui.nextTurn?.(),
     }, h(PlayIcon, {})),
     h('button', {
       key: 'actions-toggle',
       type: 'button',
       class: `dbt dbt--sm composer-action-toggle${actionsOpen ? ' dbt--active' : ''}`,
-      'aria-label': actionsOpen ? 'Close actions' : 'Open actions',
+      'data-tour': 'dice',
+      'aria-label': actionsOpen ? 'Close dice' : 'Open dice',
       'aria-expanded': String(actionsOpen),
-      title: 'Dice, macros, mode, adv/dis',
+      title: 'Dice, macros and speaking mode',
       onClick: () => setActionsOpen((v) => !v),
-    }, h(GearIcon, {})),
+    }, [h(DiceIcon, { key: 'icon' }), ' Dice']),
   ] : null;
 
   return h('div', { class: 'dice-bar', ref: diceBarRef, role: 'toolbar', 'aria-label': 'Dice and chat' }, [
@@ -98,13 +104,16 @@ export function DiceBar({ ui }) {
       type: 'button',
       class: `dbt dbt--sm${diceStripOpen ? ' dbt--active' : ''}`,
       'data-dice-strip-toggle': true,
+      'data-tour': 'dice',
       'aria-expanded': String(diceStripOpen),
       'aria-label': diceStripOpen ? 'Hide dice toolbar' : 'Show dice toolbar',
       title: diceStripOpen ? 'Hide dice toolbar' : 'Show dice toolbar',
       onClick: () => setDiceStripOpen((v) => !v),
     }, diceStripOpen ? 'Dice ▴' : 'Dice ▾'),
+    ...(diceStripOpen ? ModifierField() : []),
     ...(diceStripOpen ? DiceButtons({ ui, selected, onSelect: setSelected }) : []),
-    ...(diceStripOpen ? ModifierRow({ ui, selected }) : []),
+    diceStripOpen && h(RollButton, { key: 'roll', ui, selected }),
+    diceStripOpen && h(DiceHelp, { key: 'dice-help' }),
     diceStripOpen && h('button', {
       type: 'button',
       class: `dbt${extrasOpen ? ' dbt--active' : ''}`,
@@ -114,7 +123,7 @@ export function DiceBar({ ui }) {
       title: 'More dice tools',
       onClick: () => setExtrasOpen((v) => !v),
     }, extrasOpen ? '▴' : '▾'),
-    ...(diceStripOpen && extrasOpen ? ExtraRolls({ ui }) : []),
+    ...(diceStripOpen && extrasOpen ? [...AdvantageButtons({ ui }), ...ExtraRolls({ ui })] : []),
     h(DiceResult, { html: ui._latestDiceResult || '' }),
     ui.widgetManager?.isAppClient && h(ChatCluster, {
       ui, isGM, extras: mobileExtras, isMobile,

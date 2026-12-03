@@ -1,18 +1,20 @@
 /**
- * spells-tab.js - Spell tab component and rendering.
+ * Spell tab component and rendering.
  */
 
 import { h } from 'preact';
-import { useRef } from 'preact/hooks';
 import * as v from 'valibot';
-import { FormReader, applyFieldErrors } from '../utils/ui-helpers.js';
+import { FormReader, applyFieldErrors } from '../utils/forms.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { reqText, intRange } from '../utils/form-schemas.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { saveChildEntity, confirmDeleteChildEntity, saveCharacterField } from './child-entity-crud.js';
 import { allocateEntityId } from '../utils/stable-id.js';
-import { showIconPicker } from './icon-picker/IconPickerModal.jsx';
+import { Section } from './form-kit/Section.jsx';
+import { Field } from './form-kit/Field.jsx';
+import { FormFooter } from './form-kit/FormFooter.jsx';
+import { IconField } from './entity-form/IconField.jsx';
 
 /**
  * Find the character's single active concentration spell (level ≥ 1, prepared, concentration=true).
@@ -41,24 +43,18 @@ export async function toggleSpellSlotPip(ui, level, index, used, total) {
 
 const SPELL_SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'];
 
-function textRow(id, labelText, placeholder, value, title) {
-  return h('div', { class: 'form-group' }, [
-    h('label', { class: 'form-label', for: id }, labelText),
-    h('input', { type: 'text', class: 'form-input', id, placeholder, defaultValue: value, title }),
-  ]);
-}
+const textInput = (defaultValue, placeholder = '') => (attrs) =>
+  h('input', { type: 'text', ...attrs, placeholder, defaultValue });
+const textArea = (defaultValue, rows, placeholder = '') => (attrs) =>
+  h('textarea', { ...attrs, class: 'form-textarea', rows, placeholder, defaultValue });
+
+const checkRow = (id, label, checked) => h('div', { class: 'form-group' },
+  h('label', { class: 'form-check-row' }, [h('input', { type: 'checkbox', id, defaultChecked: checked }), label]));
 
 function SpellForm({ ui, spellId, onClose }) {
   const isEdit = spellId !== null;
   const spell = isEdit ? ui.state.spells.get(spellId) : null;
-  const formRef = useRef(null);
-
-  const pickIcon = () => showIconPicker({
-    onSelect: (url) => {
-      const input = formRef.current?.querySelector('#spell-image-url');
-      if (input) input.value = url;
-    },
-  });
+  const value = (key) => (isEdit ? (spell[key] ?? '') : '');
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -67,87 +63,63 @@ function SpellForm({ ui, spellId, onClose }) {
     if (ok !== false) onClose();
   };
 
-  const levelSelected = (l) => isEdit ? spell.level === l : l === 0;
-  const schoolKnown = isEdit && SPELL_SCHOOLS.includes(spell.school ?? '');
+  const level = String(isEdit ? spell.level : 0);
+  const school = isEdit ? (SPELL_SCHOOLS.includes(spell.school ?? '') ? spell.school : 'Custom') : SPELL_SCHOOLS[0];
 
-  return h('form', { id: 'spell-form', ref: formRef, onSubmit }, [
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'spell-name' }, ['Spell Name ', h('span', { 'aria-hidden': 'true' }, '*')]),
-      h('input', { type: 'text', class: 'form-input', id: 'spell-name', defaultValue: isEdit ? spell.name : '', required: true, 'aria-required': 'true', title: 'The name of the spell' }),
+  return h('form', { id: 'spell-form', onSubmit }, [
+    h(Section, { title: 'Basics' }, [
+      h(Field, { id: 'spell-name', label: 'Name', required: true }, textInput(value('name'))),
+      h(IconField, { prefix: 'spell', initial: value('image_url') }),
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'spell-level', label: 'Level' }, (attrs) =>
+          h('select', { ...attrs, class: 'form-select', defaultValue: level }, [
+            h('option', { value: '0' }, 'Cantrip (0)'),
+            ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => h('option', { value: String(l) }, String(l))),
+          ])),
+        h(Field, { id: 'spell-school', label: 'School' }, (attrs) =>
+          h('select', { ...attrs, class: 'form-select', defaultValue: school }, [
+            ...SPELL_SCHOOLS.map((s) => h('option', { value: s }, s)),
+            h('option', { value: 'Custom' }, 'Custom'),
+          ])),
+      ]),
+      h(Field, { id: 'spell-description', label: 'Description' }, textArea(value('description'), '4')),
     ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'spell-image-url' }, 'Icon (optional)'),
-      h('div', { style: 'display:flex;gap:var(--space-sm);align-items:center;' }, [
-        isEdit && spell.image_url && h('img', { src: spell.image_url, alt: '', style: 'width:32px;height:32px;object-fit:contain;border:1px solid var(--color-border-secondary);border-radius:var(--border-radius-sm);' }),
-        h('input', { type: 'text', class: 'form-input', id: 'spell-image-url', placeholder: 'Paste a URL or browse the library…', defaultValue: isEdit && spell.image_url ? spell.image_url : '', style: 'flex:1;' }),
-        h('button', { type: 'button', class: 'dbt dbt--sm', id: 'spell-pick-icon', title: 'Browse the built-in icon library', onClick: pickIcon }, 'Library'),
+    h(Section, { title: 'Casting' }, [
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'spell-casting-time', label: 'Casting time' }, textInput(value('casting_time'), '1 action')),
+        h(Field, { id: 'spell-range', label: 'Range' }, textInput(value('range'), '30 feet')),
+      ]),
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'spell-duration', label: 'Duration' }, textInput(value('duration'), 'Instantaneous')),
+        h(Field, { id: 'spell-components', label: 'Components', help: 'Verbal, somatic and material, e.g. V, S, M.' },
+          textInput(value('components'))),
+      ]),
+      h('div', { class: 'form-row' }, [
+        checkRow('spell-concentration', 'Concentration', isEdit && !!spell.concentration),
+        checkRow('spell-ritual', 'Ritual', isEdit && !!spell.ritual),
       ]),
     ]),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'spell-level' }, 'Level'),
-        h('select', { class: 'form-select', id: 'spell-level', title: 'The spell level (0 for cantrips)' }, [
-          h('option', { value: '0', selected: levelSelected(0) }, 'Cantrip (0)'),
-          ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => h('option', { value: String(l), selected: levelSelected(l) }, String(l))),
-        ]),
-      ]),
-      h('div', { class: 'form-group' }, [
-        h('label', { class: 'form-label', for: 'spell-school' }, 'School'),
-        h('select', { class: 'form-select', id: 'spell-school', title: 'The school of magic' }, [
-          ...SPELL_SCHOOLS.map((s) => h('option', { value: s, selected: isEdit && spell.school === s }, s)),
-          h('option', { value: 'Custom', selected: isEdit && !schoolKnown }, 'Custom'),
-        ]),
+    h(Section, { title: 'Damage and save', advanced: true }, h('div', { class: 'form-row' }, [
+      h(Field, { id: 'spell-damage', label: 'Damage', help: 'Dice, e.g. 8d6.' }, textInput(value('damage'))),
+      h(Field, { id: 'spell-damage-type', label: 'Damage type' }, textInput(value('damage_type'), 'fire')),
+      h(Field, { id: 'spell-save', label: 'Save', help: 'Ability targets roll, e.g. dex.' }, textInput(value('save_ability'))),
+    ])),
+    h(Section, { title: 'At higher levels and source', advanced: true }, [
+      h(Field, { id: 'spell-higher-level', label: 'At higher levels' },
+        textArea(value('higher_level'), '2', 'When cast using a spell slot of 4th level or higher…')),
+      h('div', { class: 'form-row' }, [
+        h(Field, { id: 'spell-source', label: 'Source' }, textInput(value('source'), 'PHB')),
+        h(Field, { id: 'spell-page', label: 'Page' }, textInput(value('page'), '241')),
       ]),
     ]),
-    h('div', { class: 'form-row' }, [
-      textRow('spell-casting-time', 'Casting Time', '1 action', isEdit ? (spell.casting_time ?? '') : '', 'Time required to cast the spell'),
-      textRow('spell-range', 'Range', '30 feet', isEdit ? (spell.range ?? '') : '', 'Maximum distance of the spell effect'),
-    ]),
-    h('div', { class: 'form-row' }, [
-      textRow('spell-duration', 'Duration', 'Instantaneous', isEdit ? (spell.duration ?? '') : '', 'How long the spell effect lasts'),
-      textRow('spell-components', 'Components', 'V, S, M (…)', isEdit ? (spell.components ?? '') : '', 'Verbal, Somatic, and Material requirements'),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'spell-description' }, 'Description'),
-      h('textarea', { class: 'form-textarea', id: 'spell-description', rows: '4', title: 'Detailed spell effect and flavor text', defaultValue: isEdit ? (spell.description ?? '') : '' }),
-    ]),
-    h('div', { class: 'form-row' }, [
-      h('div', { class: 'form-group' },
-        h('label', { class: 'form-label', title: 'Whether the spell requires ongoing concentration' }, [
-          h('input', { type: 'checkbox', id: 'spell-concentration', defaultChecked: isEdit && !!spell.concentration, 'aria-label': 'Concentration' }),
-          'Concentration',
-        ])),
-      h('div', { class: 'form-group' },
-        h('label', { class: 'form-label', title: 'Whether the spell can be cast as a ritual (+10 mins)' }, [
-          h('input', { type: 'checkbox', id: 'spell-ritual', defaultChecked: isEdit && !!spell.ritual, 'aria-label': 'Ritual' }),
-          'Ritual',
-        ])),
-    ]),
-    h('div', { class: 'form-group' }, [
-      h('label', { class: 'form-label', for: 'spell-higher-level' }, 'At Higher Levels (Optional)'),
-      h('textarea', { class: 'form-textarea', id: 'spell-higher-level', rows: '2', placeholder: 'When cast using a spell slot of 4th level or higher…', title: 'Scaling effects when using higher level slots', defaultValue: isEdit ? (spell.higher_level ?? '') : '' }),
-    ]),
-    h('div', { class: 'form-row' }, [
-      textRow('spell-source', 'Source', 'PHB', isEdit ? (spell.source ?? '') : '', 'The book or source of the spell'),
-      textRow('spell-page', 'Page', '241', isEdit ? (spell.page ?? '') : '', 'The page number in the source book'),
-    ]),
-    h('div', { class: 'section-header' }, 'Damage / Save (Optional)'),
-    h('div', { class: 'form-row' }, [
-      textRow('spell-damage', 'Damage', '8d6', isEdit ? (spell.damage ?? '') : '', 'Damage dice formula'),
-      textRow('spell-damage-type', 'Type', 'fire', isEdit ? (spell.damage_type ?? '') : '', 'Damage type (e.g. fire, cold)'),
-      textRow('spell-save', 'Save', 'dex', isEdit ? (spell.save_ability ?? '') : '', 'The saving throw required by targets'),
-    ]),
-    h('div', { class: 'form-actions' }, [
-      h('button', { type: 'button', class: 'dbt', 'data-modal-close': true, 'aria-label': 'Cancel and close', title: 'Cancel changes' }, 'Cancel'),
-      h('button', { type: 'submit', class: 'dbt btn-primary', 'aria-label': isEdit ? 'Save spell' : 'Add spell', title: isEdit ? 'Save changes' : 'Add a new spell' }, isEdit ? 'Save Spell' : 'Add Spell'),
-    ]),
+    h(FormFooter, { submitLabel: isEdit ? 'Save spell' : 'Add spell', onCancel: onClose }),
   ]);
 }
 
 export function showSpellForm(ui, spellId = null) {
   const isEdit = spellId !== null;
   openModal((close) =>
-    h(Modal, { id: 'spell-form-modal', title: isEdit ? 'Edit Spell' : 'Add Spell', maxWidth: '520px', autoFocusSelector: '#spell-name', onClose: close },
+    h(Modal, { id: 'spell-form-modal', title: isEdit ? 'Edit spell' : 'Add spell', maxWidth: '520px', autoFocusSelector: '#spell-name', guardUnsaved: true, onClose: close },
       h(SpellForm, { ui, spellId, onClose: close }),
     ),
   );

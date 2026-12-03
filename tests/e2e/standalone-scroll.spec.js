@@ -4,7 +4,7 @@
  * of reach. The wheel is the user's scroll, not scrollIntoView, which
  * moves even an overflow: hidden box.
  */
-import { test, expect } from './fixtures/fresh-visitor.js';
+import { test, expect, openCreateCampaign } from './fixtures/fresh-visitor.js';
 
 test.skip(({ isMobile }) => isMobile, 'mobile WebKit has no mouse wheel');
 
@@ -12,10 +12,14 @@ const SHORT = { width: 1280, height: 480 };
 
 test.use({ viewport: SHORT });
 
+// Firefox clamps one wheel event to about one page of scroll, so a tall
+// screen needs several events. Events past the end scroll nothing.
+const WHEEL_EVENTS = 6;
+
 async function wheelOver(page, selector) {
   const box = await page.locator(selector).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height, 400) / 2);
-  await page.mouse.wheel(0, 4000);
+  for (let i = 0; i < WHEEL_EVENTS; i++) await page.mouse.wheel(0, 4000);
 }
 
 // Signs in on a tall window so filling the form scrolls nothing, then
@@ -27,17 +31,19 @@ async function signIn(page) {
   await page.fill('#password', 'hunter2');
   await page.click('#login-form button[type="submit"]');
   await expect(page.locator('#discovery-userid')).toContainText('@playwright');
+  await openCreateCampaign(page);
   await page.setViewportSize(SHORT);
 }
 
 test.describe('standalone screens scroll on a short window', () => {
-  test('the login form scrolls down to its submit button', async ({ page }) => {
+  test('the login screen scrolls down to its last line', async ({ page }) => {
     await page.goto('app.html');
-    const submit = page.locator('#login-form button[type="submit"]');
-    await expect(submit).toBeVisible({ timeout: 15_000 });
-    await expect(submit).not.toBeInViewport();
+    await page.locator('.auth-advanced summary').click();
+    const last = page.locator('.auth-beta-notice');
+    await expect(last).toBeVisible({ timeout: 15_000 });
+    await expect(last).not.toBeInViewport();
     await wheelOver(page, '.standalone-main');
-    await expect(submit).toBeInViewport();
+    await expect(last).toBeInViewport();
   });
 
   test('discovery scrolls down to the create campaign controls', async ({ page }) => {
@@ -47,7 +53,7 @@ test.describe('standalone screens scroll on a short window', () => {
     await expect(page.locator('#create-room-knock')).toBeInViewport();
   });
 
-  test('discovery scrolls to the bottom with all joined rooms shown', async ({ page }) => {
+  test('discovery scrolls to the bottom with every other room shown', async ({ page }) => {
     await signIn(page);
     await page.locator('#other-rooms-toggle').click();
     await expect(page.locator('#other-list .room-card')).not.toHaveCount(0);

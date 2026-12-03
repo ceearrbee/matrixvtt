@@ -19,9 +19,7 @@ import { NPCSheet } from '../ui/NPCSheet.jsx';
 import { EntityList } from '../ui/EntityList.jsx';
 import { Items } from '../ui/Items.jsx';
 import { Spells } from '../ui/Spells.jsx';
-import { BrowsePanel } from '../ui/BrowsePanel.jsx';
-import { OOCPanel } from '../ui/OOCPanel.jsx';
-import { resolveMediaUrl } from '../utils/mxc.js';
+import { resolveMedia } from '../utils/media-cache.js';
 import { parseRevealedCells } from '../map/fog-cells.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
 
@@ -200,7 +198,7 @@ describe('rendering - safe data', () => {
 
   it('EntityList(PC) shows create button when no characters', () => {
     const c = renderHTML(h(EntityList, { ui: mkUi(), type: ENTITY_TYPES.PC }));
-    expect(c.textContent).toContain('Create Character');
+    expect(c.textContent).toContain('Create character');
     expect(c.querySelectorAll('script')).toHaveLength(0);
   });
 });
@@ -311,61 +309,26 @@ describe('Spells - XSS prevention', () => {
   });
 });
 
-// BrowsePanel and OOCPanel - XSS safety in log entries
+// resolveMedia - protocol safety
 
-describe('BrowsePanel and OOCPanel - XSS safety', () => {
-  it('BrowsePanel renders entry text as safe text children rather than unescaped HTML', () => {
-    const payload = '<script>window.hacked=1</script><b>bold</b><img src=x onerror=alert(1)>';
-    const ui = {
-      ...mkUi(),
-      activityLog: [
-        { icon: '🎲', text: payload, ts: 100 },
-      ],
-    };
-    const c = renderHTML(h(BrowsePanel, { ui }));
-    fireEvent.click(c.querySelector('[data-browse-tab="rolls"]'));
-    expect(c.querySelectorAll('script')).toHaveLength(0);
-    expect(c.querySelectorAll('b')).toHaveLength(0);
-    expect(c.querySelectorAll('img')).toHaveLength(0);
-    expect(c.textContent).toContain(payload);
-  });
-
-  it('OOCPanel renders entry text as safe text children rather than unescaped HTML', () => {
-    const payload = '<script>window.hacked=1</script><b>bold</b><img src=x onerror=alert(1)>';
-    const ui = {
-      ...mkUi(),
-      activityLog: [
-        { msgtype: 'm.notice', text: payload, ts: 101 },
-      ],
-    };
-    const c = renderHTML(h(OOCPanel, { ui }));
-    expect(c.querySelectorAll('script')).toHaveLength(0);
-    expect(c.querySelectorAll('b')).toHaveLength(0);
-    expect(c.querySelectorAll('img')).toHaveLength(0);
-    expect(c.textContent).toContain(payload);
-  });
-});
-
-// resolveMediaUrl - protocol safety
-
-describe('resolveMediaUrl - protocol safety', () => {
+describe('resolveMedia - protocol safety', () => {
   it('blocks javascript: URLs', () => {
-    expect(resolveMediaUrl('javascript:alert(1)', 'https://hs')).toBe('');
-    expect(resolveMediaUrl('JAVASCRIPT:alert(1)', 'https://hs')).toBe('');
-    expect(resolveMediaUrl('javascript:void(0)', null)).toBe('');
+    expect(resolveMedia('javascript:alert(1)')).toBe('');
+    expect(resolveMedia('JAVASCRIPT:alert(1)')).toBe('');
+    expect(resolveMedia('javascript:void(0)')).toBe('');
   });
 
   it('blocks unsafe data URLs and protocol-relative URLs', () => {
-    expect(resolveMediaUrl('data:text/html,<script>alert(1)</script>', 'https://hs')).toBe('');
-    expect(resolveMediaUrl('//evil.example.com/malicious.png', 'https://hs')).toBe('');
+    expect(resolveMedia('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(resolveMedia('//evil.example.com/malicious.png')).toBe('');
   });
 
   it('allows safe protocols and paths', () => {
-    expect(resolveMediaUrl('https://example.com/safe.png', 'https://hs')).toBe('https://example.com/safe.png');
-    expect(resolveMediaUrl('http://example.com/safe.png', 'https://hs')).toBe('http://example.com/safe.png');
-    expect(resolveMediaUrl('/icons/token.svg', 'https://hs')).toBe('/icons/token.svg');
-    expect(resolveMediaUrl('blob:https://example.com/uuid', 'https://hs')).toBe('blob:https://example.com/uuid');
-    expect(resolveMediaUrl('data:image/png;base64,abc', 'https://hs')).toBe('data:image/png;base64,abc');
+    expect(resolveMedia('https://example.com/safe.png')).toBe('https://example.com/safe.png');
+    expect(resolveMedia('http://example.com/safe.png')).toBe('http://example.com/safe.png');
+    expect(resolveMedia('/icons/token.svg')).toBe('/icons/token.svg');
+    expect(resolveMedia('blob:https://example.com/uuid')).toBe('blob:https://example.com/uuid');
+    expect(resolveMedia('data:image/png;base64,abc')).toBe('data:image/png;base64,abc');
   });
 });
 

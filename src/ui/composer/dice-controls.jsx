@@ -1,5 +1,5 @@
 /**
- * composer/dice-controls.jsx - the composer's dice and speaking-mode
+ * The composer's dice and speaking-mode
  * controls, declared once.
  *
  * The desktop strip lays these out in a single flex row inside
@@ -10,16 +10,19 @@
  */
 
 import { h } from 'preact';
-import { secretRollSignal, chatModeSignal, diceMacrosSignal } from '../../state/ui-signals.js';
+import { rollVisibilitySignal, chatModeSignal, diceMacrosSignal } from '../../state/ui-signals.js';
+import { ROLL_VISIBILITY_MODES } from '../roll-visibility.js';
 import { HelpIcon } from '../HelpIcon.jsx';
-import { WhisperIcon, StarIcon } from '../icons/index.jsx';
+import { StarIcon } from '../icons/index.jsx';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'];
 
+// `short` shows instead of `label` on very narrow screens; the button's
+// accessible name stays the full label.
 const CHAT_MODES = [
   { id: 'say', label: 'Say', title: 'Speak in character' },
   { id: 'describe', label: 'Describe', title: 'Describe an action in the third person' },
-  { id: 'ooc', label: 'OOC', title: 'Speak as yourself, out of character' },
+  { id: 'ooc', label: 'Out of character', short: 'OOC', title: 'Speak as yourself, out of character' },
 ];
 
 /** One button per die face. `size` picks the strip or the popover metrics. */
@@ -35,27 +38,35 @@ export function DiceButtons({ ui, selected, onSelect, size = '' }) {
   }, d));
 }
 
-/** Modifier field plus the Roll button that applies it to the selection. */
-export function ModifierRow({ ui, selected, size = '' }) {
+/** Modifier field. It sits before the dice because a die rolls the moment it is clicked. */
+export function ModifierField() {
   return [
     h('label', { key: 'l', for: 'dice-modifier', class: 'dice-bar__mod-label', title: 'Dice modifier' }, 'mod'),
     h('input', {
       key: 'i', type: 'number', id: 'dice-modifier', class: 'dice-bar__mod-input',
       defaultValue: 0, 'aria-label': 'Dice modifier', title: 'Dice modifier',
     }),
-    h('button', {
-      key: 'r', type: 'button', class: `dbt${size}`, id: 'roll-dice',
-      'aria-label': 'Roll selected die with modifier', title: 'Roll dice',
-      onClick: () => ui.rollDice?.(selected),
-    }, 'Roll'),
+    h(HelpIcon, { key: 'h', term: 'modifier', label: 'What the modifier does' }),
   ];
 }
 
-/** Advantage / disadvantage / secret / save-macro / macro list. */
-export function ExtraRolls({ ui, size = '' }) {
+/** Rolls the selected die with the modifier. */
+export function RollButton({ ui, selected, size = '' }) {
+  return h('button', {
+    type: 'button', class: `dbt${size}`, id: 'roll-dice',
+    'aria-label': 'Roll selected die with modifier', title: 'Roll dice',
+    onClick: () => ui.rollDice?.(selected),
+  }, 'Roll');
+}
+
+export function DiceHelp() {
+  return h(HelpIcon, { term: 'dice', label: 'How dice notation works' });
+}
+
+/** Adv and Dis, each only when the ruleset defines the roll. */
+export function AdvantageButtons({ ui, size = '' }) {
   const rolls = ui.state?.settings?.systemConfig?.rolls ?? {};
-  const secret = secretRollSignal.value;
-  const macros = diceMacrosSignal.value;
+  if (!rolls.advantage && !rolls.disadvantage) return [];
   return [
     rolls.advantage && h('button', {
       key: 'adv', type: 'button', class: `dbt${size}`, id: 'adv-roll-btn',
@@ -67,17 +78,32 @@ export function ExtraRolls({ ui, size = '' }) {
       title: 'Roll with disadvantage', 'aria-label': 'Roll with disadvantage',
       onClick: () => ui.rollWithDisadvantage?.(),
     }, 'Dis'),
-    h('button', {
-      key: 'secret', type: 'button',
-      class: `dbt${size}${secret ? ' dbt--active' : ''}`, id: 'secret-roll-btn',
-      title: 'Roll privately (result hidden from chat)',
-      'aria-label': 'Roll privately (result hidden from chat)',
-      'aria-pressed': String(secret),
-      onClick: () => ui.toggleSecretRoll?.(),
-    }, h(WhisperIcon, {})),
+    h(HelpIcon, { key: 'adv-help', term: 'advantage', label: 'What advantage and disadvantage mean' }),
+  ];
+}
+
+/** Roll visibility, the save-as-macro star and the saved macros. */
+export function ExtraRolls({ ui, size = '' }) {
+  const visibility = rollVisibilitySignal.value;
+  const macros = diceMacrosSignal.value;
+  const canUseGmRoom = ui.widgetManager?.canUseGmRoom?.() === true;
+  return [
+    h('label', { key: 'vis-l', for: 'roll-visibility-select', class: 'dice-bar__mod-label' }, 'Who sees your rolls'),
+    h('select', {
+      key: 'vis', id: 'roll-visibility-select', class: 'dice-bar__macros',
+      value: visibility,
+      'aria-describedby': visibility === 'hidden' ? 'roll-visibility-note' : undefined,
+      onChange: (e) => ui.setRollVisibility(e.target.value),
+    }, ROLL_VISIBILITY_MODES.map((m) => h('option', {
+      key: m.id, value: m.id, disabled: m.id === 'gm-room' && !canUseGmRoom,
+    }, m.label))),
+    h(HelpIcon, { key: 'vis-help', term: 'rollVisibility', label: 'What each roll visibility choice means' }),
+    visibility === 'hidden' && h('span', {
+      key: 'vis-note', id: 'roll-visibility-note', class: 'dice-bar__mod-label',
+    }, 'Other chat apps still show it.'),
     h('button', {
       key: 'save', type: 'button', class: `dbt${size}`, id: 'save-formula-btn',
-      title: 'Save current formula as a macro', 'aria-label': 'Save dice formula as macro',
+      title: 'Save your last roll as a macro', 'aria-label': 'Save last roll as macro',
       onClick: () => ui.saveCurrentFormula?.(),
     }, h(StarIcon, {})),
     h('select', {
@@ -92,7 +118,7 @@ export function ExtraRolls({ ui, size = '' }) {
   ];
 }
 
-/** Say / Describe / OOC, the one place speaking mode is chosen. */
+/** Say / Describe / Out of character, the one place speaking mode is chosen. */
 export function ChatModePills({ size = ' dbt--sm' }) {
   const mode = chatModeSignal.value;
   return h('div', { class: 'dice-bar__chat-mode', role: 'radiogroup', 'aria-label': 'Speaking mode' }, [
@@ -104,12 +130,16 @@ export function ChatModePills({ size = ' dbt--sm' }) {
       'aria-checked': String(mode === m.id),
       'data-chat-mode': m.id,
       title: m.title,
+      'aria-label': m.label,
       // preventDefault on mousedown keeps focus in the textarea so the
       // pill doesn't unmount on blur before the click event fires
       // (showChipStack is gated by composerFocused).
       onMouseDown: (e) => { e.preventDefault(); },
       onClick: () => { chatModeSignal.value = m.id; },
-    }, m.label)),
+    }, m.short ? [
+      h('span', { key: 'full', class: 'chat-mode__full' }, m.label),
+      h('span', { key: 'short', class: 'chat-mode__short', 'aria-hidden': 'true' }, m.short),
+    ] : m.label)),
     h(HelpIcon, { key: 'help', term: 'msgtype', label: 'What the speaking modes mean' }),
     mode === 'ooc' && h(HelpIcon, { key: 'ooc-help', term: 'ooc', label: 'What out of character means' }),
   ]);

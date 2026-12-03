@@ -1,14 +1,14 @@
 /**
  * HelpIcon and its term registry are the surviving contextual-help
  * mechanism, so they have to cover the jargon the tour used to explain
- * and the Matrix protocol vocabulary the UX critique flagged.
+ * and the chat vocabulary the UX critique flagged.
  */
 import { describe, it, expect } from 'vitest';
 import { HELP_TERMS } from '../ui/help-terms.js';
 
 describe('help term registry', () => {
   it('covers the jargon a new user meets', () => {
-    for (const term of ['ruleset', 'fog', 'initiative', 'ooc', 'scene', 'persona', 'prep', 'msgtype', 'tombstone']) {
+    for (const term of ['ruleset', 'fog', 'initiative', 'ooc', 'scene', 'persona', 'msgtype']) {
       expect(HELP_TERMS, term).toHaveProperty(term);
     }
   });
@@ -20,9 +20,9 @@ describe('help term registry', () => {
     }
   });
 
-  it('explains the Matrix message types the composer exposes', () => {
-    expect(HELP_TERMS.msgtype.long).toMatch(/m\.text/);
-    expect(HELP_TERMS.msgtype.long).toMatch(/m\.emote/);
-    expect(HELP_TERMS.msgtype.long).toMatch(/m\.notice/);
+  it('explains the speaking modes the composer exposes, by their pill names', () => {
+    for (const pill of ['Say', 'Describe', 'Out of character']) {
+      expect(HELP_TERMS.msgtype.long).toContain(pill);
+    }
   });
 });

@@ -52,6 +52,18 @@ export function describeRulesetContent(slug, preset) {
   return `Ships ${list}. You add your own content on top.`;
 }
 
+/**
+ * The name a player reads for a ruleset slug. A slug with no bundled
+ * ruleset (a custom import) shows as itself; a room with no system
+ * shows as Generic.
+ * @param {string | null | undefined} slug
+ */
+export function rulesetDisplayName(slug) {
+  const name = slug ? getGameSystemPresets()[slug]?.meta?.name : null;
+  if (name) return name;
+  return slug && slug !== 'generic' ? slug : 'Generic';
+}
+
 export function getGameSystemPresets() {
   return {
     dnd5e,
@@ -64,6 +76,21 @@ export function getGameSystemPresets() {
     risus,
     savage_worlds: savageWorlds,
   };
+}
+
+/**
+ * The name of the track damage lands on ("HP", "Body Points", "Harm"), read
+ * from the sheet section of the ruleset's harm track. Systems with no such
+ * section (stress, wounds) and a missing ruleset read as "HP".
+ *
+ * @param {any} systemConfig the hydrated active ruleset
+ */
+export function hitPointsLabel(systemConfig) {
+  const harm = systemConfig?.harm_model;
+  const trackId = harm?.type === 'pool' ? harm.track_key : harm?.tracks?.[0];
+  const sections = systemConfig?.character_sheet?.sections ?? [];
+  const track = sections.find((s) => s.kind === 'resource_track' && s.id === trackId);
+  return track?.label || 'HP';
 }
 
 /**

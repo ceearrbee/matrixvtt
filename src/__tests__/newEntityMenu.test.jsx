@@ -6,8 +6,11 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { openNewMenu } from '../ui/NewEntityMenu.jsx';
 import { closeAllOpenModals } from '../ui/modal-host.js';
 
-function makeUi() {
+function makeUi(systemConfig = { spell_schools: ['Evocation'] }) {
   return {
+    state: {
+      settings: { systemConfig },
+    },
     showEntityForm: vi.fn(),
     showItemForm: vi.fn(),
     showSpellForm: vi.fn(),
@@ -22,11 +25,12 @@ function makeUi() {
 afterEach(() => { closeAllOpenModals(); document.body.innerHTML = ''; });
 
 describe('openNewMenu', () => {
-  it('offers create tiles for every entity type', () => {
+  it('offers create tiles for every entity type and labels chat scenes as Scene', () => {
     openNewMenu(makeUi());
     for (const k of ['character', 'npc', 'token', 'item', 'spell', 'table', 'map', 'scene', 'handout', 'page']) {
       expect(document.querySelector(`[data-new="${k}"]`), k).not.toBeNull();
     }
+    expect(document.querySelector('[data-new="scene"]')?.textContent).toContain('Scene');
   });
 
   it('routes a tile to its create flow and closes the hub', () => {
@@ -42,5 +46,15 @@ describe('openNewMenu', () => {
     openNewMenu(ui);
     document.querySelector('[data-new="character"]').click();
     expect(ui.showEntityForm).toHaveBeenCalled();
+  });
+
+  it('hides the Spell tile when the ruleset has no spell_schools', () => {
+    openNewMenu(makeUi({ spell_schools: [] }));
+    expect(document.querySelector('[data-new="spell"]')).toBeNull();
+    expect(document.querySelector('[data-new="item"]')).not.toBeNull();
+
+    closeAllOpenModals();
+    openNewMenu(makeUi({}));
+    expect(document.querySelector('[data-new="spell"]')).toBeNull();
   });
 });

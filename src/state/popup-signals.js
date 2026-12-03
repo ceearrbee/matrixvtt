@@ -1,5 +1,5 @@
 /**
- * popup-signals.js - transient popup state for the legacy shell.
+ * Transient popup state for the legacy shell.
  *
  * Owns the `open` set consumed by LegacyChatPopups: each name is a
  * floating popup (mode / ooc / browse / notifications / globalMenu).

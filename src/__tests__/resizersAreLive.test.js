@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { listSourceFiles } from './helpers/source-files.js';
 
 const SRC = join(process.cwd(), 'src');
 const css = readFileSync(join(SRC, 'styles.css'), 'utf8');
@@ -38,15 +39,7 @@ function withoutAtRules(source) {
 
 const unconditionalCss = withoutAtRules(css);
 
-function sourceFiles(dir = SRC, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
-      if (name !== '__tests__') sourceFiles(full, out);
-    } else if (/\.jsx?$/.test(name)) out.push(full);
-  }
-  return out;
-}
+const sourceFiles = (dir = SRC) => listSourceFiles(dir, /\.jsx?$/);
 
 /** Custom properties a component writes as an inline style. */
 function writtenVars() {

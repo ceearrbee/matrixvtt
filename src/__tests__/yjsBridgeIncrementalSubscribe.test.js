@@ -1,17 +1,13 @@
 /**
- * bridgeKeyedCollection re-subscribed EVERY entity signal in a collection
- * whenever any single id was added or removed, and scanned the id list with
- * O(n) `includes` per local key. On a 200-token map, adding one token tore
- * down and rebuilt 200 subscriptions (each firing its handler again on
- * re-subscribe) and did 200 linear scans.
- *
- * These tests pin incremental behaviour: only genuinely new ids subscribe,
- * removed ids unsubscribe, and the local ReactiveMap still ends up correct.
+ * The keyed bridge subscribes only new ids, unsubscribes removed ones,
+ * and fills the local collection in a single write.
  */
 
+import * as Y from 'yjs';
 import { describe, it, expect, vi } from 'vitest';
 import { signal } from '@preact/signals';
 import { wireYjsBridges, KEYED_COLLECTIONS } from '../state/stateManager-yjs-bridges.js';
+import { ReactiveMap } from '../state/reactive-map.js';
 
 function makeSubscriptionManager() {
   const active = new Map();
@@ -52,11 +48,20 @@ function makeYjsCollection() {
 
 const EMPTY_KEYED = () => ({ ids: signal([]), get: () => null });
 
-function makeStateManager(tokensCollection) {
-  const local = new Map();
+function countingSignal() {
+  let current = new Map();
+  const sig = { writes: 0 };
+  Object.defineProperty(sig, 'value', {
+    get: () => current,
+    set: (next) => { sig.writes += 1; current = next; },
+  });
+  return sig;
+}
+
+function makeStateManager(tokensCollection, localSignal = countingSignal()) {
+  const fogDoc = new Y.Doc();
+  const local = new ReactiveMap(localSignal);
   const subscriptionManager = makeSubscriptionManager();
-  // Derived from the real list: a new keyed collection used to break
-  // this file until someone remembered to copy it in here too.
   const fields = KEYED_COLLECTIONS.filter((f) => f !== 'tokens');
   const sm = {
     subscriptionManager,
@@ -64,7 +69,8 @@ function makeStateManager(tokensCollection) {
     yjs: {
       tokens: tokensCollection,
       drawings: { ...EMPTY_KEYED(), get: () => null },
-      fog: EMPTY_KEYED(),
+      fogMap: fogDoc.getMap('fog'),
+      fogCellsMap: fogDoc.getMap('fogCells'),
       initiative: EMPTY_KEYED(),
       settings: EMPTY_KEYED(),
       onDivergence: () => {},
@@ -73,7 +79,7 @@ function makeStateManager(tokensCollection) {
     widgetManager: { userId: '@gm:server' },
   };
   for (const f of fields) {
-    sm[f] = new Map();
+    sm[f] = new ReactiveMap(countingSignal());
     sm.yjs[f] = EMPTY_KEYED();
   }
   return sm;
@@ -173,5 +179,19 @@ describe('bridgeKeyedCollection incremental subscription', () => {
 
     expect(calls).toBeLessThan(50);
     expect(tokenSubscribeCalls(sm).slice(-1)).toEqual(['yjs:tokens:t300']);
+  });
+
+  it('fills the local map with one write when many ids arrive together', () => {
+    const tokens = makeYjsCollection();
+    const localSignal = countingSignal();
+    const sm = makeStateManager(tokens, localSignal);
+    for (let i = 0; i < 50; i++) tokens._set(`t${i}`, { id: `t${i}` });
+    wireYjsBridges(sm);
+    localSignal.writes = 0;
+
+    tokens._publishIds();
+
+    expect(sm.tokens.size).toBe(50);
+    expect(localSignal.writes).toBe(1);
   });
 });

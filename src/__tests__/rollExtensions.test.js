@@ -1,5 +1,5 @@
 /**
- * Phase C roll engine extensions.
+ * Roll engine extensions.
  *
  *   NdSdhK, NdSdlK  - drop highest/lowest K before summing
  *   NdSrM           - reroll once any die ≤ M (single reroll per die)
@@ -60,6 +60,13 @@ describe('reroll (r<N>)', () => {
     const r = rollNotation('1d6r3', { rng });
     expect(r.total).toBe(1);
     expect(r.rolls.length).toBe(2); // original + reroll
+  });
+
+  it('rerolls a die that lands exactly on the threshold', () => {
+    const rng = seqRng([0.2, 0.9]); // 2, then 6
+    const r = rollNotation('1d6r2', { rng });
+    expect(r.rolls).toEqual([2, 6]);
+    expect(r.total).toBe(6);
   });
 
   it('does not reroll dice above threshold', () => {

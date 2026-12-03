@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { PUBLIC_SURFACE, INTERNAL_SURFACE, LIFECYCLE_ONLY } from '../ui/_public-surface.js';
+import { PUBLIC_SURFACE, INTERNAL_SURFACE, LIFECYCLE_ONLY } from './helpers/public-surface.js';
 
 const SRC = resolve(import.meta.dirname, '..');
 

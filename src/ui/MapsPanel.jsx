@@ -1,5 +1,5 @@
 /**
- * MapsPanel.jsx - Map management modal (orchestrator + GM submit
+ * Map management modal (orchestrator + GM submit
  * helper). The list and form sub-components live in MapsList.jsx and
  * MapForm.jsx; the cell-size auto-fit helper lives in
  * src/utils/image-fit.js. `submitMapForm` stays a DOM-driven helper
@@ -7,32 +7,46 @@
  */
 
 import { h } from 'preact';
-import { useState } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import * as v from 'valibot';
-import { FormReader, applyFieldErrors } from '../utils/ui-helpers.js';
+import { FormReader, applyFieldErrors } from '../utils/forms.js';
 import { intRange } from '../utils/form-schemas.js';
 import { MAP_BOUNDS } from '../utils/schemas/world.js';
+import { normaliseOffset } from '../map/grid-calibration.js';
+import { beginGridCalibration, calibrateNewMap, calibrationRefusal } from '../map/actions/grid-calibration.js';
+import { chosen } from './confirm-dialogs.jsx';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
-import { confirm } from './confirm-dialogs.jsx';
-import { mapsSignal, activeMapIdSignal } from '../state/signals.js';
+import { readFieldValues } from './form-snapshot.js';
+import { deleteMap } from './maps/deleteMap.js';
+import { mapsSignal, roomMapIdSignal } from '../state/signals.js';
 import { MapsList } from './MapsList.jsx';
 import { MapFormPanel } from './MapForm.jsx';
 import { uploadMapImage } from './maps/upload-map-image.js';
 import { normaliseBackground } from '../map/background-source.js';
+import { describeError } from '../utils/errorHandling.js';
 
 
 function MapsPanelModal({ ui, initialSelectedId, onClose }) {
   // Subscribe to map collection + active-map changes so the list and
   // active highlight update without the prior `tick` re-render hack.
-  mapsSignal.value; activeMapIdSignal.value;
+  mapsSignal.value; roomMapIdSignal.value;
   const [selectedId, setSelectedId] = useState(initialSelectedId ?? ui.state.activeMapId);
+  const formPanelRef = useRef(null);
+  const baselineRef = useRef('');
+  const newImageMapRef = useRef(null);
 
   const maps = Array.from(ui.state.maps.entries());
-  const activeId = ui.state.activeMapId;
+  const activeId = ui.state.roomMapId;
   const isGM = ui.state.isGM();
   const isNewMode = selectedId === '__new__';
   const selectedMap = isNewMode ? null : (selectedId ? ui.state.maps.get(selectedId) : null);
+
+  useEffect(() => {
+    baselineRef.current = formPanelRef.current ? readFieldValues(formPanelRef.current) : '';
+  }, [selectedId, isNewMode, Boolean(selectedMap)]);
+
+  const isDirty = () => Boolean(formPanelRef.current && readFieldValues(formPanelRef.current) !== baselineRef.current);
 
   const close = onClose;
 
@@ -44,38 +58,74 @@ function MapsPanelModal({ ui, initialSelectedId, onClose }) {
     }
   };
 
+  const preview = (id) => {
+    ui.state.previewMap(id);
+    close();
+  };
+
+  // The window's own close guard would ask about unsaved changes; closing
+  // it from here has to ask the same, and a room that cannot calibrate is
+  // told before anything closes.
+  const calibrate = async (id) => {
+    const refusal = calibrationRefusal(ui.state);
+    if (refusal) { ui._toast?.(refusal, 'info'); return; }
+    if (isDirty()) {
+      const choice = await chosen('This map has changes you have not saved.', {
+        id: 'calibrate-unsaved-choice', title: 'Unsaved changes',
+        choices: [
+          { value: 'save', label: 'Save first', className: 'btn-primary' },
+          { value: 'discard', label: 'Discard changes', className: 'dbt--danger' },
+        ],
+      });
+      if (choice === null) return;
+      if (choice === 'save' && !(await submitMapForm(ui, formPanelRef.current, selectedId))) return;
+    }
+    close();
+    beginGridCalibration(ui, id);
+  };
+
+  const submit = (formUi, modal, id) => submitMapForm(formUi, modal, id, (newId, config) => {
+    newImageMapRef.current = config.image_url ? newId : null;
+  });
+
+  const saved = () => {
+    close();
+    ui.updateMapPanel();
+    const calibrateId = newImageMapRef.current;
+    newImageMapRef.current = null;
+    if (calibrateId) calibrateNewMap(ui, calibrateId);
+  };
+
   const duplicate = async (id) => {
     const newId = await ui.state.duplicateMap(id);
     setSelectedId(newId);
   };
 
   const del = (id) => {
-    const map = ui.state.maps.get(id);
-    const name = map?.name || 'this map';
-    const dims = map ? ` (${map.width_cells}×${map.height_cells})` : '';
-    confirm(h('span', null, ['Delete map ', h('strong', null, name), dims, '?']), async () => {
-      await ui.state.deleteMap(id);
-      if (selectedId === id) setSelectedId(ui.state.activeMapId);
-    });
+    deleteMap(ui, id, () => { if (selectedId === id) setSelectedId(ui.state.activeMapId); });
   };
 
   return h(Modal, {
     id: 'maps-panel-modal',
-    title: 'Map Management',
+    title: 'Maps',
     maxWidth: '1200px',
+    isDirty,
     onClose: close,
   },
     h('div', { style: 'display:flex;min-height:500px;' }, [
         h(MapsList, {
           ui, maps, selectedId, activeId, isGM,
-          onSelect: setSelectedId, onOpen: openMap, onDuplicate: duplicate, onDelete: del,
+          onSelect: setSelectedId, onOpen: openMap, onPreview: preview, onDuplicate: duplicate, onDelete: del,
           onNew: () => setSelectedId('__new__'),
         }),
-        h('div', { id: 'map-form-panel', style: 'flex:1;display:flex;flex-direction:column;overflow:hidden;' },
+        h('div', { id: 'map-form-panel', ref: formPanelRef, style: 'flex:1;display:flex;flex-direction:column;overflow:hidden;' },
           h(MapFormPanel, {
-            ui, selectedMap, isNewMode, selectedId,
-            onSaved: () => { close(); ui.updateMapPanel(); },
-          submit: submitMapForm,
+            ui, selectedMap, isNewMode, selectedId, hasMaps: maps.length > 0,
+            onNew: () => setSelectedId('__new__'),
+            onSaved: saved,
+            onCancel: close,
+            onCalibrate: calibrate,
+          submit,
         })),
     ]));
 }
@@ -91,7 +141,8 @@ const MAP_FIELDS = Object.freeze({
   width_cells: { id: 'map-width', type: 'int' },
   height_cells: { id: 'map-height', type: 'int' },
   cell_px: { id: 'map-cell-px', type: 'int' },
-  grid_type: { id: 'map-grid-type' },
+  grid_offset_x: { id: 'map-grid-offset-x', type: 'int' },
+  grid_offset_y: { id: 'map-grid-offset-y', type: 'int' },
   env_tint: { id: 'map-env-tint' },
 });
 
@@ -108,6 +159,8 @@ export function mapFormSchema() {
     width_cells: intRange('Map width', cells.min, cells.max, { required: true }),
     height_cells: intRange('Map height', cells.min, cells.max, { required: true }),
     cell_px: intRange('Cell size', cellPx.min, cellPx.max, { required: true }),
+    grid_offset_x: intRange('Grid offset X', 0, MAP_BOUNDS.gridOffset.max),
+    grid_offset_y: intRange('Grid offset Y', 0, MAP_BOUNDS.gridOffset.max),
   });
 }
 
@@ -126,10 +179,10 @@ function readBackground(raw) {
   }
 }
 
-export async function submitMapForm(ui, modal, selectedId) {
+export async function submitMapForm(ui, modal, selectedId, onCreated) {
   const $ = (sel) => modal.querySelector(sel);
   const form = new FormReader(modal);
-  const layers = Array.from(modal.querySelectorAll('fieldset')).map(fs => ({
+  const layers = Array.from(modal.querySelectorAll('fieldset.map-layer-card')).map(fs => ({
     id: `layer-${Math.random().toString(36).substr(2, 5)}`,
     name: fs.querySelector('.layer-name')?.value || 'Layer',
     image_url: fs.querySelector('.layer-url')?.value,
@@ -155,17 +208,25 @@ export async function submitMapForm(ui, modal, selectedId) {
         imageUrl = await uploadMapImage(ui, file);
         if (!imageUrl) return false;
       } catch (err) {
-        ui._toast('Upload failed: ' + err.message, 'error');
+        ui._toast(describeError('Upload failed', err), 'error');
         return false;
       }
     }
   }
 
-  const mapConfig = { ...data, image_url: imageUrl, background, layers };
+  const mapConfig = {
+    ...data,
+    grid_offset_x: normaliseOffset(data.grid_offset_x, data.cell_px),
+    grid_offset_y: normaliseOffset(data.grid_offset_y, data.cell_px),
+    image_url: imageUrl, background, layers,
+  };
+  const fogStart = $('#map-fog-start')?.value;
   try {
-    if (!selectedId || selectedId === '__new__') await ui.state.createMap(mapConfig);
-    else await ui.state.updateMap(selectedId, mapConfig);
+    if (!selectedId || selectedId === '__new__') {
+      const newId = await (fogStart ? ui.state.createMap(mapConfig, { fogStart }) : ui.state.createMap(mapConfig));
+      onCreated?.(newId, mapConfig);
+    } else await ui.state.updateMap(selectedId, mapConfig);
     return true;
-  } catch (err) { ui._toast('Save failed: ' + err.message, 'error'); return false; }
+  } catch (err) { ui._toast(describeError('Could not save the map', err), 'error'); return false; }
 }
 

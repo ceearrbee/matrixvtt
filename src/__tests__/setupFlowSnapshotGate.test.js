@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../ui/import-export.js', () => ({ importCampaign: vi.fn() }));
+vi.mock('../state/campaign-sync.js', () => ({ importCampaign: vi.fn() }));
 vi.mock('../ui/progress-modal.js', () => ({
   // Execute each phase's run() so the snapshot phase actually runs (and can throw).
   runWithProgress: async (phases) => { for (const p of phases) await p.run(() => {}, () => {}); },
@@ -23,6 +23,7 @@ vi.mock('../ui/setup-persistence.js', () => ({
 }));
 vi.mock('../ui/scene-mode.js', () => ({ startScene: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../state/yjs-snapshot-publish.js', () => ({ publishYjsSnapshot: vi.fn() }));
+vi.mock('../ui/InvitePlayerModal.jsx', () => ({ showInvitePlayerModal: vi.fn() }));
 
 import { runSetupFlow } from '../ui/setup/save-flow.js';
 import { publishYjsSnapshot } from '../state/yjs-snapshot-publish.js';
@@ -32,7 +33,8 @@ function makeUi() {
     state: {
       setCleaningUp: vi.fn(),
       initBlankCampaign: vi.fn(),
-      settings: { name: 'Test Campaign', systemConfig: {} },
+      sendStateEvent: vi.fn().mockResolvedValue(undefined),
+      settings: { name: 'Test Campaign', gm_user_ids: ['@gm:hs'], systemConfig: {} },
     },
     activityLog: ['SENTINEL'],
     _seenLogEventIds: new Set(['keep']),
@@ -65,5 +67,44 @@ describe('runSetupFlow snapshot durability gate', () => {
 
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(ui.activityLog).toEqual([]); // cleared on success
+  });
+});
+
+describe('runSetupFlow listing publish', () => {
+  it('republishes com.vtt.settings without pending_setup after the snapshot lands', async () => {
+    vi.mocked(publishYjsSnapshot).mockResolvedValue(true);
+    const ui = makeUi();
+    ui.state.settings.pending_setup = true;
+    ui.state.settings.gm_secret_notes = 'private';
+    ui.state.settings.grid_px = 40;
+
+    await runSetupFlow(ui, { kind: 'blank' }, vi.fn());
+
+    expect(ui.state.sendStateEvent).toHaveBeenCalledWith('com.vtt.settings', '', {
+      name: 'Test Campaign',
+      gm_user_ids: ['@gm:hs'],
+    });
+  });
+
+  it('does not publish when the snapshot fails', async () => {
+    vi.mocked(publishYjsSnapshot).mockResolvedValue(false);
+    const ui = makeUi();
+
+    await expect(runSetupFlow(ui, { kind: 'blank' }, vi.fn())).rejects.toThrow();
+
+    expect(ui.state.sendStateEvent).not.toHaveBeenCalled();
+  });
+
+  it('still finalizes and tells the GM when the listing write fails', async () => {
+    vi.mocked(publishYjsSnapshot).mockResolvedValue(true);
+    const ui = makeUi();
+    expectConsoleError(/campaign list/);
+    ui.state.sendStateEvent.mockRejectedValue(new Error('403'));
+    const onDone = vi.fn();
+
+    await runSetupFlow(ui, { kind: 'blank' }, onDone);
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(ui._toast).toHaveBeenCalledWith(expect.stringMatching(/campaign list/i), 'error');
   });
 });

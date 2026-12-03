@@ -1,5 +1,5 @@
 /**
- * stable-id.js - allocate reusable state_keys for VTT entities.
+ * Allocate reusable state_keys for VTT entities.
  *
  * Matrix's `/state` endpoint retains every `(type, state_key)` pair that
  * has ever been written, even after tombstoning - unique (e.g.
@@ -15,16 +15,11 @@
 
 /**
  * Find the lowest unused positional ID for the given prefix by scanning
- * the local in-memory collection. Post-Yjs migration this collection is
+ * the local in-memory collection. This collection is
  * authoritative - every routed type (token, character, npc, item, spell,
  * handout, table) mirrors its Y.Map into a ReactiveMap via the bridge,
  * so by the time a CRUD UI calls this, every concurrent GM's writes
  * have arrived via /sync.
- *
- * Async return preserved so callers can keep their existing `await`
- * patterns; the body is synchronous now that the legacy /state probe
- * (which did a server round-trip for routed types that don't appear in
- * /state post-migration) is gone.
  *
  * @param {string} prefix - e.g. 'tok', 'chr', 'npc', 'itm', 'spl', 'map', 'handout', 'table'
  * @param {Map<string, unknown>} existingMap

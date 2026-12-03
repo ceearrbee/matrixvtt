@@ -61,7 +61,6 @@ export const logger = {
     errorCount++;
     if (shouldLog('error')) console.error(formatMessage(prefix, message), ...args);
     _fanout('error', prefix, message, args);
-    window.dispatchEvent(new CustomEvent('vtt:debug-refresh', { detail: { count: errorCount } }));
   },
 
   debug: (prefix, message, ...args) => {

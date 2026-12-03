@@ -40,6 +40,17 @@ describe('buildEntryContent', () => {
     });
   });
 
+  it('stamps optional system tag when provided', () => {
+    const content = buildEntryContent({
+      kind: LIBRARY_KIND.NPC,
+      name: 'Goblin',
+      data: { hp: 7 },
+      system: 'dnd5e',
+      now: 1234,
+    });
+    expect(content.system).toBe('dnd5e');
+  });
+
   it('rejects an unknown kind', () => {
     expect(() => buildEntryContent({ kind: 'weapon', name: 'Axe', data: {} })).toThrow();
   });
@@ -64,6 +75,18 @@ describe('parseEntryEvent', () => {
       name: 'Goblin',
       updated_at: 5,
       data: { hp: 7 },
+    });
+  });
+
+  it('preserves optional ruleset tag on parsed entries', () => {
+    const content = buildEntryContent({ kind: 'character', name: 'Aria', data: { hp: 12 }, system: 'dnd5e', now: 9 });
+    expect(parseEntryEvent(event(content, 'lib-pc-1'))).toEqual({
+      id: 'lib-pc-1',
+      kind: 'character',
+      name: 'Aria',
+      system: 'dnd5e',
+      updated_at: 9,
+      data: { hp: 12 },
     });
   });
 

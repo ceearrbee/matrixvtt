@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { updateTokenPosition } from '../state/writer.js';
 import { COMBAT_DEFAULTS, setCombatSetting } from '../utils/combat-settings.js';
 import { STORAGE_KEYS } from '../utils/constants.js';
+import { attachFogYjs } from '../../tests/mocks/fogYjs.mock.js';
 
 const map10 = { width_cells: 10, height_cells: 10, cell_px: 40 };
 
@@ -29,9 +30,8 @@ function makeSm(token) {
   };
   sm.yjs = {
     tokensMap: { set: vi.fn((id, val) => { sm.tokens.set(id, val); }), delete: vi.fn() },
-    fogMap: { set: vi.fn((_k, val) => { sm.fog = val; }), delete: vi.fn() },
   };
-  return sm;
+  return attachFogYjs(sm);
 }
 
 beforeEach(() => {
@@ -46,14 +46,14 @@ describe('auto_reveal_fog', () => {
   it('reveals around a moving vision token while enabled', async () => {
     const sm = makeSm({ id: 't1', col: 2, row: 2, size: 1, vision_radius: 30 });
     await updateTokenPosition(sm, 't1', 4, 4);
-    expect(sm.yjs.fogMap.set).toHaveBeenCalled();
+    expect(sm.fog.revealed.length).toBeGreaterThan(0);
   });
 
   it('reveals nothing once the GM turns it off', async () => {
     setCombatSetting('auto_reveal_fog', false);
     const sm = makeSm({ id: 't1', col: 2, row: 2, size: 1, vision_radius: 30 });
     await updateTokenPosition(sm, 't1', 4, 4);
-    expect(sm.yjs.fogMap.set).not.toHaveBeenCalled();
+    expect(sm.fog.revealed).toEqual([]);
   });
 
   it('still moves the token when the reveal is off', async () => {

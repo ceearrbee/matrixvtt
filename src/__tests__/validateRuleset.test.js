@@ -184,6 +184,57 @@ describe('new-block validation (player-authored rulesets)', () => {
     expect(all).toContain('character_form.fields[1].fields');
   });
 
+  it('validates character_wizard step and field shapes', () => {
+    const rs = {
+      ...base,
+      character_wizard: {
+        steps: [
+          { id: 'a', label: 'A', fields: [{ kind: 'text', id: 'name' }, { kind: 'bogus', id: 'x', label: 'X' }] },
+          { id: 'b', label: 'B', kind: 'attributes', default: 'ten', standard_array: [15, 'x'] },
+          { label: 'C' },
+          { id: 'd', label: 'D', fields: [{ kind: 'text', id: 'k', label: 'K', append_field: 'ghost' }] },
+        ],
+      },
+    };
+    const all = validateRuleset(rs).errors.join('\n');
+    expect(all).toContain('character_wizard.steps[0].fields[0].label');
+    expect(all).toContain('character_wizard.steps[0].fields[1].kind');
+    expect(all).toContain('character_wizard.steps[1].default');
+    expect(all).toContain('character_wizard.steps[1].standard_array');
+    expect(all).toContain('character_wizard.steps[2].id');
+    expect(all).toContain('character_wizard.steps[2].fields');
+    expect(all).toContain('character_wizard.steps[3].fields[0].append_field');
+  });
+
+  it('rejects a character_wizard without a steps array', () => {
+    const all = validateRuleset({ ...base, character_wizard: {} }).errors.join('\n');
+    expect(all).toContain('character_wizard.steps must be an array');
+  });
+
+  it('rejects a character_wizard with no steps or only empty steps', () => {
+    const none = validateRuleset({ ...base, character_wizard: { steps: [] } }).errors.join('\n');
+    expect(none).toContain('character_wizard.steps must not be empty');
+    const hollow = validateRuleset({
+      ...base,
+      character_wizard: { steps: [{ id: 'a', label: 'A', fields: [] }] },
+    }).errors.join('\n');
+    expect(hollow).toContain('character_wizard.steps[0].fields must not be empty');
+  });
+
+  it('accepts a well-formed character_wizard', () => {
+    const rs = {
+      ...base,
+      character_wizard: {
+        steps: [
+          { id: 'a', label: 'A', fields: [{ kind: 'text', id: 'name', label: 'Name' }, { kind: 'number', id: 'level', label: 'Level', min: 1, default: 1 }] },
+          { id: 'b', label: 'B', kind: 'attributes', default: 10, standard_array: [15, 14] },
+        ],
+      },
+    };
+    const check = validateRuleset(rs);
+    expect(check.valid, check.errors.join(', ')).toBe(true);
+  });
+
   it('validates combat.common_actions and action_economy shapes', () => {
     const rs = {
       ...base,
@@ -208,5 +259,50 @@ describe('new-block validation (player-authored rulesets)', () => {
     };
     const check = validateRuleset(rs);
     expect(check.valid, check.errors.join(', ')).toBe(true);
+  });
+
+  it('accepts a boolean light flag on a sheet section', () => {
+    const rs = { ...base, character_sheet: { sections: [{ kind: 'attributes', light: true }, { kind: 'notes', light: false }] } };
+    const check = validateRuleset(rs);
+    expect(check.valid, check.errors.join(', ')).toBe(true);
+  });
+
+  it('rejects a light flag that is not a boolean', () => {
+    const rs = { ...base, character_sheet: { sections: [{ kind: 'attributes', light: 'yes' }] } };
+    const check = validateRuleset(rs);
+    expect(check.errors).toContain('character_sheet.sections[0].light must be true or false');
+  });
+  describe('starter_npcs', () => {
+    const foe = { name: 'Lookout', hp: 4, notes: 'Watches the stairs.', fields: { ac: 12, attributes: { a: 3 } } };
+
+    it('accepts well-formed sample foes', () => {
+      const check = validateRuleset({ ...base, starter_npcs: [foe, { name: 'Leader' }] });
+      expect(check.valid, check.errors.join(', ')).toBe(true);
+    });
+
+    it('rejects an empty or non-array list', () => {
+      expect(validateRuleset({ ...base, starter_npcs: [] }).errors).toContain('starter_npcs must be a non-empty array');
+      expect(validateRuleset({ ...base, starter_npcs: {} }).errors).toContain('starter_npcs must be a non-empty array');
+    });
+
+    it('rejects an entry with no name, bad notes, bad hp or bad fields', () => {
+      const all = validateRuleset({
+        ...base,
+        starter_npcs: [{ hp: 3 }, { name: 'a', notes: 4 }, { name: 'b', hp: 0 }, { name: 'c', hp: 2.5 }, { name: 'd', fields: [] }, 'x'],
+      }).errors;
+      expect(all).toContain('starter_npcs[0].name is required');
+      expect(all).toContain('starter_npcs[1].notes must be a string');
+      expect(all).toContain('starter_npcs[2].hp must be a whole number of at least 1');
+      expect(all).toContain('starter_npcs[3].hp must be a whole number of at least 1');
+      expect(all).toContain('starter_npcs[4].fields must be an object');
+      expect(all).toContain('starter_npcs[5] must be an object');
+    });
+
+    it('rejects fields the scene sets itself', () => {
+      const errors = validateRuleset({
+        ...base, starter_npcs: [{ name: 'a', fields: { id: 'x', hp_current: 3, type: 'pc' } }],
+      }).errors;
+      expect(errors.filter((e) => e.includes('is set by the scene'))).toHaveLength(3);
+    });
   });
 });

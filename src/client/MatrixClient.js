@@ -14,11 +14,13 @@
  */
 
 import * as sdk from 'matrix-js-sdk';
-import { EVENT_TYPES, VTT_EVENTS } from '../utils/constants.js';
+import { VTT_EVENTS, EVENT_TYPES } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { viaServersFor } from '../utils/matrix-ids.js';
 import * as hs from './homeserver.js';
+import * as oidc from './oidc-sdk.js';
+import { getRefresherFor } from './token-refresh.js';
 
 export const CLIENT_STATUS = {
   DISCONNECTED: 'disconnected',
@@ -31,47 +33,14 @@ export const CLIENT_STATUS = {
 export class MatrixClient {
   constructor({ homeserver, accessToken, userId }) {
     this.homeserver = MatrixClient._getHsBase(homeserver);
-    this.accessToken = accessToken;
+    this._accessToken = accessToken;
     this.userId = userId;
+    const refresher = getRefresherFor(userId);
 
     this.sdk = null;
     this.status = CLIENT_STATUS.DISCONNECTED;
     this._statusListeners = new Set();
 
-    // Per-event-type throttling & backpressure.
-    //
-    // Matrix homeservers rate-limit per-room sends (Synapse `rc_message`
-    // and similar) and respond with HTTP 429 when a client exceeds the
-    // configured bucket. matrix-js-sdk does not implement per-event-
-    // type backpressure, so we apply it here for the two high-frequency
-    // event classes that would otherwise burst past the limit:
-    //
-    //   TOKEN   coalesce 400 ms - a token drag fires updates per
-    //           mouse-tick; coalescing collapses them into one event
-    //           per cell of movement.
-    //   DRAWING stream every 100 ms with a hard 50-event queue cap -
-    //           long pen strokes shed mid-stroke samples rather than
-    //
-    // Other event types are user-initiated (saves, settings changes)
-    // and stay well under the bucket without help.
-    this._throttles = {
-      [EVENT_TYPES.TOKEN]: {
-        strategy: 'coalesce',
-        pending: new Map(), // key -> content
-        timer: null,
-        delay: 400,
-      },
-      [EVENT_TYPES.DRAWING]: {
-        strategy: 'stream',
-        queue: [],
-        timer: null,
-        delay: 100,
-        maxQueue: 50, // Hard upper bound for backpressure
-      },
-    };
-
-    // Logical clock for deterministic LWW in tokens
-    this._logicalClock = 0;
 
     // Persist the synced timeline across reloads. Without a store the SDK
     // keeps everything in memory, so a refresh refetches only the last
@@ -86,8 +55,33 @@ export class MatrixClient {
       accessToken: this.accessToken,
       userId: this.userId,
       useCrypto: false,
+      ...(refresher ? {
+        refreshToken: refresher.refreshToken(),
+        tokenRefreshFunction: (token) => MatrixClient._refresh(refresher, token),
+      } : {}),
       ...(this._store ? { store: this._store } : {}),
     }));
+  }
+
+  // OIDC sessions: the shared refresher holds the newest token, so a
+  // client built after a refresh never starts with a spent one.
+  get accessToken() {
+    return getRefresherFor(this.userId)?.accessToken() ?? this._accessToken;
+  }
+
+  set accessToken(value) {
+    this._accessToken = value;
+  }
+
+  // Only invalid_grant means the refresh token is dead. A timeout, a 5xx or
+  // an offline tab is retried by the SDK.
+  static async _refresh(refresher, token) {
+    try {
+      return await refresher.refresh(token);
+    } catch (err) {
+      if (/** @type {any} */ (err)?.oauthError === 'invalid_grant') throw new sdk.TokenRefreshLogoutError(err);
+      throw err;
+    }
   }
 
   /**
@@ -149,7 +143,9 @@ export class MatrixClient {
       });
 
       sdkAny.on('sync', (state, _prevState, _data) => {
-        if (state === 'PREPARED') {
+        // PREPARED fires once per client lifetime; recovery after an error
+        // arrives as CATCHUP and then SYNCING.
+        if (state === 'PREPARED' || state === 'SYNCING' || state === 'CATCHUP') {
           this._setStatus(CLIENT_STATUS.CONNECTED);
         } else if (state === 'ERROR') {
           this._setStatus(CLIENT_STATUS.OFFLINE);
@@ -183,27 +179,11 @@ export class MatrixClient {
   }
 
   async stop() {
-    // Clear pending throttle timers BEFORE tearing down the sdk so a queued
-    // coalesce/stream tick can't fire after `this.sdk` is null (unhandled
-    // rejection) and pending writes don't linger against a dead client.
-    this._clearThrottles();
     if (this.sdk) {
       await this.sdk.stopClient();
       this.sdk = null;
     }
     this._setStatus(CLIENT_STATUS.DISCONNECTED);
-  }
-
-  _clearThrottles() {
-    for (const t of Object.values(this._throttles)) {
-      if (t.timer) {
-        clearTimeout(t.timer);
-        clearInterval(t.timer);
-        t.timer = null;
-      }
-      t.pending?.clear();
-      if (t.queue) t.queue.length = 0;
-    }
   }
 
   onStatusUpdate(callback) {
@@ -228,34 +208,20 @@ export class MatrixClient {
     }));
   }
 
-  /**
-   * Send a VTT event with channel-specific throttling.
-   */
   async sendVTTEvent(roomId, type, stateKey, content) {
     if (this.status !== CLIENT_STATUS.CONNECTED) {
       throw new Error(`Cannot send event in status: ${this.status}`);
     }
-
-    const throttle = this._throttles[type];
-    if (!throttle) {
-      // No throttling for this type (e.g. settings, chat)
-      return this._sendImmediately(roomId, type, stateKey, content);
-    }
-
-    if (throttle.strategy === 'coalesce') {
-      return this._queueCoalesced(roomId, type, stateKey, content, throttle);
-    } else if (throttle.strategy === 'stream') {
-      return this._queueStreamed(roomId, type, stateKey, content, throttle);
-    }
+    return this._sendImmediately(roomId, type, stateKey, content);
   }
 
   async _sendImmediately(roomId, type, stateKey, content) {
-    // A throttle tick can race teardown; never send against a dead sdk.
+    // A send can race teardown; never send against a dead sdk.
     if (!this.sdk) return;
     try {
       // Honor server rate limits: the Yjs update / sync-vector firehose
-      // and the coalesced/streamed throttles all funnel through here,
-      // and matrix.org 429s a normal editing burst. retryOnRateLimit
+      // funnels through here, and matrix.org 429s a normal editing
+      // burst. The transport batches Yjs updates; retryOnRateLimit
       // backs off on `retry_after_ms` (429 only); every other error
       // still bubbles on the first attempt so auth failures below are
       // handled immediately.
@@ -279,68 +245,6 @@ export class MatrixClient {
       }
       throw err;
     }
-  }
-
-  /**
-   * Coalescing strategy: Send only the latest state after a delay.
-   * Used for high-frequency state updates like token movement.
-   */
-  _queueCoalesced(roomId, type, stateKey, content, throttle) {
-    this._logicalClock++;
-    const enrichedContent = {
-      ...content,
-      _v: this._logicalClock,
-    };
-
-    const key = `${roomId}\0${type}\0${stateKey}`;
-    throttle.pending.set(key, enrichedContent);
-
-    if (!throttle.timer) {
-      throttle.timer = setTimeout(async () => {
-        const pending = Array.from(throttle.pending.entries());
-        throttle.pending.clear();
-        throttle.timer = null;
-
-        for (const [pKey, pContent] of pending) {
-          const [pRoomId, pType, pStateKey] = pKey.split('\0');
-          await this._sendImmediately(pRoomId, pType, pStateKey, pContent).catch(err => {
-            logger.error('MatrixClient', `Failed to send coalesced ${pType}`, err);
-          });
-        }
-      }, throttle.delay);
-    }
-
-    return Promise.resolve(); // Resolves when queued
-  }
-
-  /**
-   * Streaming strategy: Queue updates and send at a fixed interval.
-   * Used for drawing paths.
-   */
-  _queueStreamed(roomId, type, stateKey, content, throttle) {
-    // Backpressure: Drop oldest if queue is too large
-    if (throttle.queue.length >= throttle.maxQueue) {
-      throttle.queue.shift();
-    }
-
-    throttle.queue.push({ roomId, stateKey, content });
-
-    if (!throttle.timer) {
-      throttle.timer = setInterval(async () => {
-        if (throttle.queue.length === 0) {
-          clearInterval(throttle.timer);
-          throttle.timer = null;
-          return;
-        }
-
-        const { roomId: rId, stateKey: rStateKey, content: rContent } = throttle.queue.shift();
-        await this._sendImmediately(rId, type, rStateKey, rContent).catch(err => {
-          logger.error('MatrixClient', `Failed to send streamed ${type}`, err);
-        });
-      }, throttle.delay);
-    }
-
-    return Promise.resolve();
   }
 
   async getJoinedRooms() {
@@ -374,7 +278,7 @@ export class MatrixClient {
 
   async getRoomName(roomId) {
     try {
-      const data = await this.sdk.getStateEvent(roomId, 'm.room.name', '');
+      const data = await this.sdk.getStateEvent(roomId, EVENT_TYPES.ROOM_NAME, '');
       return data?.name || roomId;
     } catch {
       return roomId;
@@ -391,7 +295,7 @@ export class MatrixClient {
 
   async getInvitedRooms() {
     const filter = JSON.stringify({
-      room: { invite_state: { types: ['m.room.name', 'm.room.member', 'm.room.join_rules'] }, timeline: { limit: 0 } },
+      room: { invite_state: { types: [EVENT_TYPES.ROOM_NAME, EVENT_TYPES.ROOM_MEMBER, EVENT_TYPES.JOIN_RULES] }, timeline: { limit: 0 } },
       presence: { types: [] },
       account_data: { types: [] },
     });
@@ -403,11 +307,11 @@ export class MatrixClient {
     const invites = data?.rooms?.invite || {};
     return Object.entries(invites).map(([roomId, summary]) => {
       const events = summary?.invite_state?.events || [];
-      const nameEv = events.find((e) => e.type === 'm.room.name');
-      const ownMemberEv = events.find((e) => e.type === 'm.room.member' && e.state_key === this.userId);
+      const nameEv = events.find((e) => e.type === EVENT_TYPES.ROOM_NAME);
+      const ownMemberEv = events.find((e) => e.type === EVENT_TYPES.ROOM_MEMBER && e.state_key === this.userId);
       const inviterId = ownMemberEv?.sender || null;
       const inviterMemberEv = inviterId
-        ? events.find((e) => e.type === 'm.room.member' && e.state_key === inviterId)
+        ? events.find((e) => e.type === EVENT_TYPES.ROOM_MEMBER && e.state_key === inviterId)
         : null;
       const inviterName = inviterMemberEv?.content?.displayname || inviterId;
       const fallbackName = inviterName ? `Invite from ${inviterName}` : roomId;
@@ -436,9 +340,11 @@ export class MatrixClient {
     return sdkAny.http.authedRequest('GET', '/sync', params, undefined, { abortSignal: signal });
   }
 
-  async createRoom(name, { initialState = [] } = {}) {
+  async createRoom(name, { initialState = [], creationContent = null, invite = [] } = {}) {
     const opts = { name, preset: sdk.Preset.PrivateChat };
     if (initialState.length) opts.initial_state = initialState;
+    if (creationContent) opts.creation_content = creationContent;
+    if (invite.length) opts.invite = invite;
     const res = await this.sdk.createRoom(opts);
     return res?.room_id;
   }
@@ -464,12 +370,12 @@ export class MatrixClient {
     const sdkAny = /** @type {any} */ (this.sdk);
     let existing;
     try {
-      existing = await sdkAny.getStateEvent(roomId, 'm.room.member', this.userId);
+      existing = await sdkAny.getStateEvent(roomId, EVENT_TYPES.ROOM_MEMBER, this.userId);
     } catch {
       existing = {};
     }
     const body = { ...existing, membership: 'join', displayname: displayName };
-    return sdkAny.sendStateEvent(roomId, 'm.room.member', body, this.userId);
+    return sdkAny.sendStateEvent(roomId, EVENT_TYPES.ROOM_MEMBER, body, this.userId);
   }
 
   async upgradeRoom(roomId, newVersion = '11') {
@@ -490,7 +396,11 @@ export class MatrixClient {
   static getSSORedirectURL(server, url) { return hs.getSSORedirectURL(server, url); }
   static register(server, body) { return hs.register(server, body); }
   static requestRegisterEmailToken(server, email, secret, n) { return hs.requestRegisterEmailToken(server, email, secret, n); }
+  static registerGuest(server, displayName) { return hs.registerGuest(server, displayName); }
   static login(server, identifier, password) { return hs.login(server, identifier, password); }
   static loginWithToken(server, accessToken) { return hs.loginWithToken(server, accessToken); }
   static loginWithSSOToken(server, token) { return hs.loginWithSSOToken(server, token); }
+  static getOidcMetadata(server) { return oidc.getOidcMetadata(server); }
+  static beginOidcAuth(opts) { return oidc.beginOidcAuth(opts); }
+  static completeOidcAuth(code, state) { return oidc.completeOidcAuth(code, state); }
 }

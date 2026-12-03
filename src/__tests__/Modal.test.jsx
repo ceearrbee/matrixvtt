@@ -75,11 +75,30 @@ describe('Modal shell', () => {
     expect(document.querySelector('#m5-discard-confirm')).toBeTruthy();
   });
 
-  it('X button bypasses the dirty guard', () => {
+  it('X button asks before discarding unsaved changes', () => {
     open({ id: 'm6', title: 'T', isDirty: () => true });
     click('#m6 .modal-close');
-    expect(document.querySelector('#m6')).toBeNull();
-    expect(document.querySelector('#m6-discard-confirm')).toBeNull();
+    expect(document.querySelector('#m6')).toBeTruthy();
+    expect(document.querySelector('#m6-discard-confirm')).toBeTruthy();
+  });
+
+  it('guardUnsaved treats an edited field as unsaved work', () => {
+    open({ id: 'm6b', title: 'T', guardUnsaved: true }, h('input', { id: 'm6b-name', defaultValue: 'Ann' }));
+    act(() => { document.querySelector('#m6b-name').value = 'Bob'; });
+    click('#m6b .modal-close');
+    expect(document.querySelector('#m6b-discard-confirm')).toBeTruthy();
+  });
+
+  it('guardUnsaved closes straight away when nothing changed', () => {
+    open({ id: 'm6c', title: 'T', guardUnsaved: true }, h('input', { defaultValue: 'Ann' }));
+    click('#m6c .modal-close');
+    expect(document.querySelector('#m6c')).toBeNull();
+  });
+
+  it('focuses the first field in the body, not the close button', async () => {
+    open({ id: 'm6d', title: 'T' }, h('input', { id: 'm6d-first' }));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(document.activeElement?.id).toBe('m6d-first');
   });
 
   it('escapes the title (no HTML injection)', () => {

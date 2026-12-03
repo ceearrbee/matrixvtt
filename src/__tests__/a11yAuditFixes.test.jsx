@@ -67,7 +67,7 @@ describe('Accessibility Audit Fixes (Tasks 8, 9, 10)', () => {
     vi.restoreAllMocks();
   });
 
-  describe('Task 8: FloatingPopup pinned focus trap & command-palette ARIA', () => {
+  describe('FloatingPopup pinned focus trap & command-palette ARIA', () => {
     it('FloatingPopup traps focus when open and not pinned, but releases/does not trap when pinned', () => {
       const releaseTrap = vi.fn();
       const trapSpy = vi.spyOn(modalFocus, 'trapFocusIn').mockReturnValue(releaseTrap);
@@ -150,11 +150,10 @@ describe('Accessibility Audit Fixes (Tasks 8, 9, 10)', () => {
     });
   });
 
-  describe('Task 9: app.html skip link & focus ring, PartyRoster & LeftIndex landmarks', () => {
-    it('app.html skip-nav points to standalone anchor and auth-card input:focus has focus ring', () => {
+  describe('app.html skip link & focus ring, PartyRoster & LeftIndex landmarks', () => {
+    it('app.html skip-nav points to the main pane and auth-card input:focus has focus ring', () => {
       const html = readFileSync(resolve(process.cwd(), 'app.html'), 'utf8');
-      expect(html).toContain('href="#vtt-root-anchor"');
-      expect(html).toContain('id="vtt-root-anchor"');
+      expect(html).toContain('href="#standalone-main"');
 
       const authInputFocusMatch = html.match(/\.auth-card input:focus\s*\{([^}]+)\}/);
       expect(authInputFocusMatch).not.toBeNull();
@@ -221,7 +220,7 @@ describe('Accessibility Audit Fixes (Tasks 8, 9, 10)', () => {
     });
   });
 
-  describe('Task 10: theme contrast tokens in dark.css and light.css', () => {
+  describe('theme contrast tokens in dark.css and light.css', () => {
     it('dark.css --color-text-secondary and --color-text-tertiary achieve >= 4.5:1 contrast over background primary, secondary, and tertiary', () => {
       const darkCss = readFileSync(resolve(process.cwd(), 'src/themes/dark.css'), 'utf8');
       const tokens = parseTokens(darkCss);
