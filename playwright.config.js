@@ -45,6 +45,6 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     // WebKit on the Linux runners paints in software, about 3 times slower than Chromium.
     { name: 'webkit',  use: { ...devices['Desktop Safari']  }, timeout: 60_000 },
-    { name: 'mobile',  use: { ...devices['iPhone SE']       } },
+    { name: 'mobile',  use: { ...devices['iPhone SE']       }, timeout: 60_000 },
   ],
 });

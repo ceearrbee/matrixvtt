@@ -87,10 +87,9 @@ jobs:
   e2e:
     name: Playwright + axe-core (Chromium / Firefox / WebKit / mobile)
     runs-on: ubuntu-latest
-    # 644 specs across four engines on a two-core runner. A green run is
-    # around 50 minutes; this is a hang catcher, not a budget. maxFailures
-    # is what keeps a failing run short.
-    timeout-minutes: 70
+    # About 1100 tests across four engines on a two-core runner. This is a
+    # hang catcher, not a budget. maxFailures is what keeps a failing run short.
+    timeout-minutes: 90
     needs: check
     steps:
       - uses: actions/checkout@v6
