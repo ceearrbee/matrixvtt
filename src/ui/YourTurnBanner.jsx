@@ -4,10 +4,10 @@ import { initiativeSignal } from '../state/signals.js';
 import { showsYourTurnBanner } from './combat/your-turn.js';
 
 // The banner leaves the DOM when the turn passes, and its button takes focus
-// with it. The strip comes first, the map region is the fallback.
+// with it. The strip comes first, the region around it is the fallback.
 function moveFocusOut(banner) {
   if (!banner?.contains(document.activeElement)) return;
-  const region = banner.closest('.almanac-map');
+  const region = banner.closest('.almanac-map, .turn-cards');
   for (const target of [region?.querySelector('.combat-init-strip'), region]) {
     target?.focus();
     if (target && document.activeElement === target) return;

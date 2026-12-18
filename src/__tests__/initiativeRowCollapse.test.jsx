@@ -93,6 +93,12 @@ describe('InitiativeEntry collapse/expand', () => {
     expect(host.querySelector('.ie__hp-adjust')).not.toBeNull();
   });
 
+  it('shows no HP buttons for an entry that has no HP number', () => {
+    const noHp = { token_id: 't1', name: 'Kael', initiative: 12 };
+    renderEntry({ ui: makeUi(), entry: noHp, current_index: 0, isExpanded: true, onExpand: () => {} });
+    expect(host.querySelector('.ie__hp-adjust')).toBeNull();
+  });
+
   it('active (current) row always shows the full body even when collapsed', () => {
     renderEntry({ ui: makeUi(), entry: KAEL, current_index: 0, isExpanded: false, onExpand: () => {} });
     expect(host.querySelector('.ie__ac')?.textContent).toMatch(/AC 16/);

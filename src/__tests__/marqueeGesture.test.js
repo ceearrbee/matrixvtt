@@ -30,7 +30,7 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext.__stubbed = true;
 });
 
-function makeRig({ tokens = [] } = {}) {
+function makeRig({ tokens = [], isGM = true, activeMapId } = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const stage = new Konva.Stage({ container, width: 400, height: 300 });
@@ -44,8 +44,9 @@ function makeRig({ tokens = [] } = {}) {
       walls: new Map(), pins: new Map(), templates: new Map(), drawings: [],
       map: { cell_px: 40, width_cells: 10, height_cells: 10 },
       settings: { grid_type: 'square' },
-      isGM: () => true,
-      isTokenVisibleToPlayer: () => true,
+      activeMapId,
+      isGM: () => isGM,
+      isTokenVisibleToPlayer: (t) => t.id !== 'fogged',
     },
     render: vi.fn(),
     requestRender: vi.fn(),
@@ -100,6 +101,22 @@ describe('select marquee gesture', () => {
     dispose = setupTools(rig.mr);
     down(rig.stage, 20, 20);
     expect(rig.mr.beginSelectMarquee).not.toHaveBeenCalled();
+  });
+
+  it('treats a press over a token of another map as empty ground', () => {
+    rig = makeRig({ tokens: [{ id: 'away', map_id: 'm2', col: 0, row: 0, size: 1 }], activeMapId: 'm1' });
+    dispose = setupTools(rig.mr);
+    down(rig.stage, 20, 20);
+    expect(rig.mr.beginSelectMarquee).toHaveBeenCalledWith(20, 20);
+    click(rig.stage, 20, 20);
+    expect(rig.mr.setSelectedToken).toHaveBeenCalledWith(null);
+  });
+
+  it('does not let a player pick a token in fog', () => {
+    rig = makeRig({ isGM: false, activeMapId: 'm1', tokens: [{ id: 'fogged', map_id: 'm1', col: 0, row: 0, size: 1 }] });
+    dispose = setupTools(rig.mr);
+    click(rig.stage, 20, 20);
+    expect(rig.mr.setSelectedToken).toHaveBeenCalledWith(null);
   });
 
   it('ignores a right press', () => {

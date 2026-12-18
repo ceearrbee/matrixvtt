@@ -22,6 +22,18 @@ describe('parseRoomTarget', () => {
       });
     });
 
+    // Room version 12 ids are a 43-character hash with no server part.
+    it('accepts a room version 12 id, bare and in a player link', () => {
+      const id = '!wUwLY_VcpHdzwz1pV45QARjWsrM-gV6ENcR7jPRtkOo';
+      expect(parseRoomTarget(id)).toEqual({ ok: true, target: id, via: [] });
+      const link = `https://example.org/app.html?join=${encodeURIComponent(id)}&via=localhost`;
+      expect(parseRoomTarget(link)).toEqual({ ok: true, target: id, via: ['localhost'] });
+    });
+
+    it('still refuses a bare word after the bang', () => {
+      expect(parseRoomTarget('!party').ok).toBe(false);
+    });
+
     it('accepts server names with ports', () => {
       expect(parseRoomTarget('!abc:server.org:8448').target).toBe('!abc:server.org:8448');
     });

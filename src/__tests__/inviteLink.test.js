@@ -91,6 +91,15 @@ describe('roomInviteLinks', () => {
     expect(links.matrixToLink).toBe('https://matrix.to/#/!room%3Ahs.example?via=hs.example');
   });
 
+  // A room version 12 id names no server, so the inviter's own server routes the join.
+  it('gives a room version 12 id the inviter\'s server as its via hint', async () => {
+    const roomId = '!wUwLY_VcpHdzwz1pV45QARjWsrM-gV6ENcR7jPRtkOo';
+    const manager = { roomId, userId: '@gm:hs.example', getRoomState: vi.fn().mockResolvedValue([]) };
+    const links = await roomInviteLinks(manager, OPTS);
+    expect(links.via).toEqual(['hs.example']);
+    expect(parseRoomTarget(links.playerLink)).toEqual({ ok: true, target: roomId, via: ['hs.example'] });
+  });
+
   it('returns null when there is no room at all', async () => {
     expect(await roomInviteLinks({ roomId: null, getRoomState: vi.fn().mockResolvedValue([]) }, OPTS)).toBeNull();
   });

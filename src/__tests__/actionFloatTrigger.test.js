@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { playActionFloat } from '../map/actions/action-float.js';
+import { fogSignal } from '../state/signals.js';
 import { tokenCentre } from '../map/token-geometry.js';
 import { logInboundChat } from '../ui/inbound-chat.js';
 import { handleDamage } from '../ui/state-updater.js';
@@ -26,12 +27,12 @@ function makeMapRenderer({ viewer = ME, gm = false, tokens, fog = { mode: null, 
   const state = {
     powerLevels: { users: gm ? { [viewer]: 100 } : {}, users_default: 0 },
     widgetManager: { userId: viewer },
-    fog,
     map: { id: 'm1', cell_px: 40, grid_type: 'square' },
     tokens: new Map(Object.entries(tokens ?? {
       't-npc': { id: 't-npc', map_id: 'm1', type: 'npc', col: 3, row: 4, size: 1, show_hp: true },
     })),
   };
+  fogSignal.value = new Map([['m1', fog]]);
   state.isGM = () => reader.isGM(state);
   state.isTokenVisibleToPlayer = (token, set) => reader.isTokenVisibleToPlayer(state, token, set);
   const addFloat = vi.fn();

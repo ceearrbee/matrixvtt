@@ -16,6 +16,17 @@ vi.mock('../standalone/StandaloneShell.jsx', () => ({ mountStandaloneShell: vi.f
 import { StandaloneApp } from '../standalone/bootstrap.js';
 import { saveFlight, saveClientId, loadClientId, hasFlight } from '../client/oidc-helpers.js';
 
+const FLIGHT = {
+  issuer: 'https://a/',
+  tokenEndpoint: 'https://a/token',
+  state: 'xyz',
+  clientId: 'cid',
+  redirectUri: 'https://site.test/matrixvtt/app.html',
+  homeserver: 'https://hs.example',
+  codeVerifier: 'verifier',
+  deviceId: 'DEVICE',
+};
+
 function makeApp(search) {
   const history = { replaceState: vi.fn() };
   const app = new StandaloneApp({
@@ -38,7 +49,7 @@ beforeEach(() => {
 
 describe('bootstrap OIDC callback', () => {
   it('finishes the login and clears the URL when this tab started a sign-in', async () => {
-    saveFlight({ issuer: 'https://a/', tokenEndpoint: 'https://a/token', state: 'xyz' });
+    saveFlight(FLIGHT);
     const { app, history } = makeApp('?code=abc&state=xyz');
     await app.bootstrap();
     expect(finishOidcLogin).toHaveBeenCalledWith(app, { kind: 'code', code: 'abc', state: 'xyz', iss: '' });
@@ -46,7 +57,7 @@ describe('bootstrap OIDC callback', () => {
   });
 
   it('passes an error redirect through', async () => {
-    saveFlight({ issuer: 'https://a/', tokenEndpoint: 'https://a/token', state: 'xyz' });
+    saveFlight(FLIGHT);
     const { app } = makeApp('?error=access_denied&state=xyz');
     await app.bootstrap();
     expect(finishOidcLogin.mock.calls[0][1]).toMatchObject({ kind: 'error', error: 'access_denied' });
@@ -71,7 +82,7 @@ describe('bootstrap OIDC callback', () => {
 
   it('drops a sign-in that never came back, and its client id, on a plain load', async () => {
     saveClientId('https://a/', 'https://site.test/matrixvtt/app.html', 'cid');
-    saveFlight({ issuer: 'https://a/', tokenEndpoint: 'https://a/token', state: 'xyz' });
+    saveFlight(FLIGHT);
     const { app } = makeApp('');
     app.setLoginError = vi.fn();
     await app.bootstrap();

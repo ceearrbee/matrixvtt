@@ -18,6 +18,7 @@ import {
   tieBreakStat, sheetFor, initiativeBonus, rollInitiativeValue, buildInitiativeEntry, tokensOnActiveMap,
 } from './initiative-entry.js';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
+import { isTokenAnnounceable } from '../../state/reader.js';
 
 function sideOf(token) {
   return token?.disposition || DISPOSITIONS.NEUTRAL;
@@ -69,7 +70,7 @@ async function commitOrder(ui, order) {
     showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to save initiative', error));
   }
   if (ui.chat) {
-    const isPublic = (entry) => ui.state.tokens?.get?.(entry?.token_id)?.visible !== false;
+    const isPublic = (entry) => isTokenAnnounceable(ui.state, ui.state.tokens?.get?.(entry?.token_id));
     const visibleOrder = order.filter(isPublic);
     if (visibleOrder.length > 0) {
       await ui.chat.announceInitiativeOrder(visibleOrder);
@@ -114,7 +115,10 @@ function promptForResolutionMode(onPick) {
  */
 export async function rollInitiative(ui, mode) {
   if (tokensOnActiveMap(ui).length === 0) {
-    ui._toast('Place tokens on the map before starting combat', 'info');
+    // Combat runs on the room map, which is not the one a looking GM sees.
+    ui._toast(ui.state.previewMapId
+      ? 'Combat starts on the map your players see, and it has no tokens. Stop looking, or put this map down.'
+      : 'Place tokens on the map before starting combat', 'info');
     return;
   }
 
@@ -180,5 +184,5 @@ export async function rollMyInitiative(ui, tokenId) {
   next.current_index = Math.max(0, next.order.findIndex((entry) => entry.id === currentId));
 
   await saveInitiative(ui, next);
-  if (ui.chat) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative.`);
+  if (ui.chat && isTokenAnnounceable(ui.state, token)) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative.`);
 }

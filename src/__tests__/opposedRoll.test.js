@@ -27,13 +27,13 @@ function makeUi(systemConfig = risus) {
       characters: new Map([['chr-1', {
         id: 'chr-1', name: 'Toast',
         cliches: { cliche1: 'YELL' }, attributes: { cliche1: 4 },
-        stress: [false, false, false, false, false, false],
+        stress: { 'Dice lost': [false, false, false, false, false, false] },
       }]]),
       npcs: new Map([['npc-1', {
         id: 'npc-1', name: 'Big Baddie',
         cliches: { cliche1: 'BITE', cliche2: 'GLARE' },
         attributes: { cliche1: 3, cliche2: 2 },
-        stress: [false, false, false, false, false, false],
+        stress: { 'Dice lost': [false, false, false, false, false, false] },
       }]]),
       selectedToken: 'tok-bb',
       updateToken: vi.fn().mockResolvedValue(undefined),
@@ -78,7 +78,7 @@ describe('resolveOpposedRoll', () => {
     // rng 0.99 → every die is a 6; attacker 4d6=24 beats defender 3d6=18.
     await resolveOpposedRoll(ui, { ...base, rng: () => 0.99 });
     const npc = ui.state.updateNPC.mock.calls[0][1];
-    expect(npc.stress.filter(Boolean)).toHaveLength(1);
+    expect(npc.stress['Dice lost'].filter(Boolean)).toHaveLength(1);
     const announced = ui.chat.announceMessage.mock.calls[0][0];
     expect(announced).toContain('YELL');
     expect(announced).toContain('BITE');
@@ -90,7 +90,7 @@ describe('resolveOpposedRoll', () => {
     // Attacker pool of 1 vs defender 3: all dice roll 6.
     await resolveOpposedRoll(ui, { ...base, attackerDice: 1, rng: () => 0.99 });
     const char = ui.state.updateCharacter.mock.calls[0][1];
-    expect(char.stress.filter(Boolean)).toHaveLength(1);
+    expect(char.stress['Dice lost'].filter(Boolean)).toHaveLength(1);
     expect(ui.state.updateNPC).not.toHaveBeenCalled();
   });
 
@@ -121,13 +121,29 @@ describe('resolveOpposedRoll', () => {
     const ui = makeUi();
     ui.state.npcs.set('npc-1', {
       id: 'npc-1', name: 'Big Baddie', cliches: {}, attributes: {},
-      stress: [false, false, false, false, false, false],
+      stress: { 'Dice lost': [false, false, false, false, false, false] },
     });
     await resolveOpposedRoll(ui, { ...base, rng: () => 0.99 });
     const announced = ui.chat.announceMessage.mock.calls[0][0];
     expect(announced).toContain('no rated pools');
     expect(announced).not.toMatch(/0d\d/);
     const npc = ui.state.updateNPC.mock.calls[0][1];
-    expect(npc.stress.filter(Boolean)).toHaveLength(1);
+    expect(npc.stress['Dice lost'].filter(Boolean)).toHaveLength(1);
+  });
+
+  it('keeps a hidden token out of chat but still resolves the roll', async () => {
+    const ui = makeUi();
+    ui.state.tokens.get('tok-bb').visible = false;
+    await resolveOpposedRoll(ui, { ...base, rng: () => 0.99 });
+    expect(ui.chat.announceMessage).not.toHaveBeenCalled();
+    expect(ui._log).toHaveBeenCalled();
+    expect(ui.state.updateNPC).toHaveBeenCalled();
+  });
+
+  it('keeps a hidden attacker out of chat too', async () => {
+    const ui = makeUi();
+    ui.state.tokens.get('tok-toast').visible = false;
+    await resolveOpposedRoll(ui, { ...base, rng: () => 0.99 });
+    expect(ui.chat.announceMessage).not.toHaveBeenCalled();
   });
 });

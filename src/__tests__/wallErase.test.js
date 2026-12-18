@@ -27,7 +27,7 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext.__stubbed = true;
 });
 
-function makeRig({ isGM = true, walls = [], drawings = [] } = {}) {
+function makeRig({ isGM = true, walls = [], drawings = [], templates = [], lights = [], pins = [], activeMapId } = {}) {
   const wallMap = new Map();
   for (const w of walls) wallMap.set(w.id, w);
   const container = document.createElement('div');
@@ -40,7 +40,10 @@ function makeRig({ isGM = true, walls = [], drawings = [] } = {}) {
     state: {
       drawings,
       walls: wallMap,
-      templates: new Map(),
+      templates: new Map(templates.map((t) => [t.id, t])),
+      lights: new Map(lights.map((l) => [l.id, l])),
+      pins: new Map(pins.map((p) => [p.id, p])),
+      activeMapId,
       tokens: new Map(),
       map: { cell_px: 40 },
       isGM: () => isGM,
@@ -48,7 +51,9 @@ function makeRig({ isGM = true, walls = [], drawings = [] } = {}) {
       removeDrawing: vi.fn().mockResolvedValue(undefined),
       removeWall: vi.fn().mockResolvedValue(undefined),
       removeTemplate: vi.fn().mockResolvedValue(undefined),
+      removeLight: vi.fn().mockResolvedValue(undefined),
     },
+    showPinContextMenu: vi.fn(),
     render: vi.fn(),
     _getTokenRadius: () => 15,
   };
@@ -113,5 +118,64 @@ describe('erase tool as a player', () => {
     rig = makeRig({ isGM: false, drawings: [line('theirs', '@other:s')] });
     await click();
     expect(rig.mr.state.removeDrawing).not.toHaveBeenCalled();
+  });
+});
+
+describe('tools on a map that is not the open one', () => {
+  let rig;
+  afterEach(() => { rig?.dispose(); rig?.stage.destroy(); rig?.container.remove(); });
+
+  const onMap = (map_id, item) => ({ ...item, map_id });
+  const press = async (x = 50, y = 1) => {
+    rig.stage._fire('mousedown', { evt: { button: 0, clientX: x, clientY: y }, target: rig.stage });
+    await Promise.resolve(); await Promise.resolve();
+  };
+
+  it('erase leaves a stroke on another map alone and removes the one on this map', async () => {
+    const line = (id, map_id) => onMap(map_id, { id, type: 'line', width: 3, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] });
+    rig = makeRig({ activeMapId: 'm1', drawings: [line('away', 'm2'), line('here', 'm1')] });
+    await press();
+    expect(rig.mr.state.removeDrawing).toHaveBeenCalledTimes(1);
+    expect(rig.mr.state.removeDrawing).toHaveBeenCalledWith('here');
+  });
+
+  it('erase leaves a wall on another map alone', async () => {
+    rig = makeRig({ activeMapId: 'm1', walls: [onMap('m2', wall)] });
+    await press();
+    expect(rig.mr.state.removeWall).not.toHaveBeenCalled();
+  });
+
+  it('erase leaves a template and a light on another map alone', async () => {
+    rig = makeRig({
+      activeMapId: 'm1',
+      templates: [onMap('m2', { id: 'tp', shape: 'circle', radius: 1, origin: { col: 0, row: 0 } })],
+      lights: [onMap('m2', { id: 'lt', x: 0, y: 0, radius_px: 80 })],
+    });
+    await press(2, 2);
+    expect(rig.mr.state.removeTemplate).not.toHaveBeenCalled();
+    expect(rig.mr.state.removeLight).not.toHaveBeenCalled();
+  });
+
+  it('erase still removes a template and a light on this map', async () => {
+    rig = makeRig({
+      activeMapId: 'm1',
+      templates: [onMap('m1', { id: 'tp', shape: 'circle', radius: 1, origin: { col: 5, row: 5 } })],
+      lights: [onMap('m1', { id: 'lt', x: 0, y: 0, radius_px: 80 })],
+    });
+    await press(2, 2);
+    expect(rig.mr.state.removeLight).toHaveBeenCalledWith('lt');
+    rig.stage._fire('mousedown', { evt: { button: 0, clientX: 200, clientY: 200 }, target: rig.stage });
+    await Promise.resolve(); await Promise.resolve();
+    expect(rig.mr.state.removeTemplate).toHaveBeenCalledWith('tp');
+  });
+
+  it('a right click opens the menu of a pin on this map, not one on another map', () => {
+    rig = makeRig({
+      activeMapId: 'm1',
+      pins: [onMap('m2', { id: 'away', col: 0, row: 0, label: 'Far' }), onMap('m1', { id: 'here', col: 0, row: 0, label: 'Near' })],
+    });
+    rig.stage._fire('contextmenu', { evt: { clientX: 20, clientY: 20, preventDefault() {} }, target: rig.stage });
+    expect(rig.mr.showPinContextMenu).toHaveBeenCalledTimes(1);
+    expect(rig.mr.showPinContextMenu.mock.calls[0][0]).toMatchObject({ id: 'here' });
   });
 });

@@ -8,7 +8,7 @@ import { currentTurnTokenId } from '../state/reader.js';
 
 const OPTIONAL_FIELDS = [
   'round', 'turn_token_id', 'actor_token_id', 'target_token_id',
-  'roll', 'outcome', 'delta', 'hp',
+  'roll', 'outcome', 'delta', 'effect', 'hp',
 ];
 
 /**

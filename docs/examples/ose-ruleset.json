@@ -64,6 +64,48 @@
       "high": 20
     }
   },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Attacks",
+        "source": "character_actions",
+        "filter": "attack",
+        "turn": true
+      },
+      {
+        "label": "Moves",
+        "source": "character_actions",
+        "filter": "other"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      },
+      {
+        "label": "Checks",
+        "source": "attributes"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "held",
+        "reason": "You are Held"
+      },
+      {
+        "condition": "paralyzed",
+        "reason": "You are Paralyzed"
+      },
+      {
+        "condition": "petrified",
+        "reason": "You are Petrified"
+      },
+      {
+        "condition": "sleeping",
+        "reason": "You are Sleeping"
+      }
+    ]
+  },
   "rolls": {
     "attribute": "1d20+{mod}",
     "skill": "1d20+{bonus}",

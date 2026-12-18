@@ -18,6 +18,7 @@ import { ensureGmRoom } from './gm-room.js';
 import { canSendToDevice, sendToDeviceMembers } from './client-ephemeral.js';
 import { accessTokenSignal, homeserverSignal, mediaDownloaderSignal } from '../state/ui-signals.js';
 import { GM_POWER_LEVEL, powerLevelOf } from '../state/reader.js';
+import { roomCreators, withCreators } from '../state/room-creators.js';
 
 export class ClientManager {
   constructor({ matrixClientClass = MatrixClient } = {}) {
@@ -40,34 +41,39 @@ export class ClientManager {
   /**
    * Fetch `mxc://` media with this session's access token. Matrix 1.11
    * moved downloads behind authentication and Synapse enforces it, so
-   * the URL cannot simply be handed to an `<img>`.
+   * the URL cannot simply be handed to an `<img>`. With a `size`, asks
+   * for a thumbnail, and takes the full image when the server has none.
    */
-  async downloadMedia(mxc) {
+  async downloadMedia(mxc, size) {
     if (typeof mxc !== 'string' || !mxc.startsWith('mxc://')) return null;
     const token = this._client?.accessToken;
     if (!token) return null;
     const path = mxc.slice(6);
     const base = this.homeserver || `https://${path.split('/')[0]}`;
-    const get = (bearer) => fetch(`${base}/_matrix/client/v1/media/download/${path}`, {
+    const thumb = size ? `thumbnail/${path}?width=${size.width}&height=${size.height}&method=scale` : null;
+    const get = (bearer, endpoint = thumb ?? `download/${path}`) => fetch(`${base}/_matrix/client/v1/media/${endpoint}`, {
       headers: { Authorization: `Bearer ${bearer}` },
     });
     const refresher = getRefresherFor(this.userId);
     const spentRefreshToken = refresher?.refreshToken();
-    let res = await get(token);
+    let bearer = token;
+    let res = await get(bearer);
     // An OIDC access token lasts minutes. Refresh once and retry, so an
     // expired token is not mistaken for a server without authenticated media.
     // The refresher skips the exchange when another caller already did it.
     if (res.status === 401 && refresher) {
       await refresher.refresh(spentRefreshToken);
-      res = await get(refresher.accessToken());
+      bearer = refresher.accessToken();
+      res = await get(bearer);
     }
-    if (!res.ok) throw new Error(`media fetch failed: ${res.status}`);
+    if (thumb && res.status === 404) res = await get(bearer, `download/${path}`);
+    if (!res.ok) throw Object.assign(new Error(`media fetch failed: ${res.status}`), { status: res.status });
     return res.blob();
   }
 
   /** Hand the media cache this session's way of reading media. */
   publishMediaDownloader() {
-    mediaDownloaderSignal.value = (mxc) => this.downloadMedia(mxc);
+    mediaDownloaderSignal.value = (mxc, size) => this.downloadMedia(mxc, size);
   }
 
   get homeserver() { return this._client?.homeserver ?? null; }
@@ -105,6 +111,8 @@ export class ClientManager {
     }
 
     await this._client.start();
+    // destroy() ran while the SDK was starting.
+    if (!this._client.sdk) return;
 
     this._apiAdapter = new MatrixApiAdapter(this._client, this.roomId, yjsManager);
     this.widgetApi = this._apiAdapter;
@@ -144,17 +152,18 @@ export class ClientManager {
   }
 
   async getRoomState() {
-    // matrix-js-sdk types narrow getStateEvents to (eventType, stateKey?) but
-    // the runtime accepts () to mean "all types"; cast to any to allow it.
-    const sdk = /** @type {any} */ (this._client.sdk);
+    const sdk = this._client.sdk;
     const room = sdk.getRoom(this.roomId);
     if (room) {
-      return room.currentState.getStateEvents().map(e => ({
-        type: e.getType(),
-        state_key: e.getStateKey(),
-        content: e.getContent(),
-        event_id: e.getId()
-      }));
+      // getStateEvents() with no type returns [] on the real SDK, so walk the map.
+      return [...room.currentState.events.values()]
+        .flatMap(byKey => [...byKey.values()])
+        .map(e => ({
+          type: e.getType(),
+          state_key: e.getStateKey(),
+          content: e.getContent(),
+          event_id: e.getId()
+        }));
     }
     // /sync hasn't yet delivered the room - fetch state directly via the
     // SDK's GET /rooms/{id}/state. (sdk.roomState, not getRoomState.)
@@ -196,16 +205,20 @@ export class ClientManager {
     // SDK store. Read power levels straight off the homeserver via the
     // SDK's roomState so the creator sees the GM wizard instead of
     // "Waiting for GM".
+    const { powerLevels, creators } = await this._readServerPowerLevels();
+    return powerLevelOf(withCreators(powerLevels, creators), this.userId);
+  }
+
+  /** Power levels and creators straight from the homeserver, for a room /sync has not delivered yet. */
+  async _readServerPowerLevels() {
     let state;
     try {
-      state = await retryOnRateLimit(() => sdk.roomState(this.roomId));
+      state = await retryOnRateLimit(() => this._client.sdk.roomState(this.roomId));
     } catch (err) {
       throw new VTTError(ErrorType.NETWORK, `Failed to get power level: ${err?.message}`, err);
     }
-    const pl = Array.isArray(state)
-      ? state.find(e => e.type === EVENT_TYPES.POWER_LEVELS)?.content
-      : null;
-    return powerLevelOf(pl, this.userId);
+    const find = (type) => (Array.isArray(state) ? state.find(e => e.type === type) : undefined);
+    return { powerLevels: find(EVENT_TYPES.POWER_LEVELS)?.content ?? null, creators: roomCreators(find(EVENT_TYPES.ROOM_CREATE)) };
   }
 
   async canEditRoomState() {
@@ -222,10 +235,20 @@ export class ClientManager {
   async setRoomPowerLevels(gmUserIds = []) {
     const sdk = this._client.sdk;
     const room = sdk.getRoom(this.roomId);
-    const current = room?.currentState.getStateEvents(EVENT_TYPES.POWER_LEVELS, '')?.getContent() ?? {};
-    const newPowerLevels = computeNewPowerLevels(current, gmUserIds);
+    const { powerLevels: current, creators } = room ? this._storedPowerLevels(room) : await this._readServerPowerLevels();
+    // Writing from nothing would reset every level in the room, the creator's included.
+    if (!current) throw new VTTError(ErrorType.STATE_WRITE, 'Could not read the room power levels, so none were changed.');
+    const newPowerLevels = computeNewPowerLevels(current, gmUserIds, creators);
     await this.sendStateEvent(EVENT_TYPES.POWER_LEVELS, '', newPowerLevels);
     this._canEditCache = { value: null, expiry: 0 };
+  }
+
+  _storedPowerLevels(room) {
+    const createEvent = room.currentState.getStateEvents(EVENT_TYPES.ROOM_CREATE, '');
+    return {
+      powerLevels: room.currentState.getStateEvents(EVENT_TYPES.POWER_LEVELS, '')?.getContent() ?? null,
+      creators: roomCreators(createEvent && { sender: createEvent.getSender(), content: createEvent.getContent() }),
+    };
   }
 
   async getRoomMembers() {

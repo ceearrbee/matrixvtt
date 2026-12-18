@@ -49,7 +49,7 @@ export async function updateFog(sm, fog) {
 export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
   const token = sm.tokens.get(tokenId);
   const map = getActiveMap(sm);
-  if (!token || !map) return;
+  if (!token || !map || token.map_id !== sm.activeMapId) return;
 
   const units = sm.settings?.systemConfig?.movement?.unitsPerCell || 5;
   const radiusCells = Math.ceil(radiusFeet / units);
@@ -59,7 +59,7 @@ export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
   const centerRow = token.row + (token.size || 1) / 2;
   const cellPx = map.cell_px || 40;
   const originPx = { x: centerCol * cellPx, y: centerRow * cellPx };
-  const walls = sm.walls ? [...sm.walls.values()] : [];
+  const walls = sm.walls ? [...sm.walls.values()].filter((w) => w.map_id === sm.activeMapId) : [];
 
   for (let r = -radiusCells; r <= radiusCells; r++) {
     for (let c = -radiusCells; c <= radiusCells; c++) {
@@ -89,10 +89,11 @@ export async function revealFogAroundToken(sm, tokenId, radiusFeet) {
  * is right depends on the fiction, so `settings.combat_follows_map`
  * lets the GM choose. Default true, which is the behaviour that
  * shipped.
+ * @param {string | null} id null puts the map away, so the room has none
  */
 export async function switchMap(sm, id) {
   requireGM(sm, 'switch maps');
-  if (!sm.maps.has(id)) return;
+  if (id !== null && !sm.maps.has(id)) return;
   if (sm.settings?.combat_follows_map === false && sm.initiative?.active) {
     sm.yjs.initiativeMap.set('', { active: false, round: 0, current_index: 0, order: [] });
   }
@@ -102,9 +103,8 @@ export async function switchMap(sm, id) {
 }
 
 /**
- * A new map reaches players only when the GM shows it, so while players
- * have a map the GM lands in a preview of the new one. A room with no
- * map yet has nothing to hide it from and goes straight to it. Fog
+ * A new map reaches players only when the GM shows it, so the GM lands in
+ * a preview of it. The first map of a room goes straight to players. Fog
  * starts covering the whole map unless the GM asked for it lifted.
  * @param {{ fogStart?: string }} [options]
  */
@@ -113,7 +113,7 @@ export async function createMap(sm, config, options = {}) {
   const id = await allocateEntityId('map', sm.maps);
   sm.yjs.mapsMap.set(id, config);
   if (options.fogStart === FOG_START.REVEALED) writeFog(sm.yjs, id, { mode: FOG_MODES.VISIBLE, revealed: [] });
-  if (sm.roomMapId && sm.maps.has(sm.roomMapId)) setPreviewMap(id);
+  if (sm.maps.size > 1) setPreviewMap(id);
   else await switchMap(sm, id);
   return id;
 }

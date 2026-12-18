@@ -64,10 +64,11 @@ describe('tokensInRect', () => {
   });
 });
 
-function makeMr({ isGM = true, tokens = [] } = {}) {
+function makeMr({ isGM = true, tokens = [], activeMapId } = {}) {
   return {
     state: {
       isGM: () => isGM,
+      activeMapId,
       map: { cell_px: CELL, width_cells: 10, height_cells: 10 },
       fog: { revealed: [] },
       tokens: tokenMap(tokens),
@@ -124,6 +125,17 @@ describe('completing a select marquee', () => {
     mr.areaSelectionCurrent = { x: 11, y: 11 };
     await completeAreaSelection(mr);
     expect(mr.setSelectedTokens).not.toHaveBeenCalled();
+  });
+
+  it('gives a GM only the tokens on the open map', async () => {
+    const mr = makeMr({ activeMapId: 'm1', tokens: [
+      { id: 'here', map_id: 'm1', col: 0, row: 0, size: 1 },
+      { id: 'there', map_id: 'm2', col: 1, row: 0, size: 1 },
+    ] });
+    beginSelectMarquee(mr, 0, 0);
+    mr.areaSelectionCurrent = { x: 80, y: 40 };
+    await completeAreaSelection(mr);
+    expect(mr.setSelectedTokens).toHaveBeenCalledWith(['here']);
   });
 
   it('gives a player only the tokens they can see', async () => {

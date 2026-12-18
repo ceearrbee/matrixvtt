@@ -1,0 +1,219 @@
+/* The GM's screen: one dark wooden board on the same table, with three papers
+   clipped to it and a well for the dice cut into it. */
+
+[data-shell="table"] .gm-screen {
+  --screen-gap: var(--space-3xl);
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) clamp(280px, 25%, 380px);
+  gap: var(--screen-gap);
+  height: 196px;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--table-gap)) calc(-1 * var(--table-gap));
+  padding: 18px var(--space-3xl) 0;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--table-board-wash), var(--table-board-wash)),
+    var(--table-wood-image) 0 0 / var(--table-board-wood-size);
+  box-shadow: inset 0 1px 0 var(--table-edge-light), 0 -1px 0 var(--table-edge-dark), 0 -6px 12px var(--table-edge-dark);
+}
+[data-shell="table"] .gm-screen__papers { display: contents; }
+[data-shell="table"] .gm-screen__panel {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+/* Plain paper, lit from the top left like every other object. */
+[data-shell="table"] .gm-screen__papers > .gm-screen__panel {
+  padding-top: var(--space-md);
+  border-radius: 1px 1px 0 0;
+  background: var(--table-screen-paper);
+  box-shadow: var(--table-paper-lie);
+}
+/* The clip */
+[data-shell="table"] .gm-screen__papers > .gm-screen__panel::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 26px);
+  width: 52px;
+  height: 17px;
+  border-radius: var(--border-radius-md) var(--border-radius-md) var(--border-radius-sm) var(--border-radius-sm);
+  background: var(--table-plastic-deep);
+  box-shadow: 0 2px 2px var(--table-edge-dark), inset 0 1px 0 var(--table-edge-light);
+}
+[data-shell="table"] .gm-screen__panel > * { flex: 1; min-width: 0; min-height: 0; }
+[data-shell="table"] .gm-screen .table-paper:not(.turn-area) { padding: var(--space-lg) var(--space-xl); background: none; box-shadow: none; }
+[data-shell="table"] .gm-screen .turn-area { flex: none; }
+/* In a fight the turn marker lies under the dice, so the board grows to hold it. */
+[data-shell="table"] .gm-screen:has(.turn-marker) { height: 290px; }
+[data-shell="table"] .gm-screen button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* The dice well: a recess in the board, lined with dark cloth. */
+[data-shell="table"] .gm-screen .dice-tray.table-plastic {
+  border-radius: 6px;
+  background: var(--table-well-lining);
+  box-shadow: var(--table-well-cut);
+}
+[data-shell="table"] .gm-screen .felt {
+  border: 0;
+  border-top: 1px solid var(--table-edge-light);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-shell="table"] .gm-screen .felt:hover { background: color-mix(in srgb, var(--color-background-hover) 35%, transparent); }
+
+@media (min-width: 769px) {
+  /* The sheets run past the foot of the screen, as a page in front of you does. */
+  [data-shell="table"] .gm-screen { --screen-run: 24px; }
+  [data-shell="table"] .gm-screen__papers > .gm-screen__panel { height: calc(100% + var(--screen-run)); }
+  [data-shell="table"] .gm-screen .table-paper:not(.turn-area) { padding-bottom: calc(var(--space-lg) + var(--screen-run)); }
+  [data-shell="table"] .gm-screen .gm-screen__dice { align-self: stretch; padding-bottom: 14px; }
+  [data-shell="table"] .gm-screen .dice-tray.table-plastic { flex: 1; gap: var(--space-md); padding: var(--space-lg) var(--space-xl); }
+  [data-shell="table"] .gm-screen .felt { min-height: 64px; }
+}
+
+/* Papers */
+[data-shell="table"] .gm-paper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-xl);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+[data-shell="table"] .gm-paper > * { flex: none; }
+[data-shell="table"] .gm-paper__head { display: flex; align-items: baseline; justify-content: space-between; }
+[data-shell="table"] .gm-paper__title { margin: 0; font: 600 18px/1.2 var(--font-headline); }
+[data-shell="table"] .gm-paper__text { margin: 0; font: 15px/1.4 var(--font-body); white-space: pre-line; }
+[data-shell="table"] .gm-paper__hint { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+[data-shell="table"] .gm-paper__links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-2xl); }
+
+[data-shell="table"] .show-list { margin: 0; padding: 0; list-style: none; }
+[data-shell="table"] .show-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 42px;
+  border-bottom: 1px solid var(--color-border-primary);
+  font-size: 13px;
+  line-height: 1.25;
+}
+[data-shell="table"] .show-row[draggable="true"] { cursor: grab; }
+[data-shell="table"] .show-row__what { flex: 1; min-width: 0; }
+[data-shell="table"] .show-row__name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 14px/1.25 var(--font-headline);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] button.show-row__name { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-shell="table"] .show-row small { color: var(--color-text-secondary); font-size: 12px; }
+[data-shell="table"] .show-row .dbt {
+  flex: none;
+  border: 1px solid var(--color-border-secondary);
+  background: none;
+  color: var(--color-text-primary);
+}
+[data-shell="table"] .gm-note__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+[data-shell="table"] .creature-actions { display: grid; gap: var(--space-sm); }
+[data-shell="table"] .creature-actions:empty { display: none; }
+[data-shell="table"] .creature-actions--checks { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+[data-shell="table"] .creature-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 30px;
+  padding: var(--space-xs) var(--space-lg);
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-sm);
+  background: none;
+  color: inherit;
+  font: 13px/1.3 var(--font-headline);
+  text-align: left;
+  cursor: pointer;
+}
+[data-shell="table"] .creature-action:hover { background: var(--color-background-hover); }
+[data-shell="table"] .creature-action[data-sunk="true"] { border-style: dashed; }
+[data-shell="table"] .creature-action span { text-align: right; }
+
+/* While a paper is dragged, the place that shows it to everyone is marked. */
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging]) .almanac-map,
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging]) .notebook[data-open="true"] {
+  outline: 3px dashed var(--color-focus);
+  outline-offset: -6px;
+}
+
+/* A handout also goes to one player, so their name cards say whose they are. */
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging="give"]) [data-player-id] {
+  outline: 2px dashed var(--color-focus);
+  outline-offset: -3px;
+}
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging="give"]) [data-player-id] :is(.party-card__hp, .combat-init-strip__hp) { display: none; }
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging="give"]) [data-player-id]::after {
+  content: attr(data-player-name);
+  overflow: hidden;
+  color: var(--color-text-info);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] .table-surface:has(.gm-screen[data-dragging="give"]) .almanac-map::after {
+  content: "Let go here to show everyone";
+  position: absolute;
+  z-index: var(--z-panel);
+  top: var(--space-md);
+  left: 50%;
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--table-paper);
+  box-shadow: var(--table-lie);
+  color: var(--color-text-primary);
+  font: 600 13px/1.3 var(--font-headline);
+  translate: -50% 0;
+}
+
+/* Map building tools on the rail, and the fog controls over the map. */
+[data-shell="table"] .table-rail { flex-direction: column; }
+[data-shell="table"] .map-setup {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border-primary);
+}
+[data-shell="table"] .map-setup .dtb-more > .dtb-btn { flex: 1; }
+[data-shell="table"] .almanac-map { position: relative; }
+[data-shell="table"] .fog-strip {
+  position: absolute;
+  z-index: var(--z-panel);
+  inset: var(--space-md) var(--space-md) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--space-sm);
+}
+[data-shell="table"] .almanac-map:has(.map-preview-banner) .fog-strip { top: 64px; }
+[data-shell="table"] .almanac-map:has(.fog-strip) .map-hint:not(.tool-hint) { display: none; }
+[data-shell="table"] .fog-strip .dtb-sep { display: none; }
+[data-shell="table"] .fog-strip .dtb-btn[data-tooltip]::after { display: none; }

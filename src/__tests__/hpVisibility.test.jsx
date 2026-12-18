@@ -6,7 +6,7 @@ vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
-  PointerSensor: {},
+  MouseSensor: {}, TouchSensor: {},
   closestCenter: vi.fn(),
 }));
 vi.mock('@dnd-kit/sortable', () => ({

@@ -96,7 +96,7 @@ function InviteBody({ ui, close }) {
     setError('');
     setSending(true);
     try {
-      await ui.widgetManager.inviteUser(userId);
+      await retryOnRateLimit(() => ui.widgetManager.inviteUser(userId));
       ui._toast?.(`Invited ${userId}. They will see the invite in their client.`, 'success');
       close();
     } catch (err) {

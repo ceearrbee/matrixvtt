@@ -28,6 +28,11 @@ export default defineConfig({
     baseURL: `https://localhost:${PORT}${BASE}`,
     // vite preview uses @vitejs/plugin-basic-ssl - self-signed cert.
     ignoreHTTPSErrors: true,
+    // Specs run in Classic unless they store another look. The table-*.spec.js files cover Table.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `https://localhost:${PORT}`, localStorage: [{ name: 'vtt:accessibility', value: '{"look":"classic"}' }] }],
+    },
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
     screenshot: 'only-on-failure',

@@ -117,6 +117,39 @@ test.describe('player-perspective entry', () => {
     );
   });
 
+  test('a player who picks a prepared character can move the token the GM placed', async ({ page }) => {
+    await playerConfig(page);
+    await page.addInitScript(() => localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'table' })));
+    await page.goto('app.html');
+    await expect(page.locator('[data-shell="table"]')).toBeVisible({ timeout: 15_000 });
+    await page.waitForFunction(
+      () => window.matrixVTTClient?.state?.isGM?.() === false && !!window.matrixVTTClient.state.tokens.get('tok-aria'),
+      null,
+      { timeout: 15_000 },
+    );
+    const GM = '@playwright:fake.matrix.test';
+    const ownerOf = () => page.evaluate(() => window.matrixVTTClient.state.tokens.get('tok-aria').owner_user_id);
+    expect(await ownerOf()).toBe(GM);
+
+    await page.getByRole('region', { name: 'Who are you?' }).waitFor();
+    await page.locator('.pick-card', { hasText: 'Aria Blackwood' }).filter({ hasText: 'Prepared by your GM' }).click();
+    await page.locator('[data-confirm]').click();
+    await expect.poll(ownerOf, { timeout: 15_000 }).toBe(PLAYER_ID);
+
+    // Arrow keys move the selected token only while the map has focus.
+    await page.evaluate(() => {
+      document.getElementById('map-canvas').focus();
+      window.matrixVTTClient.ui.mapRenderer.setSelectedToken('tok-aria');
+    });
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(
+      () => page.evaluate(() => window.matrixVTTClient.state.tokens.get('tok-aria').col),
+      { timeout: 10_000 },
+    ).toBe(6);
+    await expect(page.locator('[data-sonner-toast]', { hasText: /Sync failed|Failed to/ })).toHaveCount(0);
+  });
+
   test('the claim step stays open in a room with no characters yet', async ({ page }) => {
     await playerConfig(page, { withCharacter: false });
     await page.goto('app.html');

@@ -27,6 +27,12 @@ describe('calcModifier', () => {
     expect(calcModifier(null, 10)).toBeNull();
   });
 
+  it('a score that was never set has no modifier', () => {
+    expect(calcModifier(dnd5e, undefined)).toBeNull();
+    expect(calcModifier(dnd5e, null)).toBeNull();
+    expect(calcModifier(dnd5e, 0)).toBe(-5);
+  });
+
   it('custom formula overrides behaviour entirely', () => {
     const flat = { formulas: { ability_mod: '@score' } };
     expect(calcModifier(flat, 7)).toBe(7);

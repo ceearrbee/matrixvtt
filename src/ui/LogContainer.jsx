@@ -10,7 +10,8 @@
  *                   the chronological log)
  *
  * While the GM has a wall, light, pin or fog tool active the surface
- * folds to a "Show log" strip (see log-collapse.js).
+ * folds to a "Show log" strip (see log-collapse.js), unless the shell
+ * passes `fold: false`.
  *
  * The internal live/scenes sub-tabs the previous incarnation owned
  * have been retired - channel selection lives in the rail now, so this
@@ -25,8 +26,8 @@ import { CHANNEL_KEYS } from '../utils/constants.js';
 import { useLogCollapse } from './use-log-collapse.js';
 import { showLog } from './log-collapse.js';
 
-export function LogContainer({ ui }) {
-  const { collapsed, tool, rootRef, stripRef, contentRef, unread, settledUnread } = useLogCollapse(ui);
+export function LogContainer({ ui, fold = true }) {
+  const { collapsed, tool, rootRef, stripRef, contentRef, unread, settledUnread } = useLogCollapse(ui, fold);
   const channel = activeChannelSignal.value || CHANNEL_KEYS.LIVE;
   const isScene = typeof channel === 'string' && channel.startsWith(CHANNEL_KEYS.SCENE_PREFIX);
   const Content = isScene ? ScenesForum : LogPanel;
@@ -47,5 +48,12 @@ export function LogContainer({ ui }) {
           settledUnread > 0 ? `${settledUnread} new log ${settledUnread === 1 ? 'entry' : 'entries'}` : ''),
       ]
     : h('div', { class: 'log-container__content', ref: contentRef, tabindex: -1 },
+        isScene && h('button', {
+          key: 'back', type: 'button', class: 'dbt dbt--sm log-container__back',
+          onClick: () => {
+            contentRef.current?.focus();
+            activeChannelSignal.value = CHANNEL_KEYS.LIVE;
+          },
+        }, 'Back to the whole story'),
         h(Content, { ui, key: isScene ? 'scenes' : 'live' })));
 }

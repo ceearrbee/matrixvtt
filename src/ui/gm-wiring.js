@@ -4,13 +4,13 @@
  * delete-session entry in settings-panel.js.
  */
 
-import { applyLongRest as applyLongRestFn, adjustXP as adjustXPFn, adjustHP as adjustHPFn, adjustTokenHP as adjustTokenHPFn, setHP as setHPFn } from './gm/entity-ops.js';
+import { applyRest as applyRestFn, adjustXP as adjustXPFn, adjustHP as adjustHPFn, adjustTokenHP as adjustTokenHPFn, setHP as setHPFn } from './gm/entity-ops.js';
 import { toggleFog as toggleFogFn, revealAllFog as revealAllFogFn, hideAllFog as hideAllFogFn } from './gm/fog-ops.js';
 import { healAll as healAllFn, clearAllConditions as clearAllConditionsFn } from './gm/bulk-ops.js';
 import { deleteSession as deleteSessionFn } from './gm/session-ops.js';
 
 export function attachGMMethods(ui) {
-  ui.applyLongRest = () => applyLongRestFn(ui);
+  ui.applyRest = () => applyRestFn(ui);
   ui.adjustXP = (id, amt) => adjustXPFn(ui, id, amt);
   ui.toggleFog = () => toggleFogFn(ui);
   ui.revealAllFog = () => revealAllFogFn(ui);

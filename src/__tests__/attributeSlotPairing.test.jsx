@@ -58,7 +58,7 @@ describe('DynamicAttributes with paired slots (Risus)', () => {
     const roll = vi.fn();
     const { container } = mount(risus, character, roll);
     fireEvent.click(container.querySelector('.ab'));
-    expect(roll).toHaveBeenCalledWith('Swashbuckler', 4);
+    expect(roll).toHaveBeenCalledWith('Swashbuckler', 4, character);
   });
 });
 

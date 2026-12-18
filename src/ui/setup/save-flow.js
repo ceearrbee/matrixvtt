@@ -11,8 +11,8 @@ import {
 import { publishListedSettings } from '../../state/campaign-listing.js';
 import { showNextStepsAgain } from '../next-steps-session.js';
 import { showInvitePlayerModal } from '../InvitePlayerModal.jsx';
-import { requestTourOffer } from '../tour/tour-state.js';
 import { setupInviteOpenSignal } from '../arrival-queue.js';
+import { tableLookOn } from '../look.js';
 import { describeError, VTTError, ErrorType } from '../../utils/errorHandling.js';
 import { validateRuleset } from '../../engine/validateRuleset.js';
 import { formatEntityTypeLabel } from '../../utils/format.js';
@@ -33,6 +33,7 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
 
     ui.state.initBlankCampaign(choice.campaignName || 'New campaign', choice.gameSystem, {
       starterScene: choice.starterScene === true,
+      mapDown: !tableLookOn(),
     });
     await _applyImports(ui, choice.imports ?? {});
 
@@ -52,7 +53,8 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
           if (!result.verified) {
             const sample = result.discrepancies.slice(0, 3)
               .map((d) => `${formatEntityTypeLabel(d.type)}: ${d.issue}`).join('; ');
-            throw new Error(
+            throw new VTTError(
+              ErrorType.STATE_WRITE,
               `${result.discrepancies.length} write(s) didn't land on the server (e.g. ${sample}). Reload and try again, or export a backup first.`,
             );
           }
@@ -71,9 +73,10 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
           const published = await publishYjsSnapshot(ui.state);
           onProgress(1, published ? 'snapshot saved' : 'failed');
           if (!published) {
-            throw new Error(
-              "The campaign didn't finish saving. This is usually the server " +
-              'asking us to slow down. Wait a few seconds, then press Create campaign again.',
+            throw new VTTError(
+              ErrorType.STATE_WRITE,
+              "The campaign didn't finish saving. The server may be asking us to slow down, " +
+              'or this account may not be allowed to save in this room. Wait a few seconds, then press Create campaign again.',
             );
           }
         } },
@@ -96,7 +99,8 @@ export async function runSetupFlow(ui, /** @type {WizardChoice} */ choice, onDon
   // where the old toast said "you are the GM" and then vanished. Clear
   // any earlier dismissal so a fresh campaign gets the list back.
   showNextStepsAgain(ui.widgetManager?.userId);
-  requestTourOffer(ui.widgetManager?.roomId);
+  // Table begins in the book and asks for players on the next paper.
+  if (tableLookOn()) return;
   setupInviteOpenSignal.value = true;
   showInvitePlayerModal(ui);
 }

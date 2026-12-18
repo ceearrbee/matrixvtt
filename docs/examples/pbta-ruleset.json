@@ -57,7 +57,47 @@
     "crit": {
       "low": 2,
       "high": 12
-    }
+    },
+    "outcomes": [
+      {
+        "key": "full",
+        "label": "Full hit",
+        "min": 10
+      },
+      {
+        "key": "partial",
+        "label": "Partial hit",
+        "min": 7
+      },
+      {
+        "key": "miss",
+        "label": "Miss"
+      }
+    ]
+  },
+  "combat": {
+    "defenseKey": null
+  },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Moves",
+        "source": "skills"
+      },
+      {
+        "label": "Actions",
+        "source": "character_actions"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      },
+      {
+        "label": "Checks",
+        "source": "attributes"
+      }
+    ]
   },
   "rolls": {
     "attribute": "2d6+{mod}",
@@ -81,43 +121,78 @@
       "key": "act_under_pressure",
       "label": "Act Under Pressure",
       "attribute": "cool",
-      "description": "When you do something risky while danger bears down, roll 2d6+Cool. 10+: you pull it off cleanly. 7-9: you manage it, but the GM offers a cost, a compromise, or an ugly choice. 6-: it goes wrong and the danger lands."
+      "description": "When you do something risky while danger bears down, roll 2d6+Cool.",
+      "results": {
+        "full": "You pull it off cleanly.",
+        "partial": "You manage it, but the GM offers a cost, a compromise, or an ugly choice.",
+        "miss": "It goes wrong and the danger lands."
+      }
     },
     {
       "key": "use_force",
       "label": "Use Force",
       "attribute": "hard",
-      "description": "When you take something by force or threat, roll 2d6+Hard. 10+: you take it and choose the terms. 7-9: you take it, but pick one: you draw unwanted attention, you take harm, or you break something you needed. 6-: they turn it back on you."
+      "description": "When you take something by force or threat, roll 2d6+Hard.",
+      "results": {
+        "full": "You take it and choose the terms.",
+        "partial": "You take it, but pick one: you draw unwanted attention, you take harm, or you break something you needed.",
+        "miss": "They turn it back on you."
+      }
     },
     {
       "key": "charm_someone",
       "label": "Charm Someone",
       "attribute": "hot",
-      "description": "When you press someone with charm, leverage, or promises, roll 2d6+Hot. 10+: they go along with what you want. 7-9: they need something concrete first, a promise, proof, or payment. 6-: you have shown your hand."
+      "description": "When you press someone with charm, leverage, or promises, roll 2d6+Hot.",
+      "results": {
+        "full": "They go along with what you want.",
+        "partial": "They need something concrete first, a promise, proof, or payment.",
+        "miss": "You have shown your hand."
+      }
     },
     {
       "key": "read_the_scene",
       "label": "Read the Scene",
       "attribute": "sharp",
-      "description": "When you size up a charged situation, roll 2d6+Sharp. 10+: ask the GM three questions about the scene. 7-9: ask one. 6-: you misread it, and acting on the wrong picture costs you."
+      "description": "When you size up a charged situation, roll 2d6+Sharp.",
+      "results": {
+        "full": "Ask the GM three questions about the scene.",
+        "partial": "Ask the GM one question about the scene.",
+        "miss": "You misread it, and acting on the wrong picture costs you."
+      }
     },
     {
       "key": "read_a_person",
       "label": "Read a Person",
       "attribute": "sharp",
-      "description": "When you study someone in a charged interaction, roll 2d6+Sharp. 10+: hold three questions to ask about them while you interact. 7-9: hold one. 6-: they read you instead."
+      "description": "When you study someone in a charged interaction, roll 2d6+Sharp.",
+      "results": {
+        "full": "Hold three questions to ask about them while you interact.",
+        "partial": "Hold one question to ask about them while you interact.",
+        "miss": "They read you instead."
+      }
     },
     {
       "key": "open_your_mind",
       "label": "Open Your Mind",
       "attribute": "weird",
-      "description": "When you reach past the ordinary, whatever that means in your setting, roll 2d6+Weird. 10+: a clear vision, contact, or truth. 7-9: a partial, distorted, or costly glimpse. 6-: something notices you."
+      "description": "When you reach past the ordinary, whatever that means in your setting, roll 2d6+Weird.",
+      "results": {
+        "full": "A clear vision, contact, or truth.",
+        "partial": "A partial, distorted, or costly glimpse.",
+        "miss": "Something notices you."
+      }
     },
     {
       "key": "help_or_hinder",
       "label": "Help or Hinder",
       "attribute": "cool",
-      "description": "When you help or get in the way of someone rolling a move, roll 2d6+Cool. 10+: they take +2 or -2 to their roll, your choice. 7-9: same, but you expose yourself to the same danger or fallout. 6-: you make it worse for both of you."
+      "description": "When you help or get in the way of someone rolling a move, roll 2d6+Cool.",
+      "results": {
+        "full": "They take +2 or -2 to their roll, your choice.",
+        "partial": "They take +2 or -2 to their roll, but you expose yourself to the same danger or fallout.",
+        "miss": "You make it worse for both of you."
+      }
     }
   ],
   "character_sheet": {

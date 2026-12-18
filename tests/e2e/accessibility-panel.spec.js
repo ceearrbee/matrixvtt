@@ -44,4 +44,31 @@ test.describe('accessibility panel', () => {
     await page.locator('#acc-theme').selectOption('high-contrast');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'high-contrast');
   });
+
+  test('the Look select swaps the shell and back with one map canvas', async ({ page }) => {
+    await openAppearanceSection(page);
+    const look = page.locator('#acc-look');
+    await expect(page.locator('[data-shell="conversation"]')).toHaveCount(1);
+
+    await look.selectOption('table');
+    await expect(page.locator('[data-shell="table"]')).toHaveCount(1);
+    await expect(page.locator('[data-shell="conversation"]')).toHaveCount(0);
+    await expect(page.locator('#map-canvas .konvajs-content')).toHaveCount(1);
+
+    await look.selectOption('classic');
+    await expect(page.locator('[data-shell="conversation"]')).toHaveCount(1);
+    await expect(page.locator('[data-shell="table"]')).toHaveCount(0);
+    await expect(page.locator('#map-canvas .konvajs-content')).toHaveCount(1);
+  });
+
+  test('a phone in Table can get back to Classic', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'table' })));
+    await page.goto('app.html');
+    await page.locator('.campaign-plate__name').click();
+    await page.locator('[data-menu-item="settings"]').click();
+    await page.locator('#settings-tab-appearance').click();
+    await page.locator('#acc-look').selectOption('classic');
+    await expect(page.locator('[data-shell="conversation"]')).toHaveCount(1);
+  });
 });

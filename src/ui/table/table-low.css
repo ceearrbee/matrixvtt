@@ -1,0 +1,57 @@
+/* Lowered: your place folds down to its top edge and the map takes the room.
+   A phone has its own rules in phone.css. */
+
+@media (min-width: 769px) {
+  [data-shell="table"] .table-surface[data-low="true"] {
+    grid-template-columns: 128px minmax(0, 1fr) clamp(250px, 22%, 290px);
+  }
+  [data-shell="table"] .table-surface[data-low="true"] .seat,
+  [data-shell="table"] .table-surface[data-low="true"] .gm-screen { height: 120px; }
+  [data-shell="table"] .table-surface[data-low="true"] .seat {
+    grid-template-columns: clamp(220px, 25%, 318px) minmax(0, 1fr) clamp(250px, 22%, 290px);
+  }
+  [data-shell="table"] .table-surface[data-low="true"] .hand { overflow: hidden; }
+  [data-shell="table"] .table-surface[data-low="true"] .hand-slot { transform: none; }
+  [data-shell="table"] .table-surface[data-low="true"] .seat__side {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  [data-shell="table"] .table-surface[data-low="true"] .dice-tray { flex: 1; min-width: 0; }
+  [data-shell="table"] .table-surface[data-low="true"] .dice-tray__set,
+  [data-shell="table"] .table-surface[data-low="true"] .dice-tray__row,
+  [data-shell="table"] .table-surface[data-low="true"] .turn-area__beads { display: none; }
+  [data-shell="table"] .table-surface[data-low="true"] .felt { min-height: 80px; }
+  [data-shell="table"] .table-surface[data-low="true"] .felt__text { white-space: nowrap; }
+  [data-shell="table"] .table-surface[data-low="true"] .turn-marker { width: 72px; }
+  [data-shell="table"] .table-surface[data-low="true"] .turn-area { flex: none; padding: var(--space-sm); }
+  [data-shell="table"] .table-surface[data-low="true"] .turn-area:not(:has(.turn-marker)) { display: none; }
+
+  /* The GM keeps Previous turn and End combat. The meta line and the plate's
+     extras wait for Raise, but a lost connection still shows on the plate. */
+  [data-shell="table"] .table-surface[data-low="true"] .combat-init-strip__meta,
+  [data-shell="table"] .table-surface[data-low="true"] .campaign-plate > :not(.campaign-plate__title, .campaign-plate__sync[data-ok="false"]) { display: none; }
+
+  /* The left edge keeps its icons and portraits; the words stay for screen readers. */
+  [data-shell="table"] .table-surface[data-low="true"] .campaign-plate { padding: var(--space-xs) var(--space-md); }
+  [data-shell="table"] .table-surface[data-low="true"] .campaign-plate__name { font-size: 13px; }
+  [data-shell="table"] .table-surface[data-low="true"] .table-edge { gap: var(--space-md); }
+  [data-shell="table"] .table-surface[data-low="true"] .draw-toolbar--labelled { width: auto; }
+  [data-shell="table"] .table-surface[data-low="true"] .dtb-btn__label,
+  [data-shell="table"] .table-surface[data-low="true"] .party-card > :not(.avatar),
+  [data-shell="table"] .table-surface[data-low="true"] .combat-init-strip__row > :not(.avatar, .combat-init-strip__roll) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-shell="table"] .table-surface[data-low="true"] .turn-cards button.dbt { padding: var(--space-2xs); font-size: var(--font-size-xs); }
+  [data-shell="table"] .table-surface[data-low="true"] .room-notice__text { flex-basis: 100%; }
+  [data-shell="table"] .table-surface[data-low="true"] .party-card,
+  [data-shell="table"] .table-surface[data-low="true"] .combat-init-strip__row {
+    position: relative;
+    grid-template-columns: 32px;
+    justify-content: center;
+    padding: var(--space-xs);
+  }
+}

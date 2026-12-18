@@ -124,4 +124,16 @@ describe('FloatingPopup', () => {
     expect(titleEl).not.toBeNull();
     expect(titleEl.textContent).toBe('Character Sheet');
   });
+
+  it('returns focus to the opener after it was pinned', () => {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const popup = (pinned) => h(FloatingPopup, { open: true, name: 'guide', title: 'Guide', onClose: () => {}, pinned, onTogglePin: () => {} }, 'body');
+    const { rerender, unmount } = render(popup(false));
+    document.querySelector('[data-popup-pin]').focus();
+    rerender(popup(true));
+    unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
 });

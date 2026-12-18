@@ -10,9 +10,9 @@ import { attachFogYjs } from '../../tests/mocks/fogYjs.mock.js';
 
 function makeSm({ walls = [], token, map } = {}) {
   const wallMap = new Map();
-  for (const w of walls) wallMap.set(w.id, w);
+  for (const w of walls) wallMap.set(w.id, { map_id: 'm1', ...w });
   const tokenMap = new Map();
-  if (token) tokenMap.set(token.id, token);
+  if (token) tokenMap.set(token.id, { map_id: 'm1', ...token });
   const sm = {
     tokens: tokenMap,
     walls: wallMap,
@@ -69,6 +69,20 @@ describe('revealFogAroundToken with walls', () => {
     await revealFogAroundToken(sm, 't1', 10);
     expect(sm.fog.revealed.length).toBeGreaterThan(0);
     expect(sm.fog.revealed).toContain('5,5');
+  });
+
+  it('does nothing for a token on another map', async () => {
+    const sm = makeSm({ token: { id: 't1', map_id: 'm2', col: 5, row: 5, size: 1 }, map: map10 });
+    await revealFogAroundToken(sm, 't1', 10);
+    expect(sm.fog.revealed).toEqual([]);
+  });
+
+  it('ignores the walls of other maps', async () => {
+    const token = { id: 't1', col: 2, row: 5, size: 1 };
+    const wall = { id: 'w', map_id: 'm2', p1: { x: 200, y: 0 }, p2: { x: 200, y: 400 }, blocks_sight: true };
+    const sm = makeSm({ token, walls: [wall], map: map10 });
+    await revealFogAroundToken(sm, 't1', 25);
+    expect(sm.fog.revealed).toContain('6,5');
   });
 
   it('skips cells on the far side of a sight-blocking wall', async () => {

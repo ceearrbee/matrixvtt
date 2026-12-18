@@ -29,10 +29,10 @@ export function oidcClientMetadata({ origin, base = '/' }) {
   const dir = base.endsWith('/') ? base : `${base}/`;
   const clientUri = `${origin}${dir}`;
   return {
-    clientName: 'MatrixVTT',
-    clientUri,
-    applicationType: 'web',
-    redirectUris: [`${clientUri}app.html`],
+    client_name: 'MatrixVTT',
+    client_uri: clientUri,
+    application_type: 'web',
+    redirect_uris: [`${clientUri}app.html`],
   };
 }
 
@@ -75,27 +75,27 @@ export function callbackMismatch(callback, flight) {
   return '';
 }
 
-/** The SDK keeps its PKCE state under mx_oidc_<state>; drop it when a sign-in ends without a token exchange. */
-export function forgetOidcState(state, storage = window.sessionStorage) {
-  try { storage.removeItem(`mx_oidc_${state}`); } catch { /* private mode */ }
-}
-
 export function oidcErrorMessage(callback) {
   if (callback.error === 'access_denied') return 'Sign-in was cancelled.';
   return `The server could not sign you in${callback.description ? `: ${callback.description}` : '.'}`;
 }
 
-/** Fresh random value for the OIDC nonce. */
-export function randomNonce(cryptoApi = globalThis.crypto) {
+/** Fresh random value for the OIDC state. */
+export function randomState(cryptoApi = globalThis.crypto) {
   const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+const FLIGHT_STRINGS = [
+  'issuer', 'tokenEndpoint', 'state', 'clientId', 'redirectUri', 'homeserver', 'codeVerifier', 'deviceId',
+];
+
 /**
  * The redirect is a full page navigation, so what the callback needs
  * is parked in sessionStorage: it proves this tab started a sign-in,
- * holds the state to compare on return, and carries the token and
- * revocation endpoints for later refreshes and sign-out.
+ * holds the state to compare on return, carries the PKCE verifier,
+ * device id, client id and redirect URI the code exchange repeats, and
+ * the token and revocation endpoints for later refreshes and sign-out.
  */
 export function saveFlight(flight, storage = window.sessionStorage) {
   try { storage.setItem(FLIGHT_KEY, JSON.stringify(flight)); } catch { /* private mode */ }
@@ -106,12 +106,7 @@ export function takeFlight(storage = window.sessionStorage) {
     const raw = storage.getItem(FLIGHT_KEY);
     storage.removeItem(FLIGHT_KEY);
     const flight = JSON.parse(raw || 'null');
-    return flight
-      && typeof flight.issuer === 'string'
-      && typeof flight.tokenEndpoint === 'string'
-      && typeof flight.state === 'string'
-      ? flight
-      : null;
+    return flight && FLIGHT_STRINGS.every((key) => typeof flight[key] === 'string') ? flight : null;
   } catch {
     return null;
   }

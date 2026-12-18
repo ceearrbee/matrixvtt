@@ -90,7 +90,8 @@ describe('ScenesDrawer', () => {
 
 describe('JournalDrawer', () => {
   it('renders handout + page rows and routes clicks through openDoc', () => {
-    const handouts = new Map([['h1', { id: 'h1', title: 'Local Rumors', visible_to_players: true }]]);
+    // The handout form stores no id field; the map key is the id.
+    const handouts = new Map([['h1', { title: 'Local Rumors', visible_to_players: true }]]);
     // Journal + Handouts are the categories open by default in the drawer.
     const pages = new Map([['p1', { id: 'p1', title: 'Session Notes', kind: PAGE_KINDS.JOURNAL, visibility: 'players' }]]);
     const ui = makeUi();

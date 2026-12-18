@@ -17,6 +17,8 @@ test.describe('markdown import dialog', () => {
 
   test('Escape closes the dialog', async ({ page }) => {
     await openImportDialog(page);
+    // The dialog listens for Escape just after it is painted, then takes focus.
+    await expect(page.locator('#import-md-modal :focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.locator('#import-md-modal')).toHaveCount(0);
   });

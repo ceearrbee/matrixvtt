@@ -135,13 +135,6 @@ export const LongPostIcon = () => h(Svg, {}, [
 ]);
 
 // Initiative panel
-export const StartCombatIcon = () => h(Svg, {}, [
-  // Same crossed-swords as the Combat tab but at slightly larger
-  // scale; the start button is verb-heavier so we let it breathe.
-  h('line', { x1: 3, y1: 3, x2: 11, y2: 11 }),
-  h('line', { x1: 13, y1: 3, x2: 5, y2: 11 }),
-]);
-
 export const EndCombatIcon = () => h(Svg, {}, [
   h('rect', { x: 4, y: 4, width: 8, height: 8, fill: 'currentColor' }),
 ]);
@@ -255,6 +248,10 @@ export const StarIcon = () => h(Svg, {}, [
 
 export const SelectIcon = () => h(Svg, {}, [
   h('path', { d: 'M4 2.5 12 9l-4 .6 2.2 4-1.8.9-2.2-4L4 13z' }),
+]);
+
+export const DrawIcon = () => h(Svg, {}, [
+  h('path', { d: 'M2.5 11C4 3 7 2.5 7.5 7.5S11 13.5 13.5 5' }),
 ]);
 
 export const PencilIcon = () => h(Svg, {}, [

@@ -19,7 +19,7 @@ import {
  * Grouped create actions. Each `run` calls an existing ui create flow.
  * @param {any} ui
  */
-function groups(ui) {
+export function createGroups(ui) {
   const spellSchools = ui.state?.settings?.systemConfig?.spell_schools;
   const hasSpells = Array.isArray(spellSchools) && spellSchools.length > 0;
   return [
@@ -55,7 +55,7 @@ export function openNewMenu(ui) {
   openModal((close) =>
     h(Modal, { id: 'new-entity-modal', title: 'Create new', maxWidth: MODAL_WIDTHS.MEDIUM, onClose: close },
       h('div', { class: 'new-menu' },
-        groups(ui).map((g) => h('section', { key: g.title, class: 'new-menu__group' }, [
+        createGroups(ui).map((g) => h('section', { key: g.title, class: 'new-menu__group' }, [
           h('h3', { class: 'new-menu__title' }, g.title),
           h('div', { class: 'new-menu__grid' },
             g.items.map((it) => h('button', {

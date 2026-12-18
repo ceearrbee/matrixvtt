@@ -5567,7 +5567,7 @@
    ],
    "source": "SRD 5.1",
    "higher_level": "When you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for every two slot levels above the 2nd.",
-   "damage": "1d8 + MOD",
+   "damage": "1d8",
    "damage_type": "force"
   },
   {

@@ -24,6 +24,7 @@ const SQRT3 = Math.sqrt(3);
  */
 const DEFAULT_GRID_HALO = 'rgba(0, 0, 0, 0.28)';
 const HALO_WIDTH_PX = 2.5;
+const EDGE_SHADOW_PX = [1, 2, 4, 6, 8];
 
 export function createGridLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -34,6 +35,10 @@ export function createGridLayer(stage, mr) {
     sceneFunc: (context) => paintGrid(context._context, mr),
   });
   layer.add(shape);
+  layer.add(new Konva.Shape({
+    listening: false,
+    sceneFunc: (context) => paintMapEdge(context._context, mr),
+  }));
 
   function sync() { layer.batchDraw(); }
 
@@ -46,6 +51,25 @@ export function createGridLayer(stage, mr) {
   });
 
   return { layer, dispose, sync };
+}
+
+/**
+ * The shadow a map lying on a table throws to its right and below. Flat
+ * strips, because a blurred shadow would be computed again on every pan.
+ */
+export function paintMapEdge(ctx, mr) {
+  const map = mr.state?.map;
+  const color = mr._colors?.edgeShadow;
+  if (!map || !color) return;
+  const zoom = mr.zoom || 1;
+  const w = map.width_cells * map.cell_px;
+  const h = map.height_cells * map.cell_px;
+  ctx.fillStyle = color;
+  for (const px of EDGE_SHADOW_PX) {
+    const reach = px / zoom;
+    ctx.fillRect(w, reach, reach, h);
+    ctx.fillRect(reach, h, w - reach, reach);
+  }
 }
 
 /**

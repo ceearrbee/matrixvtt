@@ -116,7 +116,7 @@ export function createTokensLayer(stage, mr) {
     // Second pass: place name labels above their markers, stacking upward
     // when they would overlap. Pin labels share the same pass.
     const pinGroups = mr._pinsLayer?.groups;
-    const sig = labelSignature(visible, pinsSignal.value, mr.zoom, activeId);
+    const sig = labelSignature(visible.filter((t) => keep.has(t.id)), pinsSignal.value, mr.zoom, activeId);
     if (sig !== _lastLabelSig) {
       _lastLabelSig = sig;
       placeAllLabels(groups, pinGroups, mr);

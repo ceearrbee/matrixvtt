@@ -7,6 +7,8 @@ import { useRef, useLayoutEffect } from 'preact/hooks';
 import { bindModalSubmit } from '../utils/forms.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
+import { EVERYONE, PRIVATE_HANDOUT_NOTICE, handoutPlayers, readersFields, readersValue } from './handout-readers.js';
+import { memberDisplayName } from './member-name.js';
 import { confirm } from './confirm-dialogs.jsx';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { saveChildEntity } from './child-entity-crud.js';
@@ -14,6 +16,23 @@ import { allocateEntityId } from '../utils/stable-id.js';
 import { showIconPicker } from './icon-picker/IconPickerModal.jsx';
 import { bindVisualEditorToggle } from './visual-editor-toggle.js';
 import { EditorModeToggle } from './EditorModeToggle.jsx';
+
+function ReadersField({ ui, existing }) {
+  const chosen = readersValue(existing);
+  const players = handoutPlayers(ui);
+  const gone = chosen && chosen !== EVERYONE && !players.some((p) => p.userId === chosen)
+    ? [{ userId: chosen, name: memberDisplayName(ui, chosen), character: '' }] : [];
+  const options = [
+    ['', 'Only you, for now'], [EVERYONE, 'Everyone'],
+    ...[...players, ...gone].map((p) => [p.userId, p.character ? `${p.name} (${p.character})` : p.name]),
+  ];
+  return h('div', { class: 'form-group' }, [
+    h('label', { for: 'handout-readers' }, 'Who can read it'),
+    h('select', { id: 'handout-readers', class: 'form-input', value: chosen, 'aria-describedby': 'handout-readers-hint' },
+      options.map(([value, label]) => h('option', { key: value, value }, label))),
+    h('p', { id: 'handout-readers-hint', class: 'form-hint' }, `A handout for one player is hidden from the others here. ${PRIVATE_HANDOUT_NOTICE}`),
+  ]);
+}
 
 function HandoutForm({ ui, editId, existing, onClose }) {
   const isEdit = !!existing;
@@ -41,12 +60,13 @@ function HandoutForm({ ui, editId, existing, onClose }) {
       title: 'handout-title',
       content: 'handout-content',
       image_url: 'handout-image',
-      visible_to_players: { id: 'handout-visible', type: 'bool' },
+      readers: 'handout-readers',
     },
     required: { title: 'Title' },
     flush: () => toggleRef.current?.flush(),
     toast: (msg, kind) => ui._toast(msg, kind),
-    persist: async (data) => {
+    persist: async ({ readers, ...fields }) => {
+      const data = { ...fields, ...readersFields(readers) };
       const id = editId ?? await allocateEntityId('handout', ui.state.handouts);
       const handout = isEdit ? { ...existing, ...data } : { ...data, created_at: Date.now() };
       return saveChildEntity(ui, {
@@ -73,10 +93,7 @@ function HandoutForm({ ui, editId, existing, onClose }) {
         h('button', { type: 'button', class: 'dbt dbt--sm', id: 'handout-pick-icon', title: 'Browse the built-in icon library', onClick: pickIcon }, 'Library'),
       ]),
     ]),
-    h('div', { class: 'form-group', style: 'display:flex;align-items:center;gap:var(--space-md);', title: 'Controls whether players can see this handout in their Notes tab' }, [
-      h('input', { id: 'handout-visible', type: 'checkbox', defaultChecked: !!existing?.visible_to_players, 'aria-label': 'Visible to players' }),
-      h('label', { for: 'handout-visible', style: 'margin:0;' }, 'Visible to players immediately'),
-    ]),
+    h(ReadersField, { ui, existing }),
     h('div', { class: 'form-actions' }, [
       h('button', { class: 'dbt', 'data-modal-close': true, 'aria-label': 'Cancel and close', title: 'Discard changes' }, 'Cancel'),
       h('button', { class: 'dbt btn-primary', id: 'handout-submit', 'aria-label': `${isEdit ? 'Save' : 'Create'} handout`, title: isEdit ? 'Save changes' : 'Create new handout', onClick: submit }, isEdit ? 'Save' : 'Create'),
@@ -103,8 +120,7 @@ export function showHandoutForm(ui, editId = null) {
 export async function toggleHandoutVisibility(ui, id) {
   const handout = ui.state.handouts.get(id);
   if (!handout || !ui.state.isGM()) return;
-  const wasVisible = !!handout.visible_to_players;
-  await ui.state.updateHandout(id, { ...handout, visible_to_players: !wasVisible });
+  await ui.state.updateHandout(id, { ...handout, ...readersFields(handout.visible_to_players ? '' : EVERYONE) });
 }
 
 // Tables (showTableForm, rollTable, deleteTable) live in `src/ui/tables/`

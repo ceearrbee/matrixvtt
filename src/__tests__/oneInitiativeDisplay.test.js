@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h, render as renderInto } from 'preact';
 import { render, cleanup } from '@testing-library/preact';
+import './helpers/classic-look.js';
 
 vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal()),

@@ -11,7 +11,8 @@ import { startSnapshotInterval } from '../utils/state-snapshot.js';
 import { startSnapshotScheduler } from '../state/snapshot-scheduler.js';
 import { wireSyncProgress, setSyncPhase } from './sync/sync-progress.js';
 import { wireOfflineBanner } from './sync/offline-banner.js';
-import { syncOkSignal, queueCountSignal } from '../state/ui-signals.js';
+import { syncOkSignal, queueCountSignal, notebookPageSignal } from '../state/ui-signals.js';
+import { tableLookOn } from './look.js';
 import {
   hydratePhase, hydrateIconRailDrawer, hydrateLayoutMode, hydrateSheetPanelWidth, hydrateFocusMode,
   bindPhaseToInitiative, bindAutoTabToMode, bindAutoDrawerToMode,
@@ -26,10 +27,10 @@ import { resetTabSignal } from './notify/tab-signal.js';
 import { isMobileViewport } from './useIsMobile.js';
 import { phoneLayout } from './phone-layout.js';
 import { isChatShowing } from './phone-dock.js';
-import { resetTour } from './tour/tour-state.js';
+import { endTour } from './tour/tour-state.js';
 import { resetArrivalQueue } from './arrival-queue.js';
 import { hydrateToolbarLabels } from './toolbar-labels.js';
-import { resetMapViewSignals, resetPhonePaneSignals } from '../state/ui-signals/reset.js';
+import { resetMapViewSignals, resetOpenDocsSignal, resetPhonePaneSignals } from '../state/ui-signals/reset.js';
 
 export function initUIController(ui, state, widgetManager, chat) {
   ui.state = state;
@@ -194,17 +195,24 @@ function _setupChatListeners(ui) {
   ui._onChat = (e) => logInboundChat(ui, /** @type {CustomEvent} */ (e).detail);
   window.addEventListener(VTT_EVENTS.CHAT_MESSAGE, ui._onChat);
 
-  // Chat counts as read when the tab is in front and, on a phone, when
-  // the Chat pane or the chat dock is on screen.
-  ui._disposeUnreadChat = startUnreadChat({
-    isChatVisible: () => {
-      if (document.visibilityState !== 'visible') return false;
-      const isMobile = isMobileViewport();
-      return isChatShowing({
-        isMobile,
-        pane: phoneLayout(ui, isMobile).pane,
-      });
-    },
+  ui._disposeUnreadChat = startUnreadChat({ isChatVisible: () => chatIsVisible(ui) });
+}
+
+/**
+ * Chat counts as read when the tab is in front and, on a phone, when the
+ * Chat pane or the chat dock is on screen. The Table notebook turns one page
+ * at a time beside a map and on a phone (as Notebook.jsx does), so Story must be up.
+ */
+export function chatIsVisible(ui) {
+  if (document.visibilityState !== 'visible') return false;
+  const isMobile = isMobileViewport();
+  const table = tableLookOn();
+  const onePage = table && (isMobile || !!ui.state.map);
+  return isChatShowing({
+    isMobile,
+    pane: phoneLayout(ui, isMobile).pane,
+    beside: !table || !ui.state.map,
+    story: !onePage || notebookPageSignal.value === 'story',
   });
 }
 
@@ -215,10 +223,11 @@ export function destroyUI(ui) {
   ui._disposeUnreadChat?.();
   ui._disposeUnreadChat = null;
   resetTabSignal();
-  resetTour();
+  endTour();
   resetArrivalQueue();
   resetMapViewSignals();
   resetPhonePaneSignals();
+  resetOpenDocsSignal();
 
   ui._disposeStateEffects?.();
   ui._disposeStateEffects = null;

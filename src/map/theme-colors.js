@@ -9,8 +9,9 @@ import { hpZoneForRatio } from '../utils/format.js';
 
 export const TOKEN_LABEL_FONT = "'Work Sans', sans-serif";
 
-export function readThemeColors() {
-  const style = getComputedStyle(document.documentElement);
+/** @param {Element} [el]  the map element, which a shell may give its own palette */
+export function readThemeColors(el = document.documentElement) {
+  const style = getComputedStyle(el);
   const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
   return {
     mapFloor: read('--color-map-floor', MAP_COLORS.MAP_FLOOR),
@@ -25,6 +26,10 @@ export function readThemeColors() {
     badgeText: read('--color-text-warning', HP_COLORS.WARN),
     labelFont: read('--font-headline', TOKEN_LABEL_FONT),
     textInverse: read('--color-text-inverse', MAP_COLORS.INK),
+    // Player fog hides what is under it, so a look may only set a solid colour.
+    fog: read('--color-map-fog', 'rgba(0, 0, 0, 1)'),
+    edgeShadow: read('--color-map-edge-shadow', ''),
+    labelOutline: read('--color-map-label-outline', ''),
     // Speech-bubble palette. Kept distinct from `textInverse` so themes
     // that style chat surfaces differently (e.g. high-contrast) don't
     // tie the bubble to the inverse-text colour by accident.

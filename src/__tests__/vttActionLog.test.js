@@ -319,7 +319,7 @@ describe('turn and combat announcements get their ids from the call site', () =>
       state: {
         isGM: () => true,
         settings: {},
-        tokens: new Map(),
+        tokens: new Map([['a', { id: 'a', name: 'A' }], ['b', { id: 'b', name: 'B' }]]),
         initiative: {
           active: true, round: 1, current_index: 0,
           order: [{ token_id: 'a', name: 'A' }, { token_id: 'b', name: 'B' }],
@@ -399,7 +399,7 @@ describe('inbound vtt_action', () => {
   it.each([ACTION_TYPES.ROLL, ACTION_TYPES.TURN, ACTION_TYPES.ROUND])(
     'skips this client\'s own live %s echo because a local row exists for it',
     async (type) => {
-      await handleTimelineEvent(chat, message(ME, payload(type)));
+      await handleTimelineEvent(chat, { ...message(ME, payload(type)), local_echo: true });
       expect(dispatched).toHaveLength(0);
     },
   );
@@ -411,7 +411,7 @@ describe('inbound vtt_action', () => {
   });
 
   it('still skips an own live message with no payload', async () => {
-    await handleTimelineEvent(chat, message(ME, undefined));
+    await handleTimelineEvent(chat, { ...message(ME, undefined), local_echo: true });
     expect(dispatched).toHaveLength(0);
   });
 });

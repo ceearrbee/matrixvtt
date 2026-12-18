@@ -86,7 +86,8 @@ export function createPinsLayer(stage, mr) {
         listening: false,
       }));
     }
-    syncPinBadge(group, pin, { x: cx + r * 1.5, y: cy - r * 1.5, zoom });
+    // Beside the marker, so the label stacked above it never covers the badge.
+    syncPinBadge(group, pin, { x: cx + r * 2.2, y: cy, zoom });
   }
 
   function visibleEntries() {

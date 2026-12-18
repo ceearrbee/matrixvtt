@@ -159,7 +159,7 @@ function SettingsModal({ ui, ops, onClose, initialSection = null }) {
     // off, so the progress modal isn't stacked behind this one.
     close: onClose,
     name: useRef(null), system: useRef(null), grid: useRef(null), gridType: useRef(null),
-    combatFollowsMap: useRef(null), playersCanDraw: useRef(null), lightSheets: useRef(null), maxMapDim: useRef(null),
+    combatFollowsMap: useRef(null), playersCanDraw: useRef(null), shareSight: useRef(null), lightSheets: useRef(null), maxMapDim: useRef(null),
     annDamage: useRef(null), annCombat: useRef(null), annMap: useRef(null),
   };
 
@@ -189,6 +189,7 @@ function SettingsModal({ ui, ops, onClose, initialSection = null }) {
           grid_type: refs.gridType.current?.value || 'square',
           combat_follows_map: refs.combatFollowsMap.current?.checked !== false,
           players_can_draw: refs.playersCanDraw.current?.checked !== false,
+          share_sight: refs.shareSight.current?.checked !== false,
           light_sheets: refs.lightSheets.current?.checked === true,
           max_map_dim: parseInt(refs.maxMapDim.current?.value, 10) || 2048,
           gm_user_ids: Array.isArray(ui.state.settings.gm_user_ids) ? ui.state.settings.gm_user_ids : [],

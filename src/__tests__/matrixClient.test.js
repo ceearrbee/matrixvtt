@@ -399,6 +399,16 @@ describe('room methods', () => {
     expect(invs).toEqual([{ roomId: '!inv:s', name: 'Party', inviter: '@gm:s' }]);
   });
 
+  it('invitesIn maps a sync reply the same way, for the invite watch', () => {
+    const { client } = makeClient();
+    const data = { rooms: { invite: { '!inv:s': { invite_state: { events: [
+      { type: 'm.room.name', content: { name: 'Party' } },
+      { type: 'm.room.member', sender: '@gm:s', state_key: '@me:s' },
+    ] } } } } };
+    expect(client.invitesIn(data)).toEqual([{ roomId: '!inv:s', name: 'Party', inviter: '@gm:s' }]);
+    expect(client.invitesIn({})).toEqual([]);
+  });
+
   it('getProfile passes through', async () => {
     const { client, sdk } = makeClient();
     await expect(client.getProfile('@a:s')).resolves.toEqual({ displayname: 'Alice' });

@@ -14,6 +14,11 @@ const FLIGHT = {
   tokenEndpoint: 'https://account.example/token',
   revocationEndpoint: 'https://account.example/revoke',
   state: 'st-1',
+  clientId: 'cid',
+  redirectUri: 'https://site.test/app.html',
+  homeserver: 'https://matrix.example',
+  codeVerifier: 'verifier',
+  deviceId: 'DEVICE',
 };
 const CODE = { kind: 'code', code: 'c', state: 'st-1', iss: '' };
 const GRANT = {
@@ -59,7 +64,7 @@ describe('finishOidcLogin', () => {
 
     await finishOidcLogin(app, CODE);
 
-    expect(app.MatrixClient.completeOidcAuth).toHaveBeenCalledWith('c', 'st-1');
+    expect(app.MatrixClient.completeOidcAuth).toHaveBeenCalledWith('c', FLIGHT);
     const auth = app.completeLogin.mock.calls[0][0];
     expect(auth).toMatchObject({
       homeserver: 'https://matrix.example',
@@ -115,12 +120,10 @@ describe('finishOidcLogin', () => {
   it('refuses a callback whose state differs from the one sent, without exchanging the code', async () => {
     saveFlight(FLIGHT);
     const app = makeApp();
-    sessionStorage.setItem('mx_oidc_forged', 'pkce');
     await finishOidcLogin(app, { ...CODE, state: 'forged' });
     expect(app.MatrixClient.completeOidcAuth).not.toHaveBeenCalled();
     expect(app.completeLogin).not.toHaveBeenCalled();
     expect(app.setLoginError.mock.calls[0][0]).toMatch(/does not match/);
-    expect(sessionStorage.getItem('mx_oidc_forged')).toBeNull();
   });
 
   it('refuses a callback whose iss names another issuer', async () => {
@@ -139,15 +142,13 @@ describe('finishOidcLogin', () => {
     expect(getActiveRefresher()).toBeNull();
   });
 
-  it('shows a cancelled sign-in on the login screen and removes the SDK state entry', async () => {
+  it('shows a cancelled sign-in on the login screen', async () => {
     saveFlight(FLIGHT);
-    sessionStorage.setItem('mx_oidc_st-1', 'pkce');
     const app = makeApp();
     await finishOidcLogin(app, { kind: 'error', error: 'access_denied', description: '', state: 'st-1', iss: '' });
     expect(app.showScreen).toHaveBeenCalledWith('login');
     expect(app.setLoginError).toHaveBeenCalledWith('Sign-in was cancelled.');
     expect(app.MatrixClient.completeOidcAuth).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem('mx_oidc_st-1')).toBeNull();
   });
 
   it('forgets the client id when the server no longer knows it', async () => {
@@ -165,15 +166,13 @@ describe('finishOidcLogin', () => {
     expect(app.setLoginError.mock.calls[0][0]).toMatch(/does not match/);
   });
 
-  it('shows the error and removes the SDK state entry when the code exchange fails', async () => {
+  it('shows the error when the code exchange fails', async () => {
     saveFlight(FLIGHT);
-    sessionStorage.setItem('mx_oidc_st-1', 'pkce');
     const app = makeApp();
     app.MatrixClient.completeOidcAuth.mockRejectedValue(new Error('bad state'));
     await finishOidcLogin(app, CODE);
     expect(app.completeLogin).not.toHaveBeenCalled();
     expect(app.setLoginError).toHaveBeenCalled();
-    expect(sessionStorage.getItem('mx_oidc_st-1')).toBeNull();
   });
 });
 

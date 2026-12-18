@@ -19,6 +19,7 @@ import { h } from 'preact';
 import { screen, act } from '@testing-library/preact';
 import { showSyncDeadBanner } from '../ui/sync/sync-banner.js';
 import { mountApp } from '../ui/App.jsx';
+import './helpers/classic-look.js';
 
 const read = (rel) => readFileSync(join(process.cwd(), rel), 'utf8');
 

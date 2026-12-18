@@ -20,7 +20,7 @@ import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { viaServersFor } from '../utils/matrix-ids.js';
 import * as hs from './homeserver.js';
 import * as oidc from './oidc-sdk.js';
-import { getRefresherFor } from './token-refresh.js';
+import { getRefresherFor, refreshingFetch } from './token-refresh.js';
 
 export const CLIENT_STATUS = {
   DISCONNECTED: 'disconnected',
@@ -55,9 +55,12 @@ export class MatrixClient {
       accessToken: this.accessToken,
       userId: this.userId,
       useCrypto: false,
+      // The SDK fetches TURN servers and builds a call handler that stopClient clears but never detaches.
+      disableVoip: true,
       ...(refresher ? {
         refreshToken: refresher.refreshToken(),
-        tokenRefreshFunction: (token) => MatrixClient._refresh(refresher, token),
+        oauthClientId: refresher.clientId,
+        fetchFn: refreshingFetch(refresher),
       } : {}),
       ...(this._store ? { store: this._store } : {}),
     }));
@@ -71,17 +74,6 @@ export class MatrixClient {
 
   set accessToken(value) {
     this._accessToken = value;
-  }
-
-  // Only invalid_grant means the refresh token is dead. A timeout, a 5xx or
-  // an offline tab is retried by the SDK.
-  static async _refresh(refresher, token) {
-    try {
-      return await refresher.refresh(token);
-    } catch (err) {
-      if (/** @type {any} */ (err)?.oauthError === 'invalid_grant') throw new sdk.TokenRefreshLogoutError(err);
-      throw err;
-    }
   }
 
   /**
@@ -303,7 +295,11 @@ export class MatrixClient {
     // surface pending invites on the discovery screen without starting
     // the full sync. Routed through the SDK's HTTP layer for consistency.
     const sdkAny = /** @type {any} */ (this.sdk);
-    const data = await sdkAny.http.authedRequest('GET', '/sync', { filter, timeout: 0 });
+    return this.invitesIn(await sdkAny.http.authedRequest('GET', '/sync', { filter, timeout: 0 }));
+  }
+
+  /** The invites in a /sync reply, named for the campaigns page. */
+  invitesIn(data) {
     const invites = data?.rooms?.invite || {};
     return Object.entries(invites).map(([roomId, summary]) => {
       const events = summary?.invite_state?.events || [];

@@ -39,6 +39,8 @@ export function createMapBgLayer(stage, mr) {
           w: map.width_cells, h: map.height_cells, px: map.cell_px,
           ox: map.grid_offset_x, oy: map.grid_offset_y,
           fill, layers, gm: isGM, fl: themeFloor, gen: generatedSignature(map),
+          // An mxc image loads after the layer is built, with no load event Konva could hear.
+          ready: layers.map((l) => getOrLoadImage(mr, l.image_url, l.id)?.naturalWidth > 0),
         });
     if (sig === lastSig) return;
     lastSig = sig;

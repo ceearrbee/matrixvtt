@@ -28,6 +28,7 @@ import {
 } from './snapshot-chunks.js';
 import { clearOldSnapshotGenerations } from './snapshot-tombstones.js';
 import { probeRoomSnapshotState } from '../utils/room-snapshot-probe.js';
+import { canSendStateEventType } from './reader.js';
 
 // Empty Yjs docs encode to a small frame (~3 bytes). Bail under this
 // threshold so we never auto-republish a "real" snapshot for a doc
@@ -37,10 +38,11 @@ const MIN_USEFUL_SNAPSHOT_BYTES = 64;
 
 // canEditRoomState is async; an unawaited call is a truthy Promise and
 // lets PL-0 players attempt the publish (server 403s every one). A failed
-// read skips this publish and the next one reads again.
+// read skips this publish and the next one reads again. The room can also
+// set a higher level for this event type than a GM holds, as the send checks.
 async function canPublish(sm) {
   try {
-    return !!(await sm?.widgetManager?.canEditRoomState?.());
+    return !!(await sm?.widgetManager?.canEditRoomState?.()) && canSendStateEventType(sm, YJS_EVENT_TYPES.SNAPSHOT);
   } catch {
     return false;
   }

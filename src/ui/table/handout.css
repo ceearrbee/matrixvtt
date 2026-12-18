@@ -1,0 +1,75 @@
+/* Handouts of the Table look: the folded letter, the open sheet, and the list of players under Give. */
+
+[data-shell="table"] .letter {
+  display: grid;
+  align-content: space-between;
+  width: 226px;
+  height: 112px;
+  margin: var(--space-md) 0 var(--space-md) var(--space-sm);
+  padding: 0;
+  border: 0;
+  background: var(--table-paper);
+  box-shadow: var(--table-lift);
+  color: var(--color-text-primary);
+  font: 13px/1.3 var(--font-headline);
+  text-align: left;
+  cursor: pointer;
+}
+/* The flap: the top of the sheet folded down, with its own edge. */
+[data-shell="table"] .letter__title {
+  height: 70px;
+  padding: 22px var(--space-3xl) 0;
+  overflow: hidden;
+  background: var(--table-paper);
+  box-shadow: 0 1px 0 var(--color-border-tertiary), 0 3px 5px var(--color-border-secondary);
+  font: 600 16px/1.25 var(--font-headline);
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+[data-shell="table"] .letter__from { padding: 0 var(--space-3xl) 14px; color: var(--color-text-secondary); }
+
+/* The open sheet, with the marks of two folds. */
+[data-shell="table"] .floating-doc--handout {
+  width: min(460px, calc(100vw - 24px));
+  border: 0;
+  border-radius: 1px;
+  background:
+    linear-gradient(var(--color-background-hover), transparent 26px) 0 33% / 100% 34% no-repeat,
+    linear-gradient(var(--color-background-hover), transparent 26px) 0 100% / 100% 33% no-repeat,
+    var(--table-paper);
+  box-shadow: var(--table-lift);
+}
+[data-shell="table"] .floating-doc--handout .floating-doc__header { position: relative; padding: var(--space-4xl) 22px var(--space-sm) 34px; border: 0; background: none; }
+/* The sheet is dragged by its head. The handle shows when the keyboard reaches it. */
+[data-shell="table"] .floating-doc--handout .floating-doc__handle { position: absolute; left: 6px; }
+[data-shell="table"] .floating-doc--handout .floating-doc__handle:not(:focus-visible) { opacity: 0; }
+[data-shell="table"] .floating-doc--handout .floating-doc__title { font: 600 22px/1.2 var(--font-headline); }
+[data-shell="table"] .floating-doc--handout .floating-doc__close { width: 44px; height: 44px; margin: -12px -8px -12px 0; color: var(--color-text-primary); }
+[data-shell="table"] .floating-doc--handout .floating-doc__body { padding: var(--space-md) 34px var(--space-xl); }
+[data-shell="table"] .floating-doc--handout .floating-doc__markdown { font-size: 17px; line-height: 1.6; }
+
+/* The dialog mounts outside the shell. */
+.give-list { margin: 0 0 var(--space-md); padding: 0; list-style: none; }
+.give-list__player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-bottom: 0.5px solid var(--color-border-primary);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.give-list__player:hover { background: var(--color-background-hover); }
+.give-list__player small { display: block; color: var(--color-text-secondary); }
+
+@media (max-width: 768px) {
+  [data-shell="table"] .letter { width: 300px; max-width: calc(100% - 20px); margin: var(--space-md) auto; }
+}

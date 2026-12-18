@@ -16,7 +16,7 @@ import { logVersionSignal, activeSceneSignal } from '../state/ui-signals.js';
 import { HelpIcon } from './HelpIcon.jsx';
 import { ThreadView } from './ThreadView.jsx';
 import { EmptyState } from './EmptyState.jsx';
-import { resolveWikiTokens } from '../utils/wikilinks.js';
+import { resolveWikiTokens } from './wikilink-refs.js';
 import { handleWikilinkClick } from './FloatingDoc.jsx';
 
 

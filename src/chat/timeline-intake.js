@@ -68,6 +68,8 @@ function _handlePing(chat, event) {
   const map = chat.state.map;
   const mr = chat.state.mapRenderer;
   if (!map || !mr) return;
+  // A ping from an old client names no map and shows as before.
+  if (c.map_id !== undefined && c.map_id !== map.id) return;
   if (!Number.isFinite(c.x_frac) || !Number.isFinite(c.y_frac)) return;
   if (c.x_frac < 0 || c.x_frac > 10000 || c.y_frac < 0 || c.y_frac > 10000) return;
   const x = (c.x_frac / 10000) * (map.width_cells * map.cell_px);
@@ -137,14 +139,12 @@ function _handleRoomMessage(chat, event) {
   const rawAction = event.content[VTT_ACTION_FIELD];
   const vttAction = parseVttAction(rawAction);
 
-  // Don't double-log own LIVE messages (we already showed the local
-  // echo at send time). Own HISTORICAL messages must still flow
-  // through - after a page reload the local echo is gone and the
-  // timeline replay is our only path to surface the GM's prior-session
-  // scenes / chat in activityLog. The IconRail Scenes drawer stayed
-  // empty because GMs are the typical scene authors and own historical
-  // events were being filtered out here.
-  const skipOwnLive = sender === myUserId && !historical && !isOwnActionEcho(rawAction);
+  // Own LIVE messages that this tab sent already have a local row, so only
+  // that tab's SDK local echo is skipped. The same user's other tab has none.
+  // Own HISTORICAL messages must still flow through: after a reload the local
+  // row is gone and the timeline replay is the only way scene roots reach
+  // activityLog.
+  const skipOwnLive = sender === myUserId && event.local_echo === true && !historical && !isOwnActionEcho(rawAction);
   if (!skipOwnLive) {
     // m.notice (OOC) is always the player - ignore any persona field that
     // a non-conforming client might have attached.

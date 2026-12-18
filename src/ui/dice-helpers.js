@@ -8,6 +8,7 @@ import { esc } from '../utils/domHelpers.js';
 import { LOG_KINDS, VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { rollVisibilitySignal } from '../state/ui-signals.js';
+import { settleRoll } from '../engine/outcomes.js';
 
 /**
  * The composer's `mod` field, as a number. The single reader of that
@@ -22,38 +23,40 @@ export function currentDiceModifier() {
 }
 
 /**
- * Roll one die face with the composer's modifier. `dice` names the face
- * ("d20"); without it, the face the strip shows as active.
+ * Roll `dice` with the composer's modifier: a face ("d20") or notation
+ * ("4dF"). Without it, the face the strip shows as active.
  */
 export function handleDiceRoll(ui, dice = '') {
   const diceType = dice || document.querySelector('[data-dice].dbt--active')?.getAttribute('data-dice');
   if (!diceType) return;
-  fireRoll(ui, parseInt(diceType.slice(1)), currentDiceModifier(), '');
+  const mod = currentDiceModifier();
+  if (/^d\d+$/.test(diceType)) return fireRoll(ui, parseInt(diceType.slice(1)), mod, '');
+  fireFormulaRoll(ui, expandFormula(ui, `${diceType}+{mod}`, { mod }), '');
 }
 
-export function rollAttributeCheck(ui, label, value) {
+export function rollAttributeCheck(ui, label, value, character = ui?.state?.getCurrentCharacter?.(), note = '') {
   const baseMod = ui._calcModifier(value) ?? 0;
-  const { extra, sources } = consumePendingModifiers(ui);
+  const { extra, sources } = consumePendingModifiers(ui, character);
   const mod = baseMod + extra;
   const formula = expandFormula(ui, getRollFormula(ui, 'attribute'), { bonus: mod, mod, score: value });
-  fireFormulaRoll(ui, formula, formatRollLabel(`${label} check`, sources));
+  fireFormulaRoll(ui, formula, formatRollLabel(`${label} check`, sources), { characterId: character?.id, note });
 }
 
-export function rollSkillCheck(ui, skill, bonus) {
-  const { extra, sources } = consumePendingModifiers(ui);
+export function rollSkillCheck(ui, skill, bonus, character = ui?.state?.getCurrentCharacter?.(), note = '') {
+  const { extra, sources } = consumePendingModifiers(ui, character);
   const total = bonus + extra;
   const formula = expandFormula(ui, getRollFormula(ui, 'skill'), { bonus: total, mod: total, score: total });
-  fireFormulaRoll(ui, formula, formatRollLabel(skill.replace(/_/g, ' ') + ' check', sources));
+  const texts = ui.state?.settings?.systemConfig?.skills?.find((s) => s.label === skill)?.results;
+  fireFormulaRoll(ui, formula, formatRollLabel(skill.replace(/_/g, ' ') + ' check', sources), { characterId: character?.id, note, texts });
 }
 
 /**
- * Reads pending_modifiers off the current character, sums their
+ * Reads pending_modifiers off the character, sums their
  * values, clears the array via updateCharacter, and returns {extra,
- * sources}. Returns {0, []} when no character is selected or the
+ * sources}. Returns {0, []} when there is no character or the
  * stack is empty - so callers don't need to guard.
  */
-function consumePendingModifiers(ui) {
-  const character = ui?.state?.getCurrentCharacter?.();
+function consumePendingModifiers(ui, character) {
   const stack = character && Array.isArray(character.pending_modifiers)
     ? character.pending_modifiers : [];
   if (stack.length === 0) return { extra: 0, sources: [] };
@@ -64,8 +67,7 @@ function consumePendingModifiers(ui) {
 }
 
 function formatRollLabel(base, sources) {
-  if (!sources || sources.length === 0) return base;
-  return `${base} (${sources.join(', ')})`;
+  return sources.length === 0 ? base : `${base} (${sources.join(', ')})`;
 }
 
 export function rollNPCAction(ui, npcId, actionIndex, field = 'actions') {
@@ -86,6 +88,7 @@ export function rollNPCAction(ui, npcId, actionIndex, field = 'actions') {
       ui._showAttackModal(attackerTokenId, {
         name: action.name,
         attack_bonus: action.attack_bonus,
+        attack_die: action.attack_die,
         damage: action.damage,
         damage_type: action.damage_type
       });
@@ -131,9 +134,31 @@ export function expandFormula(ui, template, ctx) {
 }
 
 /**
- * Roll a pre-expanded dice formula and dispatch the result event.
+ * A check's result under the ruleset. `total` is the one that counts, which
+ * a reroll or a point spent later can change.
  */
-export function fireFormulaRoll(ui, formula, label) {
+function judgeCheck(ui, check, label, result) {
+  const { best, texts, note, spent } = check;
+  const { total, stands, outcome } = settleRoll(ui.state?.settings?.systemConfig, { total: result.result, rolls: result.rolls }, best);
+  const shown = check.unjudged && !outcome?.final ? null : outcome;
+  const change = best !== undefined && (stands ? `the total stays ${total}` : `the new total is ${total}`);
+  return {
+    label: [label, spent, shown && shown.label.charAt(0).toLowerCase() + shown.label.slice(1), change, note].filter(Boolean).join(', '),
+    text: shown ? texts?.[shown.key] : undefined,
+    check: { ...check, label, total, final: outcome?.final === true },
+  };
+}
+
+/**
+ * Roll a pre-expanded dice formula and dispatch the result event.
+ * @param {any} ui
+ * @param {string} formula
+ * @param {string} label
+ * @param {{ characterId?: string, note?: string, texts?: Record<string, string>, unjudged?: boolean,
+ *   best?: number, spent?: string, visibility?: string }} [check] set for a character's check.
+ *   `unjudged` means the target is not known; `best` and `spent` belong to a reroll.
+ */
+export function fireFormulaRoll(ui, formula, label, check = undefined) {
   let result;
   try {
     result = ui.diceRoller.roll(formula);
@@ -149,8 +174,8 @@ export function fireFormulaRoll(ui, formula, label) {
       results: result.rolls,
       modifiers: result.modifier,
       total: result.result,
-      label,
-      visibility: rollVisibilitySignal.value
+      visibility: check?.visibility ?? rollVisibilitySignal.value,
+      ...(check ? judgeCheck(ui, check, label, result) : { label }),
     }
   }));
   return true;

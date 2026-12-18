@@ -28,7 +28,7 @@ Your browser keeps a few things so you don't have to set them up every visit:
 - a short queue of changes waiting to be sent if your connection drops.
 
 None of this leaves your browser. Signing out removes your sign-in, the cached room and any unsent changes.
-Factory reset, the button next to Sign out, clears everything else too.
+**Clear this browser**, under **Trouble signing in?** in the sidebar, clears everything else too.
 
 ## What it does not do
 

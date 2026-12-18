@@ -41,6 +41,7 @@ function buildCard(actionId, entries) {
     if (action.roll) card.roll = action.roll.total;
     if (action.outcome) card.outcome = action.outcome;
     if (action.delta != null) card.delta = action.delta;
+    if (action.effect) card.effect = action.effect;
     if (action.hp) hp = action.hp;
   }
   if (hp) {
@@ -106,6 +107,7 @@ function attackDetail(card) {
   if (card.roll != null) parts.push(String(card.roll));
   if (card.outcome) parts.push(OUTCOME_WORDS[card.outcome]);
   if (card.delta < 0) parts.push(`${-card.delta} damage`);
+  if (card.effect) parts.push(card.effect);
   return parts;
 }
 

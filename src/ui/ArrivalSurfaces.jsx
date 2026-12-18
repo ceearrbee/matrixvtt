@@ -11,8 +11,8 @@ import { SetupCard } from './SetupCard.jsx';
 import { NextSteps } from './NextSteps.jsx';
 import { TourOffer } from './tour/TourOffer.jsx';
 
-export function ArrivalSurfaces({ ui }) {
-  const { active, status } = useArrivalSlot(ui);
+export function ArrivalSurfaces({ ui, checklist = true, tour = true }) {
+  const { active, status } = useArrivalSlot(ui, { checklist, tour });
 
   return h(Fragment, null, [
     h(RoomReadableNotice, { ui, key: 'room-notice', show: active === ARRIVAL.PRIVACY }),

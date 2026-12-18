@@ -14,15 +14,15 @@ const token = { id: 'a', name: 'Goblin', hp_current: 7, hp_max: 7 };
 const idsOf = (opts) => buildTokenBarActions(opts).map((a) => a.id);
 
 describe('the bar with one token selected', () => {
-  it('is unchanged', () => {
+  it('keeps its actions, with Remove last', () => {
     expect(idsOf({ isGM: true, isOwner: false, token })).toEqual(
-      ['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as'],
+      ['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as', 'remove'],
     );
   });
 
-  it('is unchanged when the selection explicitly holds just that token', () => {
+  it('keeps the same actions when the selection explicitly holds just that token', () => {
     expect(idsOf({ isGM: true, isOwner: false, token, selectionSize: 1 })).toEqual(
-      ['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as'],
+      ['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as', 'remove'],
     );
   });
 });

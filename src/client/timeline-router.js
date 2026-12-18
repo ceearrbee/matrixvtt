@@ -21,6 +21,8 @@ export function mapMatrixEvent(event) {
     origin_server_ts: event.getTs(),
     unsigned: event.getUnsigned?.(),
     room_id: event.getRoomId(),
+    // The SDK keeps a status only on events this tab sent that the server has not echoed yet.
+    local_echo: event.status != null,
   };
 }
 

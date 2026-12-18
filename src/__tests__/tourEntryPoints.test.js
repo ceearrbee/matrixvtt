@@ -4,8 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { buildGlobalMenuItems } from '../ui/global-menu-items.js';
 import { buildPaletteCommands } from '../ui/palette-commands.js';
 import { dismissNextSteps, showNextStepsAgain } from '../ui/next-steps-session.js';
-import { tourStepsSignal } from '../ui/tour/tour-state.js';
-import { GM_TOUR, PLAYER_TOUR } from '../ui/tour/tour-steps.js';
+import { tourRunningSignal, endTour } from '../ui/tour/tour-state.js';
 
 const ui = /** @type {any} */ ({
   openSettings() {}, openMapsPanel() {},
@@ -13,17 +12,17 @@ const ui = /** @type {any} */ ({
 });
 
 beforeEach(() => {
-  tourStepsSignal.value = null;
+  endTour();
   showNextStepsAgain('@tour:hs');
 });
 
 describe('Take the tour in the global menu', () => {
-  it.each([[true, GM_TOUR], [false, PLAYER_TOUR]])('is a Help item that starts the tour (GM: %s)', (isGM, steps) => {
+  it.each([[true], [false]])('is a Help item that starts the tour (GM: %s)', (isGM) => {
     const item = buildGlobalMenuItems(ui, { isGM, canLeave: false }).find((i) => i.key === 'take-tour');
     expect(item.group).toBe('Help');
     expect(item.label).toBe('Take the tour');
     item.action();
-    expect(tourStepsSignal.value).toBe(steps);
+    expect(tourRunningSignal.value).toBe(true);
   });
 
   it('keeps Help at 5 items or fewer when every optional item shows', () => {
@@ -37,11 +36,11 @@ describe('Take the tour in the global menu', () => {
 describe('Take the tour in the command palette', () => {
   const context = { isGM: false, combatActive: false };
 
-  it.each([[true, GM_TOUR], [false, PLAYER_TOUR]])('is a Help command that starts the tour (GM: %s)', (isGM, steps) => {
+  it.each([[true], [false]])('is a Help command that starts the tour (GM: %s)', (isGM) => {
     const cmd = buildPaletteCommands(ui, { ...context, isGM }).find((c) => c.id === 'take-tour');
     expect(cmd.group).toBe('Help');
     expect(cmd.label).toBe('Take the tour');
     cmd.run();
-    expect(tourStepsSignal.value).toBe(steps);
+    expect(tourRunningSignal.value).toBe(true);
   });
 });

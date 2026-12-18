@@ -11,7 +11,7 @@ import { collectNPCExtendedFields } from '../entity-forms.js';
 import { EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
 import { saveEntity } from './_save.js';
-import { rulesetTracksHP, rulesetHasFormField } from '../entity-form/system-fields.js';
+import { rulesetTracksHP, rulesetHasFormField, flattenFormFields } from '../entity-form/system-fields.js';
 
 // FormReader returns blank numerics as 0, so fields the ruleset hides
 // (and the form never rendered) must be dropped or every Risus NPC
@@ -23,6 +23,25 @@ function stripHiddenSystemFields(data, systemConfig) {
   }
   if (!rulesetHasFormField(systemConfig, 'ac')) delete out.ac;
   if (!rulesetHasFormField(systemConfig, 'speed')) delete out.speed;
+  return out;
+}
+
+// Editing must not blank a field that this ruleset's form does not show.
+function shownFields(modal, values, fields) {
+  return Object.fromEntries(Object.entries(values).filter(
+    ([key]) => fields[key].ids?.some((id) => modal.querySelector(`#${id}`)) ?? modal.querySelector(`#${fields[key].id}`),
+  ));
+}
+
+/** Values of the form fields a ruleset adds beyond the ones in the schemas below. */
+function rulesetFields(modal, systemConfig, known) {
+  const out = {};
+  for (const { id, kind } of flattenFormFields(systemConfig?.character_form?.fields)) {
+    const input = id && !(id in known) && modal.querySelector(`[data-field-id="${id}"]`);
+    if (!input) continue;
+    const blank = input.value.trim() === '';
+    out[id] = kind === 'number' ? (blank ? null : Number(input.value)) : input.value;
+  }
   return out;
 }
 
@@ -103,6 +122,7 @@ export async function createCharacter(ui, modal) {
   const slots = ui._collectSpellSlots(modal);
   const isGM = typeof ui.state?.isGM === 'function' ? ui.state.isGM() : false;
   const character = {
+    ...rulesetFields(modal, ui.state.settings?.systemConfig, fields),
     ...values,
     attributes: ui._collectAttributeValues(modal),
     skills: _parseSkillsField(form),
@@ -133,7 +153,8 @@ export async function updateCharacter(ui, modal, charId) {
   const slots = ui._collectSpellSlots(modal);
   const character = {
     ...existing,
-    ...values,
+    ...rulesetFields(modal, ui.state.settings?.systemConfig, fields),
+    ...shownFields(modal, values, fields),
     attributes: { ...existing.attributes, ...ui._collectAttributeValues(modal) },
     skills: _hasSkillsField(modal) ? _parseSkillsField(form) : existing.skills,
     actions: _parseActions(modal),
@@ -156,6 +177,7 @@ export async function createNPC(ui, modal) {
 
   const npcId = await allocateEntityId('npc', ui.state.npcs);
   const npc = {
+    ...rulesetFields(modal, ui.state.settings?.systemConfig, fields),
     ...data, id: npcId, type: ENTITY_TYPES.NPC,
     ...(data.hp_max != null ? { hp_current: data.hp_max } : {}),
     attributes: ui._collectAttributeValues(modal), actions: _parseActions(modal),
@@ -179,7 +201,9 @@ export async function updateNPC(ui, modal, npcId) {
   const data = stripHiddenSystemFields(rawData, ui.state.settings?.systemConfig);
 
   const npc = {
-    ...existing, ...data, id: npcId,
+    ...existing,
+    ...rulesetFields(modal, ui.state.settings?.systemConfig, fields),
+    ...shownFields(modal, data, fields), id: npcId,
     ...(data.hp_max != null
       ? { hp_current: Math.min(existing.hp_current ?? data.hp_max, data.hp_max) }
       : {}),
@@ -197,10 +221,12 @@ function _parseActions(modal) {
   if (list) {
     list.querySelectorAll(':scope > div, :scope > .form-group, :scope > fieldset').forEach(div => {
       const name = div.querySelector('.action-name')?.value;
+      const dieInput = div.querySelector('.action-attack-die');
       if (name) {
         actions.push({
           name, description: div.querySelector('.action-desc')?.value || '',
           attack_bonus: parseInt(div.querySelector('.action-attack')?.value) || null,
+          ...(dieInput ? { attack_die: parseInt(dieInput.value) || null } : {}),
           damage: div.querySelector('.action-damage')?.value || null,
           damage_type: div.querySelector('.action-damage-type')?.value || null,
         });

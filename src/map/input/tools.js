@@ -20,13 +20,20 @@ import {
 import { setupTouchTools } from './touch-tools.js';
 import { VTT_EVENTS } from '../../utils/constants.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
-import { drawsGmView, playerViewSkip } from '../view-as-player.js';
+import { drawsGmView, tokenHitSkip } from '../view-as-player.js';
 import {
   isFogBrushTool, beginFogBrush, extendFogBrush, commitFogBrush, cancelBrushStroke,
 } from '../actions/fog-brush.js';
 
 export { strokeCancel, strokeIsActive, buildStroke, buildWall, buildTemplate };
 
+
+// A tool acts on the open map only, whatever other maps the room holds.
+function onOpenMap(mr, collection) {
+  if (!collection) return collection;
+  const mapId = mr.state.activeMapId;
+  return new Map([...collection].filter(([, item]) => item?.map_id === mapId));
+}
 
 function worldCoords(mr, e) {
   // Real Konva input keeps `stage.getPointerPosition()` in sync; in
@@ -64,7 +71,7 @@ function onMouseDown(mr, e) {
     const hit = tokenAt({
       tokens: mr.state.tokens, map: mr.state.map,
       gridType: gridTypeOf(mr.state), x, y,
-      getRadius: getTokenRadius, skip: playerViewSkip(mr),
+      getRadius: getTokenRadius, skip: tokenHitSkip(mr),
     });
     if (hit) return;
     mr.beginSelectMarquee?.(x, y);
@@ -170,7 +177,7 @@ async function handleTapAction(mr, x, y, { shiftKey = false } = {}) {
   const t = tokenAt({
     tokens: mr.state.tokens, map: mr.state.map,
     gridType: gridTypeOf(mr.state), x, y,
-    getRadius: getTokenRadius, skip: playerViewSkip(mr),
+    getRadius: getTokenRadius, skip: tokenHitSkip(mr),
   });
   // Shift extends the selection so a GM can gather a group without
   // starting over; a plain click still replaces it.
@@ -202,10 +209,10 @@ function dispatchContextMenu(mr, screenX, screenY, worldX, worldY) {
   const token = tokenAt({
     tokens: mr.state.tokens, map: mr.state.map,
     gridType: gridTypeOf(mr.state), x: worldX, y: worldY,
-    getRadius: getTokenRadius, skip: playerViewSkip(mr),
+    getRadius: getTokenRadius, skip: tokenHitSkip(mr),
   });
   if (token) { mr.showTokenContextMenu?.(token, screenX, screenY); return; }
-  const pin = pinAt({ pins: mr.state.pins, x: worldX, y: worldY, cellPx, isGM });
+  const pin = pinAt({ pins: onOpenMap(mr, mr.state.pins), x: worldX, y: worldY, cellPx, isGM });
   if (pin) { mr.showPinContextMenu?.(pin, screenX, screenY); return; }
   if (isGM) {
     // Clamp to map bounds: a right-click past the panned origin can
@@ -289,7 +296,7 @@ export async function placeLightAt(mr, x, y) {
 
 function _toggleDoorAt(mr, x, y) {
   if (!drawsGmView(mr) || !mr.state.walls) return false;
-  const hit = wallAt({ walls: mr.state.walls, x, y });
+  const hit = wallAt({ walls: onOpenMap(mr, mr.state.walls), x, y });
   if (!hit) return false;
   mr.state.updateWall(hit.id, { blocks_sight: !hit.blocks_sight }).catch(showErrorNotification);
   return true;
@@ -322,16 +329,17 @@ async function _finalizeToolAction(mr) {
 }
 
 async function _eraseAt(mr, x, y) {
-  const hit = mr.state.drawings.find((s) => mr.state.canRemoveMark(s) && strokeHitTest(s, x, y));
+  const mapId = mr.state.activeMapId;
+  const hit = mr.state.drawings.find((s) => s.map_id === mapId && mr.state.canRemoveMark(s) && strokeHitTest(s, x, y));
   if (hit) return mr.state.removeDrawing(hit.id).catch(showErrorNotification);
   const isGM = mr.state.isGM();
   const cellPx = mr.state.map?.cell_px || 40;
-  const wallHit = isGM && wallAt({ walls: mr.state.walls, x, y });
+  const wallHit = isGM && wallAt({ walls: onOpenMap(mr, mr.state.walls), x, y });
   if (wallHit) return mr.state.removeWall(wallHit.id);
-  const removable = new Map([...mr.state.templates].filter(([, t]) => mr.state.canRemoveMark(t)));
+  const removable = new Map([...onOpenMap(mr, mr.state.templates)].filter(([, t]) => mr.state.canRemoveMark(t)));
   const tplHit = templateAt({ templates: removable, x, y, cellPx });
   if (tplHit) return mr.state.removeTemplate(tplHit.id).catch(showErrorNotification);
   if (!isGM) return;
-  const lightHit = lightAt({ lights: mr.state.lights, x, y, cellPx });
+  const lightHit = lightAt({ lights: onOpenMap(mr, mr.state.lights), x, y, cellPx });
   if (lightHit) return mr.state.removeLight(lightHit.id);
 }

@@ -25,9 +25,10 @@ export async function handleDiceRollResult(ui, event) {
   ui.updateDiceResult(rollData);
 
   const labelPart = rollData.label ? ` <span style="color:var(--color-text-tertiary)">${esc(rollData.label)}</span>` : '';
+  const textPart = rollData.text ? ` ${esc(rollData.text)}` : '';
   const tag = VISIBILITY_TAGS[rollData.visibility];
   const tagPart = tag ? ` <span style="color:var(--color-text-tertiary)">[${tag}]</span>` : '';
-  ui._log(LOG_KINDS.DICE, `${esc(rollData.expression)} → <b>${safeNum(rollData.total)}</b>${labelPart}${tagPart}`, {
+  ui._log(LOG_KINDS.DICE, `${esc(rollData.expression)} → <b>${safeNum(rollData.total)}</b>${labelPart}${textPart}${tagPart}`, {
     sender: signedInUserId(ui),
   });
 
@@ -55,6 +56,10 @@ async function announceOrLog(ui, send, failure, row, buildAction) {
   if (!announced) logLocalAction(ui, LOG_KINDS.COMBAT, row, buildAction());
 }
 
+// Stress, wound and off-hp pool harm raise the events with no hit points.
+const hasHp = (newHp, maxHp) => newHp != null && maxHp != null;
+const hpSuffix = (newHp, maxHp) => (hasHp(newHp, maxHp) ? ` → ${safeNum(newHp)}/${safeNum(maxHp)} HP` : '');
+
 export async function handleDamage(ui, event) {
   const { tokenId, tokenName, damage, newHp, maxHp, source, action } = event.detail;
   const numDamage = safeNum(damage);
@@ -69,7 +74,7 @@ export async function handleDamage(ui, event) {
     source: source ?? null,
   });
   const token = ui.state.tokens?.get?.(tokenId);
-  const showHp = token ? isTokenHpPublic(token) : true;
+  const showHp = hasHp(newHp, maxHp) && (token ? isTokenHpPublic(token) : true);
   await announceOrLog(
     ui,
     () => ui.chat.announceDamage(
@@ -80,7 +85,7 @@ export async function handleDamage(ui, event) {
       { showHp, action: { ...action, target_token_id: tokenId } },
     ),
     "Couldn't announce damage in chat.",
-    `${esc(tokenName)} takes <b>${numDamage}</b> damage → ${numNewHp}/${numMaxHp} HP`,
+    `${esc(tokenName)} takes <b>${numDamage}</b> damage${hpSuffix(newHp, maxHp)}`,
     () => buildCombatAction(ui.state, ACTION_TYPES.DAMAGE, {
       ...action, target_token_id: tokenId, delta: -numDamage, hp: hitPoints(showHp, numNewHp, numMaxHp),
     }),
@@ -101,7 +106,7 @@ export async function handleHeal(ui, event) {
     source: source ?? null,
   });
   const token = ui.state.tokens?.get?.(tokenId);
-  const showHp = token ? isTokenHpPublic(token) : true;
+  const showHp = hasHp(newHp, maxHp) && (token ? isTokenHpPublic(token) : true);
   await announceOrLog(
     ui,
     () => ui.chat.announceHeal(
@@ -112,7 +117,7 @@ export async function handleHeal(ui, event) {
       { showHp, action: { ...action, target_token_id: tokenId } },
     ),
     "Couldn't announce heal in chat.",
-    `${esc(tokenName)} heals <b>${numHeal}</b> → ${numNewHp}/${numMaxHp} HP`,
+    `${esc(tokenName)} heals <b>${numHeal}</b>${hpSuffix(newHp, maxHp)}`,
     () => buildCombatAction(ui.state, ACTION_TYPES.HEAL, {
       ...action, target_token_id: tokenId, delta: numHeal, hp: hitPoints(showHp, numNewHp, numMaxHp),
     }),

@@ -54,8 +54,10 @@ export async function loadDiscovery(app) {
   renderPendingInvites(app, client).catch((err) => {
     app.appLog.add('error', `invites fetch failed: ${err.message}`);
   });
-  startInvitePolling(app, client, () => {
-    renderPendingInvites(app, client).catch(() => { /* already logged */ });
+  let seen = [];
+  startInvitePolling(app, client, (invites) => {
+    seen = [...seen, ...invites];
+    renderPendingInvites(app, client, seen).catch(() => { /* already logged */ });
   });
 
   try {

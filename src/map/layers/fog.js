@@ -23,7 +23,8 @@ import {
   lightsSignal,
 } from '../../state/signals.js';
 import { FOG_MODES } from '../../utils/ui-constants.js';
-import { UI_MODES } from '../../utils/constants.js';
+import { ENTITY_TYPES, UI_MODES } from '../../utils/constants.js';
+import { isGmLevel, isOwnedByPlayer } from '../../state/reader.js';
 import { lightsAsVisionOrigins } from '../vision-light.js';
 import { parseRevealedCells, createRevealedCellsCache } from '../fog-cells.js';
 import { drawsGmView } from '../view-as-player.js';
@@ -96,7 +97,8 @@ export function paintFog(ctx, mr, getCells = parseRevealedCells) {
   const { width_cells: wc, height_cells: hc, cell_px: px } = map;
   ctx.beginPath();
   ctx.rect(0, 0, wc * px, hc * px);
-  for (const [c, r] of getCells(fog.revealed)) {
+  const own = drawsGmView(mr) ? [] : unrevealedOwnCells(mr, fog.revealed);
+  for (const [c, r] of [...getCells(fog.revealed), ...own]) {
     ctx.rect(c * px, r * px, px, px);
   }
   // Narrative mode drops GM fog alpha from 0.45 → 0.30 so the overlay
@@ -104,8 +106,29 @@ export function paintFog(ctx, mr, getCells = parseRevealedCells) {
   // the table is in conversation. Player fog stays fully opaque - it's
   // a hide-vs-reveal contract, not a stylistic dial.
   const gmAlpha = tablePhaseSignal.value === UI_MODES.NARRATIVE ? 0.3 : 0.45;
-  ctx.fillStyle = drawsGmView(mr) ? `rgba(0, 0, 0, ${gmAlpha})` : 'rgba(0, 0, 0, 1)';
+  ctx.fillStyle = drawsGmView(mr) ? `rgba(0, 0, 0, ${gmAlpha})` : mr._colors?.fog || 'rgba(0, 0, 0, 1)';
   ctx.fill('evenodd');
+}
+
+// A player always sees their own token, where it is dragged to as well. A GM's
+// own tokens are monsters, so a GM never gets this, but one looking as a player
+// gets it for every player's token. Revealed cells are left out, because an
+// evenodd fill would close a cell that is cut twice.
+function unrevealedOwnCells(mr, revealed) {
+  const own = new Set();
+  const { state } = mr;
+  const sees = state.isGM?.()
+    ? (t) => isOwnedByPlayer(state, t)
+    : (t) => !!t.owner_user_id && t.owner_user_id === state.widgetManager?.userId;
+  for (const [id, t] of mr.state.tokens ?? []) {
+    if (t?.map_id !== mr.state.activeMapId || !sees(t)) continue;
+    const { col, row } = mr._dragPreview?.get(id) ?? t;
+    const size = t.size || 1;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) own.add(`${col + c},${row + r}`);
+    }
+  }
+  return parseRevealedCells([...own].filter((key) => !revealed?.includes(key)));
 }
 
 export function paintVision(ctx, mr) {
@@ -177,16 +200,26 @@ function onMap(collection, mapId) {
   return [...collection.values()].filter((item) => item?.map_id === mapId);
 }
 
+const hasSight = (t) => t.vision_radius > 0 || t.darkvision_radius > 0;
+
+// A player with no sighted token of their own gets the party's sight:
+// with no origins at all, no darkness is drawn and they would see more.
+function sightTokens(state, mapId) {
+  const sighted = onMap(state.tokens, mapId).filter(hasSight);
+  const isPlayers = (t) => !!t.owner_user_id && !isGmLevel(state.powerLevels, t.owner_user_id);
+  const party = sighted.filter((t) => t.type !== ENTITY_TYPES.NPC || isPlayers(t));
+  if (state.settings?.share_sight !== false || state.isGM?.()) return party;
+  const own = sighted.filter((t) => t.owner_user_id && t.owner_user_id === state.widgetManager?.userId);
+  return own.length > 0 ? own : party;
+}
+
 function collectVisionOrigins(mr, mapId) {
   const out = [];
   const cellPx = mr.state?.map?.cell_px ?? 40;
-  const myId = mr.state?.widgetManager?.userId ?? null;
   const unitsPerCell = mr.state?.settings?.systemConfig?.movement?.unitsPerCell || 5;
-  for (const t of onMap(mr.state.tokens, mapId)) {
+  for (const t of sightTokens(mr.state, mapId)) {
     const bright = typeof t.vision_radius === 'number' ? t.vision_radius : 0;
     const dark = typeof t.darkvision_radius === 'number' ? t.darkvision_radius : 0;
-    if (bright <= 0 && dark <= 0) continue;
-    if (t.owner_id && t.owner_id !== myId) continue;
     const tx = t.x !== undefined ? t.x : (t.col + (t.size || 1) / 2) * cellPx;
     const ty = t.y !== undefined ? t.y : (t.row + (t.size || 1) / 2) * cellPx;
     out.push({

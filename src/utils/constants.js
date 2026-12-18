@@ -24,12 +24,17 @@ export const STORAGE_KEYS = Object.freeze({
   // Base key for "who can read this room" being acknowledged. Per-room:
   // `${READABLE_NOTICE_SEEN}:${roomId}`, then user-scoped.
   READABLE_NOTICE_SEEN: 'vtt:readable-notice-seen',
+  // Ids of the handouts for one player that this user has opened.
+  // Per-room: `${LETTERS_OPENED}:${roomId}`, then user-scoped.
+  LETTERS_OPENED: 'vtt:letters-opened',
   ACTIVE_ROOM: 'vtt:active-room',
   PENDING_INVITE: 'vtt:pending-invite',
   // Active UI mode (combat | narrative). Base key; per-room
   // storage builds `${UI_MODE}:${roomId}` and then user-scopes via
   // readUserScoped, so final key is `vtt:ui-mode:${roomId}::${userId}`.
   UI_MODE: 'vtt:ui-mode',
+  // Cards kept in the hand. `${HAND}:${characterId}`, then user-scoped.
+  HAND: 'vtt:hand',
   // Cached room id of the user's personal library, user-scoped via
   // readUserScoped so it survives a different account logging in.
   LIBRARY_ROOM: 'vtt:library-room',
@@ -163,7 +168,7 @@ export const INITIATIVE_MODES = Object.freeze({
 export const DEFAULT_ACTION_ECONOMY = Object.freeze([
   { key: 'action_used', label: 'A', title: 'Action' },
   { key: 'bonus_action_used', label: 'B', title: 'Bonus Action' },
-  { key: 'reaction_used', label: 'R', title: 'Reaction' },
+  { key: 'reaction_used', label: 'R', title: 'Reaction', off_turn: true },
 ]);
 
 // Token side for side-based initiative and visual tagging.

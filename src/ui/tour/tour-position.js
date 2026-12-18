@@ -23,8 +23,8 @@ export function findTourAnchor(doc, id) {
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 /**
- * Below the anchor when it fits, else above, else inside its top left
- * corner (a map fills the screen, so nothing fits beside it).
+ * Below the anchor when it fits, else above, else halfway down
+ * inside it (a map or a phone page fills the screen, so nothing fits beside it).
  */
 export function placePopover(anchor, size, viewport) {
   const maxLeft = viewport.width - size.width - MARGIN;
@@ -32,7 +32,7 @@ export function placePopover(anchor, size, viewport) {
   const below = anchor.bottom + GAP;
   const above = anchor.top - GAP - size.height;
   let placement = 'inside';
-  let top = clamp(anchor.top + GAP, MARGIN, maxTop);
+  let top = clamp((anchor.top + anchor.bottom - size.height) / 2, MARGIN, maxTop);
   if (below <= maxTop) {
     placement = 'below';
     top = below;

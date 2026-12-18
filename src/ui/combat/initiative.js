@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
 import { draftInitiative, saveInitiative } from './persistence.js';
 import { resetCombatantActions } from './action-economy.js';
+import { isTokenAnnounceable } from '../../state/reader.js';
 import { tieBreakStat, initiativeBonus, rollInitiativeValue, buildInitiativeEntry } from './initiative-entry.js';
 
 /**
@@ -74,7 +75,7 @@ export async function addTokenToInitiative(ui, tokenId) {
     next.current_index = Math.max(0, next.order.findIndex((e) => e.id === currentId));
     await saveInitiative(ui, next);
   }
-  if (ui.chat && token.visible !== false) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative.`);
+  if (ui.chat && isTokenAnnounceable(ui.state, token)) await ui.chat.announceMessage(`${token.name} rolled ${roll} for initiative.`);
 }
 
 /**

@@ -61,6 +61,50 @@
   "dice": {
     "check": "3d6"
   },
+  "combat": {
+    "defenseKey": null
+  },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Attacks",
+        "source": "character_actions",
+        "filter": "attack",
+        "value": "{n}D",
+        "turn": true
+      },
+      {
+        "label": "Moves",
+        "source": "character_actions",
+        "filter": "other"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      },
+      {
+        "label": "Skills",
+        "source": "skills",
+        "value": "{n}D"
+      },
+      {
+        "label": "Attributes",
+        "source": "attributes",
+        "value": "{n}D"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "incapacitated",
+        "reason": "You are Incapacitated"
+      },
+      {
+        "condition": "mortally-wounded",
+        "reason": "You are Mortally Wounded"
+      }
+    ]
+  },
   "rolls": {
     "attribute": "{bonus}d6w+{pips}",
     "skill": "{bonus}d6w+{pips}",

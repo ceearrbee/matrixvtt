@@ -8,6 +8,7 @@
 import { EVENT_TYPES } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { loadLatestSnapshot } from './yjsSnapshot.js';
+import { readRoomCreators, withCreators } from './room-creators.js';
 
 // VTT entity state lives in Yjs. The syncer's only remaining job for
 // VTT data is loading the authoritative SNAPSHOT on join. The handlers
@@ -19,7 +20,7 @@ export function handleStateEvent(sm, event) {
   const isTombstone = !content || (typeof content === 'object' && Object.keys(content).length === 0);
   logger.log('MatrixIO', `← STATE ${type}`, { content });
   if (type === EVENT_TYPES.POWER_LEVELS) {
-    sm.powerLevels = isTombstone ? null : content;
+    sm.powerLevels = isTombstone ? null : withCreators(content, sm.roomCreators ?? []);
   }
 }
 
@@ -105,6 +106,12 @@ export async function loadInitialState(sm) {
     // instead of loading the snapshot as a player.
     for (let attempt = 0; ; attempt++) {
       try {
+        // Creators first: version 12 power_levels never lists them. A failed read
+        // keeps the last answer; a first load retries, then reads the room as before v12.
+        const creators = await readRoomCreators(api);
+        if (creators) sm.roomCreators = creators;
+        else if (!sm.roomCreators && attempt < INITIAL_LOAD_RETRY_DELAYS_MS.length) throw new Error('m.room.create unread');
+        else sm.roomCreators ??= [];
         await loadPowerLevels(sm, api);
         break;
       } catch (err) {

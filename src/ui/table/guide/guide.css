@@ -1,0 +1,60 @@
+/* The tour offer sits in the narrow left edge, like the room notice. */
+[data-shell="table"] .tour-offer {
+  border: 0;
+  border-radius: 1px;
+  background: var(--table-paper);
+  box-shadow: var(--table-lie);
+}
+[data-shell="table"] .tour-offer__text { flex-basis: 160px; }
+
+/* Two tones, so the ring shows on wood and on paper. */
+[data-shell="table"] [data-tour-active] {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-background-primary);
+}
+
+/* The guide lies over the notebook, so the map and its tools stay in reach. */
+:root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"] {
+  inset: 10px 10px auto auto;
+  width: 340px;
+  max-height: calc(100dvh - 20px);
+  transform: none;
+  animation: none;
+}
+.guide { display: flex; flex-direction: column; gap: var(--space-md); }
+.guide :is(ul, p, h3) { margin: 0; }
+.guide ul { padding: 0; list-style: none; }
+.guide :is(.guide__back, .guide__tour) { align-self: flex-start; }
+.guide__chapter-title { font-size: var(--font-size-lg); }
+.guide li { border-bottom: 0.5px solid var(--color-border-secondary); }
+.guide li > :is(.guide__chapter, .guide-topic__title) {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-sm) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 14px var(--font-headline);
+  text-align: left;
+  cursor: pointer;
+}
+.guide li > button:hover { text-decoration: underline; }
+.guide li > button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.guide .guide-topic__title[aria-expanded="true"] { font-weight: 600; }
+.guide-topic__body { padding-bottom: var(--space-lg); line-height: 1.5; }
+.guide-topic__body > button { margin-top: var(--space-md); }
+.guide .guide-topic__waits { margin-top: var(--space-sm); color: var(--color-text-secondary); font-size: 13px; }
+
+@media (max-width: 768px) {
+  :root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"] {
+    inset: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+  }
+  .guide li > :is(.guide__chapter, .guide-topic__title), .guide .dbt { min-height: 44px; }
+  .guide input { min-height: 44px; font-size: 16px; }
+}

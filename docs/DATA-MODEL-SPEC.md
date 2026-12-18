@@ -98,7 +98,7 @@ system depend on; each schema file is the full answer.
   paints a layout every client reproduces from the seed. Unknown kinds
   are tolerated and fall back to the theme floor, so a peer on a newer
   build cannot cost an older one the whole map. The `layers[]` stack
-  still draws on top of whichever is chosen.
+  draws on top of whichever is chosen, `image_url` included.
 - **Asset:** `id`, `mxc`, `name`, `width`, `height`, `kind`
   (`map | portrait | handout | other`), `uploaded_by`, `ts`. A record of
   what has been uploaded into this room, so an image can be reused

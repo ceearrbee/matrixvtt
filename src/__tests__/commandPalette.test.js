@@ -7,12 +7,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'preact/test-utils';
 import { showCommandPalette } from '../ui/command-palette.js';
+import { VTT_EVENTS } from '../utils/constants.js';
 
 function makeUi(overrides = {}) {
   return {
     state: {
       tokens:     new Map([['t1', { id: 't1', name: 'Goblin Boss' }]]),
-      characters: new Map([['c1', { id: 'c1', name: 'Aragorn' }]]),
+      characters: new Map([['c1', { id: 'c1', name: 'Aragorn', inventory_ids: ['i1'] }]]),
       npcs:       new Map(),
       items:      new Map([['i1', { id: 'i1', name: 'Healing Potion' }]]),
       spells:     new Map(),
@@ -86,6 +87,23 @@ describe('command palette', () => {
     expect(ui.mapRenderer.panToToken).toHaveBeenCalledWith('t1');
     expect(ui.previewToken).toHaveBeenCalledWith('t1');
     expect(document.getElementById('command-palette')).toBeNull();
+  });
+
+  it('names the result and the cause when picking it fails', async () => {
+    expectConsoleError(/CommandPalette/);
+    const heard = [];
+    const on = (e) => heard.push(e.detail.message);
+    window.addEventListener(VTT_EVENTS.ERROR, on);
+    const ui = makeUi({ showItemPreview: vi.fn(() => { throw new Error('Error: The item is gone'); }) });
+    showCommandPalette(ui);
+    const input = document.getElementById('cp-input');
+    act(() => {
+      input.value = 'potion';
+      input.dispatchEvent(new Event('input'));
+    });
+    await act(async () => document.querySelector('.cp-row').click());
+    window.removeEventListener(VTT_EVENTS.ERROR, on);
+    expect(heard).toEqual(['Healing Potion failed: The item is gone.']);
   });
 
   it('clicking a result also commits the action', () => {

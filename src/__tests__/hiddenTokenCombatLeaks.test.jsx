@@ -6,7 +6,7 @@ vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
-  PointerSensor: {},
+  MouseSensor: {}, TouchSensor: {},
   closestCenter: vi.fn(),
 }));
 vi.mock('@dnd-kit/sortable', () => ({
@@ -20,11 +20,14 @@ vi.mock('@dnd-kit/sortable', () => ({
 
 import { CombatInitiativeStrip } from '../ui/CombatInitiativeStrip.jsx';
 import { CombatTab } from '../ui/CombatTab.jsx';
-import { rollInitiative } from '../ui/combat/start-combat.js';
+import { rollInitiative, rollMyInitiative } from '../ui/combat/start-combat.js';
 import { nextTurn, setTurn } from '../ui/combat/turn-flow.js';
-import { announceInitiativeOrder } from '../chat/announcements.js';
+import { addTokenToInitiative } from '../ui/combat/initiative.js';
+import { announceInitiativeOrder, announceDamage, announceHeal } from '../chat/announcements.js';
+import { handleDamage, handleHeal } from '../ui/state-updater.js';
 import { registerStateEffects } from '../ui/state-effects.js';
-import { initiativeSignal, tokensSignal } from '../state/signals.js';
+import { initiativeSignal, tokensSignal, fogSignal, activeMapIdSignal } from '../state/signals.js';
+import { isTokenVisibleToPlayer, isTokenHiddenFromPlayers, isTokenAnnounceable, isInPlayerFog, revealedSetOf } from '../state/reader.js';
 import { setCombatSetting } from '../utils/combat-settings.js';
 import dnd5e from '../content/rulesets/dnd5e.json';
 
@@ -79,10 +82,12 @@ describe('Item 3A: hidden tokens excluded from player initiative views, announce
     setCombatSetting('auto_announce_round', true);
     initiativeSignal.value = { active: false, round: 0, current_index: 0, order: [] };
     tokensSignal.value = new Map();
+    fogSignal.value = new Map([['m1', { mode: 'visible', revealed: [] }]]);
   });
 
   afterEach(() => {
     cleanup();
+    fogSignal.value = new Map();
   });
 
   it('CombatInitiativeStrip excludes hidden and fog-unrevealed tokens for players but shows them for GM', () => {
@@ -258,5 +263,274 @@ describe('Item 3A: hidden tokens excluded from player initiative views, announce
     expect(playerUi._log).not.toHaveBeenCalled();
     expect(playerUi._announce).not.toHaveBeenCalled();
     dispose();
+  });
+});
+
+describe('fog is read from the map the token stands on', () => {
+  const player = { widgetManager: { userId: '@p1:m' }, powerLevels: { users: { '@gm:m': 100 } }, fog: { mode: 'hidden', revealed: [] } };
+  const gm = { ...player, widgetManager: { userId: '@gm:m' } };
+  const at = (map_id, extra = {}) => ({ id: 't', name: 'Lurker', map_id, col: 3, row: 3, ...extra });
+
+  beforeEach(() => {
+    activeMapIdSignal.value = null;
+    fogSignal.value = new Map([
+      ['open', { mode: 'visible', revealed: [] }],
+      ['dark', { mode: 'hidden', revealed: ['3,3'] }],
+      ['cold', { mode: 'hidden', revealed: [] }],
+    ]);
+  });
+  afterEach(() => {
+    cleanup();
+    fogSignal.value = new Map();
+    initiativeSignal.value = { active: false, round: 0, current_index: 0, order: [] };
+    tokensSignal.value = new Map();
+  });
+
+  it('shows a token on a map with fog off while no map is open', () => {
+    expect(isTokenVisibleToPlayer(player, at('open'))).toBe(true);
+  });
+
+  it('hides a token in the fog of its own map and shows one on a revealed cell', () => {
+    expect(isTokenVisibleToPlayer(player, at('cold'))).toBe(false);
+    expect(isTokenVisibleToPlayer(player, at('dark'))).toBe(true);
+    expect(isTokenVisibleToPlayer(player, at('dark', { col: 4 }))).toBe(false);
+  });
+
+  it('takes a prebuilt revealed set for the open map', () => {
+    expect(isTokenVisibleToPlayer(player, at('cold'), new Set(['3,3']))).toBe(true);
+  });
+
+  it('builds one revealed Set per array and a new one when the array is replaced', () => {
+    const revealed = ['3,3'];
+    expect(revealedSetOf({ revealed })).toBe(revealedSetOf({ revealed }));
+    expect(revealedSetOf({ revealed: [...revealed] })).not.toBe(revealedSetOf({ revealed }));
+    expect(revealedSetOf({}).size).toBe(0);
+    fogSignal.value = new Map([['dark', { mode: 'hidden', revealed: ['4,4'] }]]);
+    expect(isInPlayerFog('dark', 3, 3)).toBe(true);
+    expect(isInPlayerFog('dark', 4, 4)).toBe(false);
+  });
+
+  it('has no fog to hide a token that is on no map, and always hides a hidden one', () => {
+    expect(isTokenVisibleToPlayer(player, at(undefined))).toBe(true);
+    expect(isTokenVisibleToPlayer(player, at('open', { visible: false }))).toBe(false);
+  });
+
+  it('isTokenHiddenFromPlayers has no GM or owner exception', () => {
+    expect(isTokenHiddenFromPlayers(at('cold'))).toBe(true);
+    expect(isTokenVisibleToPlayer(gm, at('cold'))).toBe(true);
+    expect(isTokenVisibleToPlayer(player, at('cold', { owner_user_id: '@p1:m' }))).toBe(true);
+    expect(isTokenHiddenFromPlayers(at('cold', { owner_user_id: '@p1:m' }))).toBe(true);
+  });
+
+  it('keeps foes in a player strip when no map is open, and drops those in fog', () => {
+    const ui = makeCombatUi({ isGM: false });
+    const tokens = new Map([
+      ['t-pc', { id: 't-pc', name: 'Aria', map_id: 'open', owner_user_id: '@p1:m', col: 0, row: 0 }],
+      ['t-foe', { id: 't-foe', name: 'Goblin', map_id: 'open', col: 5, row: 5 }],
+      ['t-dark', { id: 't-dark', name: 'Lurker', map_id: 'cold', col: 5, row: 5 }],
+    ]);
+    ui.state.tokens = tokens;
+    ui.state.isTokenVisibleToPlayer = (t, set) => isTokenVisibleToPlayer(player, t, set);
+    ui.state.initiative = { active: true, round: 1, current_index: 0, order: [
+      { id: 'e1', token_id: 't-pc', name: 'Aria', initiative: 15 },
+      { id: 'e2', token_id: 't-foe', name: 'Goblin', initiative: 12 },
+      { id: 'e3', token_id: 't-dark', name: 'Lurker', initiative: 9 },
+    ] };
+    initiativeSignal.value = ui.state.initiative;
+    tokensSignal.value = tokens;
+    const { container } = render(h(CombatInitiativeStrip, { ui }));
+    expect(container.textContent).toContain('Aria');
+    expect(container.textContent).toContain('Goblin');
+    expect(container.textContent).not.toContain('Lurker');
+  });
+});
+
+describe('chat names only what players can see', () => {
+  const gm = { widgetManager: { userId: '@gm:m' }, powerLevels: { users: { '@gm:m': 100 } } };
+  const at = (map_id, extra = {}) => ({ id: 't', name: 'Lurker', map_id, col: 3, row: 3, ...extra });
+  const rolls = { _getRollFormula: () => '1d20', _expandFormula: (f) => f, diceRoller: { roll: () => ({ result: 12 }) } };
+
+  beforeEach(() => {
+    activeMapIdSignal.value = 'cold';
+    fogSignal.value = new Map([
+      ['cold', { mode: 'hidden', revealed: [] }],
+      ['open', { mode: 'visible', revealed: [] }],
+    ]);
+  });
+  afterEach(() => { fogSignal.value = new Map(); activeMapIdSignal.value = null; });
+
+  it('is true for a token in plain sight', () => {
+    expect(isTokenAnnounceable(gm, at('open'))).toBe(true);
+  });
+
+  it('is true for a missing token on a GM client, false on a player client', () => {
+    const player = { widgetManager: { userId: '@p1:m' }, powerLevels: gm.powerLevels };
+    expect(isTokenAnnounceable(gm, undefined)).toBe(true);
+    expect(isTokenAnnounceable(player, undefined)).toBe(false);
+  });
+
+  it('a player ending a turn onto a token their client never received names nobody', async () => {
+    const player = { widgetManager: { userId: '@p1:m' }, powerLevels: gm.powerLevels };
+    const tokens = new Map([['t1', { id: 't1', name: 'Hero', map_id: 'open', owner_user_id: '@p1:m' }]]);
+    const ui = {
+      _toast: vi.fn(), _isMyCombatTurn: () => true,
+      chat: { announceTurn: vi.fn(async () => {}) },
+      state: {
+        ...player, isGM: () => false, settings: {}, tokens,
+        initiative: { active: true, round: 1, current_index: 0, order: [{ token_id: 't1', name: 'Hero' }, { token_id: 'hidden', name: 'Assassin' }] },
+        updateInitiative: vi.fn(async (next) => { ui.state.initiative = next; }),
+      },
+    };
+    await nextTurn(ui);
+    expect(ui.chat.announceTurn).not.toHaveBeenCalled();
+  });
+
+  it('is false for a GM monster in fog or hidden, whoever sends the message', () => {
+    expect(isTokenAnnounceable(gm, at('cold'))).toBe(false);
+    expect(isTokenAnnounceable(gm, at('open', { visible: false }))).toBe(false);
+    expect(isTokenAnnounceable(gm, at('cold', { owner_user_id: '@gm:m' }))).toBe(false);
+  });
+
+  it('is true for a player-owned token in fog, false when it is hidden', () => {
+    expect(isTokenAnnounceable(gm, at('cold', { owner_user_id: '@p1:m' }))).toBe(true);
+    expect(isTokenAnnounceable(gm, at('cold', { owner_user_id: '@p1:m', visible: false }))).toBe(false);
+  });
+
+  it('keeps a monster in fog out of the order list and the first-turn line', async () => {
+    const tokens = new Map([
+      ['t1', { id: 't1', name: 'Hero', map_id: 'cold', col: 0, row: 0, owner_user_id: '@p1:m', sheet_id: 'c1' }],
+      ['t2', { id: 't2', name: 'Stalker', map_id: 'cold', col: 4, row: 4, sheet_id: 'n1' }],
+    ]);
+    const ui = {
+      state: {
+        roomMapId: 'cold', tokens, powerLevels: gm.powerLevels, widgetManager: gm.widgetManager,
+        characters: new Map([['c1', { attributes: { dex: 10 } }]]),
+        npcs: new Map([['n1', { attributes: { dex: 20 } }]]),
+        settings: { systemConfig: { initiative: { mode: 'static', tie_break_stat: 'dex' } } },
+        updateInitiative: vi.fn(async () => {}),
+      },
+      chat: { announceInitiativeOrder: vi.fn(async () => {}), announceCombat: vi.fn(async () => {}) },
+      _toast: vi.fn(),
+    };
+    await rollInitiative(ui, 'static');
+    expect(ui.chat.announceInitiativeOrder.mock.calls[0][0].map((e) => e.name)).toEqual(['Hero']);
+    expect(ui.chat.announceCombat.mock.calls[0][0]).not.toContain('Stalker');
+  });
+
+  it('a single roll for a monster in fog is not announced', async () => {
+    const tokens = new Map([['t2', { id: 't2', name: 'Stalker', map_id: 'cold', col: 4, row: 4 }]]);
+    const ui = {
+      _toast: vi.fn(), ...rolls,
+      chat: { announceMessage: vi.fn(async () => {}) },
+      state: {
+        tokens, powerLevels: gm.powerLevels, characters: new Map(), npcs: new Map(),
+        settings: { systemConfig: dnd5e },
+        initiative: { active: false, order: [] },
+        updateInitiative: vi.fn(async () => {}),
+      },
+    };
+    await addTokenToInitiative(ui, 't2');
+    expect(ui.chat.announceMessage).not.toHaveBeenCalled();
+  });
+
+  it('a GM roll for a monster in fog is not announced, one for a player token is', async () => {
+    const tokens = new Map([
+      ['t1', { id: 't1', name: 'Hero', map_id: 'cold', col: 0, row: 0, owner_user_id: '@p1:m' }],
+      ['t2', { id: 't2', name: 'Stalker', map_id: 'cold', col: 4, row: 4 }],
+    ]);
+    const ui = {
+      _toast: vi.fn(), ...rolls,
+      chat: { announceMessage: vi.fn(async () => {}) },
+      state: {
+        tokens, powerLevels: gm.powerLevels, widgetManager: gm.widgetManager, isGM: () => true,
+        characters: new Map(), npcs: new Map(), settings: { systemConfig: dnd5e },
+        initiative: { active: true, round: 1, current_index: 0, order: [
+          { id: 'e1', token_id: 't1', name: 'Hero', initiative: null },
+          { id: 'e2', token_id: 't2', name: 'Stalker', initiative: null },
+        ] },
+        updateInitiative: vi.fn(async (next) => { ui.state.initiative = next; }),
+      },
+    };
+    await rollMyInitiative(ui, 't2');
+    expect(ui.chat.announceMessage).not.toHaveBeenCalled();
+    await rollMyInitiative(ui, 't1');
+    expect(ui.chat.announceMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('announceInitiativeOrder and nextTurn skip a monster in fog', async () => {
+    const tokens = new Map([
+      ['t1', { id: 't1', name: 'Hero', map_id: 'cold', owner_user_id: '@p1:m' }],
+      ['t2', { id: 't2', name: 'Stalker', map_id: 'cold', col: 4, row: 4 }],
+    ]);
+    const chat = {
+      state: { settings: {}, tokens, powerLevels: gm.powerLevels },
+      announcements: { combat: true },
+      _send: vi.fn(async () => true),
+    };
+    await announceInitiativeOrder(chat, [
+      { token_id: 't1', name: 'Hero', initiative: 15 },
+      { token_id: 't2', name: 'Stalker', initiative: 20 },
+    ]);
+    expect(chat._send.mock.calls[0][0]).toContain('Hero');
+    expect(chat._send.mock.calls[0][0]).not.toContain('Stalker');
+
+    const ui = {
+      _toast: vi.fn(), _isMyCombatTurn: () => true,
+      chat: { announceTurn: vi.fn(async () => {}) },
+      state: {
+        isGM: () => true, settings: {}, tokens, powerLevels: gm.powerLevels,
+        initiative: { active: true, round: 1, current_index: 0, order: [{ token_id: 't1', name: 'Hero' }, { token_id: 't2', name: 'Stalker' }] },
+        updateInitiative: vi.fn(async (next) => { ui.state.initiative = next; }),
+      },
+    };
+    await nextTurn(ui);
+    expect(ui.chat.announceTurn).not.toHaveBeenCalled();
+    await setTurn(ui, 0);
+    expect(ui.chat.announceTurn).toHaveBeenCalledWith(1, 'Hero', 't1');
+  });
+
+  describe('damage and healing', () => {
+    const tokens = new Map([
+      ['t1', { id: 't1', name: 'Hero', map_id: 'cold', col: 0, row: 0, owner_user_id: '@p1:m' }],
+      ['t2', { id: 't2', name: 'Stalker', map_id: 'cold', col: 4, row: 4 }],
+      ['t3', { id: 't3', name: 'Rat', map_id: 'open', col: 1, row: 1 }],
+    ]);
+    const makeChat = (damage) => ({
+      state: { settings: {}, tokens, powerLevels: gm.powerLevels },
+      announcements: { damage },
+      _send: vi.fn(async () => true),
+    });
+    const hit = (id) => ({ action: { target_token_id: id } });
+
+    it('does not name a monster in fog in the room, with chat lines on or off', async () => {
+      for (const damage of [true, false]) {
+        const chat = makeChat(damage);
+        expect(await announceDamage(chat, 'Stalker', 4, 6, 10, hit('t2'))).toBe(false);
+        expect(await announceHeal(chat, 'Stalker', 4, 6, 10, hit('t2'))).toBe(false);
+        expect(chat._send).not.toHaveBeenCalled();
+      }
+    });
+
+    it('still announces a player token and a token in plain sight', async () => {
+      const chat = makeChat(true);
+      expect(await announceDamage(chat, 'Hero', 4, 6, 10, hit('t1'))).toBe(true);
+      expect(await announceHeal(chat, 'Rat', 2, 6, 10, hit('t3'))).toBe(true);
+    });
+
+    it('logs a monster in fog locally for the GM instead of sending it', async () => {
+      const chat = makeChat(true);
+      const ui = {
+        state: { ...chat.state, isGM: () => true, recordDamage: vi.fn() },
+        _log: vi.fn(), _toast: vi.fn(),
+        chat: {
+          announceDamage: (...a) => announceDamage(chat, ...a),
+          announceHeal: (...a) => announceHeal(chat, ...a),
+        },
+      };
+      await handleDamage(ui, { detail: { tokenId: 't2', tokenName: 'Stalker', damage: 4, newHp: 6, maxHp: 10 } });
+      await handleHeal(ui, { detail: { tokenId: 't2', tokenName: 'Stalker', heal: 2, newHp: 8, maxHp: 10 } });
+      expect(chat._send).not.toHaveBeenCalled();
+      expect(ui._log).toHaveBeenCalledTimes(2);
+    });
   });
 });

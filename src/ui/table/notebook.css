@@ -1,0 +1,149 @@
+/* The notebook: a wire-bound pad of ruled paper. Only story text and the empty
+   rest of a page are ruled, so a line never runs through a button or a card. */
+[data-shell="table"] .notebook {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  --table-line: 28px;
+  --table-inset: var(--space-lg);
+  --table-rules: repeating-linear-gradient(transparent 0 22px, var(--table-rule) 22px 23px, transparent 23px var(--table-line));
+  --table-holes: radial-gradient(circle at 15px 14px, var(--table-hole) 0 4.5px, var(--color-border-secondary) 4.6px 5.4px, transparent 5.6px);
+  --table-page-edge: color-mix(in srgb, var(--color-background-primary) 88%, black);
+  position: relative;
+  padding-left: 37px;
+  border-radius: var(--border-radius-sm) 7px 7px var(--border-radius-sm);
+  background:
+    var(--table-holes) 0 0 / 30px var(--table-line) repeat-y,
+    linear-gradient(var(--table-margin), var(--table-margin)) 36px 0 / 1px 100% no-repeat,
+    var(--table-paper);
+  box-shadow: 3px 3px 0 -1px var(--table-page-edge), 4px 4px 0 -1px var(--table-wire), 6px 6px 0 -1px var(--table-page-edge), var(--table-lift);
+}
+/* The wire */
+[data-shell="table"] .notebook::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 -9px;
+  width: 26px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(transparent 0 11px, var(--table-wire) 11px 12px, var(--table-wire-light) 12px 14px, var(--table-wire) 14px 15px, transparent 15px var(--table-line));
+  filter: drop-shadow(1px 2px 1px var(--table-edge-dark));
+  pointer-events: none;
+}
+[data-shell="table"] .notebook__page[hidden] { display: none; }
+[data-shell="table"] .notebook__page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+}
+[data-shell="table"] .notebook__page--journal {
+  gap: var(--space-md);
+  padding: var(--space-xl) var(--table-inset) 0;
+  overflow-y: auto;
+}
+[data-shell="table"] .notebook__page--journal > * { flex: none; }
+[data-shell="table"] .notebook__page--journal::after { margin: 0 calc(-1 * var(--table-inset)); }
+[data-shell="table"] .notebook__pages {
+  display: flex;
+  gap: var(--space-2xl);
+  padding: var(--space-md) var(--table-inset) 0;
+  border-bottom: 1px solid var(--color-border-primary);
+}
+[data-shell="table"] .notebook__page-btn {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-tertiary);
+  font: 500 14px var(--font-headline);
+  cursor: pointer;
+}
+[data-shell="table"] .notebook__page-btn[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--color-text-primary);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+[data-shell="table"] .campaign-plate button:focus-visible,
+[data-shell="table"] .notebook__page-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+[data-shell="table"] .notebook__title {
+  margin: 0;
+  font: 600 18px/1.2 var(--font-headline);
+}
+[data-shell="table"] .notebook__subtitle {
+  margin: var(--space-md) 0 0;
+  font: 600 14px/1.2 var(--font-headline);
+}
+[data-shell="table"] .notebook .log-msg .log-body {
+  color: var(--color-text-primary);
+  font: 16px/var(--table-line) var(--font-body);
+}
+[data-shell="table"] .notebook[data-open="true"] .log-msg .log-body { font-size: 18px; }
+[data-shell="table"] .notebook :is(.dice-bar, .log-controls) { background: none; }
+[data-shell="table"] .notebook .log-controls { border: 0; }
+[data-shell="table"] .notebook .log-turn-header > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-shell="table"] .notebook .log-turn-header__round { flex: none; }
+[data-shell="table"] .notebook .log-turn-header:first-child { padding-right: 36px; }
+[data-shell="table"] .notebook .dice-bar { padding-inline: var(--table-inset); }
+
+/* Story text sits on the lines: names and text take whole lines, and the rest
+   of the page is ruled from where the text ends. */
+[data-shell="table"] .notebook .log-panel__feed {
+  gap: 0;
+  padding: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-shell="table"] .notebook .log-panel__feed > * { flex: none; }
+[data-shell="table"] .notebook .log-panel__feed > :is(.log-turn-header, .log-result-card, .log-synth-row, .log-scene-card) { margin: var(--space-md) var(--table-inset); }
+[data-shell="table"] .notebook .log-group { gap: 0; padding: 0 var(--space-sm); background: var(--table-rules); }
+/* The buttons of a message take the blank line under it. */
+[data-shell="table"] .notebook .log-msg > .log-actions { display: flex; align-items: center; height: var(--table-line); margin: 0; }
+[data-shell="table"] .notebook .log-panel__feed::after,
+[data-shell="table"] .notebook__page--journal::after { content: ""; flex: 1 0 0; background: var(--table-rules); }
+[data-shell="table"] .notebook .log-group__header { align-items: center; height: var(--table-line); }
+[data-shell="table"] .notebook .log-group__bodies { gap: 0; }
+[data-shell="table"] .notebook .log-msg { padding-block: 0; }
+[data-shell="table"] .notebook .log-body--long:not(.log-body--expanded) { max-height: calc(4 * var(--table-line)); }
+
+/* A page is narrow, so the message gets a line of its own above its buttons. */
+[data-shell="table"] .notebook .dice-bar__input-row {
+  flex-wrap: wrap;
+  width: 100%;
+}
+[data-shell="table"] .notebook .dice-bar__chat-input {
+  flex: 1 0 100%;
+  order: -1;
+  min-height: 38px;
+  padding: var(--space-md) var(--space-lg);
+  font: 15px/1.4 var(--font-headline);
+}
+[data-shell="table"] .notebook .dice-bar__chat-input::placeholder { color: var(--color-text-tertiary); opacity: 1; }
+[data-shell="table"] .notebook .dice-bar__sep { display: none; }
+[data-shell="table"] .notebook #chat-send { margin-left: auto; }
+
+/* Open: two pages, with the wire between them. */
+[data-shell="table"] .notebook[data-open="true"] {
+  --fold: 38%;
+  --table-inset: 44px;
+  display: grid;
+  grid-template-columns: 38fr 62fr;
+  padding-left: 0;
+  border-radius: 7px;
+  background:
+    var(--table-holes) calc(var(--fold) - 15px) 0 / 30px var(--table-line) repeat-y,
+    var(--table-holes) calc(var(--fold) + 19px) 0 / 30px var(--table-line) repeat-y,
+    linear-gradient(90deg, transparent calc(var(--fold) - 14px), var(--color-border-primary) calc(var(--fold) - 1px), var(--table-edge-dark) var(--fold), var(--color-border-primary) calc(var(--fold) + 2px), transparent calc(var(--fold) + 16px)),
+    var(--table-paper);
+}
+[data-shell="table"] .notebook[data-open="true"]::before { left: calc(var(--fold) - 15px); width: 34px; }
+[data-shell="table"] .notebook[data-open="true"] .notebook__page { padding-top: 18px; }
+[data-shell="table"] .notebook[data-open="true"] .chronicle > .notebook__title { padding-left: var(--table-inset); }
+[data-shell="table"] .notebook[data-open="true"] .log-group { padding-inline: calc(var(--table-inset) - var(--space-sm)); }

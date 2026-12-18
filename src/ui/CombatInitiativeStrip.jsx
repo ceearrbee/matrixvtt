@@ -13,8 +13,10 @@
 
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy, useSortable,
+} from '@dnd-kit/sortable';
 import { CSS as DndCSS } from '@dnd-kit/utilities';
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
 import { Avatar } from './Avatar.jsx';
@@ -22,9 +24,14 @@ import { EndCombatIcon } from './icons/index.jsx';
 import { keyReorderTarget } from './combat/initiative-keys.js';
 import { initiativeDragAnnouncements } from './combat/initiative-announcements.js';
 import { filterVisibleOrder } from './combat/combat-visibility.js';
+import { canRollInitiative } from './combat/initiative-entry.js';
 import { isTokenHpVisible } from '../utils/token-visibility.js';
 import { getHPZone } from '../utils/format.js';
+import { TOKEN_COLORS } from '../utils/ui-constants.js';
+import { dropForPlayer } from './handout-readers.js';
 import { bannerOwnsTurnControls } from './combat/your-turn.js';
+import { useIsMobile } from './useIsMobile.js';
+import { harmSummary } from './harm-summary.js';
 
 const REORDER_HINT_ID = 'combat-init-strip-reorder-hint';
 
@@ -52,13 +59,15 @@ function rowKey(entry, i) {
   return entry.token_id || `${entry.name || 'unknown'}-${entry.initiative ?? i}`;
 }
 
-function StripRow({ ui, entry, index, count, isCurrent, isGM, onMoved }) {
+function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved }) {
   const id = rowKey(entry, index);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !isGM });
   const token = entry?.token_id ? ui.state.tokens.get(entry.token_id) : null;
   const color = token?.color || 'var(--color-text-tertiary)';
   const showHp = token ? isTokenHpVisible(ui?.state, token, isGM) : isGM;
+  // A token without hit points shows the harm its ruleset draws on the map.
+  const otherHarm = showHp && entry.hp_max == null && token ? harmSummary(ui.state.settings?.systemConfig, token) : null;
 
   const onKeyDown = (e) => {
     const target = keyReorderTarget(e.key, index, count);
@@ -67,6 +76,17 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, onMoved }) {
     onMoved(id, index);
     ui.reorderInitiative?.(index, target);
   };
+
+  const canRoll = vertical && canRollInitiative(entry, token, isGM, ui.state.widgetManager?.userId);
+  const rowRef = useRef(/** @type {HTMLElement | null} */ (null));
+  const couldRoll = useRef(canRoll);
+  // The Roll button leaves once rolled, and takes the focus with it. A GM's row takes it, a player's row cannot, so the strip does.
+  useEffect(() => {
+    const lost = couldRoll.current && !canRoll && (!document.activeElement || document.activeElement === document.body);
+    couldRoll.current = canRoll;
+    const row = rowRef.current;
+    if (lost) (row?.hasAttribute('tabindex') ? row : row?.closest('.combat-init-strip'))?.focus();
+  }, [canRoll]);
 
   const gmProps = isGM ? {
     ...attributes,
@@ -79,34 +99,52 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, onMoved }) {
   } : {};
 
   return h('li', {
-    ref: setNodeRef,
+    ref: (node) => { setNodeRef(node); rowRef.current = node; },
     class: `combat-init-strip__row${isDragging ? ' combat-init-strip__row--dragging' : ''}`,
     style: { transform: DndCSS.Transform.toString(transform), transition },
     'data-row-key': id,
     'data-index': index,
     'data-current': String(isCurrent),
     'aria-current': isCurrent ? 'true' : 'false',
+    ...dropForPlayer(ui, token?.owner_user_id),
     ...gmProps,
   }, [
     h(Avatar, {
       imageUrl: token?.image_url,
       name: entry.name,
-      color,
+      color: token?.color || TOKEN_COLORS.BODY_FALLBACK,
       size: 20,
     }),
     h('span', { class: 'combat-init-strip__name' }, entry.name || '-'),
     showHp && entry.hp_max != null && h('span', { class: 'combat-init-strip__hp' },
       `${entry.hp_current ?? '?'}/${entry.hp_max}`),
     showHp && entry.hp_max != null && h(HpBar, { entry, color }),
+    otherHarm && h('span', { class: 'combat-init-strip__hp' }, otherHarm),
+    canRoll && h('button', {
+      type: 'button',
+      class: 'dbt dbt--compact combat-init-strip__roll',
+      'aria-label': `Roll initiative for ${entry.name}`,
+      onClick: () => ui.rollMyInitiative(entry.token_id),
+      // The sensors start on mouse and touch presses, so the card does not hear these.
+      onMouseDown: (e) => e.stopPropagation(),
+      onTouchStart: (e) => e.stopPropagation(),
+    }, 'Roll'),
   ]);
 }
 
-export function CombatInitiativeStrip({ ui }) {
+export function CombatInitiativeStrip({ ui, vertical = false, inFolder = false }) {
   initiativeSignal.value;
   tokensSignal.value;
   const listRef = useRef(null);
   const moved = useRef(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  // phone.css lays the vertical strip's rows out along the foot of the map.
+  const phone = useIsMobile();
+  const horizontal = !vertical || phone;
+  // A finger must hold first, so that a swipe along the strip scrolls it.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+  );
 
   // Keyed rows move in the DOM when the order changes, and a moved node
   // loses focus, so the row the GM just moved takes it back.
@@ -126,7 +164,8 @@ export function CombatInitiativeStrip({ ui }) {
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
   const visible = filterVisibleOrder(ui?.state, order, isGM);
   const myTurn = typeof ui?._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
-  const canEndTurn = isGM || (myTurn && !bannerOwnsTurnControls(ui?.state, init));
+  // The vertical strip sits in Table, where the turn marker ends turns.
+  const canEndTurn = !vertical && (isGM || (myTurn && !bannerOwnsTurnControls(ui?.state, init)));
   const onMoved = (id, from) => { moved.current = { id, from }; };
 
   const onDragEnd = ({ active, over }) => {
@@ -157,7 +196,7 @@ export function CombatInitiativeStrip({ ui }) {
     h(DndContext, { sensors, collisionDetection: closestCenter, onDragEnd, accessibility: { announcements } },
       h(/** @type {any} */ (SortableContext), {
         items: visible.map(({ entry, index }) => rowKey(entry, index)),
-        strategy: horizontalListSortingStrategy,
+        strategy: horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy,
       },
         h('ol', { ref: listRef, class: 'combat-init-strip__list', role: 'list' },
           visible.map(({ entry, index }) => h(StripRow, {
@@ -168,9 +207,10 @@ export function CombatInitiativeStrip({ ui }) {
             count: visible.length,
             isCurrent: index === current_index,
             isGM,
+            vertical,
             onMoved,
           }))))),
-    h('div', { class: 'combat-init-strip__actions', 'data-tour': 'combat-actions' }, [
+    !inFolder && h('div', { class: 'combat-init-strip__actions', 'data-tour': 'combat-actions' }, [
       isGM && h('button', {
         type: 'button',
         class: 'dbt dbt--compact combat-init-strip__prev-turn',

@@ -6,6 +6,7 @@
 
 import { h } from 'preact';
 import { substituteTemplate, dispatchAnnounce } from '../narrative/announce.js';
+import { invokeEntry } from '../narrative/invoke.js';
 import { isDisabled } from '../narrative/predicate.js';
 import { memberDisplayName } from '../member-name.js';
 
@@ -27,40 +28,9 @@ export function TaggedList({ ui, character, config }) {
   const label = config?.label ?? '';
   const rows = Array.isArray(character?.[field]) ? character[field] : [];
   const action = config?.row_action;
-  const actorName = memberDisplayName(ui, ui?.widgetManager?.userId) ?? 'GM';
 
   const disabled = action ? isDisabled(character, action.disable_when_lte) : false;
   const canEdit = config?.editable === true && (ui?.state?.canEditEntity?.(character) ?? true);
-
-  const invoke = (entry) => {
-    if (!action || disabled) return;
-    const message = substituteTemplate(action.announce ?? '', {
-      actor: actorName,
-      value: entry,
-      modifier: action.modifier ?? 0,
-    });
-    // dispatchAnnounce because the update should happen even if the
-    // chat-integrator is slow / pending - and we don't want to gate
-    // the resource decrement on the announce promise resolving.
-    dispatchAnnounce(ui, message);
-    // Stage the modifier onto the character for the next roll to
-    // consume. A row_action without a `modifier` produces no pending
-    // entry (e.g. PbtA bond resolution).
-    if (typeof action.modifier === 'number' && action.modifier !== 0) {
-      const prior = Array.isArray(character.pending_modifiers) ? character.pending_modifiers : [];
-      ui?.patchEntity?.(character.id, {
-        pending_modifiers: [...prior, { value: action.modifier, source: entry }],
-      });
-    }
-    if (action.decrement_field) {
-      const cur = Number(character[action.decrement_field] ?? 0);
-      ui?.patchEntity?.(character.id, { [action.decrement_field]: cur - 1 });
-    } else if (action.increment_field) {
-      const cur = Number(character[action.increment_field] ?? 0);
-      const amount = Number(action.amount ?? 1);
-      ui?.patchEntity?.(character.id, { [action.increment_field]: cur + amount });
-    }
-  };
 
   const removeRow = (idx) => {
     const next = rows.filter((_, i) => i !== idx);
@@ -113,7 +83,7 @@ export function TaggedList({ ui, character, config }) {
                 ? `${action.label} ${entry} - unavailable`
                 : `${action.label} ${entry}`,
               title: disabled ? 'Not enough resources to invoke' : undefined,
-              onClick: () => invoke(entry),
+              onClick: () => !disabled && invokeEntry(ui, character, action, entry),
             }, action.label),
             canEdit && h('button', {
               type: 'button',

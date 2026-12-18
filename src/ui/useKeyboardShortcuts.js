@@ -9,6 +9,7 @@ import { showCommandPalette } from './command-palette.js';
 import { cycleTokenId, announceTokenSelection } from '../map/token-cycle.js';
 import { setFocusMode } from './ui-mode.js';
 import { focusModeSignal } from '../state/ui-signals.js';
+import { tableLookOn } from './look.js';
 import { closeOpenDrawer } from './close-drawer.js';
 import { isTypingTarget } from './is-typing-target.js';
 import { getAccessibilitySettings } from './settings-helpers.js';
@@ -97,6 +98,7 @@ export function useKeyboardShortcuts(ui) {
     // Only claims the press when there was a drawer to close, so a
     // modal's own Escape is never swallowed by the shell behind it.
     toolShortcuts.KeyF = singleKey((e) => {
+      if (tableLookOn()) return;
       e.preventDefault();
       setFocusMode(ui.widgetManager?.userId, ui.widgetManager?.roomId, !focusModeSignal.value);
     });

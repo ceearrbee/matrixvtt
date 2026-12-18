@@ -7,6 +7,7 @@ import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHan
 import { LOG_KINDS, EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { TOKEN_COLORS } from '../../utils/ui-constants.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
+import { poolFields } from '../../state/rulesets.js';
 import { esc } from '../../utils/domHelpers.js';
 import { saveEntity } from './_save.js';
 
@@ -36,6 +37,7 @@ export async function placeSheetOnMap(ui, sheetId, sheetType) {
     ...(sheet.hp_max != null
       ? { hp_max: sheet.hp_max, hp_current: sheet.hp_current ?? sheet.hp_max }
       : {}),
+    ...poolFields(ui.state.settings?.systemConfig, sheet),
     ...(sheet.ac != null ? { ac: sheet.ac } : {}),
     size: 1, conditions: [], sheet_id: sheetId, image_url: sheet.image_url || null,
     owner_user_id: isNPC

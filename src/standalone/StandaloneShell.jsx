@@ -13,6 +13,7 @@ import { consumePendingInvite, loadPendingInvite } from './pending-invite.js';
 import { activateTokenRefresher } from '../client/token-refresh.js';
 import { activateOidcSession, endOidcSession } from './oidc-login.js';
 import { clearLocalSession } from './local-session.js';
+import { VttLoading } from '../ui/VttLoading.jsx';
 
 const TAGLINE = 'A virtual tabletop that runs in your browser, with no download and no server. A free Matrix account is all you need.';
 
@@ -199,12 +200,7 @@ export function StandaloneShell({ app }) {
   if (screen === 'vtt') {
     return h('div', { id: 'screen-vtt', class: 'screen active' }, [
       h('div', { id: 'app' }, [
-        h('div', { class: 'vtt-loading' }, [
-          h('div', { class: 'loading-spinner' }),
-          h('p', null, 'Connecting…'),
-          h('div', { class: 'vtt-loading__bar', 'aria-hidden': 'true' },
-            h('div', { class: 'vtt-loading__bar-fill' })),
-        ]),
+        h(VttLoading, { text: 'Connecting…' }),
       ]),
     ]);
   }
@@ -224,12 +220,7 @@ export function StandaloneShell({ app }) {
       ]),
       screen === 'discovery' && h(DiscoveryScreen, { app }),
       screen === 'knock-wait' && app.knockedRoom && h(KnockWaiting, { app, knock: app.knockedRoom }),
-      screen === 'loading' && h('div', { class: 'vtt-loading' }, [
-        h('div', { class: 'loading-spinner' }),
-        h('p', null, 'Restoring session…'),
-        h('div', { class: 'vtt-loading__bar', 'aria-hidden': 'true' },
-          h('div', { class: 'vtt-loading__bar-fill' })),
-      ]),
+      screen === 'loading' && h(VttLoading, { text: 'Restoring session…' }),
     ]),
   ]);
 }

@@ -27,6 +27,8 @@ import { installAvailable, promptInstall } from './pwa/install.js';
 import { libraryAvailable, openLibraryBrowser } from './library/open-library.js';
 import { docsHref } from '../utils/docs-link.js';
 import { isNextStepsDismissed, showNextStepsAgain } from './next-steps-session.js';
+import { openGuide } from './guide-state.js';
+import { tableLookOn } from './look.js';
 import { startTour } from './tour/tour-state.js';
 
 const MENU_GROUPS = Object.freeze({
@@ -67,11 +69,13 @@ export function buildGlobalMenuItems(ui, { isGM, canLeave }) {
   }
   items.push(
     { key: 'notifications', group: MENU_GROUPS.CHAT, label: 'Notifications', action: () => openPopup('notifications') },
+    ...(tableLookOn() ? [{ key: 'guide', group: MENU_GROUPS.HELP, label: 'Guide', action: openGuide }] : []),
     { key: 'feedback', group: MENU_GROUPS.HELP, label: 'Send feedback', action: () => showFeedbackModal(ui) },
-    { key: 'take-tour', group: MENU_GROUPS.HELP, label: 'Take the tour', action: () => startTour(isGM) },
+    { key: 'take-tour', group: MENU_GROUPS.HELP, label: 'Take the tour', action: () => startTour() },
   );
   const userId = ui.widgetManager?.userId;
-  if (isNextStepsDismissed(userId)) {
+  // Table shows no checklist to bring back.
+  if (!tableLookOn() && isNextStepsDismissed(userId)) {
     items.push({
       key: 'next-steps', group: MENU_GROUPS.HELP, label: 'Show next steps',
       action: () => showNextStepsAgain(userId),

@@ -8,7 +8,7 @@
 import { h } from 'preact';
 import { Card } from './Card.jsx';
 import { EditIcon, TrashIcon } from './icons/index.jsx';
-import { getHPPercentage, getHPColor } from '../utils/format.js';
+import { getHPPercentage, getHPColor, initialsOf } from '../utils/format.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
 import { charactersSignal, npcsSignal } from '../state/signals.js';
 import { CardOverlays } from './entity-card-overlays.jsx';
@@ -54,7 +54,7 @@ function EntityCard({ ui, entity, id, type }) {
     h('div', { class: 'char-card__header' }, [
       h('div', {
         class: isPC ? 'char-card__avatar' : 'char-card__avatar char-card__avatar--npc',
-      }, (entity.name ?? '').substring(0, 2).toUpperCase()),
+      }, initialsOf(entity.name ?? '')),
       h('div', { class: 'char-card__info' }, [
         h('div', { class: 'char-card__name' }, [
           entity.name,

@@ -5,8 +5,9 @@
  * ID's origin server is the best available hint (same heuristic Element
  * uses); it can be wrong if that server has since left the room.
  */
+// Room version 12 ids are a 43-character url-safe hash with no server part.
 export function isRoomId(value) {
-  return typeof value === 'string' && /^![^:\s]+:\S+$/.test(value);
+  return typeof value === 'string' && /^!(?:[^:\s]+:\S+|[\w-]{43})$/.test(value);
 }
 
 export function viaServersFor(idOrAlias) {

@@ -142,7 +142,8 @@ export function BoxTrack({ ui, character, config }) {
  * and optional Refresh-to-N buttons.
  *
  *   { kind: 'resource_pool', field, label,
- *     min?, max_field?, refresh_field? }
+ *     min?, max_field?, refresh_field?, refresh?: number,
+ *     reroll?: { label, note } }   (see narrative/reroll.js)
  */
 export function ResourcePool({ ui, character, config }) {
   const field = config?.field;
@@ -150,7 +151,7 @@ export function ResourcePool({ ui, character, config }) {
   const cur = Number(character?.[field] ?? 0);
   const min = Number(config?.min ?? 0);
   const max = config?.max_field != null ? Number(character?.[config.max_field] ?? Infinity) : Infinity;
-  const refreshTo = config?.refresh_field != null ? character?.[config.refresh_field] : undefined;
+  const refreshTo = config?.refresh ?? (config?.refresh_field != null ? character?.[config.refresh_field] : undefined);
 
   const set = (next) => ui?.patchEntity?.(character.id, { [field]: next });
   const dec = () => { if (cur > min) set(cur - 1); };

@@ -9,7 +9,9 @@
  * The validator is non-throwing - importers surface the messages.
  */
 
+import { validateCards } from './validateCards.js';
 import { validateCharacterWizard } from './validateCharacterWizard.js';
+import { validateOutcomes } from './validateOutcomes.js';
 import { validateStarterNpcs } from './validateStarterNpcs.js';
 
 // Must match OPS keys in engine/evaluate.js
@@ -97,6 +99,11 @@ export function validateRuleset(rs) {
     validateHarmModel(rs.harm_model, errors);
   }
 
+  // Optional: rest_label names the sheet's Rest button; without it there is none.
+  if (rs.rest_label !== undefined && (typeof rs.rest_label !== 'string' || rs.rest_label.length === 0)) {
+    errors.push('rest_label must be a non-empty string');
+  }
+
   // Optional: section/overlay blocks. Every entry needs a kind; an
   // unknown kind is skipped at render time, but a missing kind is an
   // authoring mistake worth surfacing on import.
@@ -175,6 +182,12 @@ export function validateRuleset(rs) {
       });
     }
   }
+
+  if (rs.cards !== undefined) {
+    validateCards(rs.cards, errors);
+  }
+
+  validateOutcomes(rs, errors);
 
   // Optional: state_machines
   if (rs.state_machines !== undefined) {

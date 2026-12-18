@@ -184,7 +184,9 @@ function validateNarrativeFields(content) {
     }
   }
 
-  for (const k of ['alignment', 'background', 'ideals', 'bonds', 'flaws']) {
+  // Bonds are one text in a personality block and a list in a `tagged_list`.
+  const bondsList = Array.isArray(content.bonds) && content.bonds.every((b) => typeof b === 'string');
+  for (const k of ['alignment', 'background', 'ideals', 'flaws', ...(bondsList ? [] : ['bonds'])]) {
     if (content[k] !== undefined && typeof content[k] !== 'string') {
       failValidation(`Character ${k} must be a string`);
     }

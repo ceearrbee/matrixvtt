@@ -25,6 +25,7 @@ import {
 } from '../reader.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
 import { FOG_MODES } from '../../utils/ui-constants.js';
+import { fogSignal } from '../signals.js';
 
 function makeSm({ userId = '@me:m', gms = [], tokens = new Map(), maps = new Map(), fog = { mode: FOG_MODES.REVEALED, revealed: [] }, initiative = { active: false } } = {}) {
   return {
@@ -183,8 +184,10 @@ describe('isTokenVisibleToPlayer', () => {
   it('in HIDDEN fog mode, only revealed cells expose tokens to non-owners', () => {
     const fog = { mode: FOG_MODES.HIDDEN, revealed: ['5,5'] };
     const sm = makeSm({ userId: '@p:m', fog });
-    expect(isTokenVisibleToPlayer(sm, { owner_user_id: '@gm:m', col: 5, row: 5, size: 1 })).toBe(true);
-    expect(isTokenVisibleToPlayer(sm, { owner_user_id: '@gm:m', col: 0, row: 0, size: 1 })).toBe(false);
+    fogSignal.value = new Map([['m', fog]]);
+    expect(isTokenVisibleToPlayer(sm, { owner_user_id: '@gm:m', map_id: 'm', col: 5, row: 5, size: 1 })).toBe(true);
+    expect(isTokenVisibleToPlayer(sm, { owner_user_id: '@gm:m', map_id: 'm', col: 0, row: 0, size: 1 })).toBe(false);
+    fogSignal.value = new Map();
   });
 
   it('a multi-cell token is visible if any of its cells is revealed', () => {

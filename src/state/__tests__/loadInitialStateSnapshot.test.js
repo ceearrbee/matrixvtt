@@ -108,7 +108,7 @@ describe('loadInitialState snapshot wiring', () => {
     await expect(loadInitialState(sm)).resolves.toBe(true);
     // Only power levels and the SNAPSHOT type are fetched.
     const types = api.receiveStateEvents.mock.calls.map((c) => c[0]);
-    expect(types).toEqual([EVENT_TYPES.POWER_LEVELS, YJS_EVENT_TYPES.SNAPSHOT]);
+    expect(types).toEqual([EVENT_TYPES.ROOM_CREATE, EVENT_TYPES.POWER_LEVELS, YJS_EVENT_TYPES.SNAPSHOT]);
   });
 
   it('does not throw on a corrupt snapshot payload', async () => {

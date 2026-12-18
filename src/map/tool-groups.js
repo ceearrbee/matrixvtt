@@ -31,3 +31,9 @@ export function syncActiveMapTool(tool) {
   const group = toolGroupFor(tool);
   if (group) activeToolGroupSignal.value = group;
 }
+
+/** Puts a map tool in hand: the toolbar's highlight and the renderer's tool together. */
+export function pickMapTool(ui, tool) {
+  syncActiveMapTool(tool);
+  ui.setDrawTool?.(tool);
+}

@@ -3,11 +3,14 @@
  * we don't await it directly - what matters is that:
  *   1. start attaches an AbortController to app.inviteAbort
  *   2. stop aborts the prior controller and clears the field
- *   3. start triggers onInvites when the first poll surfaces invites
+ *   3. start hands onInvites the invites of the reply that carried them
  *   4. stop is a no-op when nothing is running
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { startInvitePolling, stopInvitePolling } from '../discovery/invite-polling.js';
+
+// Synapse caches identical /sync replies, so the watch passes on what the poll itself saw.
+const invitesIn = (data) => Object.keys(data?.rooms?.invite ?? {}).map((roomId) => ({ roomId }));
 
 function makeApp() {
   return {
@@ -52,7 +55,7 @@ describe('invite polling lifecycle', () => {
     expect(app.inviteAbort).toBeNull();
   });
 
-  it('fires onInvites when the first long-poll batch contains invites', async () => {
+  it('hands onInvites the invites of the first long-poll batch that has some', async () => {
     const onInvites = vi.fn();
     let calls = 0;
     const client = {
@@ -64,11 +67,12 @@ describe('invite polling lifecycle', () => {
         stopInvitePolling(app);
         return Promise.reject(new DOMException('aborted', 'AbortError'));
       }),
+      invitesIn,
     };
 
     startInvitePolling(app, client, onInvites);
     for (let i = 0; i < 10; i++) await Promise.resolve();
-    expect(onInvites).toHaveBeenCalled();
+    expect(onInvites).toHaveBeenCalledWith([{ roomId: '!r:id' }]);
   });
 
   it('does not fire onInvites when the batch has no invites', async () => {
@@ -82,6 +86,7 @@ describe('invite polling lifecycle', () => {
         stopInvitePolling(app);
         return Promise.reject(new DOMException('aborted', 'AbortError'));
       }),
+  invitesIn,
     };
 
     startInvitePolling(app, client, onInvites);

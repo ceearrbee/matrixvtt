@@ -19,8 +19,12 @@
 import Fuse from 'fuse.js';
 import { h } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
+import { canReadHandout } from './handout-readers.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
+import { isInPlayerFog } from '../state/reader.js';
+import { findableItems, findableNpcs, findablePages } from './findable.js';
+import { emitVttError, stripErrorPrefix } from '../utils/errorHandling.js';
 import { logger } from '../utils/logger.js';
 import { selectedTokenSignal } from '../state/ui-signals.js';
 import { buildPaletteCommands } from './palette-commands.js';
@@ -43,7 +47,26 @@ const TYPE_LABELS = {
   pin: 'Pin',
 };
 
+// A player finds the tokens they can see on the open map, and their own
+// tokens on any map.
+function _findableTokens(state) {
+  const tokens = [...(state.tokens ?? [])];
+  if (state.isGM?.()) return tokens;
+  const me = state.widgetManager?.userId;
+  return tokens.filter(([, t]) => t && ((me && t.owner_user_id === me)
+    || (t.map_id === state.activeMapId && state.isTokenVisibleToPlayer?.(t) !== false)));
+}
+
+// A player finds the pins they can see: on the open map, not GM-only, not in fog.
+function _findablePins(state) {
+  const pins = [...(state.pins ?? [])];
+  if (state.isGM?.()) return pins;
+  return pins.filter(([, p]) => p && !p.gm_only && p.map_id === state.activeMapId
+    && !isInPlayerFog(p.map_id, p.col, p.row));
+}
+
 function _buildIndex(state) {
+  const isGM = state.isGM?.() === true;
   const entries = [];
   const push = (kind, map) => {
     if (!map) return;
@@ -54,18 +77,18 @@ function _buildIndex(state) {
       entries.push({ id, kind, name, content });
     }
   };
-  push('token',     state.tokens);
+  push('token',     _findableTokens(state));
   push('character', state.characters);
-  push('npc',       state.npcs);
-  push('item',      state.items);
+  push('npc',       findableNpcs(state));
+  push('item',      findableItems(state));
   push('spell',     state.spells);
-  push('handout',   state.handouts);
+  push('handout',   [...(state.handouts ?? [])].filter(([, ho]) => ho && canReadHandout(state, ho)));
   // Half the Journal was unsearchable, and a map could not be found
   // from here at all.
-  push('page',      state.pages);
-  push('map',       state.maps);
-  push('table',     state.tables);
-  push('pin',       state.pins);
+  push('page',      findablePages(state));
+  push('map',       isGM ? state.maps : null);
+  push('table',     isGM ? state.tables : null);
+  push('pin',       _findablePins(state));
   return entries;
 }
 
@@ -84,21 +107,25 @@ function _commandEntries(ui) {
 function _selectResult(ui, entry) {
   switch (entry.kind) {
     case 'command':
-      entry.content.run();
-      break;
+      return entry.content.run();
     case 'map':
-      ui.state?.switchMap?.(entry.id);
-      break;
+      // Look, not Put down: a pick must not show the map to every player.
+      return ui.state?.previewMap?.(entry.id);
     case 'page':
       ui.openDoc?.('page', entry.id);
       break;
     case 'table':
       openGMPanelModal(ui);
       break;
-    case 'token':
-      ui.mapRenderer?.panToToken?.(entry.id);
+    case 'token': {
+      const elsewhere = !!entry.content.map_id && entry.content.map_id !== ui.state?.activeMapId;
+      const isGM = ui.state?.isGM?.() === true;
+      // The GM looks at the token's map first. A player cannot open it, so there is nowhere to pan.
+      if (elsewhere && isGM) ui.state.previewMap?.(entry.content.map_id);
+      if (!elsewhere || isGM) ui.mapRenderer?.panToToken?.(entry.id);
       ui.previewToken?.(entry.id);
       break;
+    }
     case 'character':
       ui.selectCharacterById?.(entry.id);
       break;
@@ -116,7 +143,8 @@ function _selectResult(ui, entry) {
       break;
     case 'pin': {
       const pin = entry.content;
-      if (pin && typeof pin.col === 'number' && typeof pin.row === 'number' && ui.mapRenderer) {
+      // Only a pin on the open map has a place to pan to.
+      if (pin && pin.map_id === ui.state?.activeMapId && typeof pin.col === 'number' && typeof pin.row === 'number' && ui.mapRenderer) {
         const cellPx = ui.state?.map?.cell_px ?? 40;
         ui.mapRenderer.panTo?.((pin.col + 0.5) * cellPx, (pin.row + 0.5) * cellPx);
       }
@@ -153,12 +181,15 @@ function PaletteBody({ ui, entries, onClose }) {
       : entries.slice(0, MAX_RESULTS).map((item) => ({ item }))
   ), [fuse, entries, query]);
 
-  const pick = (index) => {
+  const pick = async (index) => {
     const r = results[index];
     if (!r) return;
     onClose();
-    try { _selectResult(ui, r.item); }
-    catch (err) { logger.warn('UI', 'command-palette: select failed', err); }
+    try { await _selectResult(ui, r.item); }
+    catch (err) {
+      logger.error('CommandPalette', err);
+      emitVttError(`${r.item.name} failed: ${stripErrorPrefix(err?.message) || 'no reason given'}.`, err);
+    }
   };
 
   const onKeyDown = (e) => {

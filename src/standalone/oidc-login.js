@@ -11,7 +11,7 @@ import {
   activateTokenRefresher, getActiveRefresher, revokeRefreshToken,
 } from '../client/token-refresh.js';
 import {
-  callbackMismatch, forgetClientId, forgetOidcState, oidcErrorMessage, takeFlight,
+  callbackMismatch, forgetClientId, oidcErrorMessage, takeFlight,
 } from '../client/oidc-helpers.js';
 
 const STALE_CLIENT_ERRORS = ['invalid_client', 'unauthorized_client'];
@@ -91,14 +91,13 @@ export async function finishOidcLogin(app, callback) {
   const flight = takeFlight();
   const mismatch = callbackMismatch(callback, flight);
   if (mismatch || callback.kind === 'error') {
-    forgetOidcState(callback.state);
     if (!mismatch && STALE_CLIENT_ERRORS.includes(callback.error)) forgetClientId(flight.issuer);
     app.showScreen('login');
     app.setLoginError(mismatch || oidcErrorMessage(callback));
     return;
   }
   try {
-    const grant = await app.MatrixClient.completeOidcAuth(callback.code, callback.state);
+    const grant = await app.MatrixClient.completeOidcAuth(callback.code, flight);
     if (!grant.refreshToken) throw new Error('The server returned an unexpected sign-in response.');
     const { user_id: userId } = await app.MatrixClient.loginWithToken(grant.homeserver, grant.accessToken);
     const oidc = {
@@ -127,7 +126,6 @@ export async function finishOidcLogin(app, callback) {
       client,
     });
   } catch (err) {
-    forgetOidcState(callback.state);
     activateTokenRefresher(null);
     app.showScreen('login');
     app.setLoginError(describeAuthError(err, { context: 'sso' }));

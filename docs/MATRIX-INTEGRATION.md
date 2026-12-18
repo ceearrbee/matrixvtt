@@ -29,6 +29,8 @@ MatrixVTT operates within an iframe, communicating with the Matrix client via th
 | `send.state_event:com.vtt.*` | Write application state |
 | `receive.event:m.room.message` | Read timeline events |
 | `send.event:m.room.message` | Write timeline events |
+| `send.event` and `receive.event` for `com.vtt.action` | Combat actions without a chat line |
+| `org.matrix.msc3819.send.to_device` and `receive.to_device` for `com.vtt.ping`, `com.vtt.measure` | Pings and measure lines outside room history (optional) |
 | `timeline:*` | Access historical events |
 
 ## Security Model
@@ -100,6 +102,44 @@ Journal and lore documents utilize Yjs CRDTs serialized over Matrix. Operations 
 ### Chat and Threading
 
 Outgoing chat utilizes the `org.matrix.custom.html` format. Threading leverages standard `m.thread` relationships, scoped explicitly to active narrative scenes to prevent cross-contamination. Messages from other clients are displayed and never acted on, so a room's own bots keep working alongside MatrixVTT.
+
+### Combat actions (`vtt_action`)
+
+Rolls, attacks, damage, healing and turn changes go out as chat messages with a structured `vtt_action` field next to the text. The log builds turn blocks and result cards from it, and the map shows the result over the token. Other Matrix clients show only the text.
+
+```jsonc
+{
+  "msgtype": "m.text",
+  "body": "...",
+  "vtt_action": {
+    "v": 1, "type": "attack", "action_id": "...",
+    "round": 2, "turn_token_id": "...",
+    "actor_token_id": "...", "target_token_id": "...",
+    "roll": { "total": 17 }, "outcome": "hit", "delta": -8
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `v`, `type`, `action_id` | Required. `v` is 1. `type` is `roll`, `attack`, `damage`, `heal`, `turn`, `round`, `combat_start` or `combat_end`. An attack and its damage share one `action_id`. |
+| `round`, `turn_token_id` | Set while combat runs. |
+| `actor_token_id`, `target_token_id` | Tokens involved. |
+| `roll.total` | The total. The target's defense is never sent. |
+| `outcome` | `hit`, `miss`, `crit` or `fumble`. |
+| `delta` | Change in hit points, negative for damage. |
+| `effect` | Short result text, up to 120 characters, such as "Shaken and 1 wound". |
+| `hp` | `{ after, max }`, left out when hit points are hidden. |
+
+When a GM turns chat announcements off, the same content goes out as a `com.vtt.action` event. MatrixVTT still logs it, and other clients show nothing.
+
+Any room member can write this field, so it is checked on arrival. A malformed payload is ignored and the message shows as plain chat. A GM's action is trusted. A player's attack, damage or healing counts only for a token they own, and `hp` from a player is dropped.
+
+### Pings and measure lines
+
+`com.vtt.ping` and `com.vtt.measure` are sent as to-device messages to every other joined member, so they stay out of room history. The content carries `room_id`. A receiver drops a message for another room or from someone who is not a joined member.
+
+Widget mode needs the host client to grant the MSC3819 capabilities above. Without them, or when a to-device send fails for a reason other than a rate limit, the event goes to the room timeline. Measure lines are sent at most every 250 ms over to-device and every 500 ms over the timeline.
 
 ### Rooms with no campaign
 

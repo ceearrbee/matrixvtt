@@ -1,5 +1,5 @@
 /**
- * Single-entity GM-or-player actions: long rest,
+ * Single-entity GM-or-player actions: rest,
  * XP / level-up, and HP delta / set-HP. `_resolveEntity` unifies the
  * char-vs-NPC branch that HP helpers share.
  */
@@ -9,32 +9,48 @@ import { LOG_KINDS, EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { levelFromXp, nextLevelThreshold } from '../../engine/progression.js';
 import { esc } from '../../utils/domHelpers.js';
 import { syncHPFromSheet } from '../../state/hp-sync.js';
+import { recoveryPatch } from './recovery.js';
 
-export async function applyLongRest(ui) {
+/** The ruleset's own recovery step (rest_label), for the sheet's owner or a GM. */
+export async function applyRest(ui) {
   const character = ui.state.getCurrentCharacter();
-  if (!character) return;
-
-  const charId = ui.state.getCurrentCharacterId();
-  const restoredSlots = {};
-  for (const [level, slot] of Object.entries(character.spell_slots ?? {})) {
-    restoredSlots[level] = { ...slot, used: 0 };
+  const systemConfig = ui.state.settings?.systemConfig;
+  const label = systemConfig?.rest_label;
+  if (!character || !label) return;
+  if (!ui.state.canEditEntity(character)) {
+    ui._toast("Only this character's player or a GM can edit it.");
+    return;
   }
-
-  const updated = {
-    ...character,
-    hp_current: character.hp_max ?? character.hp_current,
-    spell_slots: restoredSlots,
-  };
-
-  try {
-    await ui.state.updateCharacter(charId, updated);
-    await syncHPFromSheet(ui.state, charId, updated);
-  } catch (error) {
-    showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Long rest failed to save', error));
+  // A player's token writes wait for their turn in a fight, so the map would keep the old harm.
+  if (ui.state.initiative?.active) {
+    ui._toast(`${label} can wait until after the fight.`);
     return;
   }
 
-  ui._log(LOG_KINDS.NOTE, `${esc(character.name)} takes a long rest - HP and spell slots restored`);
+  const { patch, restored } = recoveryPatch(systemConfig, character);
+  if (restored.length === 0) {
+    ui._toast(`${character.name} has nothing to restore.`);
+    return;
+  }
+
+  const charId = ui.state.getCurrentCharacterId();
+  const updated = { ...character, ...patch };
+  try {
+    await ui.state.updateCharacter(charId, updated);
+    await syncHPFromSheet(ui.state, charId, updated);
+    // Stress, wounds and pools live on the token too, where the map overlays read them.
+    for (const [tokenId, token] of [...ui.state.tokens]) {
+      const { patch: tokenPatch } = recoveryPatch(systemConfig, token);
+      if (token.sheet_id === charId && Object.keys(tokenPatch).length > 0) {
+        await ui.state.updateToken(tokenId, { ...token, ...tokenPatch });
+      }
+    }
+  } catch (error) {
+    showErrorNotification(new VTTError(ErrorType.STATE_WRITE, `${label} failed to save`, error));
+    return;
+  }
+
+  ui._log(LOG_KINDS.NOTE, `${esc(character.name)}: ${esc(label)}. Restored ${restored.map(esc).join(', ')}.`);
 }
 
 export async function adjustXP(ui, charId, amount) {
@@ -94,7 +110,7 @@ export async function adjustTokenHP(ui, tokenId, amount) {
 
 export async function adjustHP(ui, entityId, amount, entityType = 'character') {
   const { entity, isNPC, write } = _resolveEntity(ui, entityId, entityType);
-  if (!entity) return;
+  if (!Number.isFinite(entity?.hp_current)) return;
 
   if (isNPC) {
     if (!ui.state.isGM()) { ui._toast('NPC hit points can be changed by GMs only.'); return; }

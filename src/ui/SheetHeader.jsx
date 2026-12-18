@@ -8,6 +8,7 @@
  * via `actions`.
  */
 import { h } from 'preact';
+import { initialsOf } from '../utils/format.js';
 
 export function SheetHeader({
   variant,
@@ -23,7 +24,7 @@ export function SheetHeader({
         { class: `entity-avatar entity-avatar--${variant} entity-avatar--image` },
         h('img', { src: imageUrl, alt: '', loading: 'lazy' })
       )
-    : h('div', { class: `entity-avatar entity-avatar--${variant}` }, (name || '').substring(0, 2));
+    : h('div', { class: `entity-avatar entity-avatar--${variant}` }, initialsOf(name || ''));
 
   return h('div', { class: 'entity-header' }, [
     h('div', { class: 'entity-header__identity' }, [

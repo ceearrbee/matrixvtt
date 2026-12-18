@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  oidcSupport, oidcClientMetadata, parseOidcCallback, oidcErrorMessage, randomNonce,
-  saveFlight, takeFlight, hasFlight, loadClientId, saveClientId, callbackMismatch, forgetOidcState,
+  oidcSupport, oidcClientMetadata, parseOidcCallback, oidcErrorMessage, randomState,
+  saveFlight, takeFlight, hasFlight, loadClientId, saveClientId, callbackMismatch,
   forgetClientId, dropAbandonedFlight,
 } from '../client/oidc-helpers.js';
 
@@ -49,19 +49,19 @@ describe('oidcSupport', () => {
 describe('oidcClientMetadata', () => {
   it('puts the redirect at app.html under the Vite base', () => {
     const m = oidcClientMetadata({ origin: 'https://ceearrbee.github.io', base: '/matrixvtt/' });
-    expect(m.clientUri).toBe('https://ceearrbee.github.io/matrixvtt/');
-    expect(m.redirectUris).toEqual(['https://ceearrbee.github.io/matrixvtt/app.html']);
-    expect(m.clientName).toBe('MatrixVTT');
-    expect(m.applicationType).toBe('web');
+    expect(m.client_uri).toBe('https://ceearrbee.github.io/matrixvtt/');
+    expect(m.redirect_uris).toEqual(['https://ceearrbee.github.io/matrixvtt/app.html']);
+    expect(m.client_name).toBe('MatrixVTT');
+    expect(m.application_type).toBe('web');
   });
 
   it('adds the trailing slash a base may lack', () => {
-    expect(oidcClientMetadata({ origin: 'https://x.test', base: '/vtt' }).redirectUris)
+    expect(oidcClientMetadata({ origin: 'https://x.test', base: '/vtt' }).redirect_uris)
       .toEqual(['https://x.test/vtt/app.html']);
   });
 
   it('defaults to the site root', () => {
-    expect(oidcClientMetadata({ origin: 'https://x.test' }).redirectUris)
+    expect(oidcClientMetadata({ origin: 'https://x.test' }).redirect_uris)
       .toEqual(['https://x.test/app.html']);
   });
 });
@@ -99,11 +99,19 @@ describe('parseOidcCallback', () => {
 });
 
 const FLIGHT = {
-  issuer: 'https://a/', tokenEndpoint: 'https://a/token', revocationEndpoint: 'https://a/revoke', state: 'st-1',
+  issuer: 'https://a/',
+  tokenEndpoint: 'https://a/token',
+  revocationEndpoint: 'https://a/revoke',
+  state: 'st-1',
+  clientId: 'cid',
+  redirectUri: 'https://x/app.html',
+  homeserver: 'https://hs.example',
+  codeVerifier: 'verifier',
+  deviceId: 'DEVICE',
 };
 
 describe('flight record', () => {
-  it('round-trips once, with its state and revocation endpoint, and is consumed by take', () => {
+  it('round-trips once, with its state, PKCE seed and revocation endpoint, and is consumed by take', () => {
     saveFlight(FLIGHT);
     expect(hasFlight()).toBe(true);
     expect(takeFlight()).toEqual(FLIGHT);
@@ -117,9 +125,18 @@ describe('flight record', () => {
   });
 
   it('rejects a record saved without a state to compare', () => {
-    saveFlight({ issuer: 'https://a/', tokenEndpoint: 'https://a/token' });
+    const { state, ...rest } = FLIGHT;
+    saveFlight(rest);
     expect(takeFlight()).toBeNull();
   });
+
+  it.each(['codeVerifier', 'deviceId', 'clientId', 'redirectUri', 'homeserver'])(
+    'rejects a record without %s, which the code exchange needs',
+    (key) => {
+      saveFlight({ ...FLIGHT, [key]: undefined });
+      expect(takeFlight()).toBeNull();
+    },
+  );
 });
 
 describe('callbackMismatch', () => {
@@ -159,16 +176,6 @@ describe('callbackMismatch', () => {
   });
 });
 
-describe('forgetOidcState', () => {
-  it('removes the SDK entry for that state and leaves others', () => {
-    sessionStorage.setItem('mx_oidc_st-1', 'pkce');
-    sessionStorage.setItem('mx_oidc_other', 'pkce');
-    forgetOidcState('st-1');
-    expect(sessionStorage.getItem('mx_oidc_st-1')).toBeNull();
-    expect(sessionStorage.getItem('mx_oidc_other')).toBe('pkce');
-  });
-});
-
 describe('client id cache', () => {
   it('reuses the id for the same issuer and redirect', () => {
     saveClientId('https://a/', 'https://x/app.html', 'cid-1');
@@ -196,7 +203,7 @@ describe('client id cache', () => {
 describe('dropAbandonedFlight', () => {
   it('drops a sign-in that never came back and the client id it used', () => {
     saveClientId('https://a/', 'https://x/app.html', 'cid-1');
-    saveFlight({ issuer: 'https://a/', tokenEndpoint: 'https://a/token', state: 'st' });
+    saveFlight(FLIGHT);
     dropAbandonedFlight();
     expect(hasFlight()).toBe(false);
     expect(loadClientId('https://a/', 'https://x/app.html')).toBeNull();
@@ -209,10 +216,10 @@ describe('dropAbandonedFlight', () => {
   });
 });
 
-describe('randomNonce', () => {
+describe('randomState', () => {
   it('is 32 hex characters and differs per call', () => {
-    const a = randomNonce();
+    const a = randomState();
     expect(a).toMatch(/^[0-9a-f]{32}$/);
-    expect(randomNonce()).not.toBe(a);
+    expect(randomState()).not.toBe(a);
   });
 });

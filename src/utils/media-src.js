@@ -17,11 +17,12 @@ import { resolveMedia } from './media-cache.js';
 
 /**
  * @param {string|null|undefined} url
+ * @param {{ width: number, height: number }} [size] - ask for a thumbnail this big
  * @returns {string|null} a fetchable URL, or null while it loads
  */
-export function mediaSrc(url) {
+export function mediaSrc(url, size) {
   mediaVersionSignal.value;
-  return resolveMedia(url, bumpMediaVersion);
+  return resolveMedia(url, bumpMediaVersion, size);
 }
 
 function bumpMediaVersion() {

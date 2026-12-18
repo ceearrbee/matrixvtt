@@ -22,10 +22,21 @@ describe('resolveBackgroundSource', () => {
     expect(layers).toEqual([{ id: 'base', image_url: 'mxc://hs/abc', visible: true, opacity: 1 }]);
   });
 
-  it('prefers an explicit layer stack over image_url', () => {
-    const layers = [{ id: 'l1', image_url: 'https://x/1.png', visible: true, opacity: 1 }];
-    const out = resolveBackgroundSource({ image_url: 'mxc://hs/abc', layers });
-    expect(out.layers).toEqual(layers);
+  it('draws the map image when the form saved an empty layer list', () => {
+    const { fill, layers } = resolveBackgroundSource({ image_url: 'mxc://hs/abc', layers: [] });
+    expect(fill).toEqual({ kind: 'none' });
+    expect(layers.map((l) => l.image_url)).toEqual(['mxc://hs/abc']);
+  });
+
+  it('draws extra layers over the map image', () => {
+    const roof = { id: 'l1', image_url: 'https://x/roof.png', visible: true, opacity: 1 };
+    const { layers } = resolveBackgroundSource({ image_url: 'mxc://hs/abc', layers: [roof] });
+    expect(layers.map((l) => l.id)).toEqual(['base', 'l1']);
+  });
+
+  it('draws an image once when a layer already holds it', () => {
+    const floor = { id: 'l1', image_url: 'mxc://hs/abc', visible: true, opacity: 0.5 };
+    expect(resolveBackgroundSource({ image_url: 'mxc://hs/abc', layers: [floor] }).layers).toEqual([floor]);
   });
 
   it('resolves a tile fill and keeps the layers above it', () => {

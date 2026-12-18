@@ -1,0 +1,1577 @@
+{
+  "dnd5e": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Fighter 3",
+        "species": "Human",
+        "level": 3,
+        "xp_current": 900,
+        "xp_next_level": 2700,
+        "hp_max": 28,
+        "hp_temp": 0,
+        "ac": 19,
+        "speed": 30,
+        "initiative_bonus": 2,
+        "attributes": {
+          "str": 16,
+          "dex": 14,
+          "con": 15,
+          "int": 9,
+          "wis": 13,
+          "cha": 11
+        },
+        "skill_proficiencies": [
+          "athletics",
+          "intimidation",
+          "perception",
+          "survival"
+        ],
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 5,
+            "damage": "1d8+3",
+            "damage_type": "slashing",
+            "description": "Battleaxe, melee"
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 5,
+            "damage": "1d6+3",
+            "damage_type": "slashing",
+            "description": "Handaxe, thrown 20 ft"
+          }
+        ],
+        "notes": "Wears chain mail and carries a shield. The Defense style adds 1 to AC. Second Wind: once per rest, regain 1d10+3 hit points as a bonus action. Action Surge: once per rest, take one more action. Champion: critical hits on 19 or 20."
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Cleric 3",
+        "species": "Human",
+        "level": 3,
+        "xp_current": 900,
+        "xp_next_level": 2700,
+        "hp_max": 24,
+        "hp_temp": 0,
+        "ac": 16,
+        "speed": 30,
+        "initiative_bonus": 0,
+        "attributes": {
+          "str": 14,
+          "dex": 11,
+          "con": 15,
+          "int": 9,
+          "wis": 16,
+          "cha": 13
+        },
+        "skill_proficiencies": [
+          "insight",
+          "medicine",
+          "persuasion",
+          "religion"
+        ],
+        "spellcasting_ability": "wis",
+        "spell_slots": {
+          "1": {
+            "total": 4,
+            "used": 0
+          },
+          "2": {
+            "total": 2,
+            "used": 0
+          }
+        },
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": 4,
+            "damage": "1d6+2",
+            "damage_type": "bludgeoning",
+            "description": "Quarterstaff, melee"
+          },
+          {
+            "name": "Tend wounds",
+            "description": "Cure Wounds, 1st level, touch. Heals 1d8+3 hit points."
+          },
+          {
+            "name": "Sacred Flame",
+            "damage": "1d8",
+            "damage_type": "radiant",
+            "description": "Cantrip. Dexterity save DC 13, range 60 ft"
+          },
+          {
+            "name": "Guiding Bolt",
+            "attack_bonus": 5,
+            "damage": "4d6",
+            "damage_type": "radiant",
+            "description": "1st level, range 120 ft. The next attack on the target has advantage."
+          }
+        ],
+        "notes": "Wears scale mail and carries a shield. Channel Divinity: Turn Undead, once per rest. Prepared: Bless, Cure Wounds, Healing Word, Guiding Bolt, Spiritual Weapon, Lesser Restoration. Cantrips: Sacred Flame, Guidance, Light."
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Rogue 3",
+        "species": "Human",
+        "level": 3,
+        "xp_current": 900,
+        "xp_next_level": 2700,
+        "hp_max": 24,
+        "hp_temp": 0,
+        "ac": 14,
+        "speed": 30,
+        "initiative_bonus": 3,
+        "attributes": {
+          "str": 9,
+          "dex": 16,
+          "con": 15,
+          "int": 14,
+          "wis": 13,
+          "cha": 11
+        },
+        "skill_proficiencies": [
+          "acrobatics",
+          "deception",
+          "investigation",
+          "perception",
+          "sleight_of_hand",
+          "stealth"
+        ],
+        "skill_expertise": [
+          "stealth",
+          "sleight_of_hand"
+        ],
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 5,
+            "damage": "1d4+3",
+            "damage_type": "piercing",
+            "description": "Dagger, melee or thrown 20 ft"
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 5,
+            "damage": "1d4+3",
+            "damage_type": "bludgeoning",
+            "description": "Ranged, 30 ft"
+          },
+          {
+            "name": "Sneak attack",
+            "damage": "2d6",
+            "description": "Once a turn, added to a hit made with advantage or beside an ally"
+          }
+        ],
+        "notes": "Wears leather armor and carries thieves' tools. Cunning Action: hide, dash or disengage as a bonus action."
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Wizard 3",
+        "species": "Human",
+        "level": 3,
+        "xp_current": 900,
+        "xp_next_level": 2700,
+        "hp_max": 20,
+        "hp_temp": 0,
+        "ac": 12,
+        "speed": 30,
+        "initiative_bonus": 2,
+        "attributes": {
+          "str": 9,
+          "dex": 14,
+          "con": 15,
+          "int": 16,
+          "wis": 13,
+          "cha": 11
+        },
+        "skill_proficiencies": [
+          "arcana",
+          "history",
+          "investigation",
+          "religion"
+        ],
+        "spellcasting_ability": "int",
+        "spell_slots": {
+          "1": {
+            "total": 4,
+            "used": 0
+          },
+          "2": {
+            "total": 2,
+            "used": 0
+          }
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 4,
+            "damage": "1d4+2",
+            "damage_type": "piercing",
+            "description": "Melee, or thrown 20 ft"
+          },
+          {
+            "name": "Strange lore",
+            "description": "Arcana check, +5. Recalls what a strange thing is and what it fears."
+          },
+          {
+            "name": "Fire Bolt",
+            "attack_bonus": 5,
+            "damage": "1d10",
+            "damage_type": "fire",
+            "description": "Cantrip, range 120 ft"
+          },
+          {
+            "name": "Magic Missile",
+            "damage": "3d4+3",
+            "damage_type": "force",
+            "description": "1st level, range 120 ft. Three darts that never miss."
+          }
+        ],
+        "notes": "Wears no armor. Mage Armor raises AC to 15. Spellbook: Magic Missile, Shield, Mage Armor, Sleep, Misty Step, Scorching Ray. Cantrips: Fire Bolt, Ray of Frost, Mage Hand."
+      }
+    }
+  ],
+  "fate": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "attributes": {
+          "careful": 2,
+          "clever": 1,
+          "flashy": 1,
+          "forceful": 3,
+          "quick": 2,
+          "sneaky": 0
+        },
+        "skills": {
+          "athletics": 3,
+          "burglary": 0,
+          "contacts": 0,
+          "crafts": 0,
+          "deceive": 0,
+          "drive": 1,
+          "empathy": 1,
+          "fight": 4,
+          "investigate": 0,
+          "lore": 0,
+          "notice": 2,
+          "physique": 3,
+          "provoke": 2,
+          "rapport": 1,
+          "resources": 0,
+          "shoot": 1,
+          "stealth": 0,
+          "will": 2
+        },
+        "aspects": [
+          "Bodyguard Who Never Leaves Anyone Behind",
+          "I Take Every Hit Personally",
+          "My Old Captain Still Writes to Me",
+          "Nobody Gets Past Me"
+        ],
+        "stunts": [
+          "Because I stand between danger and my friends, I get +2 when I Forcefully defend an ally next to me."
+        ],
+        "fate_points": 3,
+        "fate_refresh": 3,
+        "fate_max": 10,
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "consequences": {
+          "mild": "",
+          "moderate": "",
+          "severe": ""
+        },
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 3,
+            "description": "Roll 4dF+3 (Forceful). Shifts over the defence become stress."
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 2,
+            "description": "Roll 4dF+2 (Quick)."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "attributes": {
+          "careful": 3,
+          "clever": 2,
+          "flashy": 0,
+          "forceful": 1,
+          "quick": 2,
+          "sneaky": 1
+        },
+        "skills": {
+          "athletics": 1,
+          "burglary": 0,
+          "contacts": 1,
+          "crafts": 2,
+          "deceive": 0,
+          "drive": 0,
+          "empathy": 4,
+          "fight": 0,
+          "investigate": 1,
+          "lore": 3,
+          "notice": 2,
+          "physique": 1,
+          "provoke": 0,
+          "rapport": 3,
+          "resources": 0,
+          "shoot": 0,
+          "stealth": 0,
+          "will": 2
+        },
+        "aspects": [
+          "Medic Who Keeps Everyone on Their Feet",
+          "I Cannot Walk Past an Injury",
+          "I Owe My Teacher More Than I Can Repay",
+          "Steady Hands, Shaky Nerves"
+        ],
+        "stunts": [
+          "Because I keep steady hands, I get +2 when I Carefully overcome a problem by treating an injury."
+        ],
+        "fate_points": 3,
+        "fate_refresh": 3,
+        "fate_max": 10,
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "consequences": {
+          "mild": "",
+          "moderate": "",
+          "severe": ""
+        },
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": 2,
+            "description": "Roll 4dF+2 (Quick). Shifts over the defence become stress."
+          },
+          {
+            "name": "Tend wounds",
+            "attack_bonus": 3,
+            "description": "Roll 4dF+3 (Careful) to help someone recover from a consequence."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "attributes": {
+          "careful": 1,
+          "clever": 2,
+          "flashy": 1,
+          "forceful": 0,
+          "quick": 2,
+          "sneaky": 3
+        },
+        "skills": {
+          "athletics": 3,
+          "burglary": 3,
+          "contacts": 1,
+          "crafts": 0,
+          "deceive": 2,
+          "drive": 0,
+          "empathy": 1,
+          "fight": 1,
+          "investigate": 1,
+          "lore": 0,
+          "notice": 2,
+          "physique": 0,
+          "provoke": 0,
+          "rapport": 0,
+          "resources": 0,
+          "shoot": 2,
+          "stealth": 4,
+          "will": 0
+        },
+        "aspects": [
+          "Burglar Who Is Never Where You Look",
+          "I Cannot Leave a Locked Door Alone",
+          "A Fence Who Knows My Face",
+          "Quick Hands, Quicker Feet"
+        ],
+        "stunts": [
+          "Because I move without a sound, I get +2 when I Sneakily create an advantage by slipping past a guard."
+        ],
+        "fate_points": 3,
+        "fate_refresh": 3,
+        "fate_max": 10,
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "consequences": {
+          "mild": "",
+          "moderate": "",
+          "severe": ""
+        },
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 3,
+            "description": "Roll 4dF+3 (Sneaky). Shifts over the defence become stress."
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 2,
+            "description": "Roll 4dF+2 (Quick)."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "attributes": {
+          "careful": 2,
+          "clever": 3,
+          "flashy": 1,
+          "forceful": 0,
+          "quick": 1,
+          "sneaky": 2
+        },
+        "skills": {
+          "athletics": 0,
+          "burglary": 0,
+          "contacts": 1,
+          "crafts": 2,
+          "deceive": 1,
+          "drive": 0,
+          "empathy": 2,
+          "fight": 0,
+          "investigate": 3,
+          "lore": 4,
+          "notice": 2,
+          "physique": 0,
+          "provoke": 0,
+          "rapport": 0,
+          "resources": 1,
+          "shoot": 0,
+          "stealth": 1,
+          "will": 3
+        },
+        "aspects": [
+          "Occult Researcher Who Reads the Strange",
+          "Curiosity Has Cost Me Before",
+          "The Old Library Owes Me a Favor",
+          "My Notes Are Never Wrong, Only Misread"
+        ],
+        "stunts": [
+          "Because I have read about almost everything, I get +2 when I Cleverly create an advantage by recalling something strange."
+        ],
+        "fate_points": 3,
+        "fate_refresh": 3,
+        "fate_max": 10,
+        "stress": {
+          "Physical": [
+            false,
+            false,
+            false
+          ],
+          "Mental": [
+            false,
+            false,
+            false
+          ]
+        },
+        "consequences": {
+          "mild": "",
+          "moderate": "",
+          "severe": ""
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 1,
+            "description": "Roll 4dF+1 (Quick)."
+          },
+          {
+            "name": "Strange lore",
+            "attack_bonus": 3,
+            "description": "Roll 4dF+3 (Clever) to learn what the strange thing is and what it fears."
+          }
+        ]
+      }
+    }
+  ],
+  "gurps": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "attributes": {
+          "st": 14,
+          "dx": 11,
+          "iq": 10,
+          "ht": 12
+        },
+        "hp_max": 14,
+        "fp_current": 12,
+        "fp_max": 12,
+        "actions": [
+          {
+            "name": "Axe",
+            "damage": "2d6+2",
+            "damage_type": "cutting",
+            "description": "Skill 12. Roll 3d6, hit on 12 or less."
+          },
+          {
+            "name": "Thrown axe",
+            "damage": "2d6",
+            "damage_type": "cutting",
+            "description": "Skill 11. Roll 3d6, hit on 11 or less."
+          }
+        ],
+        "notes": "Dodge 8, Parry 9, Block 9. Skills: Axe/Mace 12, Shield 12, Throwing 11."
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "attributes": {
+          "st": 10,
+          "dx": 10,
+          "iq": 13,
+          "ht": 12
+        },
+        "hp_max": 10,
+        "fp_current": 12,
+        "fp_max": 12,
+        "actions": [
+          {
+            "name": "Staff",
+            "damage": "1d6+2",
+            "damage_type": "crushing",
+            "description": "Skill 10. Roll 3d6, hit on 10 or less."
+          },
+          {
+            "name": "Tend wounds",
+            "description": "First Aid 13. Roll 3d6, succeed on 13 or less. Stops bleeding and tends the wound."
+          }
+        ],
+        "notes": "Dodge 8, Parry 8. Skills: Physician 13, First Aid 13, Diagnosis 12, Pharmacy 12, Staff 10."
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "attributes": {
+          "st": 9,
+          "dx": 13,
+          "iq": 11,
+          "ht": 11
+        },
+        "hp_max": 9,
+        "fp_current": 11,
+        "fp_max": 11,
+        "actions": [
+          {
+            "name": "Knife",
+            "damage": "1d6-2",
+            "damage_type": "impaling",
+            "description": "Skill 14. Roll 3d6, hit on 14 or less."
+          },
+          {
+            "name": "Sling",
+            "damage": "1d6-2",
+            "damage_type": "crushing",
+            "description": "Skill 12. Roll 3d6, hit on 12 or less."
+          }
+        ],
+        "notes": "Dodge 9, Parry 10. Skills: Stealth 14, Knife 14, Lockpicking 11, Climbing 12, Sling 12."
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "attributes": {
+          "st": 9,
+          "dx": 10,
+          "iq": 14,
+          "ht": 10
+        },
+        "hp_max": 9,
+        "fp_current": 10,
+        "fp_max": 10,
+        "actions": [
+          {
+            "name": "Dagger",
+            "damage": "1d6-2",
+            "damage_type": "impaling",
+            "description": "Skill 10. Roll 3d6, hit on 10 or less."
+          },
+          {
+            "name": "Strange lore",
+            "description": "Occultism 15. Roll 3d6, succeed on 15 or less. Tells what the strange thing is and what it fears."
+          }
+        ],
+        "notes": "Dodge 8, Parry 8. Skills: Occultism 15, Research 14, Hidden Lore 14, Thaumatology 12, Knife 10."
+      }
+    }
+  ],
+  "ose": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Fighter 1",
+        "level": 1,
+        "hp_max": 7,
+        "ac": 15,
+        "attributes": {
+          "str": 16,
+          "int": 9,
+          "wis": 10,
+          "dex": 12,
+          "con": 13,
+          "cha": 11
+        },
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 2,
+            "damage": "1d8+2",
+            "damage_type": "slashing",
+            "description": "Battle axe, melee"
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 2,
+            "damage": "1d6+2",
+            "damage_type": "slashing",
+            "description": "Hand axe, thrown"
+          }
+        ],
+        "notes": "Wears chain mail and carries a shield. Saves D12 W13 P14 B15 S16."
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Cleric 1",
+        "level": 1,
+        "hp_max": 6,
+        "ac": 15,
+        "attributes": {
+          "str": 12,
+          "int": 9,
+          "wis": 15,
+          "dex": 10,
+          "con": 13,
+          "cha": 11
+        },
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": 0,
+            "damage": "1d4",
+            "damage_type": "bludgeoning",
+            "description": "Melee"
+          },
+          {
+            "name": "Turn undead",
+            "description": "Roll 2d6. At level 1: skeleton 7, zombie 9, ghoul 11. A success turns 2d6 hit dice of undead."
+          }
+        ],
+        "notes": "Wears chain mail and carries a shield and a holy symbol. Casts no spells until level 2. Saves D11 W12 P14 B16 S15."
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Thief 1",
+        "level": 1,
+        "hp_max": 4,
+        "ac": 14,
+        "attributes": {
+          "str": 9,
+          "int": 13,
+          "wis": 10,
+          "dex": 16,
+          "con": 11,
+          "cha": 12
+        },
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 0,
+            "damage": "1d4",
+            "damage_type": "piercing",
+            "description": "Melee or thrown"
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 2,
+            "damage": "1d4",
+            "damage_type": "bludgeoning",
+            "description": "Ranged"
+          }
+        ],
+        "notes": "Wears leather armor and carries thieves' tools. Attacks from behind at +4 for double damage. Thief skills: Climb 87, Pick pockets 20, Open locks 15, Move silently 20, Hide 10, Find traps 10, Hear noise 2 in 6. Saves D13 W14 P13 B16 S15."
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Magic-User 1",
+        "level": 1,
+        "hp_max": 3,
+        "ac": 11,
+        "attributes": {
+          "str": 8,
+          "int": 16,
+          "wis": 12,
+          "dex": 13,
+          "con": 11,
+          "cha": 10
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": -1,
+            "damage": "1d4-1",
+            "damage_type": "piercing",
+            "description": "Melee or thrown"
+          },
+          {
+            "name": "Magic missile",
+            "damage": "1d6+1",
+            "damage_type": "force",
+            "description": "The one spell memorized today. It never misses."
+          }
+        ],
+        "notes": "Wears no armor. Spell book: Magic Missile and Read Magic. Saves D13 W14 P13 B16 S15."
+      }
+    }
+  ],
+  "pbta": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "attributes": {
+          "cool": 1,
+          "hard": 2,
+          "hot": 0,
+          "sharp": 1,
+          "weird": -1
+        },
+        "harm_current": 6,
+        "harm_max": 6,
+        "bonds": [
+          "Someone here pulled me out of the river.",
+          "Someone here is hiding something from me."
+        ],
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 2,
+            "description": "Roll 2d6+2. Deals 2 harm on a hit."
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 1,
+            "description": "Roll 2d6+1. Deals 1 harm at range."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "attributes": {
+          "cool": 1,
+          "hard": -1,
+          "hot": 2,
+          "sharp": 1,
+          "weird": 0
+        },
+        "harm_current": 6,
+        "harm_max": 6,
+        "bonds": [
+          "Someone here owes me their life and does not like it.",
+          "Someone here refuses my help, and I keep offering."
+        ],
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": -1,
+            "description": "Roll 2d6-1. Deals 1 harm on a hit."
+          },
+          {
+            "name": "Tend wounds",
+            "attack_bonus": 2,
+            "description": "Roll 2d6+2. On a hit, the patient recovers 1 harm."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "attributes": {
+          "cool": 2,
+          "hard": 0,
+          "hot": 1,
+          "sharp": 1,
+          "weird": -1
+        },
+        "harm_current": 6,
+        "harm_max": 6,
+        "bonds": [
+          "Someone here caught me in the act and kept quiet.",
+          "Someone here has something of mine, and I want it back."
+        ],
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 2,
+            "description": "Roll 2d6+2. Deals 2 harm on a hit."
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 1,
+            "description": "Roll 2d6+1. Deals 1 harm at range."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "attributes": {
+          "cool": 1,
+          "hard": -1,
+          "hot": 0,
+          "sharp": 2,
+          "weird": 1
+        },
+        "harm_current": 6,
+        "harm_max": 6,
+        "bonds": [
+          "Someone here has seen what I found, and says nothing.",
+          "Someone here keeps asking me to stop."
+        ],
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": -1,
+            "description": "Roll 2d6-1. Deals 1 harm on a hit."
+          },
+          {
+            "name": "Strange lore",
+            "attack_bonus": 2,
+            "description": "Roll 2d6+2. On a hit, the GM tells you what the strange thing is and what it wants."
+          }
+        ]
+      }
+    }
+  ],
+  "wod": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "hp_max": 7,
+        "attributes": {
+          "strength": 4,
+          "dexterity": 2,
+          "stamina": 2,
+          "intelligence": 2,
+          "wits": 2,
+          "resolve": 2,
+          "presence": 2,
+          "manipulation": 2,
+          "composure": 3
+        },
+        "bashing_current": 7,
+        "bashing_max": 7,
+        "lethal_current": 7,
+        "lethal_max": 7,
+        "aggravated_current": 7,
+        "aggravated_max": 7,
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 8,
+            "description": "Pool 8: Strength 4, Weaponry 3, axe 1. Each die of 8 or more is a success."
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 5,
+            "description": "Pool 5: Dexterity 2, Athletics 2, axe 1."
+          }
+        ],
+        "notes": "Defense 2. Skills: Weaponry 3, Brawl 3, Intimidation 3, Athletics 2, Survival 2, Empathy 2, Investigation 2."
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "hp_max": 7,
+        "attributes": {
+          "strength": 2,
+          "dexterity": 2,
+          "stamina": 2,
+          "intelligence": 2,
+          "wits": 2,
+          "resolve": 4,
+          "presence": 2,
+          "manipulation": 2,
+          "composure": 3
+        },
+        "bashing_current": 7,
+        "bashing_max": 7,
+        "lethal_current": 7,
+        "lethal_max": 7,
+        "aggravated_current": 7,
+        "aggravated_max": 7,
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": 4,
+            "description": "Pool 4: Strength 2, Weaponry 1, staff 1."
+          },
+          {
+            "name": "Tend wounds",
+            "description": "Pool 6: Intelligence 2, Medicine 4. Each die of 8 or more is a success."
+          }
+        ],
+        "notes": "Defense 2. Skills: Medicine 4, Empathy 3, Academics 2, Investigation 2, Persuasion 2, Weaponry 1."
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "hp_max": 7,
+        "attributes": {
+          "strength": 2,
+          "dexterity": 4,
+          "stamina": 2,
+          "intelligence": 2,
+          "wits": 3,
+          "resolve": 2,
+          "presence": 2,
+          "manipulation": 2,
+          "composure": 2
+        },
+        "bashing_current": 7,
+        "bashing_max": 7,
+        "lethal_current": 7,
+        "lethal_max": 7,
+        "aggravated_current": 7,
+        "aggravated_max": 7,
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 6,
+            "description": "Pool 6: Dexterity 4, Weaponry 1, knife 1. Each die of 8 or more is a success."
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 6,
+            "description": "Pool 6: Dexterity 4, Athletics 2."
+          }
+        ],
+        "notes": "Defense 3. Skills: Stealth 3, Larceny 3, Investigation 3, Athletics 2, Crafts 2, Computer 2, Subterfuge 2, Weaponry 1."
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "hp_max": 7,
+        "attributes": {
+          "strength": 2,
+          "dexterity": 2,
+          "stamina": 2,
+          "intelligence": 4,
+          "wits": 2,
+          "resolve": 2,
+          "presence": 2,
+          "manipulation": 3,
+          "composure": 2
+        },
+        "bashing_current": 7,
+        "bashing_max": 7,
+        "lethal_current": 7,
+        "lethal_max": 7,
+        "aggravated_current": 7,
+        "aggravated_max": 7,
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 4,
+            "description": "Pool 4: Strength 2, Weaponry 1, dagger 1. Each die of 8 or more is a success."
+          },
+          {
+            "name": "Strange lore",
+            "description": "Pool 8: Intelligence 4, Occult 4."
+          }
+        ],
+        "notes": "Defense 2. Skills: Occult 4, Academics 3, Investigation 2, Empathy 2, Persuasion 2, Weaponry 1."
+      }
+    }
+  ],
+  "opend6": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "hp_max": 28,
+        "attributes": {
+          "reflexes": 3,
+          "coordination": 3,
+          "physique": 4,
+          "knowledge": 2,
+          "perception": 3,
+          "presence": 3
+        },
+        "body_points_current": 28,
+        "body_points_max": 28,
+        "skills": {
+          "melee_combat": 5,
+          "lifting": 5,
+          "dodge": 4,
+          "throwing": 4,
+          "intimidation": 4
+        },
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_bonus": 5,
+            "damage": "5d6",
+            "damage_type": "slashing",
+            "description": "Melee Combat 5D. Damage is Physique 4D plus the axe 1D."
+          },
+          {
+            "name": "Thrown axe",
+            "attack_bonus": 4,
+            "damage": "3d6",
+            "damage_type": "slashing",
+            "description": "Throwing 4D. Damage 3D."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "hp_max": 24,
+        "attributes": {
+          "reflexes": 2,
+          "coordination": 3,
+          "physique": 3,
+          "knowledge": 3,
+          "perception": 4,
+          "presence": 3
+        },
+        "body_points_current": 24,
+        "body_points_max": 24,
+        "skills": {
+          "medicine": 5,
+          "survival": 5,
+          "willpower": 4,
+          "persuasion": 4,
+          "melee_combat": 3
+        },
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_bonus": 3,
+            "damage": "4d6",
+            "damage_type": "bashing",
+            "description": "Melee Combat 3D. Damage is Physique 3D plus the staff 1D."
+          },
+          {
+            "name": "Tend wounds",
+            "description": "Medicine 5D. Roll against the difficulty to stop bleeding and treat a wound."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "hp_max": 20,
+        "attributes": {
+          "reflexes": 4,
+          "coordination": 3,
+          "physique": 2,
+          "knowledge": 3,
+          "perception": 3,
+          "presence": 3
+        },
+        "body_points_current": 20,
+        "body_points_max": 20,
+        "skills": {
+          "sneak": 6,
+          "lockpicking": 5,
+          "melee_combat": 5,
+          "missile_weapons": 4
+        },
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_bonus": 5,
+            "damage": "3d6",
+            "damage_type": "piercing",
+            "description": "Melee Combat 5D. Damage is Physique 2D plus the knife 1D."
+          },
+          {
+            "name": "Sling",
+            "attack_bonus": 4,
+            "damage": "2d6",
+            "damage_type": "bashing",
+            "description": "Missile Weapons 4D. Damage 2D."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "hp_max": 20,
+        "attributes": {
+          "reflexes": 3,
+          "coordination": 3,
+          "physique": 2,
+          "knowledge": 4,
+          "perception": 3,
+          "presence": 3
+        },
+        "body_points_current": 20,
+        "body_points_max": 20,
+        "skills": {
+          "scholar": 6,
+          "investigation": 5,
+          "languages": 5,
+          "willpower": 4
+        },
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_bonus": 3,
+            "damage": "3d6",
+            "damage_type": "piercing",
+            "description": "Melee Combat 3D. Damage is Physique 2D plus the dagger 1D."
+          },
+          {
+            "name": "Strange lore",
+            "description": "Scholar 6D. Roll against the difficulty to recognize a strange thing and learn what it fears."
+          }
+        ]
+      }
+    }
+  ],
+  "risus": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "attributes": {
+          "cliche1": 4,
+          "cliche2": 3,
+          "cliche3": 2,
+          "cliche4": 1,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Bodyguard Who Never Backs Down",
+          "cliche2": "Axe Swinger",
+          "cliche3": "Gruff but Kind",
+          "cliche4": "Dreadful Singer"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [],
+        "lucky_shots": 3,
+        "lucky_shots_max": 3,
+        "actions": [
+          {
+            "name": "Bodyguard who never backs down",
+            "attack_bonus": 4,
+            "description": "Roll 4d6. The loser of the round loses one die."
+          },
+          {
+            "name": "Axe swinger",
+            "attack_bonus": 3,
+            "description": "Roll 3d6. The loser of the round loses one die."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "attributes": {
+          "cliche1": 4,
+          "cliche2": 3,
+          "cliche3": 2,
+          "cliche4": 1,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Medic Who Has Seen It All",
+          "cliche2": "Calm Voice in a Crisis",
+          "cliche3": "Herbalist",
+          "cliche4": "Terrible Liar"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [],
+        "lucky_shots": 3,
+        "lucky_shots_max": 3,
+        "actions": [
+          {
+            "name": "Medic who has seen it all",
+            "attack_bonus": 4,
+            "description": "Roll 4d6. The loser of the round loses one die."
+          },
+          {
+            "name": "Calm voice in a crisis",
+            "attack_bonus": 3,
+            "description": "Roll 3d6. The loser of the round loses one die."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "attributes": {
+          "cliche1": 4,
+          "cliche2": 3,
+          "cliche3": 2,
+          "cliche4": 1,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Burglar Nobody Hears",
+          "cliche2": "Lock Whisperer",
+          "cliche3": "Fence's Favorite Customer",
+          "cliche4": "Light Sleeper"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [],
+        "lucky_shots": 3,
+        "lucky_shots_max": 3,
+        "actions": [
+          {
+            "name": "Burglar nobody hears",
+            "attack_bonus": 4,
+            "description": "Roll 4d6. The loser of the round loses one die."
+          },
+          {
+            "name": "Lock whisperer",
+            "attack_bonus": 3,
+            "description": "Roll 3d6. The loser of the round loses one die."
+          }
+        ]
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "attributes": {
+          "cliche1": 4,
+          "cliche2": 3,
+          "cliche3": 2,
+          "cliche4": 1,
+          "cliche5": 0,
+          "cliche6": 0
+        },
+        "cliches": {
+          "cliche1": "Occult Researcher Who Reads the Strange",
+          "cliche2": "Walking Library",
+          "cliche3": "Obsessive Note Taker",
+          "cliche4": "Allergic to Dust"
+        },
+        "stress": {
+          "Dice lost": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "hooks": [],
+        "lucky_shots": 3,
+        "lucky_shots_max": 3,
+        "actions": [
+          {
+            "name": "Occult researcher who reads the strange",
+            "attack_bonus": 4,
+            "description": "Roll 4d6. The loser of the round loses one die."
+          },
+          {
+            "name": "Walking library",
+            "attack_bonus": 3,
+            "description": "Roll 3d6. The loser of the round loses one die."
+          }
+        ]
+      }
+    }
+  ],
+  "savage_worlds": [
+    {
+      "name": "Brenna Oakhand",
+      "about": "Stands in front so the others do not have to",
+      "fields": {
+        "class_level": "Bodyguard",
+        "attributes": {
+          "agility": 6,
+          "smarts": 4,
+          "spirit": 4,
+          "strength": 8,
+          "vigor": 8
+        },
+        "parry": 7,
+        "toughness": 8,
+        "wounds_count": 0,
+        "wounds_max": 3,
+        "bennies": 3,
+        "actions": [
+          {
+            "name": "Axe",
+            "attack_die": 8,
+            "attack_bonus": 0,
+            "damage": "1d8+1d6",
+            "description": "Fighting d8. Damage Strength d8 plus d6."
+          },
+          {
+            "name": "Thrown axe",
+            "attack_die": 6,
+            "attack_bonus": 0,
+            "damage": "1d8+1d6",
+            "description": "Athletics d6. Damage Strength d8 plus d6. Range 3/6/12."
+          }
+        ],
+        "notes": "Pace 6. Parry includes 1 for the shield. Toughness includes 2 for armor. Skills: Fighting d8, Athletics d6, Intimidation d6, Notice d4."
+      }
+    },
+    {
+      "name": "Tamsin Rook",
+      "about": "Mends the wounded and keeps the group steady",
+      "fields": {
+        "class_level": "Medic",
+        "attributes": {
+          "agility": 6,
+          "smarts": 6,
+          "spirit": 8,
+          "strength": 4,
+          "vigor": 6
+        },
+        "parry": 5,
+        "toughness": 5,
+        "wounds_count": 0,
+        "wounds_max": 3,
+        "bennies": 3,
+        "actions": [
+          {
+            "name": "Staff",
+            "attack_die": 4,
+            "attack_bonus": 0,
+            "damage": "1d4+1d4",
+            "description": "Fighting d4. Damage Strength d4 plus d4."
+          },
+          {
+            "name": "Tend wounds",
+            "description": "Healing d8. A success within the first hour removes one wound, a raise removes two."
+          }
+        ],
+        "notes": "Pace 6. Parry includes 1 for the staff. Skills: Healing d8, Persuasion d6, Notice d6, Fighting d4."
+      }
+    },
+    {
+      "name": "Wick Tansley",
+      "about": "Quiet, quick, and good with locks",
+      "fields": {
+        "class_level": "Burglar",
+        "attributes": {
+          "agility": 8,
+          "smarts": 6,
+          "spirit": 6,
+          "strength": 4,
+          "vigor": 6
+        },
+        "parry": 5,
+        "toughness": 5,
+        "wounds_count": 0,
+        "wounds_max": 3,
+        "bennies": 3,
+        "actions": [
+          {
+            "name": "Knife",
+            "attack_die": 6,
+            "attack_bonus": 0,
+            "damage": "1d4+1d4",
+            "description": "Fighting d6. Damage Strength d4 plus d4."
+          },
+          {
+            "name": "Sling",
+            "attack_die": 6,
+            "attack_bonus": 0,
+            "damage": "2d4",
+            "description": "Shooting d6. Range 4/8/16."
+          }
+        ],
+        "notes": "Pace 6. Skills: Thievery d8, Stealth d8, Fighting d6, Shooting d6, Notice d6, Athletics d6."
+      }
+    },
+    {
+      "name": "Corvin Ashgrove",
+      "about": "Studies the strange so the rest can survive it",
+      "fields": {
+        "class_level": "Occult researcher",
+        "attributes": {
+          "agility": 6,
+          "smarts": 8,
+          "spirit": 6,
+          "strength": 4,
+          "vigor": 6
+        },
+        "parry": 4,
+        "toughness": 5,
+        "wounds_count": 0,
+        "wounds_max": 3,
+        "bennies": 3,
+        "actions": [
+          {
+            "name": "Dagger",
+            "attack_die": 4,
+            "attack_bonus": 0,
+            "damage": "1d4+1d4",
+            "description": "Fighting d4. Damage Strength d4 plus d4."
+          },
+          {
+            "name": "Strange lore",
+            "description": "Occult d8. A success tells what the strange thing is, and a raise also tells what it fears."
+          }
+        ],
+        "notes": "Pace 6. Skills: Occult d8, Academics d8, Research d6, Notice d6, Fighting d4."
+      }
+    }
+  ]
+}

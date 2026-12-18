@@ -6,6 +6,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MapRenderer } from '../map-renderer.js';
+import { StateManager } from '../state/StateManager.js';
+import { SubscriptionManager } from '../widget/SubscriptionManager.js';
 
 function makeMr(sendRoomEvent) {
   const mr = Object.create(MapRenderer.prototype);
@@ -61,5 +63,27 @@ describe('broadcastPing transport', () => {
     mr.state.canSendEphemeral = () => false;
     mr.broadcastPing(50, 50, '#aabbcc');
     expect(sendRoomEvent).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('broadcastPing map', () => {
+  it('names the map the sender is looking at, also a map made after the first', async () => {
+    const widgetManager = {
+      userId: '@gm:m', isWidgetStub: true, widgetApi: null,
+      isGM: () => true, roomId: '!r:m', sendStateEvent: vi.fn(async () => ({})),
+    };
+    const state = new StateManager(widgetManager, new SubscriptionManager());
+    state.settings = { gm_user_ids: ['@gm:m'] };
+    state.powerLevels = { users: { '@gm:m': 50 } };
+    const config = { name: 'Map', width_cells: 10, height_cells: 10, cell_px: 50 };
+    await state.createMap(config);
+    const second = await state.createMap(config);
+    const send = vi.fn().mockResolvedValue({});
+    const mr = Object.create(MapRenderer.prototype);
+    mr._pingsApi = { addPing: vi.fn() };
+    mr.state = state;
+    state.sendRoomEvent = send;
+    mr.broadcastPing(50, 50, '#aabbcc');
+    expect(send.mock.calls[0][1].map_id).toBe(second);
   });
 });

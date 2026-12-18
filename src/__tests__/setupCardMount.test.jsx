@@ -24,6 +24,7 @@ vi.mock('../utils/room-snapshot-probe.js', () => ({ probeRoomSnapshotState: asyn
 
 import { App } from '../ui/App.jsx';
 import { resetUiSignals } from '../state/ui-signals.js';
+import './helpers/classic-look.js';
 
 function makeUi({ isGM, settings }) {
   return /** @type {any} */ ({

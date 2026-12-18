@@ -70,6 +70,22 @@ describe('Ping and Measure Bounds and Lifecycle', () => {
     expect(mr.addPing).toHaveBeenCalledWith(250, 250, undefined);
   });
 
+  it('_handlePing shows a ping for the open map or from an old client, and drops one for another map', async () => {
+    const mr = { addPing: vi.fn() };
+    const chat = {
+      clientManager: { userId: '@me:hs' },
+      state: { map: { id: 'm1', width_cells: 10, height_cells: 10, cell_px: 50 }, mapRenderer: mr },
+    };
+    const ping = (extra) => handleTimelineEvent(chat, {
+      type: EVENT_TYPES.PING, sender: '@other:hs', content: { x_frac: 5000, y_frac: 5000, ...extra },
+    });
+    await ping({ map_id: 'm2' });
+    expect(mr.addPing).not.toHaveBeenCalled();
+    await ping({ map_id: 'm1' });
+    await ping({});
+    expect(mr.addPing).toHaveBeenCalledTimes(2);
+  });
+
   it('createPingsLayer drops NaN coordinates and enforces MAX_ACTIVE_PINGS cap', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

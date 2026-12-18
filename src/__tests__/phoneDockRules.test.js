@@ -54,6 +54,11 @@ describe('isChatShowing', () => {
   it('counts the dock on the Map pane', () => {
     expect(isChatShowing({ ...base, pane: 'map' })).toBe(true);
   });
+  it('is false while the notebook shows its Journal page', () => {
+    expect(isChatShowing({ isMobile: false, pane: 'map', story: false })).toBe(false);
+    expect(isChatShowing({ ...base, pane: 'chat', story: false })).toBe(false);
+    expect(isChatShowing({ ...base, pane: 'chat', story: true })).toBe(true);
+  });
   it('is false on the Panel and Journal panes', () => {
     expect(isChatShowing({ ...base, pane: 'panel' })).toBe(false);
     expect(isChatShowing({ ...base, pane: 'journal' })).toBe(false);

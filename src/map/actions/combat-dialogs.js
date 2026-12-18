@@ -51,6 +51,21 @@ function durationsToSave(selected, durations) {
   return out;
 }
 
+/** The level of each condition that has one: as on the token while it is in effect, otherwise 1. */
+function initialLevels(leveled, token) {
+  return Object.fromEntries(leveled.map(({ key, level_field }) => [
+    key, String((token.conditions?.includes(key) && token[level_field]) || 1),
+  ]));
+}
+
+/** Token fields for the levels: 1 to `max_level` while ticked, 0 otherwise. */
+function levelsToSave(leveled, selected, levels) {
+  return Object.fromEntries(leveled.map(({ key, level_field, max_level }) => [
+    level_field,
+    selected.has(key) ? Math.min(max_level ?? Infinity, Math.max(1, parseInt(levels[key], 10) || 1)) : 0,
+  ]));
+}
+
 /**
  * A filterable list of conditions. A row's rounds field appears only
  * while that row is ticked, the only time it can be used.
@@ -58,6 +73,8 @@ function durationsToSave(selected, durations) {
 export function ConditionDialog({ systemConfig, token, onSave, onClose }) {
   const [selected, setSelected] = useState(() => new Set(token.conditions || []));
   const [durations, setDurations] = useState(() => initialDurations(token));
+  const leveled = getConditions(systemConfig).filter((c) => c.level_field);
+  const [levels, setLevels] = useState(() => initialLevels(leveled, token));
   const [filter, setFilter] = useState('');
 
   // The system's own vocabulary, plus anything already on the token
@@ -94,7 +111,7 @@ export function ConditionDialog({ systemConfig, token, onSave, onClose }) {
   const onSubmit = async (e) => {
     e.preventDefault();
     onClose();
-    await onSave([...selected], durationsToSave(selected, durations));
+    await onSave([...selected], durationsToSave(selected, durations), levelsToSave(leveled, selected, levels));
   };
 
   return h('form', { onSubmit, noValidate: true }, [
@@ -121,6 +138,15 @@ export function ConditionDialog({ systemConfig, token, onSave, onClose }) {
             checked: selected.has(c), onChange: toggle(c),
           }),
           h('span', null, conditionLabel(systemConfig, c)),
+        ]),
+        selected.has(c) && c in levels && h('label', { class: 'cond-list__level' }, [
+          'Level ',
+          h('input', {
+            type: 'number', class: 'form-input cond-grid__duration',
+            min: 1, max: leveled.find((l) => l.key === c).max_level, step: 1, value: levels[c],
+            'aria-label': `${conditionLabel(systemConfig, c)} level`,
+            onInput: (e) => setLevels({ ...levels, [c]: e.currentTarget.value }),
+          }),
         ]),
         selected.has(c) && h('input', {
           type: 'number', id: `cond-dur-${c}`, class: 'cond-duration form-input cond-grid__duration',

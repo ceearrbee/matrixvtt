@@ -92,8 +92,7 @@ describe('pbta: generic basic moves (original scaffolding)', () => {
     const attrs = attributeKeys(pbta);
     for (const move of pbta.skills) {
       expect(attrs).toContain(move.attribute);
-      expect(move.description).toMatch(/10\+/);
-      expect(move.description).toMatch(/7-9/);
+      expect(Object.keys(move.results)).toEqual(pbta.dice.outcomes.map((band) => band.key));
     }
   });
 

@@ -140,6 +140,13 @@ export function formatSayLogBody(displayName, body, personaName = null, fmt = nu
   return `<b>${esc(displayName)}</b>: ${rendered}`;
 }
 
+/** A group header already names the sender, so a leading "<b>Name</b>: " that the header contains is dropped. */
+export function withoutSpeakerPrefix(html, headerName) {
+  const lead = /^<b>([^<]+)<\/b>: /.exec(html);
+  if (!lead || !headerName || !esc(headerName).includes(lead[1])) return html;
+  return html.slice(lead[0].length);
+}
+
 function stripRedundantSceneTitle(openingBody, title) {
   if (!openingBody || typeof openingBody !== 'string') return '';
   if (!title || typeof title !== 'string') return openingBody;

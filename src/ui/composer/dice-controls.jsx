@@ -82,7 +82,7 @@ export function AdvantageButtons({ ui, size = '' }) {
   ];
 }
 
-/** Roll visibility, the save-as-macro star and the saved macros. */
+/** Roll visibility, the save-as-macro star, and rolling or deleting the saved macros. */
 export function ExtraRolls({ ui, size = '' }) {
   const visibility = rollVisibilitySignal.value;
   const macros = diceMacrosSignal.value;
@@ -114,6 +114,18 @@ export function ExtraRolls({ ui, size = '' }) {
     }, [
       h('option', { key: '', value: '' }, macros.length ? 'Macros…' : 'No macros yet'),
       ...macros.map((f) => h('option', { key: f, value: f }, f)),
+    ]),
+    macros.length > 0 && h('details', { key: 'delete', class: 'dice-bar__macro-delete' }, [
+      h('summary', null, 'Delete macros'),
+      ...macros.map((f) => h('button', {
+        key: f, type: 'button', class: `dbt${size}`,
+        'aria-label': `Delete macro ${f}`, title: `Delete macro ${f}`,
+        onClick: (e) => {
+          // The pressed button goes away, so focus moves to the summary first.
+          e.currentTarget.closest('details')?.querySelector('summary')?.focus();
+          ui.deleteMacro?.(f);
+        },
+      }, [f, h('span', { 'aria-hidden': 'true' }, ' ×')])),
     ]),
   ];
 }

@@ -1,0 +1,190 @@
+/* The edge folder: black plastic against the left edge of the screen, a paper
+   sheet inside, and a tab for each group of controls sticking out to the right.
+   The open tab is the paper of the sheet and a closed tab is a shade darker. */
+
+/* The column is wider than the old rail's, so the name cards still stand beside the folder. */
+@media (min-width: 769px) {
+  /* The folder token tab holds these actions on a full desktop. */
+  [data-shell="table"] .table-surface[data-low="false"]:has(.edge-folder) .token-action-bar { display: none; }
+  [data-shell="table"] .table-surface[data-map="true"][data-low="false"]:has(.edge-folder) {
+    grid-template-columns: 300px minmax(0, 1fr) clamp(280px, 25%, 380px);
+  }
+}
+
+[data-shell="table"] .edge-folder {
+  --tab-w: 27px;
+  --tab-h: 58px;
+  --tab-step: 62px;
+  position: relative;
+  z-index: var(--z-panel);
+  align-self: start;
+  width: 176px;
+  margin: 0 var(--tab-w) 0 calc(-1 * var(--table-gap));
+  padding: 14px var(--space-xl) 14px var(--space-4xl);
+}
+[data-shell="table"] .edge-folder::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0;
+  background: var(--table-grain), var(--table-plastic);
+  box-shadow: inset 0 1px 0 var(--table-edge-light), var(--table-lie);
+}
+
+/* The sheet is as tall as the tab stack, so a short list does not leave tabs hanging. */
+[data-shell="table"] .edge-folder__sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--tabs) * var(--tab-step) - 10px);
+  padding: var(--space-sm) 0;
+  border-radius: 1px;
+  background: var(--table-screen-paper);
+  box-shadow: var(--table-paper-lie);
+  color: var(--color-text-primary);
+}
+[data-shell="table"] .edge-folder__note {
+  margin: 0;
+  padding: var(--space-xs) var(--space-md) var(--space-sm);
+  color: var(--color-text-secondary);
+  font: 12px/1.3 var(--font-headline);
+}
+
+/* Tabs */
+[data-shell="table"] .edge-folder__tabs {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: calc(100% - 1px);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--tab-step) - var(--tab-h));
+}
+[data-shell="table"] .edge-folder__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tab-w);
+  height: var(--tab-h);
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0;
+  background: var(--table-screen-paper);
+  box-shadow: var(--table-paper-lie);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  filter: brightness(0.88);
+  font: 600 12px/1 var(--font-headline);
+  writing-mode: vertical-rl;
+}
+[data-shell="table"] .edge-folder__tab[aria-selected="true"] { filter: none; }
+[data-shell="table"] .edge-folder__label {
+  display: block;
+  max-inline-size: calc(var(--tab-h) - 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A tab the moment brought carries a dot until the user opens it. */
+[data-shell="table"] .edge-folder__tab--fresh::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-focus);
+}
+
+/* Lines on the sheet: the map's tool buttons and the folder's own rows read as one list. */
+[data-shell="table"] .edge-folder__sheet > :is(.dtb-btn, .folder-row, .dbt),
+[data-shell="table"] .edge-folder__sheet .map-setup > .dtb-btn,
+[data-shell="table"] .edge-folder__sheet :is(.dtb-more, .dtb-template) > .dtb-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-sm);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 32px;
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font: 13.5px/1.2 var(--font-headline);
+  text-align: left;
+}
+[data-shell="table"] .edge-folder__sheet .dtb-btn[data-tooltip]::after { display: none; }
+[data-shell="table"] .edge-folder__sheet .dtb-btn__label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  font-size: inherit;
+  white-space: normal;
+}
+[data-shell="table"] .edge-folder__sheet :is(.dtb-btn__key, .folder-row__key) {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 12px var(--font-headline);
+}
+[data-shell="table"] .edge-folder__sheet :is(.dtb-btn, .folder-row, .dbt):hover { background: var(--color-background-hover); }
+[data-shell="table"] .edge-folder__sheet .dtb-btn.dtb-btn--active,
+[data-shell="table"] .edge-folder__sheet .dtb-btn.dtb-btn--active:hover {
+  background: none;
+  box-shadow: inset 2px 0 0 var(--color-focus);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+[data-shell="table"] .edge-folder__sheet .folder-row--danger { color: var(--color-text-danger); }
+/* A row that toggles shows a dot, and an empty ring when it is spent. */
+[data-shell="table"] .edge-folder__sheet .folder-row[aria-pressed]::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[data-shell="table"] .edge-folder__sheet .folder-row[aria-pressed="true"]::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+[data-shell="table"] .edge-folder :is(.edge-folder__tab, .dtb-btn, .folder-row, .dbt, .dtb-width, .dtb-color):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* The setup tools sit on the sheet without a rule of their own, and their menus open past the tabs. */
+[data-shell="table"] .edge-folder__sheet .map-setup { padding-top: 0; border-top: 0; }
+[data-shell="table"] .edge-folder__sheet .dtb-sep { margin: var(--space-xs) var(--space-md); }
+[data-shell="table"] .edge-folder__sheet :is(.dtb-color, .dtb-width) { align-self: flex-start; margin: var(--space-xs) var(--space-md); }
+[data-shell="table"] .edge-folder__sheet .dtb-more__menu { inset: auto auto 0 calc(100% + 40px); }
+[data-shell="table"] .edge-folder__sheet .dtb-template__picker { left: calc(100% + 40px); }
+
+@media (pointer: coarse) {
+  [data-shell="table"] .edge-folder__sheet > :is(.dtb-btn, .folder-row, .dbt),
+  [data-shell="table"] .edge-folder__sheet .map-setup > .dtb-btn,
+  [data-shell="table"] .edge-folder__sheet :is(.dtb-more, .dtb-template) > .dtb-btn { min-height: 44px; }
+}
+
+/* Lowered, the column is too narrow for cards beside the folder, so they go under it. The words stay for screen readers. */
+@media (min-width: 769px) {
+  [data-shell="table"] .table-surface[data-low="true"] .table-edge:has(.edge-folder) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  [data-shell="table"] .table-surface[data-low="true"] .table-edge:has(.edge-folder) .turn-cards { grid-column: 1 / -1; }
+  [data-shell="table"] .table-surface[data-low="true"] .edge-folder { width: 118px; padding-left: var(--space-3xl); }
+  [data-shell="table"] .table-surface[data-low="true"] .folder-row__key { display: none; }
+}

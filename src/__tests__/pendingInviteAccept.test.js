@@ -44,4 +44,13 @@ describe('renderPendingInvites', () => {
     expect(document.getElementById('room-preview-modal')).toBeNull();
     expect(enterRoom).toHaveBeenCalledWith(app, '!approved:hs', 'Tuesday Campaign');
   });
+
+  // Synapse caches identical /sync replies, so the refetched list can miss an invite the watch just saw.
+  it('lists the invites the watch brought when the refetched list is stale', async () => {
+    const app = /** @type {any} */ ({ doc: document, appLog: { add: vi.fn() }, setError: vi.fn(), loadDiscovery: vi.fn() });
+    const client = /** @type {any} */ ({ getInvitedRooms: vi.fn(async () => []), leaveRoom: vi.fn() });
+    await renderPendingInvites(app, client, [{ roomId: '!new:hs', name: 'Friday Campaign', inviter: '@gm:hs' }]);
+    expect(document.getElementById('invites-list').textContent).toContain('Friday Campaign');
+    expect(document.getElementById('invites-heading').style.display).toBe('');
+  });
 });

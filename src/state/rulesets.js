@@ -79,18 +79,41 @@ export function getGameSystemPresets() {
 }
 
 /**
- * The name of the track damage lands on ("HP", "Body Points", "Harm"), read
- * from the sheet section of the ruleset's harm track. Systems with no such
- * section (stress, wounds) and a missing ruleset read as "HP".
+ * The sheet section of the track damage lands on, from the ruleset's harm
+ * model. Null for systems with no such section (stress, wounds).
+ *
+ * @param {any} systemConfig the hydrated active ruleset
+ */
+export function harmTrack(systemConfig) {
+  const harm = systemConfig?.harm_model;
+  const trackId = harm?.type === 'pool' ? harm.track_key : harm?.tracks?.[0];
+  const sections = systemConfig?.character_sheet?.sections ?? [];
+  return sections.find((s) => s.kind === 'resource_track' && s.id === trackId) ?? null;
+}
+
+/**
+ * The numbers of a pool kept off hp_current (Body Points, Harm) that a sheet
+ * holds, under the field names the token bar reads. Empty when hit points apply.
+ *
+ * @param {any} systemConfig the hydrated active ruleset
+ * @param {any} source a sheet or template that carries the pool
+ */
+export function poolFields(systemConfig, source) {
+  if (systemConfig?.harm_model?.type !== 'pool') return {};
+  const track = harmTrack(systemConfig);
+  if (!track?.current_field || track.current_field === 'hp_current') return {};
+  const held = [track.current_field, track.max_field].filter((field) => Number.isFinite(source?.[field]));
+  return Object.fromEntries(held.map((field) => [field, source[field]]));
+}
+
+/**
+ * The name of the track damage lands on ("HP", "Body Points", "Harm").
+ * Systems with no such section and a missing ruleset read as "HP".
  *
  * @param {any} systemConfig the hydrated active ruleset
  */
 export function hitPointsLabel(systemConfig) {
-  const harm = systemConfig?.harm_model;
-  const trackId = harm?.type === 'pool' ? harm.track_key : harm?.tracks?.[0];
-  const sections = systemConfig?.character_sheet?.sections ?? [];
-  const track = sections.find((s) => s.kind === 'resource_track' && s.id === trackId);
-  return track?.label || 'HP';
+  return harmTrack(systemConfig)?.label || 'HP';
 }
 
 /**
@@ -103,7 +126,7 @@ export function hitPointsLabel(systemConfig) {
  * still renders from its own name.
  *
  * @param {any} systemConfig the hydrated active ruleset
- * @returns {{key: string, label: string, abbr: string, description?: string}[]}
+ * @returns {{key: string, label: string, abbr: string, description?: string, level_field?: string, max_level?: number}[]}
  */
 export function getConditions(systemConfig) {
   const declared = systemConfig?.conditions;
@@ -124,4 +147,11 @@ export function conditionAbbr(systemConfig, key) {
   const found = findCondition(systemConfig, key);
   if (found) return found.abbr;
   return String(key).charAt(0).toUpperCase();
+}
+
+/** Token badge text: `E3` for a condition with a level, otherwise its abbreviation. */
+export function conditionBadge(systemConfig, token, key) {
+  const abbr = conditionAbbr(systemConfig, key);
+  const level = token[findCondition(systemConfig, key)?.level_field];
+  return level > 0 ? `${abbr.charAt(0)}${level}` : abbr;
 }

@@ -9,10 +9,12 @@
  * gate exists to stop.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { h } from 'preact';
+import { render } from '@testing-library/preact';
+import './helpers/classic-look.js';
 
 // Same mocks the first-paint budget uses: dnd-kit's real hooks throw
 // outside a component when the tree is mounted directly.
@@ -32,7 +34,9 @@ vi.mock('@dnd-kit/sortable', async (importOriginal) => ({
 }));
 
 const { mountApp } = await import('../ui/App.jsx');
-const { focusModeSignal } = await import('../state/ui-signals.js');
+const { focusModeSignal, lookSignal } = await import('../state/ui-signals.js');
+const { LOOKS } = await import('../utils/ui-constants.js');
+const { useKeyboardShortcuts } = await import('../ui/useKeyboardShortcuts.js');
 const { setFocusMode, hydrateFocusMode } = await import('../ui/ui-mode.js');
 const { buildPaletteCommands } = await import('../ui/palette-commands.js');
 const { showKeyboardHelp } = await import('../ui/keyboard-help.js');
@@ -123,6 +127,34 @@ describe('the way in and the way out', () => {
 
   it('adds no control to first paint, because the budget has no headroom', () => {
     expect(read('src/ui/Header.jsx')).not.toMatch(/focus-mode-btn/);
+  });
+});
+
+describe('in the Table look, which has no side rails to hide', () => {
+  function HookHost({ ui }) {
+    useKeyboardShortcuts(ui);
+    return null;
+  }
+  const pressF = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', bubbles: true }));
+
+  afterEach(() => { lookSignal.value = LOOKS.CLASSIC; });
+
+  it('leaves the command out of the palette', () => {
+    lookSignal.value = LOOKS.TABLE;
+    const ids = buildPaletteCommands(makeUi(), { isGM: true, combatActive: false }).map((c) => c.id);
+    expect(ids).not.toContain('focus-mode');
+  });
+
+  it('turns F into nothing, and into the toggle in Classic', () => {
+    const ui = makeUi();
+    const view = render(h(HookHost, { ui }));
+    lookSignal.value = LOOKS.TABLE;
+    pressF();
+    expect(focusModeSignal.value).toBe(false);
+    lookSignal.value = LOOKS.CLASSIC;
+    pressF();
+    expect(focusModeSignal.value).toBe(true);
+    view.unmount();
   });
 });
 

@@ -1,6 +1,6 @@
 import {
   companionCollapsedSignal, leftRailCollapsedSignal,
-  mobilePaneChosenSignal, phoneDockExpandedSignal,
+  mobilePaneChosenSignal, phoneDockExpandedSignal, notebookPageSignal, openDocsSignal,
 } from './chrome.js';
 import {
   oneShotMapModeSignal, activeMapToolSignal, gridCalibrationSignal, viewAsPlayerSignal,
@@ -14,10 +14,16 @@ export function resetMapViewSignals() {
   viewAsPlayerSignal.value = false;
 }
 
-/** The phone pane pick and dock state must not follow a user into another room. */
+/** The phone pane pick, dock state and notebook page must not follow a user into another room. */
 export function resetPhonePaneSignals() {
   mobilePaneChosenSignal.value = false;
   phoneDockExpandedSignal.value = false;
+  notebookPageSignal.value = 'story';
+}
+
+/** Handout and page ids are positional, so an open paper must not follow a user into another room. */
+export function resetOpenDocsSignal() {
+  openDocsSignal.value = [];
 }
 
 /**
@@ -27,6 +33,7 @@ export function resetUiSignals() {
   companionCollapsedSignal.value = false;
   leftRailCollapsedSignal.value = false;
   resetPhonePaneSignals();
+  resetOpenDocsSignal();
   oneShotMapModeSignal.value = null;
   activeMapToolSignal.value = 'pointer';
   resetMapViewSignals();

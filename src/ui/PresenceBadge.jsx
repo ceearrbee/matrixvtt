@@ -4,7 +4,8 @@ import { confirmKick, confirmBan } from './destructive-actions.js';
 import { MicIcon, KickIcon, BanIcon, StarIcon } from './icons/index.jsx';
 import { getAllGmUserIds } from '../state/reader.js';
 
-export function PresenceBadge({ ui, isGM }) {
+/** @param {{ ui: any, isGM: boolean, onAction?: () => void }} props `onAction` runs when Kick or Ban is pressed. */
+export function PresenceBadge({ ui, isGM, onAction }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
@@ -49,13 +50,13 @@ export function PresenceBadge({ ui, isGM }) {
       ]),
     ]),
     h('div', { class: `presence-popover${open ? ' open' : ''}`, role: 'list', 'aria-label': 'People in this room' },
-      members.map(m => h(MemberRow, { m, isMe: m.userId === myUserId, isGM, gmIds, ui, key: m.userId }))),
+      members.map(m => h(MemberRow, { m, isMe: m.userId === myUserId, isGM, gmIds, ui, onAction, key: m.userId }))),
   ]);
 }
 
-function MemberRow({ m, isMe, isGM, gmIds, ui }) {
+function MemberRow({ m, isMe, isGM, gmIds, ui, onAction }) {
   const showActions = isGM && !isMe;
-  const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  const stop = (fn) => (e) => { e.stopPropagation(); onAction?.(); fn(); };
   const memberName = m.displayname || m.userId;
   return h('div', { class: 'presence-member', role: 'listitem' }, [
     h('span', { class: 'presence-member__name' }, [

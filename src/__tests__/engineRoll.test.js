@@ -15,6 +15,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { rollNotation } from '../engine/roll.js';
+import monsters from '../content/compendium/dnd5e/monsters.json';
 
 // Deterministic RNG: returns values from a queue; each call consumes one.
 function seqRng(values) {
@@ -109,6 +110,23 @@ describe('rollNotation - exploding (Rolemaster / open-ended)', () => {
     const rng = seqRng([0.99]);
     const r = rollNotation('1d2!', { rng, maxExplosions: 5 });
     expect(r.rolls.length).toBeLessThanOrEqual(6); // initial + 5 explosions
+  });
+});
+
+describe('rollNotation - flat numbers', () => {
+  it('a plain number is its own total, with no dice', () => {
+    expect(rollNotation('1')).toMatchObject({ rolls: [], modifier: 1, total: 1 });
+  });
+
+  it('adds dice to a plain number', () => {
+    expect(rollNotation('1+1d6', { rng: seqRng([0.5]) })).toMatchObject({ rolls: [4], modifier: 1, total: 5 });
+  });
+
+  it('rolls the damage of every bundled monster attack', () => {
+    const broken = monsters.entries.flatMap((m) => (m.actions ?? []).filter((a) => {
+      try { return a.damage && !rollNotation(a.damage); } catch { return true; }
+    }).map((a) => `${m.name}: ${a.damage}`));
+    expect(broken).toEqual([]);
   });
 });
 

@@ -82,6 +82,6 @@ export function attachModalMethods(ui) {
   ui.showSpellPreview = (id, casterId = null) => showSpellPreviewFn(ui, id, casterId);
   ui.previewToken = (tokenId) => previewTokenFn(ui, tokenId);
 
-  ui.castSpell = (id, casterId = null) => castSpellFn(ui, id, casterId);
+  ui.castSpell = (id, casterId = null, options = {}) => castSpellFn(ui, id, casterId, options);
   ui.consumeItem = (id) => consumeItemFn(ui, id);
 }

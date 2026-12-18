@@ -1,0 +1,289 @@
+/* Layout of the Table look. Loaded with TableShell.jsx and kept
+   in the page after a switch back, so every selector names the shell. */
+
+[data-shell="table"] {
+  --table-gap: 18px;
+  color: var(--color-text-primary);
+}
+[data-shell="table"] .table-surface {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 250px minmax(0, 1fr);
+  flex: 1;
+  gap: var(--table-gap);
+  min-height: 0;
+  padding: var(--table-gap);
+}
+[data-shell="table"] .table-surface[data-map="true"] {
+  grid-template-columns: 250px minmax(0, 1fr) clamp(280px, 25%, 380px);
+}
+
+/* Left edge: the plate, then tools beside name cards, then notes. */
+[data-shell="table"] .table-edge {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--table-gap);
+  min-height: 0;
+}
+[data-shell="table"] .campaign-plate,
+[data-shell="table"] .table-arrival {
+  grid-column: 1 / -1;
+}
+/* A sticky note, with the loose corner lifted off the table. */
+[data-shell="table"] .room-notice {
+  flex-wrap: wrap;
+  border: 0;
+  border-radius: 0 0 14px 1px / 0 0 5px 1px;
+  background: var(--table-note);
+  box-shadow: 1px 5px 7px -2px var(--table-edge-dark);
+  rotate: -0.8deg;
+}
+[data-shell="table"] .room-notice__text { color: var(--color-text-primary); }
+[data-shell="table"] .room-notice__text { flex-basis: 160px; }
+[data-shell="table"] .campaign-plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-md);
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-lg);
+  font-size: var(--font-size-sm);
+}
+[data-shell="table"] .campaign-plate__title {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+}
+[data-shell="table"] .campaign-plate__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 15px var(--font-headline);
+  cursor: pointer;
+}
+[data-shell="table"] .campaign-plate__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] .campaign-plate__name::after {
+  content: "";
+  flex: none;
+  margin-top: var(--space-xs);
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+}
+[data-shell="table"] .campaign-plate__sync {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 24px;
+  min-height: 24px;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-warning);
+  font: inherit;
+  cursor: pointer;
+}
+[data-shell="table"] .campaign-plate__sync::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[data-shell="table"] .campaign-plate__sync[data-ok="true"] { color: var(--color-text-success); }
+:root:has([data-shell="table"]) .floating-popup[data-floating-popup="campaign"] {
+  inset: 64px auto auto 18px;
+  width: 250px;
+  transform: none;
+  animation: none;
+}
+:root:has([data-shell="table"]) .campaign-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+/* Who is here: a row of the menu that opens its list below it. */
+:root:has([data-shell="table"]) .campaign-menu .presence-badge { display: block; padding: 0 var(--space-md); border: 0; background: none; }
+:root:has([data-shell="table"]) .campaign-menu .presence-badge__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: 32px;
+  cursor: pointer;
+}
+:root:has([data-shell="table"]) .campaign-menu .presence-popover { position: static; padding: 0; border: 0; background: none; box-shadow: none; }
+:root:has([data-shell="table"]) .campaign-menu .presence-member { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 28px; padding: 0; }
+:root:has([data-shell="table"]) .campaign-menu .presence-member__name { overflow: hidden; text-overflow: ellipsis; }
+:root:has([data-shell="table"]) .campaign-menu .presence-member__actions { display: flex; flex: none; gap: var(--space-2xs); }
+
+/* Tool rail. DrawToolbar floats over the map in Classic; here it is the rail. */
+[data-shell="table"] .table-rail {
+  position: relative;
+  z-index: var(--z-panel);
+  display: flex;
+  align-self: start;
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--space-sm);
+}
+[data-shell="table"] .table-rail .draw-toolbar {
+  position: static;
+  max-height: none;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  background: none;
+  scrollbar-width: thin;
+}
+/* The rail scrolls, so its menus hang off the rail itself to escape the clip. */
+[data-shell="table"] .table-rail .dtb-more,
+[data-shell="table"] .table-rail .dtb-template { position: static; }
+[data-shell="table"] .table-rail .dtb-more__menu,
+[data-shell="table"] .table-rail .dtb-template__picker {
+  inset: auto auto 0 calc(100% + 6px);
+}
+[data-shell="table"] .table-rail .dtb-btn[data-tooltip]::after { display: none; }
+[data-shell="table"] .table-rail .dtb-btn--active,
+[data-shell="table"] .table-rail .dtb-btn--active:hover {
+  background: var(--color-background-info);
+  box-shadow: inset 0 2px 3px var(--table-edge-dark);
+  color: var(--color-text-info);
+}
+[data-shell="table"] .table-rail [data-tool-group][aria-pressed="true"] { background: var(--color-background-tertiary); color: var(--color-text-primary); }
+[data-shell="table"] .table-rail .dtb-btn__key { display: none; }
+[data-shell="table"] .table-rail .draw-toolbar__content { display: flex; flex-flow: column nowrap; align-items: stretch; overflow: visible; }
+[data-shell="table"] .table-rail .draw-toolbar--labelled { width: 120px; }
+[data-shell="table"] .table-rail .dtb-btn--labelled {
+  height: auto;
+  min-height: 32px;
+  padding: var(--space-2xs) var(--space-sm);
+}
+[data-shell="table"] .table-rail .dtb-btn__label {
+  font-family: var(--font-headline);
+  font-size: 13px;
+  line-height: 1.15;
+  text-align: left;
+  white-space: normal;
+}
+
+/* Name cards, folded along the top so they stand up */
+[data-shell="table"] .turn-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+[data-shell="table"] .table-surface[data-map="false"] .turn-cards { grid-column: 1 / -1; }
+[data-shell="table"] .party-cards {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-shell="table"] .party-card,
+[data-shell="table"] .combat-init-strip__row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-md);
+  min-height: 44px;
+  padding: var(--space-lg) var(--space-md) var(--space-xs) var(--space-sm);
+  border-radius: 1px;
+  background:
+    linear-gradient(var(--color-background-tertiary) 5px, var(--color-border-secondary) 5px 6px, transparent 6px),
+    var(--table-paper);
+  box-shadow: var(--table-lie);
+  font-size: 13px;
+  line-height: 1.2;
+}
+[data-shell="table"] .party-card .avatar,
+[data-shell="table"] .combat-init-strip__row .avatar { grid-row: 1 / span 2; }
+[data-shell="table"] .party-card__name,
+[data-shell="table"] .combat-init-strip__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] .party-card__name:last-child,
+[data-shell="table"] .combat-init-strip__name:last-child { grid-row: 1 / span 2; }
+[data-shell="table"] .party-card__hp,
+[data-shell="table"] .combat-init-strip__hp { color: var(--color-text-secondary); }
+[data-shell="table"] .turn-cards .combat-init-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-md);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-shell="table"] .turn-cards .combat-init-strip__list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-md);
+  padding: var(--space-2xs) var(--space-md) var(--space-2xs) var(--space-2xs);
+  overflow: visible;
+}
+[data-shell="table"] .combat-init-strip__row .avatar {
+  width: 32px !important;
+  height: 32px !important;
+  font-size: 12px;
+}
+[data-shell="table"] .combat-init-strip__hpbar { display: none; }
+[data-shell="table"] .combat-init-strip__meta {
+  align-self: flex-start;
+  padding: var(--space-2xs) var(--space-md) var(--space-2xs) var(--space-2xs);
+  border-radius: 1px;
+  background: var(--table-paper);
+}
+[data-shell="table"] .combat-init-strip__actions { flex-wrap: wrap; }
+[data-shell="table"] .combat-init-strip__roll { grid-column: 1 / -1; margin-top: var(--space-xs); }
+[data-shell="table"] .combat-init-strip__actions .dbt,
+[data-shell="table"] .combat-init-strip__roll {
+  border: 1px solid var(--color-border-tertiary);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+}
+/* The card with the turn slides out of the row, toward the map. */
+[data-shell="table"] .combat-init-strip__row[data-current="true"] {
+  box-shadow: var(--table-lift), inset 0 0 0 2px var(--color-focus);
+  translate: 6px 0;
+}
+
+[data-shell="table"] .turn-cards .initiative-idle,
+[data-shell="table"] .turn-cards .map-turn-banner {
+  position: static;
+  flex-direction: column;
+  align-items: stretch;
+  transform: none;
+}
+
+/* White initials reach 4.5:1 on every colour the avatar makes from a name. */
+[data-shell="table"] .avatar__monogram { background-image: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)) !important; }
+
+/* More actions than the map is wide scroll sideways. */
+[data-shell="table"] .token-action-bar { max-width: calc(100% - 16px); border-radius: var(--border-radius-md); overflow-x: auto; scrollbar-width: none; }
+[data-shell="table"] .token-action-bar > * { flex: none; }
+
+/* The notebook is too narrow for the newest result and its button side by side. */
+[data-shell="table"] .log-spotlight { flex-wrap: wrap; justify-content: flex-end; }
+[data-shell="table"] .log-spotlight .log-result-card { flex-basis: 100%; font-size: var(--font-size-base); }
+:root:has([data-shell="table"]) .form-actions button { padding: var(--space-sm) var(--space-lg); }

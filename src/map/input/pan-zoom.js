@@ -11,7 +11,7 @@ import { pendingPlacementSignal } from '../../state/signals.js';
 import { tokenAt } from '../hit-test.js';
 import { getTokenRadius } from '../token-geometry.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
-import { playerViewSkip } from '../view-as-player.js';
+import { tokenHitSkip } from '../view-as-player.js';
 
 export const ZOOM_MIN = 0.05;
 export const ZOOM_MAX = 5.0;
@@ -50,7 +50,7 @@ function isSingleTouchPanAllowed(mr, e) {
       x: wx,
       y: wy,
       getRadius: getTokenRadius,
-      skip: playerViewSkip(mr),
+      skip: tokenHitSkip(mr),
     });
     if (hit && mr.state.canMoveToken(hit.id)) return false;
   }

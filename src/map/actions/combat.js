@@ -5,63 +5,15 @@
 import { h } from 'preact';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
-import { VTT_EVENTS, EVENT_TYPES, TOAST_LEVEL } from '../../utils/constants.js';
-import { emitVttError as emitError } from '../../utils/errorHandling.js';
-import { logger } from '../../utils/logger.js';
-import { toast } from '../../ui/notifications.js';
+import { VTT_EVENTS } from '../../utils/constants.js';
 import { updateTokenSafe } from './tokens.js';
 import { syncHPFromToken } from '../../state/hp-sync.js';
-import { applyStressToBoxes } from './damage.js';
+import { applyModelHarm, broadcastDamageAudit, tellNotApplied } from './harm-models.js';
 import { getConcentratingSpell } from '../../ui/spells-tab.js';
 import { computeDerived } from '../../engine/computeDerived.js';
 import { substituteTemplate } from '../../ui/narrative/announce.js';
+import { getConditions } from '../../state/rulesets.js';
 import { DamageDialog, ConditionDialog } from './combat-dialogs.js';
-
-/**
- * Stress-model damage/heal. Damage ticks boxes on the linked sheet and
- * mirrors the track onto the token so the pip overlay updates. Only the
- * part of a hit the track took is audited; what it could not take is the
- * GM's call under the ruleset, so they are told instead.
- * Returns true when the stress path handled the write; false defers to
- * the hp-pool path.
- */
-async function applyStressHarm(mr, tokenId, amount, { heal = false } = {}) {
-  const harmModel = mr.state.settings?.systemConfig?.harm_model;
-  if (harmModel?.type !== 'stress') return false;
-
-  const token = mr.state.tokens.get(tokenId);
-  if (!token) return true;
-  const isCharacter = token.sheet_id && mr.state.characters.has(token.sheet_id);
-  const sheet = token.sheet_id
-    ? (mr.state.characters.get(token.sheet_id) ?? mr.state.npcs.get(token.sheet_id))
-    : null;
-  const capacities = harmModel.boxes ?? [];
-  const source = sheet ?? token;
-  const current = Array.isArray(source.stress) ? source.stress : capacities.map(() => false);
-  const { boxes, landed } = applyStressToBoxes(current, capacities, amount, { heal });
-
-  if (!heal && landed < amount) {
-    toast(null, `${token.name}'s stress track did not absorb ${amount - landed} of ${amount} harm.`, TOAST_LEVEL.WARN);
-  }
-  if (landed === 0) return true;
-
-  try {
-    if (sheet) {
-      const write = isCharacter
-        ? (id, v) => mr.state.updateCharacter(id, v)
-        : (id, v) => mr.state.updateNPC(id, v);
-      await write(sheet.id, { ...sheet, stress: boxes });
-    }
-    await mr.state.updateToken(tokenId, { ...token, stress: boxes });
-    _broadcastDamageAudit(mr, {
-      target_id: tokenId, target_name: token.name,
-      delta: heal ? landed : -landed, kind: heal ? 'heal' : 'damage',
-    });
-  } catch (e) {
-    emitError(heal ? 'Failed to apply healing' : 'Failed to apply damage', e);
-  }
-  return true;
-}
 
 /**
  * Damage or heal a set of tokens. The amount applies to each, which is
@@ -74,9 +26,10 @@ export function openDamageModal(mr, ids, isHeal, targetLabel) {
       maxWidth: '300px', autoFocusSelector: '#dmg-amount', onClose: close,
     }, h(DamageDialog, {
       count: ids.length, isHeal, onClose: close,
+      // Closes whatever landed: a second press would hit the tokens that took it again.
       onApply: async (amount) => {
-        if (!isHeal) return applyDamageToTokens(mr, ids, amount);
-        for (const id of ids) await applyHealing(mr, id, amount);
+        if (!isHeal) await applyDamageToTokens(mr, ids, amount);
+        else for (const id of ids) await applyHealing(mr, id, amount);
       },
     })),
   );
@@ -88,8 +41,9 @@ export function showDamageDialog(mr, tokenId, type = 'damage') {
   openDamageModal(mr, [tokenId], type === 'heal', token.name);
 }
 
-export async function applyDamage(mr, tokenId, amount, action) {
-  await applyDamageToTokens(mr, [tokenId], amount, action);
+/** True when the token took the damage. */
+export function applyDamage(mr, tokenId, amount, action) {
+  return applyDamageToTokens(mr, [tokenId], amount, action);
 }
 
 function _maybeAnnounceConcentration(mr, token, damage) {
@@ -106,56 +60,60 @@ function _maybeAnnounceConcentration(mr, token, damage) {
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.ANNOUNCE, { detail: { message } }));
 }
 
-function _broadcastDamageAudit(mr, entry) {
-  if (!mr.state?.sendRoomEvent) return;
-  // Best-effort: the local log already captured the entry.
-  mr.state.sendRoomEvent(EVENT_TYPES.DAMAGE_EVENT, {
-    ts: Date.now(),
-    actor: mr.state.widgetManager?.userId ?? null,
-    ...entry,
-  }).catch((err) => logger.debug('DamageAudit', 'broadcast failed', err));
+async function damageToken(mr, id, amount, action) {
+  const harmed = await applyModelHarm(mr, id, amount, { action });
+  if (harmed !== null) return harmed;
+  const token = mr.state.tokens.get(id);
+  if (!token) return false;
+  if (!Number.isFinite(token.hp_current)) return tellNotApplied(mr.state, token, false);
+  const newHp = Math.max(0, token.hp_current - amount);
+  const nextToken = { ...token, hp_current: newHp };
+  const ok = await updateTokenSafe(mr, id, nextToken, 'Failed to apply damage');
+  if (!ok) return false;
+  await syncHPFromToken(mr.state, id, nextToken);
+  window.dispatchEvent(new CustomEvent(VTT_EVENTS.DAMAGE, {
+    detail: { tokenId: id, tokenName: token.name, damage: amount, newHp, maxHp: token.hp_max, action },
+  }));
+  broadcastDamageAudit(mr, {
+    target_id: id, target_name: token.name, delta: -amount, kind: 'damage',
+  });
+  _maybeAnnounceConcentration(mr, token, amount);
+  return true;
 }
 
 /**
  * `action` ({ action_id, actor_token_id }) ties the damage to the attack
- * that caused it, so the log can show them as one result.
+ * that caused it, so the log can show them as one result. True when every
+ * token took the damage.
  */
 export async function applyDamageToTokens(mr, tokenIds, amount, action) {
+  let allLanded = true;
   for (const id of tokenIds) {
-    if (await applyStressHarm(mr, id, amount)) continue;
-    const token = mr.state.tokens.get(id);
-    if (!Number.isFinite(token?.hp_current)) continue;
-    const newHp = Math.max(0, token.hp_current - amount);
-    const nextToken = { ...token, hp_current: newHp };
-    const ok = await updateTokenSafe(mr, id, nextToken, 'Failed to apply damage');
-    if (!ok) continue;
-    await syncHPFromToken(mr.state, id, nextToken);
-    window.dispatchEvent(new CustomEvent(VTT_EVENTS.DAMAGE, {
-      detail: { tokenId: id, tokenName: token.name, damage: amount, newHp, maxHp: token.hp_max, action },
-    }));
-    _broadcastDamageAudit(mr, {
-      target_id: id, target_name: token.name, delta: -amount, kind: 'damage',
-    });
-    _maybeAnnounceConcentration(mr, token, amount);
+    if (!(await damageToken(mr, id, amount, action))) allLanded = false;
   }
+  return allLanded;
 }
 
+/** True when the token took the healing. */
 export async function applyHealing(mr, tokenId, amount) {
-  if (await applyStressHarm(mr, tokenId, amount, { heal: true })) return;
+  const harmed = await applyModelHarm(mr, tokenId, amount, { heal: true });
+  if (harmed !== null) return harmed;
   const token = mr.state.tokens.get(tokenId);
-  if (!Number.isFinite(token?.hp_current)) return;
+  if (!token) return false;
+  if (!Number.isFinite(token.hp_current)) return tellNotApplied(mr.state, token, true);
   const cap = Number.isFinite(token.hp_max) ? token.hp_max : Infinity;
   const newHp = Math.min(cap, token.hp_current + amount);
   const nextToken = { ...token, hp_current: newHp };
   const ok = await updateTokenSafe(mr, tokenId, nextToken, 'Failed to apply healing');
-  if (!ok) return;
+  if (!ok) return false;
   await syncHPFromToken(mr.state, tokenId, nextToken);
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.HEAL, {
     detail: { tokenId, tokenName: token.name, heal: amount, newHp, maxHp: token.hp_max },
   }));
-  _broadcastDamageAudit(mr, {
+  broadcastDamageAudit(mr, {
     target_id: tokenId, target_name: token.name, delta: amount, kind: 'heal',
   });
+  return true;
 }
 
 export function showConditionDialog(mr, tokenId) {
@@ -166,8 +124,8 @@ export function showConditionDialog(mr, tokenId) {
       id: 'cond-modal', title: `Conditions: ${token.name}`, maxWidth: '420px', guardUnsaved: true, onClose: close,
     }, h(ConditionDialog, {
       systemConfig: mr.state?.settings?.systemConfig, token, onClose: close,
-      onSave: (conditions, durations) => updateTokenSafe(
-        mr, tokenId, { ...token, conditions, condition_durations: durations }, 'Failed to update conditions',
+      onSave: (conditions, durations, levels) => updateTokenSafe(
+        mr, tokenId, { ...token, ...levels, conditions, condition_durations: durations }, 'Failed to update conditions',
       ),
     })),
   );
@@ -176,7 +134,10 @@ export function showConditionDialog(mr, tokenId) {
 export async function addCondition(mr, tokenId, cond) {
   const t = mr.state.tokens.get(tokenId);
   if (!t || (t.conditions || []).includes(cond)) return;
-  await updateTokenSafe(mr, tokenId, { ...t, conditions: [...(t.conditions || []), cond] }, 'Failed to add condition');
+  const levelField = getConditions(mr.state.settings?.systemConfig).find((c) => c.key === cond)?.level_field;
+  await updateTokenSafe(mr, tokenId, {
+    ...t, conditions: [...(t.conditions || []), cond], ...(levelField ? { [levelField]: 1 } : {}),
+  }, 'Failed to add condition');
 }
 
 export function tickConditionDurations(token) {

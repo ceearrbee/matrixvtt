@@ -190,6 +190,38 @@ describe('Tour', () => {
   });
 });
 
+describe('Tour with prepare', () => {
+  const frame = () => act(async () => { await new Promise((r) => requestAnimationFrame(() => r(undefined))); });
+  const hidden = { left: 0, top: 0, width: 0, height: 0 };
+
+  it('counts a step whose element is off screen, and brings it on screen before pointing at it', async () => {
+    addAnchor('a');
+    const b = addAnchor('b', hidden);
+    const shown = { left: 20, top: 200, width: 100, height: 40, right: 120, bottom: 240 };
+    const prepare = vi.fn((step) => { if (step.anchor === 'b') b.getBoundingClientRect = () => /** @type {any} */ (shown); });
+    render(h(Tour, { steps: STEPS, prepare, onEnd: vi.fn() }));
+    await frame();
+    expect(popover().querySelector('.tour-popover__count').textContent).toBe('1 of 2');
+    fireEvent.click(button('Next'));
+    await frame();
+    expect(title()).toBe('Second stop');
+    expect(b.hasAttribute('data-tour-active')).toBe(true);
+    expect(prepare.mock.calls.map(([s]) => s.anchor)).toEqual(['a', 'b']);
+  });
+
+  it('passes over a step that stays off screen', async () => {
+    addAnchor('a');
+    addAnchor('b', hidden);
+    addAnchor('c');
+    render(h(Tour, { steps: STEPS, prepare: () => {}, onEnd: vi.fn() }));
+    await frame();
+    fireEvent.click(button('Next'));
+    await frame();
+    await frame();
+    expect(title()).toBe('Third stop');
+  });
+});
+
 describe('tour styles', () => {
   it('animate only when the reader has not asked for reduced motion', async () => {
     const { readFileSync } = await import('node:fs');

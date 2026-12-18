@@ -9,7 +9,7 @@ import {
   formatEmoteLogBody,
   formatSceneRootBody,
 } from '../ui/chat-log-format.js';
-import { resolveWikiTokens } from '../utils/wikilinks.js';
+import { resolveWikiTokens } from '../ui/wikilink-refs.js';
 
 describe('prefixBodyWithPersona', () => {
   it('Say with persona: `Sora: <tone-body>`', () => {

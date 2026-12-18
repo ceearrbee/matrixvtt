@@ -1,5 +1,5 @@
 /**
- * Handout form details - title, content, visibility toggle, image url.
+ * Handout form details - title, content, readers, image url.
  */
 import { test, expect, openSheetRail } from './fixtures/logged-in.js';
 
@@ -10,9 +10,9 @@ async function openHandoutForm(page) {
 }
 
 test.describe('handout form details', () => {
-  test('opens with a visibility checkbox for GM', async ({ page }) => {
+  test('asks the GM who can read it', async ({ page }) => {
     await openHandoutForm(page);
-    await expect(page.locator('#handout-visible')).toBeVisible();
+    await expect(page.locator('#handout-readers')).toBeVisible();
   });
 
   test('Escape closes the form', async ({ page }) => {

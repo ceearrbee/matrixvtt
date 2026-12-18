@@ -59,7 +59,10 @@ export async function roomInviteLinks(manager, linkOptions = {}) {
   const target = alias || manager.roomId;
   if (!target) return null;
   // Aliases resolve on their own; bare room IDs need the via hint.
+  // A room version 12 id names no server, so the inviter's own server routes the join.
   const via = alias ? [] : viaServersFor(target);
+  const ownServer = manager.userId?.split(':').slice(1).join(':');
+  if (!alias && via.length === 0 && ownServer) via.push(ownServer);
   return {
     target,
     via,

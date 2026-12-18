@@ -71,6 +71,12 @@ export const TOOLBAR_LABELS = Object.freeze({
   OFF:  'off',
 });
 
+// Which shell App renders. Stored with the accessibility settings.
+export const LOOKS = Object.freeze({
+  CLASSIC: 'classic',
+  TABLE:   'table',
+});
+
 // What a swept marquee rectangle does when it is released.
 export const MARQUEE_MODES = Object.freeze({
   REVEAL: 'reveal',

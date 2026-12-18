@@ -4,10 +4,11 @@
  */
 
 import Konva from 'konva';
-import { conditionAbbr } from '../../state/rulesets.js';
+import { conditionBadge } from '../../state/rulesets.js';
 import { HP_COLORS, TOKEN_COLORS } from '../../utils/ui-constants.js';
 import { hpColorForRatio, TOKEN_LABEL_FONT } from '../theme-colors.js';
 import { isTokenHpVisible } from '../../utils/token-visibility.js';
+import { initialsOf, shortName } from '../../utils/format.js';
 import { cellToPixel, gridTypeOf } from '../../utils/grid-coords.js';
 import { currentTurnTokenId } from '../../state/reader.js';
 import { drawsGmView } from '../view-as-player.js';
@@ -117,7 +118,7 @@ export function buildGroup() {
   // `ellipsis: true` (with wrap:'none' + a set width) truncates an over-long
   // single name to its box with "…" instead of bleeding past it into the next
   // token - e.g. "Lieutenant Orc" → "Lieuten…" on a phone.
-  add(group, 'name', new Konva.Text({ listening: false, fill: 'white', align: 'center', wrap: 'none', ellipsis: true, shadowColor: 'black', shadowBlur: 4 }));
+  add(group, 'name', new Konva.Text({ listening: false, fill: 'white', align: 'center', wrap: 'none', ellipsis: true, shadowColor: 'black', shadowBlur: 4, fillAfterStrokeEnabled: true, lineJoin: 'round' }));
 
   // Pre-allocate 6 condition slots (the visible cap in updateGroup's
   // conditions ring) and mutate them on render: reallocating Konva
@@ -256,8 +257,7 @@ export function updateGroup(group, token, id, mr) {
     body.radius(radius);
     body.fill(token.color || TOKEN_COLORS.BODY_FALLBACK);
     initials.visible(true);
-    const label = (token.name || '?').substring(0, 2).toUpperCase();
-    initials.text(label);
+    initials.text(initialsOf(token.name));
     const fontPx = radius * 0.8;
     initials.fontSize(fontPx);
     initials.fontFamily(font);
@@ -339,18 +339,16 @@ export function updateGroup(group, token, id, mr) {
   // which re-runs every frame while the current-turn ring animates - does
   // NOT reset the label and fight the stacking placement.
   const name = parts.name;
-  name.text(token.name || '');
+  name.text(shortName(token.name));
   name.fontSize(Math.max(10, 12 / zoom));
   name.fontFamily(font);
   name.fontStyle(palette.tokenLabelWeight || 'normal');
+  outlineName(name, palette.labelOutline, zoom);
 
   // Conditions around perimeter - mutate the 6 pre-allocated
   // (Circle, Text) pairs from buildGroup; no destroyChildren.
   const systemConfig = mr.state?.settings?.systemConfig;
-  const conds = [
-    ...(token.conditions || []),
-    ...(token.exhaustion_level > 0 ? [`E${token.exhaustion_level}`] : []),
-  ];
+  const conds = token.conditions || [];
   const br = 7 / zoom;
   for (let i = 0; i < CONDITION_SLOTS; i++) {
     const { dot, txt } = parts.conds[i];
@@ -371,9 +369,17 @@ export function updateGroup(group, token, id, mr) {
     txt.position({ x: cx - br, y: cy - br });
     txt.width(br * 2);
     txt.height(br * 2);
-    txt.text(conditionAbbr(systemConfig, c));
+    txt.text(conditionBadge(systemConfig, token, c));
     txt.fontSize(BADGE_TEXT_PX / zoom);
     txt.fontFamily(font);
     txt.fill(palette.badgeText || HP_COLORS.WARN);
   }
+}
+
+/** A white name needs a dark outline to read on a pale map. A look without a colour for it keeps the shadow only. */
+export function outlineName(name, color, zoom) {
+  name.strokeEnabled(!!color);
+  if (!color) return;
+  name.stroke(color);
+  name.strokeWidth(3 / zoom);
 }

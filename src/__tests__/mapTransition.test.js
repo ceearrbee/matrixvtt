@@ -1,7 +1,6 @@
 /**
- * `[[map:<id>]]` wikilinks resolve to a map-switch
- * anchor, and clicking that anchor invokes the existing `switchMap`
- * writer rather than inventing a second map-switch pathway.
+ * `[[map:<id>]]` wikilinks resolve to an anchor; clicking it lets the GM
+ * look at the map alone.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { renderWikilinks } from '../utils/wikilinks.js';
@@ -38,29 +37,21 @@ function makeLink(mapId) {
 }
 
 describe('dispatchMapWikilink', () => {
-  it('calls switchMap with the resolved map id', () => {
-    const switchMap = vi.fn().mockResolvedValue(undefined);
-    const ui = { state: { switchMap } };
+  it('lets the GM look at the linked map without showing it to players', () => {
+    const previewMap = vi.fn();
+    const switchMap = vi.fn();
+    const ui = { state: { previewMap, switchMap } };
     const consumed = dispatchMapWikilink(ui, makeLink('map-1'));
     expect(consumed).toBe(true);
-    expect(switchMap).toHaveBeenCalledWith('map-1');
-  });
-
-  it('does nothing and reports unconsumed when the link has no map id', () => {
-    const switchMap = vi.fn();
-    const ui = { state: { switchMap } };
-    const consumed = dispatchMapWikilink(ui, makeLink(null));
-    expect(consumed).toBe(false);
+    expect(previewMap).toHaveBeenCalledWith('map-1');
     expect(switchMap).not.toHaveBeenCalled();
   });
 
-  it('surfaces a rejected switchMap without throwing', async () => {
-    expectConsoleError('[ErrorNotification] [state_write] Failed to switch maps');
-    expectConsoleError('[ErrorNotification] Original error: Error: Only the GM can switch maps.');
-    const switchMap = vi.fn().mockRejectedValue(new Error('Only the GM can switch maps.'));
-    const ui = { state: { switchMap } };
-    expect(() => dispatchMapWikilink(ui, makeLink('map-1'))).not.toThrow();
-    await Promise.resolve();
-    await Promise.resolve();
+  it('does nothing and reports unconsumed when the link has no map id', () => {
+    const previewMap = vi.fn();
+    const ui = { state: { previewMap } };
+    const consumed = dispatchMapWikilink(ui, makeLink(null));
+    expect(consumed).toBe(false);
+    expect(previewMap).not.toHaveBeenCalled();
   });
 });

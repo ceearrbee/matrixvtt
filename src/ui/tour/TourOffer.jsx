@@ -1,14 +1,13 @@
 /**
- * One-row offer to take the tour: shown to a GM when campaign setup ends
- * and to a player in a room with a campaign. Either answer is stored per
- * user, so it is asked once.
+ * One-row offer to take the tour, shown in a room with a campaign. Either
+ * answer is stored per user, so it is asked once.
  */
 import { h } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { settingsSignal } from '../../state/signals.js';
 import { STORAGE_KEYS } from '../../utils/constants.js';
 import { useStorageSubscription } from '../hooks/use-storage.js';
-import { tourStepsSignal, tourOfferOwed, startTour } from './tour-state.js';
+import { tourRunningSignal, tourOfferOwed, startTour } from './tour-state.js';
 import { focusMainRegion } from './tour-focus.js';
 
 /** [seen, setSeen] for this user; every consumer stays in step. */
@@ -24,7 +23,7 @@ export function TourOffer({ ui, show = true }) {
   const userId = ui.widgetManager?.userId ?? null;
   const [seen, setSeen] = useTourSeen(userId);
   settingsSignal.value;
-  const running = tourStepsSignal.value !== null;
+  const running = tourRunningSignal.value;
 
   // A tour started from the menu answers the offer too.
   useEffect(() => {
@@ -32,7 +31,6 @@ export function TourOffer({ ui, show = true }) {
   }, [running, seen]);
 
   if (!show || !tourOfferOwed({ ui, seen })) return null;
-  const isGM = ui.state?.isGM?.() === true;
 
   return h('section', { class: 'tour-offer', 'aria-label': 'Tour offer' }, [
     h('p', { class: 'tour-offer__text' },
@@ -40,7 +38,7 @@ export function TourOffer({ ui, show = true }) {
     h('button', {
       type: 'button',
       class: 'dbt dbt--sm btn-primary',
-      onClick: () => { setSeen(true); startTour(isGM); },
+      onClick: () => { setSeen(true); startTour(); },
     }, 'Start tour'),
     h('button', {
       type: 'button',

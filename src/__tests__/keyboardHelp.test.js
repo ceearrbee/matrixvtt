@@ -8,6 +8,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { showKeyboardHelp, shortcutRowsFor } from '../ui/keyboard-help.js';
+import { lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 function makeUi() {
   return { _toast: vi.fn() };
@@ -128,5 +130,16 @@ describe('shortcuts by role', () => {
     showKeyboardHelp({ isGM: true });
     expect(document.body.textContent).toMatch(/debug mode/i);
     document.body.innerHTML = '';
+  });
+});
+
+describe('the Focus mode row', () => {
+  afterEach(() => { lookSignal.value = LOOKS.TABLE; });
+
+  it('is listed in Classic, which has side rails to hide, and not in Table', () => {
+    lookSignal.value = LOOKS.CLASSIC;
+    expect(shortcutRowsFor(false).map((r) => r.key)).toContain('F');
+    lookSignal.value = LOOKS.TABLE;
+    expect(shortcutRowsFor(false).map((r) => r.key)).not.toContain('F');
   });
 });

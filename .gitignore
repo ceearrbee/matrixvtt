@@ -67,3 +67,6 @@ public/backgrounds/LICENSE.txt
 # Stryker mutation testing
 reports/
 .stryker-tmp/
+
+# Throwaway Synapse for tests/live (scripts/live-synapse.sh)
+.live-synapse/

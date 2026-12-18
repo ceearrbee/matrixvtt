@@ -68,4 +68,18 @@ describe('updateTokenPosition wall enforcement', () => {
     });
     await expect(updateTokenPosition(sm, 't1', 2, 5)).resolves.toBeUndefined();
   });
+
+  it('is blocked only by walls of the token\'s own map', async () => {
+    const own = makeSm({
+      token: { id: 't1', map_id: 'm', col: 2, row: 5, size: 1 },
+      walls: [{ ...blockerWall, map_id: 'm' }],
+    });
+    await expect(updateTokenPosition(own, 't1', 7, 5)).rejects.toThrow(/Blocked/);
+
+    const other = makeSm({
+      token: { id: 't1', map_id: 'm', col: 2, row: 5, size: 1 },
+      walls: [{ ...blockerWall, map_id: 'elsewhere' }],
+    });
+    await expect(updateTokenPosition(other, 't1', 7, 5)).resolves.toBeUndefined();
+  });
 });

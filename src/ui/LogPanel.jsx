@@ -39,7 +39,8 @@ import { LogTurnHeader } from './LogTurnHeader.jsx';
 import { LogResultCard } from './LogResultCard.jsx';
 import { LogSpotlight } from './LogSpotlight.jsx';
 import { TrustedMarkup, SceneCard, SynthRow } from './LogRows.jsx';
-import { resolveWikiTokens } from '../utils/wikilinks.js';
+import { resolveWikiTokens } from './wikilink-refs.js';
+import { withoutSpeakerPrefix } from './chat-log-format.js';
 import { unesc } from '../utils/domHelpers.js';
 import { handleWikilinkClick } from './FloatingDoc.jsx';
 import { memberDisplayName } from './member-name.js';
@@ -193,7 +194,7 @@ export function LogPanel({ ui }) {
     );
   };
 
-  const renderMsgBody = (e, isFirstInGroup) => {
+  const renderMsgBody = (e, isFirstInGroup, headerName = null) => {
     const longKey = e.eventId || e.ts;
     const isExpanded = !!expanded[longKey];
     const bodyClass = `log-body${e.long ? ' log-body--long' : ''}${e.long && isExpanded ? ' log-body--expanded' : ''}`;
@@ -204,7 +205,7 @@ export function LogPanel({ ui }) {
       onPointerEnter: e.eventId ? () => setActiveRow(e.eventId) : undefined,
       onFocusIn: e.eventId ? () => setActiveRow(e.eventId) : undefined,
     }, [
-      h(TrustedMarkup, { class: bodyClass, html: resolveWikiTokens(e.html, ui) }),
+      h(TrustedMarkup, { class: bodyClass, html: resolveWikiTokens(withoutSpeakerPrefix(e.html, headerName), ui) }),
       e.long && h('button', {
         type: 'button',
         class: 'log-body__more',
@@ -248,7 +249,7 @@ export function LogPanel({ ui }) {
         h('span', { class: 'log-group__ts' }, lastTs || head.ts),
       ]),
       h('div', { class: 'log-group__bodies' },
-        group.entries.map((e, i) => renderMsgBody(e, i === 0))),
+        group.entries.map((e, i) => renderMsgBody(e, i === 0, name))),
     ]);
   };
 

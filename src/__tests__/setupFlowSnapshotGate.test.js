@@ -27,6 +27,8 @@ vi.mock('../ui/InvitePlayerModal.jsx', () => ({ showInvitePlayerModal: vi.fn() }
 
 import { runSetupFlow } from '../ui/setup/save-flow.js';
 import { publishYjsSnapshot } from '../state/yjs-snapshot-publish.js';
+import { verifyInitialSave } from '../ui/setup-persistence.js';
+import { describeError } from '../utils/errorHandling.js';
 
 function makeUi() {
   return /** @type {any} */ ({
@@ -67,6 +69,29 @@ describe('runSetupFlow snapshot durability gate', () => {
 
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(ui.activityLog).toEqual([]); // cleared on success
+  });
+});
+
+describe('runSetupFlow failure toast', () => {
+  const ACTION = 'Could not finish setting up the campaign';
+
+  it('names the unsaved snapshot instead of a generic retry', async () => {
+    expectConsoleError(/Could not finish setting up/);
+    vi.mocked(publishYjsSnapshot).mockResolvedValue(false);
+    const err = await runSetupFlow(makeUi(), { kind: 'blank' }, vi.fn()).catch((e) => e);
+
+    expect(describeError(ACTION, err)).toMatch(/press Create campaign again/);
+  });
+
+  it('names the writes that did not land', async () => {
+    expectConsoleError(/Could not finish setting up/);
+    vi.mocked(verifyInitialSave).mockResolvedValueOnce({
+      verified: false,
+      discrepancies: [{ type: 'com.vtt.settings', id: '', issue: 'missing' }],
+    });
+    const err = await runSetupFlow(makeUi(), { kind: 'blank' }, vi.fn()).catch((e) => e);
+
+    expect(describeError(ACTION, err)).toMatch(/1 write\(s\) didn't land on the server/);
   });
 });
 

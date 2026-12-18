@@ -14,21 +14,21 @@ MatrixVTT itself stores nothing on any server of its own. Your campaign lives in
 
 Open the app and sign in with your Matrix username and password, or the single sign-on button if your server offers one. A full username like `@you:example.org` finds its own server; the homeserver field under **Advanced** is only needed when it cannot.
 
-You stay signed in on this device until you sign out. Signing out ends the session on the server and forgets your sign-in here. Factory reset, in Settings, clears everything else this browser keeps.
+You stay signed in on this device until you sign out. Signing out ends the session on the server and forgets your sign-in here. **Clear this browser**, under **Trouble signing in?** in the sidebar, clears everything else this browser keeps.
 
-## 2. Create the game room
+## 2. Create a campaign
 
-On the discovery screen, enter a name under Create Room and confirm. You become the room creator, which makes you the GM: GM authority follows Matrix room power levels, so the person who created the room (or anyone later promoted to moderator) gets the GM tools.
+On the campaign list, open **Start a new campaign**. Enter a name, pick the game system, and choose **Create campaign**. The box **Players can ask to join with the invite link** starts ticked: you see each request and choose who gets in. You made the room, so you are its GM and get the GM tools. Anyone you later promote to moderator in the room gets them too.
 
 ### Using a room you already have
 
-Paste the room's ID, alias or `matrix.to` link into the Join field, or pick it from **Show all joined rooms**. A room with no campaign opens straight to its chat: you can read and post as normal, and MatrixVTT adds nothing else to the room. When you want a campaign there, choose **Set up a campaign** in the Next steps row. Players who open the room before then see that there is no campaign yet, and their chat works as normal.
+Paste the room's link or address into **Room link or address**, or pick it from **Show other rooms**. A room with no campaign opens straight to its chat: you can read and post as normal, and MatrixVTT adds nothing else to the room. When you want a campaign there, choose **Set up a campaign**. Players who open the room before then see that there is no campaign yet, and their chat works as normal.
 
 Encrypted rooms are not supported. MatrixVTT will not open them; keep using those in Element or another Matrix app.
 
-## 3. Pick a ruleset
+## 3. Game systems
 
-The first-time setup wizard asks which game system the campaign runs. Nine systems ship built in:
+You pick the game system when you create the campaign. A room you already have asks for it when you choose **Set up a campaign**. Nine systems ship built in:
 
 - **D&D 5e** comes with the full SRD 5.1 chassis (skills, conditions, saving throws, rules tables) plus a compendium of 319 spells, 334 monsters, and 578 items you can add from inside the game.
 - **Fate, Risus, Old-School Essentials, OpenD6, and PbtA** ship with openly licensed skills, classes, moves, or spell lists at varying depth.
@@ -38,25 +38,42 @@ You can also import a custom ruleset file if your table runs something else.
 
 ## 4. Invite your players
 
-Open **Invite players** from the GM tools and use **Copy player link**. That link opens MatrixVTT, walks the player through signing in or creating a Matrix account, and drops them into your session. **Copy invite message** gives you the link plus a line of explanation, ready to paste into Discord or any chat.
+Open **Invite players** from the campaign menu and use **Copy link**. That link opens MatrixVTT and walks the player through signing in or creating a Matrix account. If the room asks for approval, they send a request and join once you approve it. **Copy invite message** gives you the link plus a line of explanation, ready to paste into Discord or any chat.
 
 The dialog also states who can currently get in:
 
 - *Anyone with this link can ask to join* means the link is all a player needs; approve each request from the party roster.
+- *Anyone with this link can join straight away* means the room is public.
 - *Only players you invite by Matrix ID can use this link* means the room is invite-only. Use **Let anyone with the link request to join** to change that, or invite each player by Matrix ID under **Invite a specific Matrix user**.
 
-**Matrix link** under the dialog's disclosure is the `matrix.to` form, for players who already run a Matrix client. Raw room IDs and aliases still work in the Join field on the discovery screen.
+**Matrix link** under the dialog's disclosure is the `matrix.to` form, for players who already run a Matrix client. Room addresses also work in **Room link or address** on the campaign list.
 
-## 5. Players claim characters
+## 5. Players take a character
 
-When a player enters the room, a short welcome points them at the sheet panel: clicking a character there claims it. Create the characters yourself first (Create Character or the character wizard), or let players build their own from the sheet tab. The character sheet is generated from the ruleset, so every system gets the right attributes, skills, and trackers.
+A player without a character sees **Who are you?** with a row of cards: characters you prepared, four ready-made ones for the system, **Make your own**, and **Just watch**. A custom ruleset has no ready-made ones. Picking a card makes it their sheet. In the Classic look, the Next steps row offers the same start without the ready-made cards. The character sheet is generated from the ruleset, so every system gets the right attributes, skills, and trackers.
 
-## 6. Run a scene
+## 6. Play
+
+### The table
+
+MatrixVTT opens in the **Table** look. Until a map is down, the open book is the whole table: write how the story starts, talk, and roll dice. You can play a full game this way.
+
+- **Your place** is along the front edge: sheet, dice, and a hand of cards for attacks, spells, checks and items. A card that cannot be played now sinks and says why. Press it again to play it anyway, and the story tells everyone.
+- **The GM's screen** stands in place of the cards. It holds the selected creature, maps and handouts, and notes. Players do not see it.
+- **Look** opens a map for you alone. **Put down** gives it to everyone, and **Put away** brings the book back.
+- **Show** lets players read a handout, and **Take back** hides it again. You can also drag a map or handout past the screen. A paper shows to everyone only when you drop it on the map or the open notebook; drop it on a player's card to give it to that player alone.
+- **End turn** sits beside your dice in a fight. Press it when you are done. On another turn it shows who has it.
+
+Prefer the earlier interface? Choose **Classic** under Look in Settings. The choice is yours alone, and players in both looks share one game.
+
+### Tools
 
 Everything below syncs live to every player in the room:
 
 - **Map**: give the map a background and drop tokens for characters and monsters. You can upload a battle map image, tile one of the bundled terrain textures, or generate a dungeon or cavern from a seed without uploading anything - see [Map Backgrounds](/guide/map-backgrounds).
 - **Moving between maps**: a new map starts empty. Right-click it and choose Place Tokens Here to bring the party and anything waiting for them across, keeping their HP and sheets. See [Map Backgrounds](/guide/map-backgrounds).
+- **Speaking**: pick Say, Describe or Out of character by the chat box. Out of character posts as you, for table talk.
+- **Scenes**: split the story into named scenes and go back to read an earlier one.
 - **Fog of war**: reveal areas as the party explores. Walls and lights control what token vision exposes.
 - **Initiative**: start combat to build an initiative order and step through turns; HP and conditions live on the tokens.
 - **Dice**: the dice bar rolls with one click, and rolls post to the room chat. Each ruleset brings its own dice (d20, dice pools, Fate dice, exploding dice).
@@ -78,7 +95,8 @@ Treat your game room as public to everyone in it.
 
 - Press `Ctrl+K` (`Cmd+K` on a Mac) to search everything in the campaign and run any command by name. It works from the chat box, so it is always one keystroke away.
 - Press `?` for the keyboard shortcut reference.
-- Theme, high contrast, and reduced motion options live in the accessibility settings.
+- Look, theme, high contrast and reduced motion are in Settings, under **Accessibility & Display**. High contrast uses the Classic look.
+- **Backup**, in the GM's campaign settings, saves the whole campaign to a file. Restoring a backup replaces everything in the room.
 
 ## If something goes wrong
 

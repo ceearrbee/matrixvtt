@@ -25,15 +25,16 @@ function settingsRecord(sm, name, system) {
   };
 }
 
+/** `mapDown` false keeps the seeded map off the table, so the room opens without one. */
 export function initBlankCampaign(
-  sm, campaignName = 'New Campaign', gameSystem = DEFAULT_RULESET_SLUG, { starterScene = false } = {},
+  sm, campaignName = 'New Campaign', gameSystem = DEFAULT_RULESET_SLUG, { starterScene = false, mapDown = true } = {},
 ) {
   sm._clearAllState({ clearYjs: true });
   const mapId = crypto.randomUUID();
   // One Y.Doc transaction so the bridge / transport / verify all see
   // a single coherent update instead of three intermediate states.
   sm.yjs.doc.transact(() => {
-    const settings = { ...settingsRecord(sm, campaignName, gameSystem), active_map_id: mapId };
+    const settings = { ...settingsRecord(sm, campaignName, gameSystem), active_map_id: mapDown ? mapId : null };
     sm.yjs.settingsMap.set('', settings);
     if (starterScene) {
       seedStarterScene(sm.yjs, mapId, getGameSystemPresets()[gameSystem]);

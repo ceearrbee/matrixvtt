@@ -17,9 +17,14 @@ import { tokensSignal } from '../state/signals.js';
 const TOKEN = { id: 't1', name: 'Goblin', type: 'npc', owner_user_id: null, visible: true };
 
 describe('buildTokenBarActions', () => {
-  it('gives the GM sheet, edit, damage, heal, condition, hide, and act as', () => {
+  it('gives the GM sheet, edit, damage, heal, condition, hide, act as, and remove', () => {
     const ids = buildTokenBarActions({ isGM: true, isOwner: false, token: TOKEN }).map((a) => a.id);
-    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as']);
+    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as', 'remove']);
+  });
+
+  it('keeps remove from owners and from a group selection', () => {
+    expect(buildTokenBarActions({ isGM: false, isOwner: true, token: TOKEN }).map((a) => a.id)).not.toContain('remove');
+    expect(buildTokenBarActions({ isGM: true, isOwner: false, token: TOKEN, selectionSize: 3 }).map((a) => a.id)).not.toContain('remove');
   });
 
   it('gives an owner sheet, edit, damage, and heal', () => {
@@ -50,6 +55,7 @@ describe('TokenActionBar', () => {
         showDamageDialog: vi.fn(),
         showConditionDialog: vi.fn(),
         toggleTokenVisibility: vi.fn(),
+        removeToken: vi.fn(),
       },
     });
   }
@@ -82,6 +88,23 @@ describe('TokenActionBar', () => {
     expect(ui.mapRenderer.showDamageDialog).toHaveBeenCalledWith(TOKEN.id, 'damage');
     fireEvent.click(bar.querySelector('[data-bar-action="condition"]'));
     expect(ui.mapRenderer.showConditionDialog).toHaveBeenCalledWith(TOKEN.id);
+  });
+
+  it('puts a Remove button on the bar for the GM, which asks the renderer to remove it (it confirms)', () => {
+    selectedTokenSignal.value = TOKEN.id;
+    const ui = makeUi();
+    render(h(TokenActionBar, { ui }), host);
+    const remove = host.querySelector('[data-bar-action="remove"]');
+    expect(remove.textContent).toBe('Remove');
+    expect(remove.classList.contains('dbt--danger')).toBe(true);
+    fireEvent.click(remove);
+    expect(ui.mapRenderer.removeToken).toHaveBeenCalledWith(TOKEN.id);
+  });
+
+  it('shows a player no Remove button', () => {
+    selectedTokenSignal.value = TOKEN.id;
+    render(h(TokenActionBar, { ui: makeUi({ isGM: false }) }), host);
+    expect(host.querySelector('[data-bar-action="remove"]')).toBeNull();
   });
 
   it('clears when the selection clears', () => {

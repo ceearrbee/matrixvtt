@@ -39,6 +39,8 @@ export function buildTokenBarActions({ isGM, isOwner, token, selectionSize = 1 }
         run: (ui) => ui.mapRenderer?.toggleTokenVisibility?.(token.id),
       },
       { id: 'act-as', label: 'Act as', run: (ui) => actAs(ui, token.id) },
+      // The renderer's remove path asks for confirmation itself.
+      { id: 'remove', label: 'Remove', danger: true, run: (ui) => ui.mapRenderer?.removeToken?.(token.id) },
     );
   }
   return actions;

@@ -7,6 +7,8 @@ import { render, h } from 'preact';
 import { activeMapIdSignal, roomMapIdSignal, previewMapIdSignal } from '../state/signals.js';
 import { setRoomMapId, setPreviewMap } from '../state/map-preview.js';
 import { MapPreviewBanner } from '../ui/MapPreviewBanner.jsx';
+import { lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 beforeEach(() => {
   previewMapIdSignal.value = null;
@@ -52,8 +54,12 @@ describe('map preview state', () => {
 
 describe('map preview banner', () => {
   let container;
-  beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); });
-  afterEach(() => { render(null, container); container.remove(); });
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    lookSignal.value = LOOKS.CLASSIC;
+  });
+  afterEach(() => { render(null, container); container.remove(); lookSignal.value = LOOKS.TABLE; });
 
   function makeUi() {
     return /** @type {any} */ ({
@@ -94,5 +100,19 @@ describe('map preview banner', () => {
     [...container.querySelectorAll('button')].find((b) => b.textContent === 'Stop preview').click();
     expect(ui.state.previewMap).toHaveBeenCalledWith(null);
     expect(activeMapIdSignal.value).toBe('town');
+  });
+
+  it('speaks the words of the GM screen in the Table look', async () => {
+    lookSignal.value = LOOKS.TABLE;
+    setPreviewMap('cave');
+    const ui = makeUi();
+    render(h(MapPreviewBanner, { ui }), container);
+    const banner = /** @type {HTMLElement} */ (container.querySelector('.map-preview-banner'));
+    expect(banner.textContent).toContain('Looking at Cave. Players see Town.');
+    const named = (text) => [...banner.querySelectorAll('button')].find((b) => b.textContent === text);
+    named('Put down').click();
+    await Promise.resolve();
+    expect(ui.state.switchMap).toHaveBeenCalledWith('cave');
+    expect(named('Stop looking')).toBeTruthy();
   });
 });

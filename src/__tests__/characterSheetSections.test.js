@@ -8,7 +8,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { h } from 'preact';
-import { render } from '@testing-library/preact';
+import { render, fireEvent } from '@testing-library/preact';
 import { renderSectionList } from '../ui/characterSheetSections.js';
 import { tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
@@ -110,6 +110,72 @@ describe('section kinds - DOM output', () => {
     const { container } = render(tree);
     expect(container.textContent).toMatch(/HP/);
     expect(container.textContent).toMatch(/12.*20/);
+  });
+
+  describe('resource_track edits', () => {
+    const fp = { kind: 'resource_track', id: 'fp', label: 'FP', current_field: 'fp_current', max_field: 'fp_max' };
+    const hp = { kind: 'resource_track', id: 'hp', label: 'HP', current_field: 'hp_current', max_field: 'hp_max' };
+    const gurps = { ...character, hp_current: 12, hp_max: 20, fp_current: 5, fp_max: 10 };
+    const show = (section, entity = gurps) => {
+      const ui = { ...mkUi(), setHP: vi.fn(), adjustHP: vi.fn(), patchEntity: vi.fn() };
+      ui.state.canEditEntity = () => true;
+      const view = render(h('div', null, renderSectionList(ui, entity, [section])));
+      return { ui, ...view };
+    };
+
+    it('the buttons on a track that is not HP patch that track and leave HP alone', () => {
+      const { ui, getByLabelText } = show(fp);
+      fireEvent.click(getByLabelText('Reduce FP by 1'));
+      fireEvent.click(getByLabelText('Increase FP by 5'));
+      expect(ui.patchEntity.mock.calls).toEqual([['c1', { fp_current: 4 }], ['c1', { fp_current: 10 }]]);
+      expect(ui.adjustHP).not.toHaveBeenCalled();
+    });
+
+    it('clamps a patched track at 0', () => {
+      const { ui, getByLabelText } = show(fp, { ...gurps, fp_current: 0 });
+      fireEvent.click(getByLabelText('Reduce FP by 1'));
+      expect(ui.patchEntity).toHaveBeenCalledWith('c1', { fp_current: 0 });
+    });
+
+    it('typing a number on a track that is not HP patches that track', () => {
+      const { ui, getByLabelText } = show(fp);
+      const input = /** @type {HTMLInputElement} */ (getByLabelText('Current FP'));
+      input.value = '7';
+      fireEvent.blur(input);
+      expect(ui.patchEntity).toHaveBeenCalledWith('c1', { fp_current: 7 });
+      expect(ui.setHP).not.toHaveBeenCalled();
+    });
+
+    it('the HP track keeps using adjustHP and setHP', () => {
+      const { ui, getByLabelText } = show(hp);
+      fireEvent.click(getByLabelText('Reduce HP by 1'));
+      expect(ui.adjustHP).toHaveBeenCalledWith('c1', -1, 'character');
+      const input = /** @type {HTMLInputElement} */ (getByLabelText('Current HP'));
+      input.value = '9';
+      fireEvent.blur(input);
+      expect(ui.setHP).toHaveBeenCalledWith('c1', '9', 'character');
+      expect(ui.patchEntity).not.toHaveBeenCalled();
+    });
+
+    it('clearing the field and leaving it writes nothing', () => {
+      for (const section of [fp, hp]) {
+        const { ui, getByLabelText } = show(section);
+        const input = /** @type {HTMLInputElement} */ (getByLabelText(`Current ${section.label}`));
+        input.value = '';
+        fireEvent.blur(input);
+        expect(ui.patchEntity).not.toHaveBeenCalled();
+        expect(ui.setHP).not.toHaveBeenCalled();
+      }
+    });
+
+    it('leaving the field unchanged writes nothing', () => {
+      for (const section of [fp, hp]) {
+        const { ui, getByLabelText } = show(section);
+        fireEvent.blur(getByLabelText(`Current ${section.label}`));
+        expect(ui.patchEntity).not.toHaveBeenCalled();
+        expect(ui.setHP).not.toHaveBeenCalled();
+      }
+    });
   });
 
   it('spell_book renders nothing when empty and viewer cannot edit', () => {

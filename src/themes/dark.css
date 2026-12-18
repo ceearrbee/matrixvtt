@@ -19,7 +19,7 @@
   --color-text-info: #5BB8E8;
   --color-text-success: #25BD8D;
   --color-text-warning: #EF9F27;
-  --color-text-danger: #EC6B6A;
+  --color-text-danger: #F07A79;
   /* For text/icons sitting on a saturated solid background (accent badge,
      warning button fill, danger hover): always rendered light regardless
      of theme. Each theme below may override if a darker variant reads

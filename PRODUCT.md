@@ -21,6 +21,25 @@ performs at the expense of play. Clarity during a session beats spectacle.
 interface reads like a well-set reference book a table keeps open during play:
 quiet chrome, typographic hierarchy, content first.
 
+## Two looks
+
+Both looks use the same room, rules, map, dice and dialogs. People in different
+looks play the same game together. Look is a personal setting, stored per
+browser in Settings.
+
+- **Table** is the default. The book lies open on a wooden table: the map on
+  top, your sheet, dice and cards along the front edge, and a standing screen
+  for the GM. Without a map, the open book takes the middle, so a game can run
+  entirely from it.
+- **Classic** is the earlier interface, kept whole and chosen in Settings. High
+  Contrast and Nondescript always open Classic, because Table has no version of
+  them yet.
+
+Table draws an object only if it passes three checks: it shows a state, it can
+be handled, and it confirms what happened. The End turn button shows who has the
+turn, ends the turn when pressed, then names the next person. Anything that
+fails a check is a plain control or is left out. Map tools are plain line icons.
+
 ## Brand personality
 
 - Calm and confident during a live game; the UI never competes with the table.
@@ -30,7 +49,11 @@ quiet chrome, typographic hierarchy, content first.
 
 ## Anti-references
 
-- Fantasy-costume UI: parchment textures, dragon kitsch, medieval fonts.
+- Fantasy-costume UI: scrolls and torn parchment, dragon kitsch, medieval
+  fonts. Table has the things people really put on a table, and none of them is
+  there as ornament.
+- Antique materials: cream paper, gold, leather, glows. Table's paper is white, its
+  trays are black plastic, and its wood is dark and quiet.
 - Dense MMO-style HUDs where every feature has a permanent button.
 - Generic SaaS dashboard chrome (metric cards, gradient accents).
 
@@ -40,12 +63,18 @@ quiet chrome, typographic hierarchy, content first.
    Bodoni Moda for display only. Serif is prose-only; controls are always
    Work Sans.
 2. **Color:** dark-default, four-theme token system (Dark / Light / High
-   Contrast / Nondescript) from one `--color-*` contract. One rationed blue
-   accent (Table Blue) for live/selected/focused/primary only; green/amber/red
-   for status, never by color alone.
-3. **Surfaces:** flat by default, 0.5px hairline borders, sharp 2-3px radii;
-   `box-shadow` only for genuinely floating layers.
+   Contrast / Nondescript) from one `--color-*` contract. One rationed accent
+   for live/selected/focused/primary only: Table Blue, in both looks.
+   Green/amber/red for status, never by color alone.
+3. **Surfaces:** both looks are flat, with hairline borders (0.5px in Classic,
+   1px in Table) and sharp 2-3px radii. `box-shadow` is only for floating layers
+   and, in Table, for raised cards.
 4. **Accessibility:** WCAG 2.1 AA across all four themes; honor
    `prefers-reduced-motion`; keep the 2px focus ring.
 5. **Density is mode-gated:** show what the current role and moment need;
    GM power tools are disclosed on intent, not fanned out permanently.
+6. **The rules advise, people decide:** a card that cannot be played now sinks
+   and gives its reason. A second press plays it, and everyone reads "played
+   anyway".
+7. **No system is privileged:** piles, costs and reasons come from the active
+   ruleset. Table code names no game system.

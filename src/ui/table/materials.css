@@ -1,0 +1,56 @@
+/* What the objects of the Table look are made of: wood, paper and black
+   plastic. Shapes of single objects are in the file of that object. */
+
+:root:has([data-shell="table"]) body {
+  background:
+    linear-gradient(var(--table-wash), var(--table-wash)),
+    var(--table-wood-image) 0 0 / var(--table-wood-size);
+}
+
+[data-shell="table"] .table-paper {
+  border: 0;
+  border-radius: 1px;
+  background: var(--table-paper);
+  box-shadow: var(--table-lie);
+}
+
+/* Plastic swaps the palette, so every control on it follows. */
+[data-shell="table"] .table-plastic {
+  --color-text-primary: var(--table-plastic-ink);
+  --color-text-secondary: var(--table-plastic-ink);
+  --color-text-tertiary: var(--table-plastic-ink);
+  --color-text-info: var(--table-plastic-accent);
+  --color-focus: var(--table-plastic-accent);
+  --color-background-primary: var(--table-plastic);
+  --color-background-secondary: var(--table-plastic-deep);
+  --color-background-tertiary: var(--table-plastic-raised);
+  --color-background-info: var(--table-plastic-deep);
+  --color-background-hover: var(--table-plastic-raised);
+  --color-border-primary: var(--table-edge-light);
+  --color-border-secondary: var(--table-edge-light);
+  --color-border-tertiary: var(--table-edge-light);
+  --color-border-info: transparent;
+  border: 0;
+  border-radius: 7px;
+  background: var(--table-grain), var(--table-plastic);
+  box-shadow: var(--table-lie), inset 0 1px 0 var(--table-edge-light), inset 0 -1px 0 var(--table-edge-dark);
+  color: var(--color-text-primary);
+}
+
+/* One lamp over the table: brighter in the middle, darker toward the edges. */
+[data-shell="table"] .table-surface::after {
+  content: "";
+  position: fixed;
+  z-index: var(--z-floating);
+  inset: 0;
+  background: var(--table-lamp);
+  pointer-events: none;
+}
+
+/* A control that lies on the wood keeps its focus ring inside its own edge. */
+[data-shell="table"] :is(
+  .hand-card, .letter, .combat-init-strip__row, .combat-init-strip__actions .dbt, .initiative-idle .dbt
+):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}

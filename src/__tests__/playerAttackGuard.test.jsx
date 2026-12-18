@@ -4,6 +4,7 @@ import { resolveAttack } from '../ui/attack-modal.js';
 import { openAttackResolveModal } from '../ui/AttackModal.jsx';
 import { closeAllOpenModals } from '../ui/modal-host.js';
 import { tokensSignal } from '../state/signals.js';
+import { rollVisibilitySignal } from '../state/ui-signals.js';
 import { VTT_ACTION_FIELD, ACTION_TYPES } from '../utils/constants.js';
 
 const ATTACKER = 'tok-pc';
@@ -106,6 +107,32 @@ describe('Item 3D: player attack permissions, AC leak, and single-roll guard', (
     });
     // Nothing is applied yet, so the post carries no amount to float or total.
     expect(posted).not.toHaveProperty('delta');
+  });
+
+  it('posts the damage under the same roll visibility as the attack', async () => {
+    rollVisibilitySignal.value = 'hidden';
+    try {
+      const ui = makeUi({ isGM: false });
+      await openAttackResolveModal(ui, ATTACKER, { name: 'Shortsword', attack_bonus: 5, damage: '1d6+3' }, NPC_TARGET);
+      fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent.includes('Roll Attack')));
+      await flush();
+      fireEvent.click(document.querySelector('#post-damage-btn'));
+      await flush();
+      const [attackCall, postCall] = ui.chat._send.mock.calls;
+      expect(attackCall[1]).toHaveProperty('vtt_visibility', 'gm');
+      expect(postCall[0]).toContain('(GM to apply)');
+      expect(postCall[1]).toHaveProperty('vtt_visibility', 'gm');
+    } finally {
+      rollVisibilitySignal.value = 'public';
+    }
+  });
+
+  it('does not list a target the player cannot see', async () => {
+    const ui = makeUi({ isGM: false });
+    ui.state.isTokenVisibleToPlayer = (t) => t.id !== NPC_TARGET_2;
+    await openAttackResolveModal(ui, ATTACKER, { name: 'Shortsword', attack_bonus: 5, damage: '1d6+3' }, NPC_TARGET);
+    const names = [...document.querySelectorAll('#attack-target option')].map((o) => o.textContent);
+    expect(names).toEqual(['Goblin']);
   });
 
   it('locks Roll Attack after one roll and unlocks when target changes', async () => {

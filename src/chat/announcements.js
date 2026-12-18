@@ -13,6 +13,7 @@
 
 import { VTT_ACTION_FIELD, ACTION_TYPES, EVENT_TYPES } from '../utils/constants.js';
 import { buildCombatAction, hitPoints } from './vtt-action.js';
+import { isTokenAnnounceable } from '../state/reader.js';
 
 function _shouldAnnounce(chat) {
   return chat.state.settings?.performance?.enable_chat_announcements !== false;
@@ -41,7 +42,7 @@ function _mirrorToLiveRegion(message, assertive = false) {
 }
 
 export async function postDiceRollToChat(chat, rollData) {
-  const { expression, results, modifiers, total, label } = rollData;
+  const { expression, results, modifiers, total, label, text } = rollData;
 
   const character = chat.state.getCurrentCharacter?.();
   const speaker = character
@@ -55,7 +56,7 @@ export async function postDiceRollToChat(chat, rollData) {
     : `**${total}** (${rollsStr})`;
 
   const labelPart = label ? ` [${label}]` : '';
-  const body = `${speaker} rolled ${expression}${labelPart}: ${resultStr}`;
+  const body = `${speaker} rolled ${expression}${labelPart}: ${resultStr}${text ? `. ${text}` : ''}`;
   const tokenId = chat.state.selectedToken;
   const action = _actionExtra(chat, ACTION_TYPES.ROLL, {
     roll: Number.isFinite(total) ? { total } : undefined,
@@ -71,8 +72,15 @@ export async function postDiceRollToChat(chat, rollData) {
 
 /** @typedef {{ showHp?: boolean, action?: Record<string, any> }} HpAnnounceOptions */
 
+// No token id names no token. An id that finds no token is one this client never received.
+function mayName(chat, tokenId) {
+  return !tokenId || isTokenAnnounceable(chat.state, chat.state.tokens?.get?.(tokenId));
+}
+
 async function _announceHpChange(chat, type, delta, newHp, maxHp, options, sentence) {
   const { showHp = true, action } = options ?? /** @type {HpAnnounceOptions} */ ({});
+  // Even the quiet action event names the token, so a hidden one is not sent.
+  if (!mayName(chat, action?.target_token_id)) return false;
   const hp = hitPoints(showHp, newHp, maxHp);
   const hpPart = hp ? ` (${newHp}/${maxHp} HP)` : '';
   const extra = _actionExtra(chat, type, { ...action, delta, hp });
@@ -101,7 +109,7 @@ export async function announceMapChange(chat, mapName) {
 
 export async function announceInitiativeOrder(chat, order) {
   if (!_enabled(chat, 'combat') || !Array.isArray(order)) return false;
-  const visibleOrder = order.filter((entry) => chat.state?.tokens?.get?.(entry?.token_id)?.visible !== false);
+  const visibleOrder = order.filter((entry) => mayName(chat, entry?.token_id));
   if (order.length > 0 && visibleOrder.length === 0) return false;
   const orderList = visibleOrder
     .map((entry, i) => `${i + 1}. ${entry.name ?? '?'} (${entry.initiative ?? '?'})`)

@@ -17,6 +17,8 @@ import { setFocusMode } from './ui-mode.js';
 import { focusModeSignal } from '../state/ui-signals.js';
 import { docsHref } from '../utils/docs-link.js';
 import { isNextStepsDismissed, showNextStepsAgain } from './next-steps-session.js';
+import { openGuide } from './guide-state.js';
+import { tableLookOn } from './look.js';
 import { startTour } from './tour/tour-state.js';
 import { prefillComposer } from './chat-composer-helpers.js';
 import { destinationOf, travelPinsOn, runTravel } from '../map/actions/pin-travel.js';
@@ -83,7 +85,7 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
     add('add-token', COMMAND_GROUPS.SCENE, 'Add a token to the map', () => ui.beginTokenPlacement?.());
     add('maps', COMMAND_GROUPS.SCENE, 'Open the maps manager', () => ui.openMapsPanel?.());
     add('bring-tokens', COMMAND_GROUPS.SCENE, 'Place tokens from another map on this one', () => ui.showBringTokens?.());
-    add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full HP', () => ui.healAll?.());
+    add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full health', () => ui.healAll?.());
     add('clear-conditions', COMMAND_GROUPS.SCENE, 'Clear conditions from every token', () => ui.clearAllConditions?.());
     // One per door on the map you are looking at: the trip is the
     // point of a travel pin, and right-click was its only path.
@@ -100,9 +102,12 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
   if (ui.widgetManager?.isAppClient) {
     add('roll-dice', COMMAND_GROUPS.PLAY, 'Roll dice', () => prefillComposer('/roll 1d20', '1d20'));
   }
-  add('focus-mode', COMMAND_GROUPS.PLAY,
-    focusModeSignal.value ? 'Show the side rails again' : 'Focus mode: hide the side rails',
-    () => setFocusMode(ui.widgetManager?.userId, ui.widgetManager?.roomId, !focusModeSignal.value));
+  // Only Classic has side rails to hide.
+  if (!tableLookOn()) {
+    add('focus-mode', COMMAND_GROUPS.PLAY,
+      focusModeSignal.value ? 'Show the side rails again' : 'Focus mode: hide the side rails',
+      () => setFocusMode(ui.widgetManager?.userId, ui.widgetManager?.roomId, !focusModeSignal.value));
+  }
   add('new-character', COMMAND_GROUPS.PLAY, 'Make a character', () => ui.showCharacterWizard?.());
   add('settings', COMMAND_GROUPS.CAMPAIGN, 'Open settings', () => ui.openSettings?.());
   add('shortcuts', COMMAND_GROUPS.HELP, 'Keyboard shortcuts', () => showKeyboardHelp({ isGM }));
@@ -110,9 +115,11 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
     add('gm-quickstart', COMMAND_GROUPS.HELP, 'Read the GM quickstart',
       () => (ui.win ?? window).open(docsHref('guide/gm-quickstart'), '_blank', 'noopener'));
   }
-  add('take-tour', COMMAND_GROUPS.HELP, 'Take the tour', () => startTour(isGM));
+  if (tableLookOn()) add('guide', COMMAND_GROUPS.HELP, 'Open the guide', openGuide);
+  add('take-tour', COMMAND_GROUPS.HELP, 'Take the tour', () => startTour());
   const userId = ui.widgetManager?.userId;
-  if (isNextStepsDismissed(userId)) {
+  // Table shows no checklist to bring back.
+  if (!tableLookOn() && isNextStepsDismissed(userId)) {
     add('next-steps', COMMAND_GROUPS.HELP, 'Show next steps', () => showNextStepsAgain(userId));
   }
 

@@ -44,3 +44,34 @@ describe('select{Character,NPC}ById - opt-out tab switch', () => {
     expect(ui.state.selectedNPCId).toBe('npc-1');
   });
 });
+
+describe('a pick without a token replaces an older selection', () => {
+  it('a creature clears the selected token and the character', () => {
+    const ui = makeUi();
+    ui.state.selectedToken = 'tok-1';
+    ui.state.selectedCharacterId = 'chr-1';
+    selectNPCById(ui, 'npc-1');
+    expect(ui.state.selectedNPCId).toBe('npc-1');
+    expect(ui.state.selectedToken).toBeNull();
+    expect(ui.state.selectedCharacterId).toBeNull();
+  });
+
+  it('a character clears the selected token and the creature', () => {
+    const ui = makeUi();
+    ui.state.selectedToken = 'tok-1';
+    ui.state.selectedNPCId = 'npc-1';
+    selectCharacterById(ui, 'chr-1');
+    expect(ui.state.selectedCharacterId).toBe('chr-1');
+    expect(ui.state.selectedToken).toBeNull();
+    expect(ui.state.selectedNPCId).toBeNull();
+  });
+
+  it('a creature with a token selects that token', () => {
+    const ui = makeUi();
+    ui.state.tokens.set('tok-g', { sheet_id: 'npc-1' });
+    ui.mapRenderer = { setSelectedToken: vi.fn() };
+    selectNPCById(ui, 'npc-1');
+    expect(ui.mapRenderer.setSelectedToken).toHaveBeenCalledWith('tok-g');
+    expect(ui.state.selectedToken).toBe('tok-g');
+  });
+});

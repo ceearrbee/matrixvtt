@@ -87,6 +87,45 @@ describe('resolveMedia', () => {
     expect(resolveMedia(MXC)).toBe(LEGACY);
   });
 
+  describe('when the homeserver says to wait', () => {
+    const busy = (status) => Object.assign(new Error(`media fetch failed: ${status}`), { status });
+    const later = (ms) => vi.advanceTimersByTimeAsync(ms);
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('retries a 429 and keeps the waiting callers, so nobody is left with the legacy url', async () => {
+      const download = vi.fn().mockRejectedValueOnce(busy(429)).mockResolvedValue(new Blob(['img']));
+      mediaDownloaderSignal.value = download;
+      const onReady = vi.fn();
+      resolveMedia(MXC, onReady);
+      await later(0);
+      expect(onReady).not.toHaveBeenCalled();
+      expect(resolveMedia(MXC)).toBeNull();
+      await later(1000);
+      expect(onReady).toHaveBeenCalledTimes(1);
+      expect(resolveMedia(MXC)).toBe(created[0]);
+      expect(download).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives up on a server that stays down, and then falls back', async () => {
+      const download = vi.fn().mockRejectedValue(busy(503));
+      mediaDownloaderSignal.value = download;
+      resolveMedia(MXC);
+      await later(10_000);
+      expect(download).toHaveBeenCalledTimes(3);
+      expect(resolveMedia(MXC)).toBe(LEGACY);
+    });
+
+    it('falls back at once on a 404, which waiting does not fix', async () => {
+      const download = vi.fn().mockRejectedValue(busy(404));
+      mediaDownloaderSignal.value = download;
+      resolveMedia(MXC);
+      await later(0);
+      expect(resolveMedia(MXC)).toBe(LEGACY);
+      expect(download).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not retry a url it has already resolved to the fallback', async () => {
     const download = vi.fn(async () => { throw new Error('404'); });
     mediaDownloaderSignal.value = download;
@@ -119,7 +158,7 @@ describe('resolveMedia in widget mode', () => {
     mediaDownloaderSignal.value = download;
     expect(resolveMedia(MXC)).toBeNull();
     await settle();
-    expect(download).toHaveBeenCalledWith(MXC);
+    expect(download).toHaveBeenCalledWith(MXC, undefined);
     expect(resolveMedia(MXC)).toBe(created[0]);
   });
 

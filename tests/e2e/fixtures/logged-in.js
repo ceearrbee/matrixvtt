@@ -194,8 +194,8 @@ export async function seedPage(page, { userId, displayName, powerLevel, roomMemb
     ({ auth: seedAuth, activeRoom, initialState, yjsSnapshot, powerLevel: pl, roomMembers: members }) => {
       localStorage.setItem('vtt-auth-session', JSON.stringify(seedAuth));
       localStorage.setItem('vtt:active-room', JSON.stringify(activeRoom));
-      // Mark the tutorial as completed so it doesn't auto-start.
-      localStorage.setItem('vtt-tutorial-completed', 'true');
+      // Answer the tour offer, so it takes no room in specs about other things.
+      localStorage.setItem(`vtt:tour-seen::${seedAuth.userId}`, '1');
       // Tell the fake what initial Matrix state to advertise (raw
       // entity events are kept for any spec that reads them
       // directly, plus the Yjs snapshot blob that the syncer's

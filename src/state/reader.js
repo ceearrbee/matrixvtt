@@ -1,6 +1,8 @@
 
+import { usesLeftKey } from './action-uses.js';
 import { DEFAULT_ACTION_ECONOMY, PAGE_VISIBILITY } from '../utils/constants.js';
 import { FOG_MODES } from '../utils/ui-constants.js';
+import { activeMapIdSignal, fogSignal } from './signals.js';
 
 // GM authority is the Matrix power level, never settings.gm_user_ids - the
 // roster lives in the shared Yjs doc, which any room member can rewrite.
@@ -152,7 +154,7 @@ export function canWriteInitiative(sm, prev, next) {
 
 function sameTopLevel(prev, next) {
   for (const key of new Set([...Object.keys(prev), ...Object.keys(next)])) {
-    if (key === 'order' || key === 'current_index' || key === 'round') continue;
+    if (key === 'order' || key === 'current_index' || key === 'round' || key === 'expired_conditions') continue;
     if (!sameValue(prev[key], next[key])) return false;
   }
   return true;
@@ -160,10 +162,10 @@ function sameTopLevel(prev, next) {
 
 function actionPipKeys(sm) {
   const slots = sm.settings?.systemConfig?.action_economy ?? DEFAULT_ACTION_ECONOMY;
-  return new Set([...slots.map((slot) => slot.key), 'movement_used']);
+  return new Set([...slots.flatMap(({ key }) => [key, usesLeftKey(key)]), 'movement_used']);
 }
 
-function sameValue(a, b) {
+export function sameValue(a, b) {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
@@ -195,45 +197,91 @@ export function getActiveMap(sm) {
   // design). Fall back to the first map that IS in the collection so
   // the VTT renders against something instead of treating the room as
   // "no map here" and forcing the first-time-setup wizard.
-  if (sm.activeMapId && sm.maps.has(sm.activeMapId)) {
+  // A null id is no stale pointer: the GM has put the map away.
+  if (!sm.activeMapId) return null;
+  if (sm.maps.has(sm.activeMapId)) {
     return sm.maps.get(sm.activeMapId);
   }
   const first = sm.maps?.values?.().next?.();
   return first && !first.done ? first.value : null;
 }
 
-export function isTokenVisibleToPlayer(sm, token, revealedSet = null) {
-  if (!token || isGM(sm) || token.owner_user_id === sm.widgetManager.userId) return true;
-  if (token.visible === false) return false;
-  if (sm.fog.mode !== FOG_MODES.HIDDEN) return true;
+// Fog arrays are replaced on every change, never edited in place, so the
+// array itself is a safe key. Pan checks ask on every touchmove.
+const revealedSets = new WeakMap();
 
-  const set = revealedSet || new Set(sm.fog.revealed || []);
-  const size = token.size || 1;
+export function revealedSetOf(fog) {
+  const cells = fog?.revealed;
+  if (!cells) return new Set();
+  let set = revealedSets.get(cells);
+  if (!set) {
+    set = new Set(cells);
+    revealedSets.set(cells, set);
+  }
+  return set;
+}
+
+/**
+ * Is the footprint (`size` cells square from col, row) under the fog of its
+ * own map? A thing on no map has no fog. `revealedSet` is that map's revealed
+ * cells when the caller already has them.
+ */
+export function isInPlayerFog(mapId, col, row, size = 1, revealedSet = null) {
+  if (!mapId) return false;
+  const fog = fogSignal.value.get(mapId) ?? { mode: FOG_MODES.HIDDEN, revealed: [] };
+  if (fog.mode !== FOG_MODES.HIDDEN) return false;
+
+  const set = revealedSet || revealedSetOf(fog);
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (set.has(`${token.col + c},${token.row + r}`)) return true;
+      if (set.has(`${col + c},${row + r}`)) return false;
     }
   }
-  return false;
+  return true;
+}
+
+/**
+ * Is the token hidden from players: switched off, or in the fog of its own
+ * map? No GM or owner exception, so a GM's client can ask what players see.
+ */
+export function isTokenHiddenFromPlayers(token, revealedSet = null) {
+  // A token from before maps had ids stands on the open map.
+  const mapId = token.map_id ?? activeMapIdSignal.value;
+  return token.visible === false
+    || isInPlayerFog(mapId, token.col, token.row, token.size || 1, revealedSet);
+}
+
+export function isTokenVisibleToPlayer(sm, token, revealedSet = null) {
+  if (!token || isGM(sm) || token.owner_user_id === sm.widgetManager.userId) return true;
+  return !isTokenHiddenFromPlayers(token, revealedSet);
+}
+
+/** Owned by someone who is not a GM, so a GM's own monsters do not count. */
+export function isOwnedByPlayer(sm, token) {
+  return !!token.owner_user_id && !isGmLevel(sm.powerLevels, token.owner_user_id);
+}
+
+/**
+ * May chat name the token? Players see their own party in the order even
+ * from fog, so a token owned by someone other than a GM is named unless it
+ * is switched off. Checked on whichever client sends, GM included.
+ */
+export function isTokenAnnounceable(sm, token) {
+  // A player's client never holds a hidden token, so a missing one stays unnamed. The GM holds them all.
+  if (!token) return isGM(sm);
+  if (token.visible === false) return false;
+  return isOwnedByPlayer(sm, token) || !isTokenHiddenFromPlayers(token);
+}
+
+export function canReadPage(sm, page) {
+  const me = sm.userId ?? sm.widgetManager?.userId;
+  if (page.visibility === PAGE_VISIBILITY.PRIVATE) return page.author === me;
+  if (page.visibility === PAGE_VISIBILITY.GM) return isGM(sm);
+  return true;
 }
 
 export function getVisiblePages(sm) {
-  const me = sm.userId ?? sm.widgetManager?.userId;
-  const gm = isGM(sm);
-  const out = [];
-  for (const page of sm.pages.values()) {
-    if (!page) continue;
-    if (page.visibility === PAGE_VISIBILITY.PRIVATE) {
-      if (page.author === me) out.push(page);
-      continue;
-    }
-    if (page.visibility === PAGE_VISIBILITY.GM) {
-      if (gm) out.push(page);
-      continue;
-    }
-    out.push(page);
-  }
-  return out;
+  return [...sm.pages.values()].filter((page) => page && canReadPage(sm, page));
 }
 
 export function canEditPage(sm, page) {

@@ -38,7 +38,7 @@ describe('FloatingDocs missing-document behavior', () => {
   });
 
   it('auto-closes a doc that resolved once and was then deleted', () => {
-    const handouts = new Map([['h1', { id: 'h1', title: 'An invitation', body: 'x' }]]);
+    const handouts = new Map([['h1', { id: 'h1', title: 'An invitation', visible_to_players: true, body: 'x' }]]);
     const ui = makeUi(handouts);
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -56,7 +56,7 @@ describe('FloatingDocs missing-document behavior', () => {
   });
 
   it('does not auto-close while a sync refresh has the collections emptied', () => {
-    const handouts = new Map([['h1', { id: 'h1', title: 'An invitation', body: 'x' }]]);
+    const handouts = new Map([['h1', { id: 'h1', title: 'An invitation', visible_to_players: true, body: 'x' }]]);
     const ui = makeUi(handouts);
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -70,7 +70,7 @@ describe('FloatingDocs missing-document behavior', () => {
     renderDocs(ui, host);
     expect(openDocsSignal.value).toHaveLength(1);
 
-    handouts.set('h1', { id: 'h1', title: 'An invitation', body: 'x' });
+    handouts.set('h1', { id: 'h1', title: 'An invitation', visible_to_players: true, body: 'x' });
     ui.state.refreshing = false;
     handoutsSignal.value = new Map(handouts);
     renderDocs(ui, host);

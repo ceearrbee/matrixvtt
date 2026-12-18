@@ -37,6 +37,11 @@ afterEach(() => {
 });
 
 describe('downloadMedia', () => {
+  it('names the status of a refusal, so the cache can tell "wait" from "not here"', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(/** @type {any} */ (res(429)));
+    await expect(makeManager().downloadMedia(MXC)).rejects.toMatchObject({ status: 429 });
+  });
+
   it('refreshes once on 401 and retries with the new token', async () => {
     const r = makeRefresher();
     setActiveRefresher(r);

@@ -39,7 +39,8 @@ function DiceResult({ html }) {
   });
 }
 
-export function DiceBar({ ui }) {
+/** `dice: false` leaves only the message composer, for a shell with its own dice. */
+export function DiceBar({ ui, dice = true }) {
   logVersionSignal.value;
   const diceBarRef = useRef(null);
   const [selected, setSelected] = useState('d20');
@@ -76,7 +77,7 @@ export function DiceBar({ ui }) {
   // Dice button toggles the floating ComposerActionsPopover, and end-turn
   // surfaces inline only when combat is active for the GM or current turn
   // owner.
-  const mobileExtras = isMobile ? [
+  const mobileExtras = isMobile && dice ? [
     canEndTurn && h('button', {
       key: 'next-turn',
       type: 'button',
@@ -96,6 +97,11 @@ export function DiceBar({ ui }) {
       onClick: () => setActionsOpen((v) => !v),
     }, [h(DiceIcon, { key: 'icon' }), ' Dice']),
   ] : null;
+
+  const chat = ui.widgetManager?.isAppClient && h(ChatCluster, {
+    key: 'chat', ui, isGM, extras: mobileExtras, isMobile,
+  });
+  if (!dice) return h('div', { class: 'dice-bar', ref: diceBarRef }, chat);
 
   return h('div', { class: 'dice-bar', ref: diceBarRef, role: 'toolbar', 'aria-label': 'Dice and chat' }, [
     !isMobile && h(QuickTray, { ui, key: 'quick-tray' }),
@@ -125,9 +131,7 @@ export function DiceBar({ ui }) {
     }, extrasOpen ? '▴' : '▾'),
     ...(diceStripOpen && extrasOpen ? [...AdvantageButtons({ ui }), ...ExtraRolls({ ui })] : []),
     h(DiceResult, { html: ui._latestDiceResult || '' }),
-    ui.widgetManager?.isAppClient && h(ChatCluster, {
-      ui, isGM, extras: mobileExtras, isMobile,
-    }),
+    chat,
     // Floating popover anchored above the composer (mobile only). Closed
     // on outside click + Escape from inside the popover component.
     isMobile && actionsOpen && h(ComposerActionsPopover, {

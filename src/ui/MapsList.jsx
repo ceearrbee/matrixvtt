@@ -9,9 +9,15 @@ import { TrashIcon, CopyIcon } from './icons/index.jsx';
 import { SaveToLibraryButton } from './library/SaveToLibraryButton.jsx';
 import { LIBRARY_KIND } from '../utils/constants.js';
 import { FilePickButton } from './FilePickButton.jsx';
+import { MapThumb, thumbSource } from './maps/MapThumb.jsx';
+import { tableLookOn } from './look.js';
+
+const PICTURE_WORDS = { image: 'image', tile: 'texture', generated: 'generated', grid: 'grid only' };
 
 export function MapsList({ ui, maps, selectedId, activeId, isGM, onSelect, onOpen, onPreview, onDuplicate, onDelete, onNew }) {
-  return h('div', { id: 'maps-list-panel', style: 'flex:0 0 40%;border-right:0.5px solid var(--color-border);display:flex;flex-direction:column;' }, [
+  // The Table look names these as the GM screen does: Look, Put down.
+  const table = tableLookOn();
+  return h('div', { id: 'maps-list-panel', class: 'maps-window__list' }, [
     h('div', { style: 'padding:var(--space-2xl);border-bottom:0.5px solid var(--color-border);' },
       h('h3', { style: 'margin:0;font-size:14px;font-weight:600;color:var(--color-text-secondary);' }, `Maps (${maps.length})`)),
     h('div', { style: 'flex:1;overflow-y:auto;padding:var(--space-xl);' },
@@ -28,20 +34,28 @@ export function MapsList({ ui, maps, selectedId, activeId, isGM, onSelect, onOpe
           onActivate: () => onSelect(id),
           onDblActivate: () => onOpen(id),
           extraProps: { 'data-map-id': id },
-        }, h('div', { class: 'map-list-item__header' }, [
-          h('div', { class: 'map-list-item__info' }, [
-            h('div', { class: 'map-list-item__name' }, name),
-            h('div', { class: 'map-list-item__meta' }, `${cfg.width_cells}×${cfg.height_cells} · ${cfg.image_url ? 'image' : 'grid only'}`),
-            id === activeId && h('span', { class: 'map-active-badge' }, 'Active'),
+        }, [
+          h('div', { class: 'map-list-item__header' }, [
+            isGM && h(MapThumb, { map: cfg }),
+            h('div', { class: 'map-list-item__info' }, [
+              h('div', { class: 'map-list-item__name' }, name),
+              h('div', { class: 'map-list-item__meta' }, `${cfg.width_cells}×${cfg.height_cells} · ${PICTURE_WORDS[thumbSource(cfg).kind]}`),
+              id === activeId && h('span', { class: 'map-active-badge' }, 'Active'),
+            ]),
           ]),
-          isGM && h('div', { style: 'display:flex;flex-direction:column;gap:var(--space-xs);' }, [
-            id !== activeId && h('button', { class: 'dbt dbt--sm', title: 'Preview without showing players', onClick: (e) => { e.stopPropagation(); onPreview(id); } }, 'Preview'),
+          isGM && h('div', { class: 'map-list-item__actions' }, [
+            id !== activeId && h('button', {
+              class: 'dbt dbt--sm', title: table ? 'Look without showing players' : 'Preview without showing players',
+              'aria-label': table ? `Look at ${name}` : undefined, onClick: (e) => { e.stopPropagation(); onPreview(id); },
+            }, table ? 'Look' : 'Preview'),
             h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.MAP, entity: { ...cfg, id }, compact: false }),
-            id !== activeId && h('button', { class: 'dbt dbt--sm', 'aria-label': `Make ${name} active`, onClick: (e) => { e.stopPropagation(); onOpen(id); } }, 'Make active'),
+            id !== activeId && h('button', {
+              class: 'dbt dbt--sm', 'aria-label': table ? `Put down ${name}` : `Make ${name} active`, onClick: (e) => { e.stopPropagation(); onOpen(id); },
+            }, table ? 'Put down' : 'Make active'),
             id !== activeId && h('button', { class: 'dbt dbt--sm', title: 'Duplicate map', 'aria-label': `Duplicate ${name}`, onClick: (e) => { e.stopPropagation(); onDuplicate(id); } }, h(CopyIcon, {})),
             id !== activeId && h('button', { class: 'dbt dbt--sm dbt--danger', title: 'Delete map', 'aria-label': `Delete ${name}`, onClick: (e) => { e.stopPropagation(); onDelete(id); } }, h(TrashIcon, {})),
           ]),
-        ]))))),
+        ])))),
     isGM && h('div', { style: 'padding:var(--space-xl);border-top:0.5px solid var(--color-border);display:flex;flex-direction:column;gap:var(--space-sm);' }, [
       h('button', { class: 'dbt btn-primary', id: 'new-map-btn', style: 'width:100%;', onClick: onNew }, '+ New map'),
       h(FilePickButton, {

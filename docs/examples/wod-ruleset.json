@@ -72,6 +72,41 @@
   "dice": {
     "check": "1d10"
   },
+  "combat": {
+    "defenseKey": null
+  },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Attacks",
+        "source": "character_actions",
+        "filter": "attack",
+        "value": "{n} dice",
+        "turn": true
+      },
+      {
+        "label": "Moves",
+        "source": "character_actions",
+        "filter": "other"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      },
+      {
+        "label": "Checks",
+        "source": "attributes",
+        "value": "{n} dice"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "incapacitated",
+        "reason": "You are Incapacitated"
+      }
+    ]
+  },
   "rolls": {
     "attribute": "{bonus}d10>=8",
     "skill": "{bonus}d10>=8",

@@ -75,12 +75,16 @@ function bridgeKeyedCollection(sm, field) {
   /** @type {Map<string, any> | null} */
   let staged = null;
 
-  const apply = (id, val) => {
+  const apply = (id, rawVal) => {
     const target = staged ?? local;
-    if (shouldDropForVisibility(sm, field, val)) {
+    if (shouldDropForVisibility(sm, field, rawVal)) {
       if (target.has(id)) target.delete(id);
       return;
     }
+    // Stored map configs carry no id, or a duplicate's copy of the source's.
+    const val = field === 'maps' && rawVal && rawVal.id !== id
+      ? { ...rawVal, id }
+      : rawVal;
     if (target.get(id) !== val) target.set(id, val);
   };
 

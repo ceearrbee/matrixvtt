@@ -1,0 +1,128 @@
+/* Colours of the Table look, the only place in this folder that names one.
+   They sit on :root so that dialogs, which mount outside the shell, match.
+   The :has() guard drops them when Classic comes back.
+   Both times of day are white paper with dark ink: evening is the same paper
+   with the light turned down, so evening sets the ink and day the surfaces. */
+:root:has([data-shell="table"]) {
+  color-scheme: light;
+  --font-display: var(--font-headline);
+
+  /* The map */
+  --map-stage-bg: transparent;
+  --color-map-fog: #2b2d2f;
+  --color-map-edge-shadow: rgba(0, 0, 0, 0.11);
+  --color-map-label-outline: rgba(0, 0, 0, 0.8);
+
+  /* Ink on paper */
+  --vendor-icon-filter: none;
+  --color-text-primary: #15171a;
+  --color-text-secondary: #2b2f33;
+  --color-text-tertiary: #33383c;
+  --color-text-info: #0a3a70;
+  --color-text-success: #08402f;
+  --color-text-warning: #553200;
+  --color-text-danger: #7d1212;
+  --color-focus: #0a3a70;
+  --color-background-hover: rgba(0, 0, 0, 0.07);
+  --color-bg-inset: rgba(0, 0, 0, 0.08);
+  --color-background-info: rgba(24, 95, 165, 0.12);
+  --color-background-success: rgba(29, 158, 117, 0.12);
+  --color-background-warning: rgba(239, 159, 39, 0.12);
+  --color-background-danger: rgba(226, 75, 74, 0.1);
+  --color-border-primary: rgba(0, 0, 0, 0.2);
+  --color-border-secondary: rgba(0, 0, 0, 0.32);
+  --color-border-tertiary: rgba(0, 0, 0, 0.36);
+  --color-border-info: rgba(10, 58, 112, 0.45);
+  --color-border-success: rgba(8, 64, 47, 0.45);
+  --color-border-warning: rgba(85, 50, 0, 0.45);
+  --color-border-danger: rgba(125, 18, 18, 0.45);
+  --color-overlay: rgba(0, 0, 0, 0.55);
+  --color-shadow: rgba(0, 0, 0, 0.4);
+
+  /* Evening surfaces */
+  --table-wash: rgba(18, 13, 10, 0.8);
+  --color-background-primary: #bfc1bf;
+  --color-background-secondary: #b5b7b5;
+  --color-background-tertiary: #aaadab;
+  --table-rule: #93a8b8;
+  --table-margin: #b07272;
+  --table-note: #bdb366;
+  --table-board-wash: rgba(14, 8, 4, 0.55);
+  --table-screen-paper: var(--table-grain), linear-gradient(135deg, #ecebe6 0%, #e2e0da 60%, #d9d7d0 100%);
+
+  /* Objects that look the same at any hour */
+  --table-wood-image: url("/backgrounds/tiles/wood-plank.webp");
+  --table-wood-size: 1024px;
+  --table-board-wood-size: 700px;
+  --table-paper: url("/backgrounds/paper-grain.svg"), linear-gradient(var(--color-background-primary), var(--color-background-primary));
+  --table-grain: url("/backgrounds/paper-grain.svg");
+  --table-lie: 0 1px 1px rgba(0, 0, 0, 0.45), 2px 4px 7px rgba(0, 0, 0, 0.38);
+  --table-lift: 0 1px 1px rgba(0, 0, 0, 0.4), 5px 10px 16px rgba(0, 0, 0, 0.45);
+  --table-paper-lie: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 1px 0 0 rgba(255, 255, 255, 0.35), var(--table-lie);
+  --table-well-lining: var(--table-grain), radial-gradient(ellipse at 40% 30%, #262b2e, #15181a 85%);
+  --table-well-cut: inset 2px 4px 9px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 220, 180, 0.18);
+  --table-lamp-warm: rgba(255, 200, 140, 0.05);
+  --table-lamp-dark: rgba(0, 0, 0, 0.18);
+  --table-lamp: radial-gradient(ellipse 75% 70% at 48% 42%, var(--table-lamp-warm), transparent 55%, var(--table-lamp-dark) 100%);
+  --table-edge-light: rgba(255, 255, 255, 0.18);
+  --table-edge-dark: rgba(0, 0, 0, 0.5);
+  --table-plastic: #2c2e30;
+  --table-plastic-deep: #17181a;
+  --table-plastic-raised: #414447;
+  --table-plastic-ink: #e8eaeb;
+  --table-plastic-accent: #8fd0f5;
+  --table-mat: #1d3d5c;
+  --table-key: #1865b5;
+  --table-key-side: #0a3d72;
+  --table-hole: #34261c;
+  --table-wire: #8a8f91;
+  --table-wire-light: #e9eced;
+}
+
+/* Day: light theme, and the auto theme on a light system. Keep both in step. */
+:root[data-theme="light"]:has([data-shell="table"]) {
+  --table-wash: rgba(38, 27, 20, 0.62);
+  --color-background-primary: #f3f4f3;
+  --color-background-secondary: #e9ebea;
+  --color-background-tertiary: #dcdfde;
+  --color-text-info: #0f55a8;
+  --color-text-success: #0c5a44;
+  --color-text-warning: #744500;
+  --color-text-danger: #a81d1d;
+  --color-focus: #0f55a8;
+  --table-rule: #b9cfe0;
+  --table-margin: #d58a8a;
+  --table-note: #f1e58a;
+  --table-board-wash: rgba(14, 8, 4, 0.4);
+  --table-screen-paper: var(--table-grain), linear-gradient(135deg, #f9f9f6 0%, #f1f0ec 60%, #e9e8e3 100%);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]):has([data-shell="table"]) {
+    --table-wash: rgba(38, 27, 20, 0.62);
+    --color-background-primary: #f3f4f3;
+    --color-background-secondary: #e9ebea;
+    --color-background-tertiary: #dcdfde;
+    --color-text-info: #0f55a8;
+    --color-text-success: #0c5a44;
+    --color-text-warning: #744500;
+    --color-text-danger: #a81d1d;
+    --color-focus: #0f55a8;
+    --table-rule: #b9cfe0;
+    --table-margin: #d58a8a;
+    --table-note: #f1e58a;
+    --table-board-wash: rgba(14, 8, 4, 0.4);
+    --table-screen-paper: var(--table-grain), linear-gradient(135deg, #f9f9f6 0%, #f1f0ec 60%, #e9e8e3 100%);
+  }
+}
+
+/* High Contrast opens Classic today; if Table adopts it, the lamp stays off. */
+:root[data-theme="high-contrast"]:has([data-shell="table"]) { --table-lamp: none; }
+
+/* Marks painted on the map lie on a picture, which is often dark at any hour. */
+[data-shell="table"] #map-canvas {
+  --color-background-primary: #2c2e30;
+  --color-text-success: #25bd8d;
+  --color-text-warning: #ef9f27;
+  --color-text-danger: #f07a79;
+  --color-focus: #5bb8e8;
+}

@@ -68,7 +68,8 @@ describe('ChatIntegrator.handleTimelineEvent', () => {
     await chat.handleTimelineEvent({
       type: 'm.room.message',
       sender: '@gm:server', // same as mockWidgetManager.userId
-      content: { msgtype: 'm.text', body: 'My own message' }
+      content: { msgtype: 'm.text', body: 'My own message' },
+      local_echo: true
     });
 
     window.removeEventListener('vtt:chat-message', handler);

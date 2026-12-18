@@ -52,6 +52,33 @@
       "high": 20
     }
   },
+  "action_economy": [
+    { "key": "action_used", "label": "A", "title": "Action" },
+    { "key": "bonus_action_used", "label": "B", "title": "Bonus Action" },
+    { "key": "reaction_used", "label": "R", "title": "Reaction", "off_turn": true }
+  ],
+  "cards": {
+    "piles": [
+      { "label": "Attacks", "source": "character_actions", "filter": "attack", "cost": "action_used", "uses_field": "attacks_per_action" },
+      {
+        "label": "Spells", "source": "spell_ids", "empty_reason": "No slots left",
+        "cost_field": "casting_time",
+        "costs": { "1 action": "action_used", "1 bonus action": "bonus_action_used", "1 reaction": "reaction_used" }
+      },
+      { "label": "Moves", "source": "character_actions", "filter": "other" },
+      { "label": "Moves", "source": "ruleset_common_actions", "cost": "action_used" },
+      { "label": "Items", "source": "inventory_consumables", "cost": "action_used" },
+      { "label": "Checks", "source": "attributes" },
+      { "label": "Checks", "source": "skills" }
+    ],
+    "conditions": [
+      { "condition": "incapacitated", "reason": "You are Incapacitated", "except_piles": ["Checks"] },
+      { "condition": "paralyzed", "reason": "You are Paralyzed", "except_piles": ["Checks"] },
+      { "condition": "petrified", "reason": "You are Petrified", "except_piles": ["Checks"] },
+      { "condition": "stunned", "reason": "You are Stunned", "except_piles": ["Checks"] },
+      { "condition": "unconscious", "reason": "You are Unconscious", "except_piles": ["Checks"] }
+    ]
+  },
   "rolls": {
     "attribute": "1d20+{mod}",
     "skill": "1d20+{bonus}",
@@ -404,6 +431,7 @@
     "type": "pool",
     "track_key": "hp"
   },
+  "rest_label": "Long rest",
   "progression": {
     "type": "levels_xp",
     "level_field": "level",
@@ -1023,11 +1051,6 @@
         "kind": "resource_bar",
         "current_field": "hp_current",
         "max_field": "hp_max"
-      },
-      {
-        "kind": "badge",
-        "field": "exhaustion_level",
-        "prefix": "E"
       }
     ]
   },
@@ -1392,6 +1415,14 @@
                 "label": "Initiative Bonus",
                 "help": "Added to the turn-order roll. Usually the Dexterity modifier.",
                 "default": 0
+              },
+              {
+                "kind": "number",
+                "id": "attacks_per_action",
+                "label": "Attacks per action",
+                "help": "Most characters have 1. Extra Attack makes it 2 or more.",
+                "default": 1,
+                "min": 1
               }
             ]
           }
@@ -1746,6 +1777,8 @@
       "key": "exhaustion",
       "label": "Exhaustion",
       "abbr": "Ex",
+      "level_field": "exhaustion_level",
+      "max_level": 6,
       "description": "Cumulative levels of penalty, from disadvantage through death."
     },
     {

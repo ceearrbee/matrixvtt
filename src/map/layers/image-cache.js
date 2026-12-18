@@ -8,8 +8,22 @@
  */
 
 import { resolveMedia } from '../../utils/media-cache.js';
+import { toast } from '../../ui/notifications.js';
 
 const MAX_IMAGES = 100;
+const failedUrls = new Set();
+
+function fileNameOf(url) {
+  const last = url.split('?')[0].split('/').filter(Boolean).pop() ?? url;
+  try { return decodeURIComponent(last); } catch { return last; }
+}
+
+// The GM can fix a missing image and a player cannot. A URL is named once until it loads, not on every redraw.
+function reportFailure(mr, url) {
+  if (failedUrls.has(url)) return;
+  failedUrls.add(url);
+  if (mr.state?.isGM?.()) toast(null, `The image "${fileNameOf(url)}" failed to load.`, 'warn');
+}
 
 export function getOrLoadImage(mr, url, _id) {
   if (!url) return null;
@@ -29,8 +43,8 @@ export function getOrLoadImage(mr, url, _id) {
     mr.render?.();
   });
   const img = new Image();
-  img.onload = () => { mr.render?.(); };
-  img.onerror = () => { mr.render?.(); };
+  img.onload = () => { failedUrls.delete(url); mr.render?.(); };
+  img.onerror = () => { reportFailure(mr, url); mr.render?.(); };
   if (src) img.src = src;
   cache.set(url, img);
   if (cache.size > MAX_IMAGES) {

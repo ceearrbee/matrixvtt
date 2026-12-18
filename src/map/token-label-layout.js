@@ -103,6 +103,12 @@ export function layoutTokenLabels(tokens, optsOrObstacles = {}, extraObstacles =
   return placed;
 }
 
+/** Slide a label of `width` back inside `0..limit`. No limit leaves it where it is. */
+export function clampLabelX(x, width, limit) {
+  if (!(limit > 0)) return x;
+  return Math.max(0, Math.min(x, limit - width));
+}
+
 function boxesOverlap(a, b) {
   return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
 }

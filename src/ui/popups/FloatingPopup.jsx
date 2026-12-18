@@ -43,7 +43,10 @@ export function FloatingPopup({ open, name, title, onClose, pinned = false, onTo
   useEffect(() => {
     if (!open) return undefined;
 
-    previouslyFocusedRef.current = /** @type {HTMLElement|null} */ (document.activeElement);
+    // Pinning runs this again with focus inside the popup, which is no place to return to.
+    if (!popupRef.current?.contains(document.activeElement)) {
+      previouslyFocusedRef.current = /** @type {HTMLElement|null} */ (document.activeElement);
+    }
 
     const onKey = (e) => {
       if (e.key === 'Escape' && !pinned) {

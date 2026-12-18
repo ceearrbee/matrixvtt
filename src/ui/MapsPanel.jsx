@@ -22,6 +22,7 @@ import { deleteMap } from './maps/deleteMap.js';
 import { mapsSignal, roomMapIdSignal } from '../state/signals.js';
 import { MapsList } from './MapsList.jsx';
 import { MapFormPanel } from './MapForm.jsx';
+import { isMobileViewport } from './useIsMobile.js';
 import { uploadMapImage } from './maps/upload-map-image.js';
 import { normaliseBackground } from '../map/background-source.js';
 import { describeError } from '../utils/errorHandling.js';
@@ -45,6 +46,12 @@ function MapsPanelModal({ ui, initialSelectedId, onClose }) {
   useEffect(() => {
     baselineRef.current = formPanelRef.current ? readFieldValues(formPanelRef.current) : '';
   }, [selectedId, isNewMode, Boolean(selectedMap)]);
+
+  // On a phone the form is under the list, out of sight of the map just picked.
+  const select = (id) => {
+    setSelectedId(id);
+    if (isMobileViewport()) formPanelRef.current?.scrollIntoView();
+  };
 
   const isDirty = () => Boolean(formPanelRef.current && readFieldValues(formPanelRef.current) !== baselineRef.current);
 
@@ -112,13 +119,13 @@ function MapsPanelModal({ ui, initialSelectedId, onClose }) {
     isDirty,
     onClose: close,
   },
-    h('div', { style: 'display:flex;min-height:500px;' }, [
+    h('div', { class: 'maps-window' }, [
         h(MapsList, {
           ui, maps, selectedId, activeId, isGM,
-          onSelect: setSelectedId, onOpen: openMap, onPreview: preview, onDuplicate: duplicate, onDelete: del,
-          onNew: () => setSelectedId('__new__'),
+          onSelect: select, onOpen: openMap, onPreview: preview, onDuplicate: duplicate, onDelete: del,
+          onNew: () => select('__new__'),
         }),
-        h('div', { id: 'map-form-panel', ref: formPanelRef, style: 'flex:1;display:flex;flex-direction:column;overflow:hidden;' },
+        h('div', { id: 'map-form-panel', class: 'maps-window__form', ref: formPanelRef },
           h(MapFormPanel, {
             ui, selectedMap, isNewMode, selectedId, hasMaps: maps.length > 0,
             onNew: () => setSelectedId('__new__'),

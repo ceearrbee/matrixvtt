@@ -218,7 +218,8 @@ export function showSpellPreview(ui, spellId, casterId = null) {
 // `castSpell` and `consumeItem`.
 export { _castSpell as castSpell, _consumeItem as consumeItem };
 
-async function _castSpell(ui, spellId, casterId) {
+// `anyway` casts without a free slot and leaves the slots as they are.
+async function _castSpell(ui, spellId, casterId, { anyway = false } = {}) {
   const spell = ui.state.spells?.get?.(spellId);
   if (!spell) return;
   const caster = casterId ? ui.state.characters?.get?.(casterId) : ui.state.getCurrentCharacter?.();
@@ -235,7 +236,13 @@ async function _castSpell(ui, spellId, casterId) {
   const slots = caster.spell_slots || {};
   const slotKey = String(spell.level);
   const slot = slots[slotKey];
-  if (!slot || (slot.used ?? 0) >= (slot.total ?? 0)) {
+  const noSlot = !slot || (slot.used ?? 0) >= (slot.total ?? 0);
+  if (noSlot && anyway) {
+    ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster.name))} casts <b>${esc(String(spell.name))}</b> (no slot)`);
+    _fireSpellEffects(ui, spell, caster);
+    return;
+  }
+  if (noSlot) {
     ui._toast?.(`No level ${spell.level} slots remaining.`, 'error');
     return;
   }

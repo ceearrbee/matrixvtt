@@ -34,8 +34,8 @@ describe('one left rail', () => {
   });
   afterEach(() => { prender(null, host); host.remove(); vi.restoreAllMocks(); });
 
-  it('App mounts the rail exactly once', () => {
-    const src = fs.readFileSync(path.join(process.cwd(), 'src/ui/App.jsx'), 'utf8');
+  it('Classic mounts the rail exactly once', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/ui/ClassicShell.jsx'), 'utf8');
     expect(src).not.toMatch(/from '\.\/IconRail\.jsx'/);
     expect(src.match(/h\(LeftIndex/g)).toHaveLength(1);
   });

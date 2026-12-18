@@ -6,7 +6,7 @@
 
 import { h } from 'preact';
 import { LogKindIcon } from './LogKindIcon.jsx';
-import { resolveWikiTokens } from '../utils/wikilinks.js';
+import { resolveWikiTokens } from './wikilink-refs.js';
 import { LOG_KINDS } from '../utils/constants.js';
 import { memberDisplayName } from './member-name.js';
 

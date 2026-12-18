@@ -49,6 +49,36 @@ describe('ClientManager.canEditRoomState - sync race fallback', () => {
     expect(roomState).toHaveBeenCalledOnce();
   });
 
+  it('treats the creator of a v12 room as a GM when power_levels lists nobody', async () => {
+    const roomState = vi.fn().mockResolvedValue([
+      { type: 'm.room.create', state_key: '', sender: '@me:m', content: { room_version: '12' } },
+      { type: 'm.room.power_levels', state_key: '', content: { users: {}, users_default: 0 } },
+    ]);
+    makeMocks({ sdkRoom: null, roomState });
+
+    const { ClientManager } = await import('../ClientManager.js');
+    const m = new ClientManager();
+    m.setCredentials('https://m', 'tok', '@me:m', '!new:m');
+    await m.init();
+
+    expect(await m.canEditRoomState()).toBe(true);
+  });
+
+  it('keeps a v11 room member with no listed level at player level', async () => {
+    const roomState = vi.fn().mockResolvedValue([
+      { type: 'm.room.create', state_key: '', sender: '@me:m', content: { room_version: '11' } },
+      { type: 'm.room.power_levels', state_key: '', content: { users: {}, users_default: 0 } },
+    ]);
+    makeMocks({ sdkRoom: null, roomState });
+
+    const { ClientManager } = await import('../ClientManager.js');
+    const m = new ClientManager();
+    m.setCredentials('https://m', 'tok', '@me:m', '!new:m');
+    await m.init();
+
+    expect(await m.canEditRoomState()).toBe(false);
+  });
+
   it('falls back to sdk.roomState and rejects a player without elevation', async () => {
     const roomState = vi.fn().mockResolvedValue([
       {

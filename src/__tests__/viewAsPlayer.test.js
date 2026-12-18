@@ -7,9 +7,10 @@ import Konva from 'konva';
 import { viewAsPlayerSignal, tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
 import {
-  mapsSignal, activeMapIdSignal, pinsSignal, wallsSignal, tokensSignal,
+  mapsSignal, activeMapIdSignal, pinsSignal, wallsSignal, tokensSignal, fogSignal,
 } from '../state/signals.js';
-import { drawsGmView, playerViewSkip } from '../map/view-as-player.js';
+import { drawsGmView, tokenHitSkip } from '../map/view-as-player.js';
+import { isTokenVisibleToPlayer } from '../state/reader.js';
 import { tokenAt } from '../map/hit-test.js';
 import { paintFog, paintVision } from '../map/layers/fog.js';
 import { createMapBgLayer } from '../map/layers/map-bg.js';
@@ -290,16 +291,60 @@ describe('token HP and hit tests in the player view', () => {
       ['b', { id: 'b', col: 1, row: 1, size: 1 }],
     ]);
     const base = { tokens, map: { cell_px: 40 }, gridType: 'square', x: 60, y: 60, getRadius: () => 20 };
+    fogSignal.value = new Map([['map-a', { mode: FOG_MODES.REVEALED, revealed: [] }]]);
     expect(tokenAt(base).id).toBe('a');
-    const skip = playerViewSkip({ state: { isGM: () => true } });
-    expect(skip).toBeNull();
+    const skip = tokenHitSkip({ state: { isGM: () => true } });
+    expect(tokenAt({ ...base, skip }).id).toBe('a');
     viewAsPlayerSignal.value = true;
-    const skipNow = playerViewSkip({ state: { isGM: () => true } });
+    const skipNow = tokenHitSkip({ state: { isGM: () => true } });
     expect(tokenAt({ ...base, skip: skipNow }).id).toBe('b');
   });
+});
 
-  it('never filters for a real player', () => {
+describe('tokenHitSkip', () => {
+  const ME = '@me:x';
+  const TOKENS = {
+    mine: { id: 'mine', map_id: 'm1', owner_user_id: ME, col: 7, row: 7 },
+    seen: { id: 'seen', map_id: 'm1', col: 1, row: 1 },
+    fogged: { id: 'fogged', map_id: 'm1', col: 5, row: 5 },
+    off: { id: 'off', map_id: 'm1', col: 1, row: 1, visible: false },
+    gmLayer: { id: 'gmLayer', map_id: 'm1', col: 1, row: 1, layer: 'gm' },
+    away: { id: 'away', map_id: 'm2', col: 1, row: 1 },
+  };
+  const skips = (mr) => {
+    const skip = tokenHitSkip(mr);
+    return Object.fromEntries(Object.entries(TOKENS).map(([id, t]) => [id, skip(t)]));
+  };
+  const makeMr = (asGM) => {
+    const state = {
+      isGM: () => asGM, activeMapId: 'm1', powerLevels: asGM ? { users: { [ME]: 100 } } : {},
+      widgetManager: { userId: ME }, fog: { mode: 'hidden', revealed: ['1,1'] },
+    };
+    state.isTokenVisibleToPlayer = (t, set) => isTokenVisibleToPlayer(state, t, set);
+    return { state };
+  };
+
+  beforeEach(() => {
+    fogSignal.value = new Map([['m1', { mode: 'hidden', revealed: ['1,1'] }], ['m2', { mode: 'visible', revealed: [] }]]);
+  });
+  afterEach(() => { fogSignal.value = new Map(); });
+
+  it('skips what a player cannot see and anything on another map, but not their own token in fog', () => {
+    expect(skips(makeMr(false))).toEqual({
+      mine: false, seen: false, fogged: true, off: true, gmLayer: true, away: true,
+    });
+  });
+
+  it('skips only other maps for a GM who looks at the GM view', () => {
+    expect(skips(makeMr(true))).toEqual({
+      mine: false, seen: false, fogged: false, off: false, gmLayer: false, away: true,
+    });
+  });
+
+  it('skips fogged tokens too once the GM looks as a player', () => {
     viewAsPlayerSignal.value = true;
-    expect(playerViewSkip({ state: { isGM: () => false } })).toBeNull();
+    expect(skips(makeMr(true))).toEqual({
+      mine: true, seen: false, fogged: true, off: true, gmLayer: true, away: true,
+    });
   });
 });

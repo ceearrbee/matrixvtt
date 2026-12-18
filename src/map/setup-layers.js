@@ -9,6 +9,7 @@
  * `mr._dragLayerSyncers` on the passed renderer.
  */
 
+import Konva from 'konva';
 import { createMapBgLayer } from './layers/map-bg.js';
 import { createGridLayer } from './layers/grid.js';
 import { createDrawingsLayer } from './layers/drawings.js';
@@ -24,7 +25,19 @@ import { createPinsLayer } from './layers/pins.js';
 import { createSpeechBubblesLayer } from './layers/speech-bubbles.js';
 import { createActionFloatsLayer } from './layers/action-floats.js';
 
+// Konva warns on every layer past the fifth. These stay separate so a drag
+// frame repaints only three of them, so the warning is held back while they are built.
 export function setupLayers(mr) {
+  const warnings = Konva.showWarnings;
+  Konva.showWarnings = false;
+  try {
+    buildLayers(mr);
+  } finally {
+    Konva.showWarnings = warnings;
+  }
+}
+
+function buildLayers(mr) {
   const stage = mr.stage;
   if (!stage) return;
   const mapBg = createMapBgLayer(stage, mr);

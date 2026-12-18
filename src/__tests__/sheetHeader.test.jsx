@@ -26,7 +26,7 @@ describe('SheetHeader', () => {
     const { container: initials } = render(h(SheetHeader, { variant: 'pc', name: 'Aria' }));
     const avatar = initials.querySelector('.entity-avatar--pc');
     expect(avatar.querySelector('img')).toBeNull();
-    expect(avatar.textContent).toBe('Ar');
+    expect(avatar.textContent).toBe('AR');
 
     const { container: withImg } = render(
       h(SheetHeader, { variant: 'pc', name: 'Aria', imageUrl: 'mxc://s/abc' })

@@ -10,9 +10,7 @@
 import { h } from 'preact';
 import { buildGlobalMenuItems } from './global-menu-items.js';
 
-/**
- * @param {{ ui: any, onSelect?: () => void }} props
- */
+/** @param {{ ui: any, onSelect?: () => void }} props */
 export function GlobalMenu({ ui, onSelect }) {
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
   const canLeave = !!ui?.widgetManager?.canLeave;

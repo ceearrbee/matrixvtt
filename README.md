@@ -23,16 +23,21 @@ by me and all AI implementation was with a fair amount of oversight on my part -
 ## Running a game
 
 1. Open the app and sign in with your Matrix account. If you don't have one, the sign-in page links to a free one.
-2. Create a room for the campaign. You made it, so you are the GM.
-3. Pick the game system.
-4. Open Invite players, copy the player link and send it to your group.
-5. Players open the link, sign in and claim a character.
+2. Start a new campaign: name it and pick the game system. You made it, so you are the GM.
+3. Open Invite players, copy the link and send it to your group.
+4. Players open the link, sign in and pick a character.
 
 The [GM quickstart](https://ceearrbee.github.io/matrixvtt/docs/guide/gm-quickstart) walks through each step,
 including maps, fog and combat.
 
-If your group already uses Element, you can also add MatrixVTT to a room as a widget. The
-[setup guide](https://ceearrbee.github.io/matrixvtt/docs/SETUP) explains how.
+If your group already uses Element, you can add MatrixVTT to a room as a widget. Type this in the room's message
+box, and Element fills in the two `$` values:
+
+```text
+/addwidget https://ceearrbee.github.io/matrixvtt/?matrix_user_id=$matrix_user_id&matrix_room_id=$matrix_room_id
+```
+
+The [setup guide](https://ceearrbee.github.io/matrixvtt/docs/SETUP) has the steps and what to check if it does not load.
 
 ## Who can see what
 

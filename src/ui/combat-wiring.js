@@ -17,7 +17,7 @@ import {
   currentDiceModifier,
 } from './dice-helpers.js';
 import { resolveAttack } from './attack-modal.js';
-import { saveDiceMacro, readDiceMacros } from './dice-macros.js';
+import { saveDiceMacro, readDiceMacros, deleteDiceMacro } from './dice-macros.js';
 
 export function attachCombatMethods(ui) {
   // Turn / initiative controls
@@ -29,7 +29,7 @@ export function attachCombatMethods(ui) {
   ui.rollInitiativeDie = (bonus) => fireRoll(ui, 20, bonus, 'Initiative');
   ui.endCombat = () => endCombatFn(ui);
   ui.toggleCombatAction = (type) => toggleCombatActionFn(ui, type);
-  ui.markCombatActionUsed = (tokenId, type) => markCombatActionUsedFn(ui, tokenId, type);
+  ui.markCombatActionUsed = (tokenId, type, uses) => markCombatActionUsedFn(ui, tokenId, type, uses);
   ui.removeFromInitiative = (id) => removeFromInitiativeFn(ui, id);
   ui.setInitiativeRoll = (idx, val) => setInitiativeRollFn(ui, idx, val);
   ui.reorderInitiative = (f, t) => reorderInitiativeFn(ui, f, t);
@@ -39,8 +39,8 @@ export function attachCombatMethods(ui) {
 
   // Dice - high-level check / action rolls
   ui.handleDiceRoll = () => handleDiceRollFn(ui);
-  ui.rollAttributeCheck = (l, v) => rollAttributeCheckFn(ui, l, v);
-  ui.rollSkillCheck = (s, b) => rollSkillCheckFn(ui, s, b);
+  ui.rollAttributeCheck = (l, v, character, note) => rollAttributeCheckFn(ui, l, v, character, note);
+  ui.rollSkillCheck = (s, b, character, note) => rollSkillCheckFn(ui, s, b, character, note);
   ui.rollNPCAction = (id, idx, field) => rollNPCActionFn(ui, id, idx, field);
 
   // Dice - quick-roll surface on the dice toolbar
@@ -55,12 +55,16 @@ export function attachCombatMethods(ui) {
     saveDiceMacro(userId, formula);
     ui._toast(`Saved ${formula} to your macros.`, 'success');
   };
-  ui.rollMacro = (f) => (f ? fireFormulaRoll(ui, f) : false);
+  ui.deleteMacro = (formula) => {
+    deleteDiceMacro(ui.widgetManager?.userId, formula);
+    ui._toast(`Deleted ${formula} from your macros.`, 'success');
+  };
+  ui.rollMacro = (f) => (f ? fireFormulaRoll(ui, f, '') : false);
 
   ui._getRollFormula = (type) => getRollFormula(ui, type);
   ui._expandFormula = (tmpl, ctx) => expandFormula(ui, tmpl, ctx);
   ui._fireRoll = (s, m, l) => fireRoll(ui, s, m, l);
   ui._fireAdvantageRoll = (m, l) => fireAdvantageRoll(ui, m, l);
   ui._fireDisadvantageRoll = (m, l) => fireDisadvantageRoll(ui, m, l);
-  ui._fireFormulaRoll = (f, l) => fireFormulaRoll(ui, f, l);
+  ui._fireFormulaRoll = (f, l, check) => fireFormulaRoll(ui, f, l, check);
 }

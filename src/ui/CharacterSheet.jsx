@@ -20,6 +20,7 @@ import { SaveToLibraryButton } from './library/SaveToLibraryButton.jsx';
 import { ActAsButton } from './ActAsButton.jsx';
 import { isUnowned } from './entity/ownership.js';
 import { TokenHistory } from './TokenHistory.jsx';
+import { AwardXp } from './AwardXp.jsx';
 
 function Ownership({ ui, character, isGM, myUserId }) {
   const mine = character.player_user_id === myUserId || character.claimed_by_user_id === myUserId;
@@ -112,6 +113,10 @@ export function CharacterSheet({ ui }) {
           'aria-label': 'Claim this character', title: 'Claim character to take ownership',
           onClick: () => ui.claimCharacter(character.id),
         }, [h(PersonIcon, {}), ' Claim']),
+        canEdit && systemConfig?.rest_label && h('button', {
+          class: 'dbt dbt--sm', title: 'Restore what this system refills at rest',
+          onClick: () => ui.applyRest(),
+        }, systemConfig.rest_label),
         canEdit && h('button', {
           class: 'dbt dbt--sm', 'aria-label': 'Edit character', title: 'Edit character',
           onClick: () => ui.showEditCharacterForm(character.id),
@@ -127,6 +132,7 @@ export function CharacterSheet({ ui }) {
     }),
     showMissingWarning && h(SheetMissingSectionsWarning, { entityKind: 'pc' }),
     ...renderSheetBody(ui, character, sections, usesLightSheets(ui.state?.settings)),
+    isGM && systemConfig?.progression?.type === 'levels_xp' && h(AwardXp, { key: '__award_xp', ui, character }),
     h(TokenHistory, { key: '__token_history', ui, sheetId: character.id }),
     h(Ownership, { ui, character, isGM, myUserId }),
   ]);

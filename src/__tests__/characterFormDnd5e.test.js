@@ -28,7 +28,8 @@ describe('getPCSchema picks up every new field', () => {
     const { fields } = getPCSchema();
     // attributes is handled separately (not via FormReader field map),
     // so skip it. Same for any compound "row" kinds.
-    const collectable = ids.filter((id) => id !== 'attributes');
+    // attacks_per_action belongs to this ruleset alone, so rulesetFields reads it.
+    const collectable = ids.filter((id) => !['attributes', 'attacks_per_action'].includes(id));
     for (const id of collectable) {
       expect(fields[id], `Field map missing entry for ${id}`).toBeTruthy();
     }

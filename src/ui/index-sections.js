@@ -20,6 +20,7 @@ import { CHANNEL_KEYS, TABS, PAGE_KINDS } from '../utils/constants.js';
 import { getVisiblePages } from '../state/reader.js';
 import { openDoc } from './FloatingDoc.jsx';
 import { Avatar } from './Avatar.jsx';
+import { canReadHandout, readersValue } from './handout-readers.js';
 import { EmptyState } from './EmptyState.jsx';
 import { SceneIcon, BookIcon, BoxIcon, CONCEPT_ICONS } from './icons/index.jsx';
 import { showSceneStartModal } from './SceneStartModal.js';
@@ -87,7 +88,7 @@ export function JournalDrawer({ ui }) {
   handoutsSignal.value; pagesSignal.value;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
   const handouts = ui?.state?.handouts
-    ? [...ui.state.handouts.values()].filter((ho) => ho && (isGM || ho.visible_to_players))
+    ? [...ui.state.handouts].filter(([, ho]) => ho && canReadHandout(ui.state, ho))
     : [];
   let pages = [];
   try { if (ui?.state) pages = getVisiblePages(ui.state); } catch { /* fall back to [] */ }
@@ -124,14 +125,14 @@ export function JournalDrawer({ ui }) {
     ]);
   }
 
-  const handoutRow = (ho) => h('li', { key: `h-${ho.id}` },
+  const handoutRow = ([id, ho]) => h('li', { key: `h-${id}` },
     h('button', {
       type: 'button',
       class: 'icon-rail__row',
-      onClick: () => openDoc('handout', ho.id),
+      onClick: () => openDoc('handout', id),
     }, [
       h('span', { class: 'icon-rail__row-title' }, ho.title || 'Untitled handout'),
-      isGM && !ho.visible_to_players && h('span', { class: 'icon-rail__row-meta' }, 'Hidden'),
+      isGM && !readersValue(ho) && h('span', { class: 'icon-rail__row-meta' }, 'Hidden'),
     ]),
   );
   const pageRow = (pg) => h('li', { key: `p-${pg.id}` },

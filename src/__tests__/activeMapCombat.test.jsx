@@ -50,6 +50,14 @@ describe('combat on the active map', () => {
     expect(ui._toast).toHaveBeenCalled();
   });
 
+  it('says why when the GM looks at a map with tokens and the players map has none', async () => {
+    const ui = makeUi();
+    Object.assign(ui.state, { roomMapId: 'empty', activeMapId: 'm1', previewMapId: 'm1' });
+    await rollInitiative(ui, 'randomize');
+    expect(ui.state.updateInitiative).not.toHaveBeenCalled();
+    expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('map your players see'), 'info');
+  });
+
   it('offers attack targets from the active map only', async () => {
     const ui = makeUi();
     await openAttackResolveModal(ui, 'here-a', { name: 'Sword', attack_bonus: 2, damage: '1d6' }, 'here-b');

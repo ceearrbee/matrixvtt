@@ -12,9 +12,10 @@ import { tourOfferOwed } from './tour/tour-state.js';
 /**
  * Which arrival surface owns the slot above the map right now, as an
  * ARRIVAL value or null. The slot and anything that must wait for it ask
- * the same question here.
+ * the same question here. `checklist` false leaves out Next steps, for a
+ * shell that has its own. `tour` false holds the tour offer back.
  */
-export function useArrivalSlot(ui) {
+export function useArrivalSlot(ui, { checklist = true, tour = true } = {}) {
   const userId = ui.widgetManager?.userId ?? null;
   // The same collections the Next steps row reads, so a chip that ticks
   // here also moves the slot.
@@ -30,9 +31,9 @@ export function useArrivalSlot(ui) {
   const active = pickArrival({
     inviteOpen: setupInviteOpenSignal.value,
     privacy: privacySeen !== '1',
-    nextSteps: view.kind !== 'none',
+    nextSteps: view.kind === 'note' || (checklist && view.kind === 'steps'),
     nextStepsStarted: view.steps.some((s) => s.done),
-    tour: tourOfferOwed({ ui, seen: tourSeen }),
+    tour: tour && tourOfferOwed({ ui, seen: tourSeen }),
   });
   return { active, status };
 }

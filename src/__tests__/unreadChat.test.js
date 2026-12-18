@@ -11,6 +11,11 @@ import { signal } from '@preact/signals';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { unreadChatSignal, startUnreadChat } from '../ui/notify/unread-chat.js';
 import { resetTabSignal } from '../ui/notify/tab-signal.js';
+import { chatIsVisible } from '../ui/lifecycle-init.js';
+import {
+  notebookPageSignal, lookSignal, mobilePaneSignal, mobilePaneChosenSignal,
+} from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 const BASE = 'MatrixVTT';
 let stop = null;
@@ -107,11 +112,50 @@ describe('the mobile chat tab shows the count', () => {
     const { render, screen } = await import('@testing-library/preact');
     const { h } = await import('preact');
     const { MobileTabBar } = await import('../ui/MobileTabBar.jsx');
-    const { mobilePaneSignal } = await import('../state/ui-signals.js');
     mobilePaneSignal.value = 'map';
     unreadChatSignal.value = 3;
     render(h(MobileTabBar, { ui: { state: { isGM: () => false } } }));
     expect(screen.getByRole('button', { name: /chat, 3 unread/i })).toBeTruthy();
     unreadChatSignal.value = 0;
+  });
+});
+
+describe('chat counts as read in the Table notebook', () => {
+  const ui = (map) => /** @type {any} */ ({ state: { map } });
+  const asMobile = (yes) => { window.matchMedia = /** @type {any} */ (() => ({ matches: yes })); };
+  afterEach(() => {
+    notebookPageSignal.value = 'story';
+    lookSignal.value = LOOKS.TABLE;
+    mobilePaneSignal.value = 'chat';
+    mobilePaneChosenSignal.value = false;
+    asMobile(false);
+  });
+
+  it('only while the Story page is up, beside a map or on a phone', () => {
+    asMobile(false);
+    expect(chatIsVisible(ui({ id: 'm1' }))).toBe(true);
+    notebookPageSignal.value = 'journal';
+    expect(chatIsVisible(ui({ id: 'm1' }))).toBe(false);
+    expect(chatIsVisible(ui(null))).toBe(true);
+    asMobile(true);
+    mobilePaneChosenSignal.value = true;
+    expect(chatIsVisible(ui(null))).toBe(false);
+    notebookPageSignal.value = 'story';
+    expect(chatIsVisible(ui(null))).toBe(true);
+  });
+
+  it('ignores the notebook page in Classic, which has no notebook', () => {
+    lookSignal.value = LOOKS.CLASSIC;
+    notebookPageSignal.value = 'journal';
+    expect(chatIsVisible(ui({ id: 'm1' }))).toBe(true);
+  });
+
+  it('counts a message that came while the Journal page was up, then clears on turning back', () => {
+    notebookPageSignal.value = 'journal';
+    stop = startUnreadChat({ isChatVisible: () => chatIsVisible(ui({ id: 'm1' })) });
+    incoming();
+    expect(unreadChatSignal.value).toBe(1);
+    notebookPageSignal.value = 'story';
+    expect(unreadChatSignal.value).toBe(0);
   });
 });

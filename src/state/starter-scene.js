@@ -8,6 +8,7 @@ import { STARTER_SCENE } from '../content/starter-scene.js';
 import { DEFAULTS, ENTITY_TYPES } from '../utils/constants.js';
 import { FOG_MODES, TOKEN_COLORS } from '../utils/ui-constants.js';
 import { writeFog } from './fog-store.js';
+import { poolFields } from './rulesets.js';
 
 function revealedWestColumns(columns, rows) {
   const cells = [];
@@ -63,7 +64,7 @@ export function buildStarterScene(mapId, now = Date.now(), systemConfig = null) 
       return [id, {
         id, name: npc.name, type: ENTITY_TYPES.NPC, map_id: mapId,
         color: TOKEN_COLORS.NPC_DEFAULT, col: npc.col, row: npc.row,
-        ...hitPoints(npc), ...armorClass(npc), size: 1, conditions: [],
+        ...hitPoints(npc), ...poolFields(systemConfig, npc.fields), ...armorClass(npc), size: 1, conditions: [],
         sheet_id: npcId, image_url: null, owner_user_id: null,
       }];
     }),

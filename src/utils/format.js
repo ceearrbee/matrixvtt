@@ -37,6 +37,20 @@ export function getHPZone(entity) {
   return hpZoneForRatio((entity.hp_current ?? 0) / entity.hp_max);
 }
 
+/** "Pip Harker, lookout" reads "Pip Harker"; the part after the comma is a role. */
+export function shortName(name) {
+  const text = String(name ?? '').trim();
+  return text.split(',')[0].trim() || text;
+}
+
+/** First letters of the first two words; a single word keeps its first two letters. */
+export function initialsOf(name) {
+  const words = shortName(name).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const letters = words.length === 1 ? [...words[0]].slice(0, 2) : [[...words[0]][0], [...words[1]][0]];
+  return letters.join('').toUpperCase();
+}
+
 const EVENT_KIND_LABELS = {
   'com.vtt.npc': 'NPC',
   'com.vtt.speak_as_token': 'speaker state',

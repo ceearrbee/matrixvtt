@@ -13,7 +13,7 @@ import { esc } from '../../utils/domHelpers.js';
 import { getRollFormula, expandFormula } from '../dice-helpers.js';
 import { logger } from '../../utils/logger.js';
 import { LOG_KINDS } from '../../utils/constants.js';
-import { currentTurnTokenId } from '../../state/reader.js';
+import { currentTurnTokenId, isTokenAnnounceable } from '../../state/reader.js';
 
 /**
  * The selected enemy token, when an opposed roll applies: combat is
@@ -50,8 +50,9 @@ function bestPairedPool(ui, sheet) {
   return best;
 }
 
-async function announce(ui, text) {
+async function announce(ui, text, toChat) {
   ui._log?.(LOG_KINDS.COMBAT, esc(text));
+  if (!toChat) return;
   try {
     await ui.chat?.announceMessage?.(text);
   } catch (err) {
@@ -64,6 +65,9 @@ export async function resolveOpposedRoll(ui, {
 }) {
   const targetToken = ui.state.tokens.get(targetTokenId);
   if (!targetToken) return;
+  // Chat names both fighters, so a hidden one keeps the line out of chat.
+  const toChat = isTokenAnnounceable(ui.state, targetToken)
+    && isTokenAnnounceable(ui.state, ui.state.tokens.get(attackerTokenId));
   const template = getRollFormula(ui, 'attribute');
   const formulaFor = (dice) => expandFormula(ui, template, { bonus: dice, mod: dice, score: dice });
   const defender = bestPairedPool(ui, sheetForToken(ui, targetToken));
@@ -74,7 +78,7 @@ export async function resolveOpposedRoll(ui, {
   if (defender.dice <= 0) {
     await announce(ui,
       `${attackerName}'s ${attackerLabel} (${attackFormula}) ${attack.total} - ` +
-      `${targetToken.name} has no rated pools. Automatic hit: ${targetToken.name} loses a die.`);
+      `${targetToken.name} has no rated pools. Automatic hit: ${targetToken.name} loses a die.`, toChat);
     await applyDamage({ state: ui.state }, targetTokenId, 1);
     return;
   }
@@ -85,13 +89,13 @@ export async function resolveOpposedRoll(ui, {
     `${targetToken.name}'s ${defender.label} (${defenseFormula}) ${defense.total}`;
 
   if (attack.total === defense.total) {
-    await announce(ui, `${head}. Tie - roll again.`);
+    await announce(ui, `${head}. Tie - roll again.`, toChat);
     return;
   }
 
   const attackerWins = attack.total > defense.total;
   const loserTokenId = attackerWins ? targetTokenId : attackerTokenId;
   const loserName = attackerWins ? targetToken.name : attackerName;
-  await announce(ui, `${head}. ${loserName} loses a die.`);
+  await announce(ui, `${head}. ${loserName} loses a die.`, toChat);
   await applyDamage({ state: ui.state }, loserTokenId, 1);
 }

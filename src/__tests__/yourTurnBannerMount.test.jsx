@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, h } from 'preact';
+import './helpers/classic-look.js';
 
 // dnd-kit is mocked in many existing initiative tests; replicate that
 // here so InitiativeBar can render without a real DOM-drag harness.
@@ -26,7 +27,7 @@ vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
-  PointerSensor: {},
+  MouseSensor: {}, TouchSensor: {},
   KeyboardSensor: {},
   closestCenter: vi.fn(),
 }));

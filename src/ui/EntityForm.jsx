@@ -36,7 +36,7 @@ function TypeSelector({ isPC, onChange }) {
 
 const numberInput = (value, min) => (attrs) => h('input', { type: 'number', ...attrs, value, min });
 
-function CommonBottomFields({ ui, entity, isEdit }) {
+function CommonBottomFields({ ui, entity, isEdit, npc = false }) {
   const systemConfig = ui.state.settings?.systemConfig;
   const showHP = rulesetTracksHP(systemConfig);
   const showAC = rulesetHasFormField(systemConfig, 'ac');
@@ -47,6 +47,7 @@ function CommonBottomFields({ ui, entity, isEdit }) {
       showAC && h(Field, { id: 'entity-ac', label: 'AC' }, numberInput(isEdit ? entity.ac : 10, 0)),
       showSpeed && h(Field, { id: 'entity-speed', label: 'Speed' }, numberInput(isEdit ? entity.speed : 30, 0)),
     ]),
+    ...(npc ? renderFormFields(ui, entity, isEdit, { npc }) : []),
     h('div', { class: 'section-header' }, 'Attributes'),
     h(AttributeInputs, { ui, existing: isEdit ? entity.attributes : {} }),
   ]);
@@ -144,7 +145,7 @@ function EntityFormModal({ ui, initialType, entityId, onClose }) {
       ]),
       isPC
         ? h(PCStats, { ui, entity, isEdit })
-        : h(Section, { title: 'Stats' }, h(CommonBottomFields, { ui, entity, isEdit })),
+        : h(Section, { title: 'Stats' }, h(CommonBottomFields, { ui, entity, isEdit, npc: true })),
       !isPC && ui.state.settings.systemConfig?.npc && h(Section, { title: 'Monster details', advanced: true },
         h(NPCMonsterDetails, { ui, entity, isPC, isEdit })),
       h(Section, { title: 'Actions' }, h(NPCActions, { ui, entity, isEdit })),

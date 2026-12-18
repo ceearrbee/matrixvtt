@@ -5,6 +5,7 @@
  * _fetchStaleVttEvents in the wizard flow.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MatrixEvent, RoomState } from 'matrix-js-sdk';
 
 function makeMocks({ sdkRoom, roomState }) {
   const mockClient = {
@@ -47,15 +48,15 @@ describe('ClientManager.getRoomState - sync race fallback', () => {
   });
 
   it('uses cached SDK room when available (no HTTP fallback)', async () => {
-    const sdkRoom = {
-      currentState: {
-        getStateEvents: vi.fn().mockReturnValue([
-          { getType: () => 'com.vtt.token', getStateKey: () => 't1', getContent: () => ({ name: 'Aria' }), getId: () => '$evt' },
-        ]),
-      },
-    };
+    // A real RoomState: its getStateEvents() with no type returns [], so the
+    // read must walk currentState.events.
+    const currentState = new RoomState('!room:m');
+    currentState.setStateEvents([
+      new MatrixEvent({ type: 'com.vtt.token', state_key: 't1', content: { name: 'Aria' }, event_id: '$evt', room_id: '!room:m', sender: '@me:m' }),
+      new MatrixEvent({ type: 'm.room.join_rules', state_key: '', content: { join_rule: 'knock' }, event_id: '$jr', room_id: '!room:m', sender: '@me:m' }),
+    ]);
     const roomState = vi.fn();
-    makeMocks({ sdkRoom, roomState });
+    makeMocks({ sdkRoom: { currentState }, roomState });
 
     const { ClientManager } = await import('../ClientManager.js');
     const m = new ClientManager();
@@ -65,6 +66,7 @@ describe('ClientManager.getRoomState - sync race fallback', () => {
     const result = await m.getRoomState();
     expect(result).toEqual([
       { type: 'com.vtt.token', state_key: 't1', content: { name: 'Aria' }, event_id: '$evt' },
+      { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'knock' }, event_id: '$jr' },
     ]);
     expect(roomState).not.toHaveBeenCalled();
   });

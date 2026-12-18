@@ -20,6 +20,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { useFocusInAndBack } from './hooks/use-focus-in-and-back.js';
 import { openDocsSignal } from '../state/ui-signals.js';
 import { handoutsSignal, pagesSignal } from '../state/signals.js';
+import { canReadPage } from '../state/reader.js';
+import { canReadHandout } from './handout-readers.js';
 import { HandoutBody, PageBody } from './FloatingDocBodies.jsx';
 
 export { handleWikilinkClick } from './FloatingDocBodies.jsx';
@@ -44,6 +46,10 @@ function FloatingDoc({ ui, descriptor, index }) {
 
   useEffect(() => {
     if (!panelRef.current) return;
+    // In the Table look a handout opens over the map, clear of the name cards.
+    const map = descriptor.kind === 'handout'
+      && panelRef.current.closest('[data-shell="table"]')?.querySelector('.almanac-map')?.getBoundingClientRect();
+    if (map) pos.current.x = Math.max(16, map.left + (map.width - panelRef.current.offsetWidth) / 2 + index * STAGGER_PX);
     panelRef.current.style.left = `${pos.current.x}px`;
     panelRef.current.style.top  = `${pos.current.y}px`;
   }, [descriptor.key]);
@@ -103,8 +109,10 @@ function FloatingDoc({ ui, descriptor, index }) {
   // Resolve the target doc from state. Re-evaluated on every render so
   // a remote edit shows up automatically.
   handoutsSignal.value; pagesSignal.value;
-  const handout = descriptor.kind === 'handout' ? ui.state.handouts.get(descriptor.id) : null;
-  const page    = descriptor.kind === 'page'    ? ui.state.pages.get(descriptor.id)    : null;
+  const storedHandout = descriptor.kind === 'handout' ? ui.state.handouts.get(descriptor.id) : null;
+  const storedPage = descriptor.kind === 'page' ? ui.state.pages.get(descriptor.id) : null;
+  const handout = storedHandout && canReadHandout(ui.state, storedHandout) ? storedHandout : null;
+  const page = storedPage && canReadPage(ui.state, storedPage) ? storedPage : null;
   const doc = handout ?? page;
 
   if (!doc) {
@@ -151,7 +159,7 @@ function FloatingDoc({ ui, descriptor, index }) {
 
   return h('aside', {
     ref: panelRef,
-    class: 'floating-doc',
+    class: `floating-doc${handout ? ' floating-doc--handout' : ''}`,
     style: `--doc-order:${index}`,
     role: 'dialog',
     'aria-labelledby': titleId,

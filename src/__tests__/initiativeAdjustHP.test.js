@@ -4,7 +4,7 @@
  * token's sheet to the right entity kind (PC vs NPC).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { adjustTokenHP } from '../ui/gm/entity-ops.js';
+import { adjustHP, adjustTokenHP } from '../ui/gm/entity-ops.js';
 
 function fakeUI({ token, character = null, npc = null, isGM = true } = {}) {
   const characters = new Map(character ? [[character.id, character]] : []);
@@ -51,5 +51,15 @@ describe('adjustTokenHP', () => {
     });
     await adjustTokenHP(ui, 'tok-3', -100);
     expect(ui.updates.at(-1).hp).toBe(0);
+  });
+
+  it('writes nothing for a sheet with no hp_current instead of saving NaN', async () => {
+    const ui = fakeUI({
+      token: { id: 'tok-4', sheet_id: 'npc-4', name: 'Bandit' },
+      npc: { id: 'npc-4', name: 'Bandit', wounds_count: 0 },
+    });
+    await adjustTokenHP(ui, 'tok-4', -5);
+    await adjustHP(ui, 'npc-4', 1, 'npc');
+    expect(ui.updates).toEqual([]);
   });
 });

@@ -34,6 +34,20 @@
   "dice": {
     "check": "3d6"
   },
+  "combat": { "defenseKey": null },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      { "label": "Attacks", "source": "character_actions", "filter": "attack", "turn": true },
+      { "label": "Moves", "source": "character_actions", "filter": "other" },
+      { "label": "Items", "source": "inventory_consumables" },
+      { "label": "Checks", "source": "attributes" }
+    ],
+    "conditions": [
+      { "condition": "unconscious", "reason": "You are Unconscious" },
+      { "condition": "stunned", "reason": "You are Stunned", "except": ["iq", "ht"] }
+    ]
+  },
   "rolls": {
     "attribute": "3d6",
     "skill": "3d6",

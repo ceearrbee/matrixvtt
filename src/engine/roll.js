@@ -4,6 +4,8 @@
  * Grammar (case-insensitive):
  *   GROUPED  := '{' NOTATION ('|' NOTATION)+ '}' [MOD]
  *               (roll each group, keep the highest group total, then MOD)
+ *   SUM      := NOTATION ('+' NOTATION)+   (add pools of different dice)
+ *   FLAT     := integer                    (no dice, as in a rat's 1 damage)
  *   NOTATION := COUNT 'd' DIE [EXPLODE|WILD] [REROLL] [KEEP|DROP] [SUCCESS] [MOD]
  *   COUNT    := integer (default 1)
  *   DIE      := integer | 'F'    (F = fudge die, values -1/0/+1)
@@ -43,6 +45,12 @@ export function rollNotation(notation, { rng = Math.random, maxExplosions = 100 
   if (typeof notation === 'string') {
     const grouped = notation.replace(/\s+/g, '').toLowerCase().match(GROUPED);
     if (grouped) return rollGroupsKeepHighest(grouped, { rng, maxExplosions });
+    const pools = notation.replace(/\s+/g, '').toLowerCase().split(/\+(?=\d*d)/);
+    if (pools.length > 1) return rollSum(pools, { rng, maxExplosions });
+    if (/^\d+$/.test(pools[0])) {
+      const value = parseInt(pools[0], 10);
+      return { notation: pools[0], rolls: [], kept: undefined, modifier: value, total: value };
+    }
   }
 
   const parsed = parseNotation(notation);
@@ -86,6 +94,21 @@ function rollGroupsKeepHighest(match, options) {
   };
   if (groups.some((g) => g.complication)) result.complication = true;
   return result;
+}
+
+/** `1d6+1d4+2` rolls each pool and adds the totals. */
+function rollSum(pools, options) {
+  if (pools.length > MAX_ROLL_GROUPS) {
+    throw new Error(`sum exceeds max pools (${MAX_ROLL_GROUPS})`);
+  }
+  const parts = pools.map((pool) => rollNotation(pool, options));
+  return {
+    notation: pools.join('+'),
+    rolls: parts.flatMap((p) => p.rolls),
+    kept: undefined,
+    modifier: sumOf(parts.map((p) => p.modifier)),
+    total: sumOf(parts.map((p) => p.total)),
+  };
 }
 
 function parseNotation(notation) {

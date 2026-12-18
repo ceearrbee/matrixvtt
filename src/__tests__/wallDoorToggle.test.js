@@ -5,7 +5,7 @@
 
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import Konva from 'konva';
-import { setupTools, strokeIsActive } from '../map/input/tools.js';
+import { setupTools, strokeIsActive, strokeCancel } from '../map/input/tools.js';
 
 beforeAll(() => {
   if (HTMLCanvasElement.prototype.getContext.__stubbed) return;
@@ -28,7 +28,7 @@ beforeAll(() => {
   HTMLCanvasElement.prototype.getContext.__stubbed = true;
 });
 
-function makeRig({ isGM = true, wall } = {}) {
+function makeRig({ isGM = true, wall, activeMapId } = {}) {
   const walls = new Map();
   if (wall) walls.set(wall.id, wall);
   const container = document.createElement('div');
@@ -45,6 +45,7 @@ function makeRig({ isGM = true, wall } = {}) {
       walls,
       templates: new Map(),
       map: { cell_px: 40 },
+      activeMapId,
       isGM: () => isGM,
       updateWall: vi.fn().mockResolvedValue(undefined),
       addWall: vi.fn().mockResolvedValue(undefined),
@@ -94,5 +95,13 @@ describe('wall tool click-on-wall toggles door', () => {
     rig.stage._fire('mousedown', { evt: { button: 0, clientX: 500, clientY: 500 }, target: rig.stage });
     expect(rig.mr.state.updateWall).not.toHaveBeenCalled();
     expect(strokeIsActive()).toBe(true);
+  });
+
+  it('leaves a wall on another map alone and starts a new wall instead', () => {
+    rig = makeRig({ wall: { ...solidWall, map_id: 'm2' }, activeMapId: 'm1' });
+    rig.stage._fire('mousedown', { evt: { button: 0, clientX: 50, clientY: 2 }, target: rig.stage });
+    expect(rig.mr.state.updateWall).not.toHaveBeenCalled();
+    expect(strokeIsActive()).toBe(true);
+    strokeCancel();
   });
 });

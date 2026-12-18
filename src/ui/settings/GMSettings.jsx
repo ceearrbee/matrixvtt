@@ -53,6 +53,11 @@ function Basics({ ui, refs }) {
       inputProps: { ref: refs.playersCanDraw, defaultChecked: ui.state.settings.players_can_draw !== false },
     }),
     h(CheckboxField, {
+      id: 'settings-share-sight', label: 'Players share sight',
+      hint: 'Counts for tokens with a sight radius. On, every player sees through any player\'s. Off, each sees through their own, or the party\'s if they have none.',
+      inputProps: { ref: refs.shareSight, defaultChecked: ui.state.settings.share_sight !== false },
+    }),
+    h(CheckboxField, {
       id: 'settings-light-sheets', label: 'Light sheets',
       hint: 'Each sheet shows health, attributes and actions. Everything else sits behind Show full sheet, for you and your players.',
       inputProps: { ref: refs.lightSheets, defaultChecked: ui.state.settings.light_sheets === true },

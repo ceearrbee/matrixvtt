@@ -63,7 +63,7 @@ function mkUi(overrides = {}) {
     toggleSpellSlotPip: vi.fn(),
     showSpellForm: vi.fn(),
     deleteSpell: vi.fn(),
-    applyLongRest: vi.fn(),
+    applyRest: vi.fn(),
     showItemForm: vi.fn(),
     showEditItemForm: vi.fn(),
     deleteItem: vi.fn(),

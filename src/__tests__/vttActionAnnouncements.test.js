@@ -25,6 +25,8 @@ function makeChat({ settings = {}, announcements = {}, initiative } = {}) {
   const state = {
     settings,
     initiative,
+    widgetManager: { userId: '@gm:hs' },
+    powerLevels: { users: { '@gm:hs': 100 } },
     sendRoomEvent: vi.fn().mockResolvedValue({ event_id: '$e' }),
     sendGmRoomEvent: vi.fn().mockResolvedValue({ event_id: '$g' }),
   };

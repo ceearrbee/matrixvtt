@@ -12,6 +12,7 @@ import { h } from 'preact';
 import { render, cleanup } from '@testing-library/preact';
 import { tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
+import './helpers/classic-look.js';
 
 vi.mock('../ui/useKeyboardShortcuts.js', () => ({ useKeyboardShortcuts: () => {} }));
 vi.mock('../ui/Header.jsx', () => ({ Header: () => h('div', { 'data-stub': 'header' }) }));

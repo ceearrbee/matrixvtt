@@ -12,7 +12,7 @@ function makeUi({ updateInitiative = vi.fn(async () => {}) } = {}) {
     state: {
       isGM: () => true,
       settings: {},
-      tokens: new Map(),
+      tokens: new Map([['a', { id: 'a', name: 'A' }], ['b', { id: 'b', name: 'B' }]]),
       initiative: {
         active: true, round: 1, current_index: 1,
         order: [{ token_id: 'a', name: 'A' }, { token_id: 'b', name: 'B' }],

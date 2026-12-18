@@ -19,7 +19,7 @@ import { pairedSlotSection } from './attribute-pairing.js';
 import { DynamicAttributes } from './DynamicAttributes.jsx';
 import { opposedTargetFor, resolveOpposedRoll } from './combat/opposed-roll.js';
 import { InitiativeEntry } from './InitiativeEntry.jsx';
-import { filterVisibleOrder, getFogRevealedSet, isCombatEntryVisible } from './combat/combat-visibility.js';
+import { filterVisibleOrder, isCombatEntryVisible } from './combat/combat-visibility.js';
 import { isTokenHpVisible } from '../utils/token-visibility.js';
 import { getHPPercentage } from '../utils/format.js';
 import { bannerOwnsTurnControls } from './combat/your-turn.js';
@@ -33,7 +33,7 @@ function CurrentCard({ entry, token, round, showYourTurn, isVisible = true, show
   const acText = token?.ac != null ? `AC ${token.ac}` : '';
   return h('div', { class: 'combat-current-card-wrapper' }, [
     showYourTurn
-      ? h('div', { class: 'your-turn-banner', style: 'margin-bottom:var(--space-md)' }, 'Your turn')
+      ? h('div', { class: 'your-turn-banner', 'aria-live': 'assertive', style: 'margin-bottom:var(--space-md)' }, 'Your turn')
       : h('div', { style: 'font-size:var(--font-size-xs);color:var(--color-text-secondary);margin-bottom:var(--space-sm)' }, [
           'Current: ',
           h('strong', null, entry?.name || '-'),
@@ -87,8 +87,7 @@ export function CombatTab({ ui }) {
   const canControl = isGM || myTurn;
   const entry = order[current_index];
   const token = entry ? ui.state.tokens.get(entry.token_id) : null;
-  const fogRevealedSet = getFogRevealedSet(ui.state, isGM);
-  const currentVisible = isCombatEntryVisible(ui.state, entry, isGM, fogRevealedSet);
+  const currentVisible = isCombatEntryVisible(ui.state, entry, isGM);
   const currentShowHp = token ? isTokenHpVisible(ui.state, token, isGM) : isGM;
   const visibleOrder = filterVisibleOrder(ui.state, order, isGM);
   // Resolve the combatant's authored data - characters for PCs, NPC

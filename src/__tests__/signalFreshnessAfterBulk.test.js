@@ -50,6 +50,12 @@ describe('signals stay fresh after bulk StateManager resets', () => {
     expect(activeMapIdSignal.value).not.toBeNull();
   });
 
+  it('initBlankCampaign can leave its map off the table', () => {
+    sm.initBlankCampaign('Test Campaign', 'dnd5e', { mapDown: false });
+    expect(mapsSignal.value.size).toBe(1);
+    expect(activeMapIdSignal.value).toBeNull();
+  });
+
   it('_clearAllState empties every collection signal', () => {
     sm.characters.set('c1', { name: 'Ghost' });
     expect(charactersSignal.value.has('c1')).toBe(true);

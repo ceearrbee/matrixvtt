@@ -107,7 +107,7 @@ export class MapRenderer {
     /** @type {(() => void) | null} */
     this._syncTokensLayer = null;
 
-    this._colors = readThemeColors();
+    this._colors = readThemeColors(this.host);
     attachMapActions(this);
     createStage(this);
     setupLayers(this);
@@ -142,7 +142,7 @@ export class MapRenderer {
       else tokensPrimed = true;
     });
 
-    this._onThemeChange = () => { this._colors = readThemeColors(); this.render(); };
+    this._onThemeChange = () => { this._colors = readThemeColors(this.host); this.render(); };
     window.addEventListener(VTT_EVENTS.THEME_CHANGE, this._onThemeChange);
 
     this._disposeFitEffect = effect(() => {
@@ -198,7 +198,7 @@ export class MapRenderer {
     destroyStage(this);
   }
 
-  updateThemeColors() { this._colors = readThemeColors(); }
+  updateThemeColors() { this._colors = readThemeColors(this.host); }
 
   /** Manually re-frame the active map (resets the user-framed flag). */
   fitToViewport() {
@@ -374,7 +374,7 @@ export class MapRenderer {
     const x_frac = Math.round((x / (map.width_cells * map.cell_px)) * 10000);
     const y_frac = Math.round((y / (map.height_cells * map.cell_px)) * 10000);
     sendEphemeralEvent(this.state, EVENT_TYPES.PING, {
-      x_frac, y_frac, color: safeColor, ts: Date.now(),
+      map_id: map.id, x_frac, y_frac, color: safeColor, ts: Date.now(),
     }).catch((err) => logger.warn('MapRenderer', 'broadcastPing send failed', err));
   }
 }

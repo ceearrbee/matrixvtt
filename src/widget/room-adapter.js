@@ -16,6 +16,7 @@ import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { assertJoinRule, guestAccessStateEvents } from '../utils/join-rules.js';
 import { readRoomAccess } from '../utils/room-access.js';
 import { GM_POWER_LEVEL, powerLevelOf } from '../state/reader.js';
+import { roomCreators, withCreators } from '../state/room-creators.js';
 
 
 function hasExplicitRoomId(wm) {
@@ -76,14 +77,22 @@ export function getRoomAccess(wm) {
   return readRoomAccess((type) => readStateContent(wm, type));
 }
 
+// Version 12 creators are not in power_levels users. A host that refuses the
+// read leaves the room read as before version 12.
+async function readCreators(wm) {
+  const result = await withRoomIdFallback(wm, (opts) =>
+    wm.widgetApi.receiveStateEvents(EVENT_TYPES.ROOM_CREATE, opts)
+  );
+  return result.ok ? roomCreators(result.value?.[0]) : [];
+}
+
 export async function getUserPowerLevel(wm) {
   if (!wm.widgetApi) return 0;
 
   const fetcher = async (opts) => {
     const events = await wm.widgetApi.receiveStateEvents(EVENT_TYPES.POWER_LEVELS, opts);
     if (!events || events.length === 0) return null;
-    const powerLevels = events[0].content;
-    return powerLevelOf(powerLevels, wm.userId);
+    return events[0].content;
   };
 
   const result = await withRoomIdFallback(wm, fetcher);
@@ -94,8 +103,9 @@ export async function getUserPowerLevel(wm) {
     logger.warn('RoomAdapter', `power_levels read returned no events (room ${wm.roomId}, user ${wm.userId})`);
     return 0;
   }
-  logger.log('RoomAdapter', `power level ${result.value} for ${wm.userId} in ${wm.roomId}`);
-  return result.value;
+  const level = powerLevelOf(withCreators(result.value, await readCreators(wm)), wm.userId);
+  logger.log('RoomAdapter', `power level ${level} for ${wm.userId} in ${wm.roomId}`);
+  return level;
 }
 
 /**
@@ -132,7 +142,7 @@ export async function setRoomPowerLevels(wm, gmUserIds = []) {
       // from an empty read would drop every existing user entry,
       // including the creator's 100.
       if (!current) throw new Error('power_levels read returned no events; refusing to overwrite');
-      const next = computeNewPowerLevels(current, gmUserIds);
+      const next = computeNewPowerLevels(current, gmUserIds, await readCreators(wm));
       await wm.sendStateEvent(EVENT_TYPES.POWER_LEVELS, '', next);
     });
   } catch (error) {

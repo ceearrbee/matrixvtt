@@ -20,6 +20,7 @@ import { showSceneStartModal } from '../SceneStartModal.js';
 import { openLongPostModal } from '../LongPostModal.js';
 import { SceneIcon, LongPostIcon, PersonIcon } from '../icons/index.jsx';
 import { readDraft, writeDraft, autoGrow, sendChatInput } from '../chat-composer-helpers.js';
+import { shortName } from '../../utils/format.js';
 import { ChatModePills } from './dice-controls.jsx';
 
 
@@ -127,10 +128,10 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
   // clicking expands the picker, which auto-collapses on a new choice.
   const [personaPickerOpen, setPersonaPickerOpen] = useState(false);
   const currentPersona = personas.find(([id]) => id === speakAsSignal.value);
-  const personaLabel = currentPersona?.[1]?.name ?? 'You';
+  const personaLabel = currentPersona ? shortName(currentPersona[1].name) : null;
   const hasMeta = !!(scene || replyCtx || showChipStack);
 
-  return h('div', { class: 'dice-bar__chat-cluster', 'data-tour': 'composer' }, [
+  return h('div', { class: 'dice-bar__chat-cluster' }, [
     hasMeta && h('div', { class: 'dice-bar__composer-meta' }, [
       scene && h('div', { class: 'scene-banner', role: 'status', 'aria-live': 'polite' }, [
         h('span', { class: 'scene-banner__icon', 'aria-hidden': 'true' }, h(SceneIcon, {})),
@@ -162,7 +163,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         onClick: () => showSceneStartModal(ui),
       }, [h(SceneIcon, {}), ' Scene']),
     ]),
-    h('div', { class: 'dice-bar__input-row' }, [
+    h('div', { class: 'dice-bar__input-row', 'data-tour': 'composer' }, [
       h('div', { class: 'dice-bar__sep' }),
       mode !== 'ooc' && personas.length > 0 && h('button', {
         type: 'button',
@@ -170,13 +171,14 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         'data-persona-chip': true,
         'aria-expanded': String(personaPickerOpen),
         'aria-haspopup': 'listbox',
+        'aria-label': currentPersona ? `Speaking as ${personaLabel}, change` : 'Speak as a character',
         title: currentPersona
           ? `Speaking as ${personaLabel} (click to change)`
           : 'Click to speak as a character',
         onClick: () => setPersonaPickerOpen((v) => !v),
       }, [
         h('span', { class: 'persona-chip__icon', 'aria-hidden': 'true' }, h(PersonIcon, {})),
-        h('span', { class: 'persona-chip__label' }, personaLabel),
+        h('span', { class: 'persona-chip__label' }, personaLabel ?? 'Speak as…'),
       ]),
       mode !== 'ooc' && currentPersona && h('button', {
         type: 'button',
@@ -225,7 +227,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         type: 'button',
         class: 'dbt dbt--sm long-post-btn',
         'aria-label': 'Open full editor for a long post',
-        title: 'Open the full editor (WYSIWYG, multi-paragraph)',
+        title: 'Open the full editor for a long, multi-paragraph post',
         onClick: () => openLongPostModal({
           ui,
           syncInline: () => {
@@ -235,7 +237,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
             autoGrow(input);
           },
         }),
-      }, h(LongPostIcon, {})),
+      }, [h(LongPostIcon, {}), !isMobile && ' Long post']),
       // Mobile-only nodes spliced in by DiceBar (actions popover trigger;
       // next-turn when combat is active). Null/empty on desktop.
       ...(Array.isArray(extras) ? extras : extras ? [extras] : []),

@@ -16,7 +16,13 @@ export async function claimCharacter(ui, charId) {
   if (!character || !isUnowned(character)) return;
 
   confirm(h('span', null, ['Claim ', h('strong', null, character.name), ' as your character?']), async () => {
-    const updated = { ...character, claimed_by_user_id: ui.widgetManager.userId };
+    // Someone may have claimed it while the dialog was open.
+    const current = ui.state.characters.get(charId);
+    if (!current || !isUnowned(current)) {
+      ui._toast(`${character.name} was just taken by someone else.`, 'warn');
+      return;
+    }
+    const updated = { ...current, claimed_by_user_id: ui.widgetManager.userId };
     ui.state.selectedCharacterId = charId;
 
     try {

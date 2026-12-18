@@ -57,10 +57,11 @@ function tileScale(scale) {
   return Math.min(scale, MAX_TILE_SCALE);
 }
 
+/** The map's own image, unless a layer already holds it, then the layers over it. */
 function imageLayers(map) {
-  if (Array.isArray(map?.layers)) return map.layers.filter((l) => l?.image_url);
-  if (map?.image_url) return [{ id: 'base', image_url: map.image_url, visible: true, opacity: 1 }];
-  return [];
+  const stack = Array.isArray(map?.layers) ? map.layers.filter((l) => l?.image_url) : [];
+  if (!map?.image_url || stack.some((l) => l.image_url === map.image_url)) return stack;
+  return [{ id: 'base', image_url: map.image_url, visible: true, opacity: 1 }, ...stack];
 }
 
 /**

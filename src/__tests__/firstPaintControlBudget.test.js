@@ -21,6 +21,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
+import './helpers/classic-look.js';
 
 vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -56,7 +57,7 @@ const { activeMapIdSignal } = await import('../state/signals.js');
 const NOTICE_SEEN = 'vtt:readable-notice-seen:!r:m::@me:m';
 // The map toolbar (group tabs, collapse toggle and the Nav group) once a map
 // is loaded. Undo, Redo and zoom sit behind the More button, so a GM has
-// 3 tabs + toggle + Select, Measure, Ping, View as player, More.
+// 3 tabs + toggle + Select, Measure, Ping, Player view, More.
 const TOOLBAR_CEILING = { gm: 9, player: 7 };
 const STATES = {
   'with the privacy notice up': { seen: false, ceiling: { gm: 25, player: 23 } },

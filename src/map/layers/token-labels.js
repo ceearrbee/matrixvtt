@@ -1,5 +1,6 @@
 import { partsOf } from './token-group.js';
 import { placeMapLabels } from '../place-map-labels.js';
+import { clampLabelX } from '../token-label-layout.js';
 
 /**
  * After all groups are positioned by their per-token sync pass, place each
@@ -42,7 +43,10 @@ export function placeAllLabels(tokenGroups, pinGroups, mr) {
   }
 
   // Pin labels: pin groups sit at 0,0 with children drawn in world coords,
-  // so the anchor is applied directly.
+  // so the anchor is applied directly. A label may not run past the map's
+  // right edge, and is no wider than the map.
+  const map = mr?.state?.map;
+  const mapWidth = map?.width_cells > 0 ? map.width_cells * (map.cell_px ?? 40) : 0;
   for (const [id, group] of (pinGroups || new Map())) {
     const label = group.findOne('.label');
     const marker = group.findOne('.marker');
@@ -53,14 +57,14 @@ export function placeAllLabels(tokenGroups, pinGroups, mr) {
     label.width('auto');
     const measured = label.getTextWidth();
     const maxPinWidth = Math.max(120, 140 / zoom);
-    const w = Math.min(measured, maxPinWidth);
+    const w = Math.min(measured, maxPinWidth, mapWidth || Infinity);
     label.width(w);
     entries.push({
       id: `pin:${id}`,
       box: { x: cx - r, y: cy - r, w: r * 2, h: r * 2 },
       labelWidth: w,
       labelHeight: label.fontSize?.() ?? 12,
-      apply: (a) => label.position({ x: a.x, y: a.y }),
+      apply: (a) => label.position({ x: clampLabelX(a.x, w, mapWidth), y: a.y }),
     });
   }
 

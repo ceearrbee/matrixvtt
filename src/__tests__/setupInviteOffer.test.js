@@ -22,6 +22,8 @@ vi.mock('../ui/InvitePlayerModal.jsx', () => ({ showInvitePlayerModal: vi.fn() }
 import { runSetupFlow } from '../ui/setup/save-flow.js';
 import { publishYjsSnapshot } from '../state/yjs-snapshot-publish.js';
 import { showInvitePlayerModal } from '../ui/InvitePlayerModal.jsx';
+import { lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 function makeUi() {
   return /** @type {any} */ ({
@@ -41,6 +43,7 @@ function makeUi() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  lookSignal.value = LOOKS.CLASSIC;
 });
 
 describe('setup and the invite modal', () => {
@@ -50,6 +53,19 @@ describe('setup and the invite modal', () => {
     await runSetupFlow(ui, { kind: 'blank' }, vi.fn());
     expect(showInvitePlayerModal).toHaveBeenCalledTimes(1);
     expect(showInvitePlayerModal).toHaveBeenCalledWith(ui);
+  });
+
+  it('begins in the book in the Table look: no modal, and the first map not down', async () => {
+    vi.mocked(publishYjsSnapshot).mockResolvedValue(true);
+    lookSignal.value = LOOKS.TABLE;
+    try {
+      const ui = makeUi();
+      await runSetupFlow(ui, { kind: 'blank' }, vi.fn());
+      expect(showInvitePlayerModal).not.toHaveBeenCalled();
+      expect(ui.state.initBlankCampaign.mock.calls[0][2]).toMatchObject({ mapDown: false });
+    } finally {
+      lookSignal.value = LOOKS.CLASSIC;
+    }
   });
 
   it('opens nothing when the save fails', async () => {

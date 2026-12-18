@@ -160,6 +160,42 @@
   "dice": {
     "check": "4dF"
   },
+  "combat": {
+    "defenseKey": null
+  },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Approaches",
+        "source": "attributes"
+      },
+      {
+        "label": "Aspects",
+        "source": "tagged_list",
+        "field": "aspects",
+        "empty_reason": "No fate points"
+      },
+      {
+        "label": "Actions",
+        "source": "character_actions"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      },
+      {
+        "label": "Checks",
+        "source": "skills"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "taken-out",
+        "reason": "You are Taken Out"
+      }
+    ]
+  },
   "rolls": {
     "attribute": "4dF+{mod}",
     "skill": "4dF+{bonus}",
@@ -174,6 +210,7 @@
       3
     ]
   },
+  "rest_label": "End of scene",
   "token": {
     "overlays": [
       {

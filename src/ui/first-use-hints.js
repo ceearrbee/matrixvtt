@@ -26,7 +26,7 @@ export const FIRST_USE_STEPS = Object.freeze({
     },
     {
       anchor: 'view-as-player',
-      title: 'View as player',
+      title: 'Player view',
       body: 'Turn this on to see the map as your players do, with fog in place and GM-only layers hidden.',
     },
   ]),

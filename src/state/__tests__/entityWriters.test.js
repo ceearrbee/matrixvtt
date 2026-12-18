@@ -114,6 +114,44 @@ describe('updateToken (Yjs-routed)', () => {
   });
 });
 
+describe('updateToken, a token owner off turn', () => {
+  const ME = '@player:hs';
+  const mine = { id: 't1', owner_user_id: ME, col: 1, row: 1, hp_current: 8, conditions: [] };
+
+  function offTurnSm() {
+    const sm = makeSm();
+    sm.userId = ME;
+    sm.widgetManager = { userId: ME };
+    sm.powerLevels = { users_default: 0 };
+    sm.settings = { systemConfig: { conditions: [{ key: 'exhaustion', level_field: 'exhaustion_level' }] } };
+    sm.initiative = { active: true, current_index: 0, order: [{ id: 'e1', token_id: 'foe' }, { id: 'e2', token_id: 't1' }] };
+    sm.tokens.set('t1', mine);
+    return sm;
+  }
+
+  it('may change conditions, their durations and condition levels', async () => {
+    const sm = offTurnSm();
+    await updateToken(sm, 't1', {
+      ...mine, conditions: ['exhaustion'], condition_durations: { exhaustion: { duration_rounds: 3 } }, exhaustion_level: 2,
+    });
+    expect(sm.yjs.tokensMap.set.mock.calls[0][1].exhaustion_level).toBe(2);
+  });
+
+  it('may not move or change anything else in the same write', async () => {
+    const sm = offTurnSm();
+    await expect(updateToken(sm, 't1', { ...mine, conditions: ['prone'], col: 4 })).rejects.toThrow('Denied');
+    await expect(updateToken(sm, 't1', { ...mine, conditions: ['prone'], hp_current: 9 })).rejects.toThrow('Denied');
+    await expect(updateToken(sm, 't1', { ...mine, name: 'X' })).rejects.toThrow('Denied');
+    expect(sm.yjs.tokensMap.set).not.toHaveBeenCalled();
+  });
+
+  it('may not change conditions on a token they do not own', async () => {
+    const sm = offTurnSm();
+    sm.tokens.set('t1', { ...mine, owner_user_id: '@other:hs' });
+    await expect(updateToken(sm, 't1', { ...mine, owner_user_id: '@other:hs', conditions: ['prone'] })).rejects.toThrow('Denied');
+  });
+});
+
 describe('updateTokenPosition (Yjs-routed)', () => {
   function smWithToken(token = {}, opts = {}) {
     const sm = makeSm({

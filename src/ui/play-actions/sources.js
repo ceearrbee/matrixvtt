@@ -9,21 +9,31 @@
  * effects) so they're testable without rigging up a render context.
  */
 
+import { attributeReadouts } from '../DynamicAttributes.jsx';
+import { calcModifier } from '../character-calculations.js';
+import { calcSkillBonus, proficiencyBonusFor } from '../skill-bonus.js';
+import { isDisabled } from '../narrative/predicate.js';
+
 /**
- * Pull `character.actions[]` with optional shape filtering.
+ * Pull `character.actions[]`, or the list in `config.field`, with
+ * optional shape filtering.
  *
  * Supported filters:
  *   - 'attack': keep entries with `attack_bonus` or `damage` declared.
- *               Anything else (pure description) is dropped.
+ *   - 'other':  keep the rest (pure description).
  *
  * @returns Array<object> - actions in original declaration order.
  */
 export function resolveCharacterActions(character, config = {}) {
-  const actions = Array.isArray(character?.actions) ? character.actions : [];
-  if (config.filter === 'attack') {
-    return actions.filter((a) => a?.attack_bonus !== undefined || a?.damage);
-  }
+  const list = character?.[config.field ?? 'actions'];
+  const actions = Array.isArray(list) ? list : [];
+  if (config.filter === 'attack') return actions.filter(isAttack);
+  if (config.filter === 'other') return actions.filter((a) => !isAttack(a));
   return actions;
+}
+
+export function isAttack(action) {
+  return action?.attack_bonus !== undefined || !!action?.damage;
 }
 
 /**
@@ -94,18 +104,41 @@ export function resolveRulesetCommonActions(ruleset) {
   return Array.isArray(list) ? list : [];
 }
 
+/** The ruleset's skills, each with the bonus this character rolls. */
+function resolveSkills(character, ruleset) {
+  const skills = Array.isArray(ruleset?.skills) ? ruleset.skills : [];
+  const profBonus = proficiencyBonusFor(ruleset, character);
+  const ui = { _calcModifier: (score) => calcModifier(ruleset, score) };
+  return skills.map((skill) => ({ ...skill, bonus: calcSkillBonus(ui, character, skill, profBonus) }));
+}
+
+/**
+ * Entries of a `tagged_list` sheet section that has a `row_action`, such
+ * as aspects to invoke. `available` is false when the points ran out.
+ */
+function resolveTaggedList(character, ruleset, field) {
+  const section = ruleset?.character_sheet?.sections?.find((s) => s.kind === 'tagged_list' && s.field === field);
+  const action = section?.row_action;
+  const entries = Array.isArray(character?.[field]) ? character[field] : [];
+  if (!action) return [];
+  return entries.map((name) => ({ name, action, available: !isDisabled(character, action.disable_when_lte) }));
+}
+
 const SOURCES = {
   character_actions:       (config, ctx) => resolveCharacterActions(ctx.character, config),
   spell_ids:               (_config, ctx) => resolveSpellIds(ctx.character, ctx.state),
   inventory_consumables:   (_config, ctx) => resolveInventoryConsumables(ctx.character, ctx.state),
   ruleset_common_actions:  (_config, ctx) => resolveRulesetCommonActions(ctx.ruleset),
+  attributes:              (_config, ctx) => attributeReadouts(ctx.ruleset, ctx.character),
+  skills:                  (_config, ctx) => resolveSkills(ctx.character, ctx.ruleset),
+  tagged_list:             (config, ctx) => resolveTaggedList(ctx.character, ctx.ruleset, config.field),
 };
 
 /**
  * Dispatch a single group config to its source resolver.
  *
- * `groupConfig` shape: `{ source: 'character_actions' | 'spell_ids' |
- *   'inventory_consumables' | 'ruleset_common_actions', filter?: string }`
+ * `groupConfig` shape: `{ source, filter?, field? }`, where `source` is a key
+ * of SOURCES.
  *
  * `ctx` shape: `{ character, state, ruleset }`.
  *

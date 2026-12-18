@@ -83,6 +83,12 @@ describe('canWriteInitiative', () => {
     expect(canWriteInitiative(makeSm(), prev, withEntry(prev, 'e-mine', { action_used: false }))).toBe(true);
   });
 
+  it('lets a player count down their own open attacks, and nobody else\'s', () => {
+    const prev = makeInit(1);
+    expect(canWriteInitiative(makeSm(), prev, withEntry(prev, 'e-mine', { action_used_left: 1 }))).toBe(true);
+    expect(canWriteInitiative(makeSm(), prev, withEntry(prev, 'e-orc', { action_used_left: 1 }))).toBe(false);
+  });
+
   it('refuses a re-sort that no roll change explains', () => {
     const prev = makeInit(1);
     const next = { ...prev, order: [prev.order[1], prev.order[0]], current_index: 0 };

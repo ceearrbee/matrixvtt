@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h, render } from 'preact';
-import { fireEvent, cleanup } from '@testing-library/preact';
+import { fireEvent, cleanup, waitFor } from '@testing-library/preact';
 import { act } from 'preact/test-utils';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FloatingDocs, openDoc, closeAllDocs } from '../ui/FloatingDoc.jsx';
 import { handoutsSignal, pagesSignal } from '../state/signals.js';
 import { PAGE_VISIBILITY } from '../utils/constants.js';
+import { lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 function makeUi({ isGM = true, userId = '@gm:hs', handouts = new Map(), pages = new Map() } = {}) {
   handoutsSignal.value = new Map(handouts);
@@ -55,9 +57,33 @@ describe('5B: Handouts & Pages edit, hide, and delete controls in FloatingDoc', 
     closeAllDocs();
     handoutsSignal.value = new Map();
     pagesSignal.value = new Map();
+    lookSignal.value = LOOKS.TABLE;
+  });
+
+  it('shows and takes back a handout in the Table look, as the GM screen does', async () => {
+    const handouts = new Map([['ho-1', { title: 'Letter', content: 'Dear all' }]]);
+    const gmUi = /** @type {any} */ (makeUi({ isGM: true, handouts }));
+    gmUi.state.updateHandout = vi.fn(async () => {});
+    gmUi._log = vi.fn();
+    gmUi.chat = { announceMessage: vi.fn(async () => true) };
+    act(() => { render(h(FloatingDocs, { ui: gmUi }), host); });
+    act(() => { openDoc('handout', 'ho-1'); });
+    const named = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent === text);
+    expect(named('Show to players')).toBeUndefined();
+    fireEvent.click(named('Show'));
+    await waitFor(() => expect(gmUi.chat.announceMessage).toHaveBeenCalledWith('The GM shows [[Letter]].'));
+    expect(gmUi.state.updateHandout).toHaveBeenCalledWith('ho-1', expect.objectContaining({ visible_to_players: true }));
+    expect(gmUi.toggleHandoutVisibility).not.toHaveBeenCalled();
+
+    handouts.set('ho-1', { title: 'Letter', content: 'Dear all', visible_to_players: true });
+    handoutsSignal.value = new Map(handouts);
+    await act(async () => {});
+    fireEvent.click(named('Take back'));
+    await waitFor(() => expect(gmUi.state.updateHandout).toHaveBeenLastCalledWith('ho-1', expect.objectContaining({ visible_to_players: false, given_to: null })));
   });
 
   it('wires Edit, Hide/Show, and Delete for GM handouts and hides them for players', () => {
+    lookSignal.value = LOOKS.CLASSIC;
     const handouts = new Map([
       ['ho-1', { title: 'Town Map Note', content: 'Meet at dusk.', visible_to_players: true }],
     ]);

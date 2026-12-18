@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
+import { MouseSensor, TouchSensor, useSensor } from '@dnd-kit/core';
 import { CombatInitiativeStrip } from '../ui/CombatInitiativeStrip.jsx';
 
 // dnd-kit is stubbed, as in the other initiative tests; drag needs a
@@ -16,7 +17,8 @@ vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
-  PointerSensor: {},
+  MouseSensor: { name: 'MouseSensor' },
+  TouchSensor: { name: 'TouchSensor' },
   closestCenter: vi.fn(),
 }));
 vi.mock('@dnd-kit/sortable', () => ({
@@ -26,6 +28,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   })),
   SortableContext: (props) => h('div', null, props.children),
   horizontalListSortingStrategy: vi.fn(),
+  verticalListSortingStrategy: vi.fn(),
 }));
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
 
@@ -127,6 +130,12 @@ describe('CombatInitiativeStrip', () => {
     expect(hint.textContent).toMatch(/drag or use the arrow keys/i);
   });
 
+  it('drags with a mouse after 5 px and with a finger only after a 250 ms hold, so a swipe scrolls', () => {
+    render(h(CombatInitiativeStrip, { ui: makeUi({ isGM: true }) }));
+    expect(useSensor).toHaveBeenCalledWith(MouseSensor, { activationConstraint: { distance: 5 } });
+    expect(useSensor).toHaveBeenCalledWith(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } });
+  });
+
   it('gives players no reorder', () => {
     const ui = makeUi({ isGM: false });
     ui._isMyCombatTurn = () => false;
@@ -152,5 +161,61 @@ describe('CombatInitiativeStrip', () => {
     const playerView = render(h(CombatInitiativeStrip, { ui: playerUi }));
     expect(playerView.container.querySelector('[data-action="prev-turn"]')).toBeNull();
     expect(playerView.container.querySelector('[data-action="end-turn"]')).not.toBeNull();
+  });
+});
+
+describe('the Roll button on a Table card', () => {
+  function rollUi({ isGM }) {
+    const order = [
+      { token_id: 'tok-a', name: 'Aria', initiative: null },
+      { token_id: 'tok-b', name: 'Goblin', initiative: null },
+      { token_id: 'tok-c', name: 'Pip', initiative: null },
+      { token_id: 'tok-d', name: 'Dov', initiative: 12 },
+    ];
+    const owners = { 'tok-a': '@me:m', 'tok-b': null, 'tok-c': '@other:m', 'tok-d': '@me:m' };
+    return {
+      state: {
+        isGM: () => isGM,
+        widgetManager: { userId: '@me:m' },
+        initiative: { active: true, round: 1, current_index: 0, order },
+        tokens: new Map(order.map((e) => [e.token_id, { id: e.token_id, owner_user_id: owners[e.token_id] }])),
+      },
+      rollMyInitiative: vi.fn(),
+    };
+  }
+  const rollButtons = (container) => [...container.querySelectorAll('.combat-init-strip__roll')];
+
+  afterEach(() => { cleanup(); });
+
+  it('shows on a player\'s own card until they have rolled, and rolls that token', () => {
+    const ui = rollUi({ isGM: false });
+    const { container } = render(h(CombatInitiativeStrip, { ui, vertical: true }));
+    const buttons = rollButtons(container);
+    expect(buttons.map((b) => b.closest('li').getAttribute('data-row-key'))).toEqual(['tok-a']);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Roll initiative for Aria');
+    fireEvent.click(buttons[0]);
+    expect(ui.rollMyInitiative).toHaveBeenCalledWith('tok-a');
+  });
+
+  it('keeps a press on Roll from starting a drag of its card by mouse or finger', () => {
+    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: false }), vertical: true }));
+    const row = /** @type {HTMLElement} */ (container.querySelector('.combat-init-strip__row'));
+    const reached = vi.fn();
+    row.addEventListener('mousedown', reached);
+    row.addEventListener('touchstart', reached);
+    const [roll] = rollButtons(container);
+    fireEvent.mouseDown(roll);
+    fireEvent.touchStart(roll);
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('shows for the GM on every card still waiting, as in the full tracker', () => {
+    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: true }), vertical: true }));
+    expect(rollButtons(container)).toHaveLength(3);
+  });
+
+  it('stays off the horizontal strip, which the full tracker serves', () => {
+    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: false }) }));
+    expect(rollButtons(container)).toHaveLength(0);
   });
 });

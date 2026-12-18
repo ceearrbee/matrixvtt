@@ -11,6 +11,7 @@ import { tokensInRect } from '../token-marquee.js';
 import { completeFogArea } from './fog.js';
 import { oneShotMapModeSignal } from '../../state/ui-signals.js';
 import { recordCalibrationBox } from './grid-calibration.js';
+import { tokenHitSkip } from '../view-as-player.js';
 
 // A press that barely moved is a click, not a drag, so the marquee
 // hands it back rather than replacing the selection with nothing.
@@ -50,12 +51,12 @@ function commitSelection(mr, rect) {
   const width = Math.abs(rect.x2 - rect.x1);
   const height = Math.abs(rect.y2 - rect.y1);
   if (width < DRAG_THRESHOLD_PX && height < DRAG_THRESHOLD_PX) return;
-  const isGM = mr.state.isGM?.() === true;
+  const skip = tokenHitSkip(mr);
   mr.setSelectedTokens?.(tokensInRect({
     tokens: mr.state.tokens,
     rect,
     cellPx: mr.state.map?.cell_px || 40,
-    isVisible: isGM ? null : (t) => mr.state.isTokenVisibleToPlayer?.(t) !== false,
+    isVisible: (t) => !skip(t),
   }));
   mr._suppressNextClick = true;
 }

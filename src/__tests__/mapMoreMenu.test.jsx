@@ -1,6 +1,6 @@
 /**
  * Undo, Redo and the three zoom controls sit behind one "More" menu so
- * the Nav group is Select, Measure, Ping and (GM) View as player. The
+ * the Nav group is Select, Measure, Ping and (GM) Player view. The
  * menu is a WAI-ARIA menu button: arrows move, Escape closes, and focus
  * returns to the button.
  */
@@ -37,10 +37,10 @@ const items = (c) => [...c.querySelectorAll('[role="menuitem"]')];
 const open = (c) => { fireEvent.click(more(c)); return items(c); };
 
 describe('the Nav group is lean', () => {
-  it('a GM sees Select, Measure, Ping, View as player and More', () => {
+  it('a GM sees Select, Measure, Ping, Player view and More', () => {
     const { container } = render(h(DrawToolbar, { ui: makeUi() }));
     expect(controls(container).map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Select/Move tool (V)', 'Measure tool (M)', 'Ping tool (G)', 'View as player', 'More map actions',
+      'Select/Move tool (V)', 'Measure tool (M)', 'Ping tool (G)', 'Player view', 'More map actions',
     ]);
   });
 

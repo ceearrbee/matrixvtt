@@ -16,12 +16,14 @@ import { confirmed } from '../../ui/confirm-dialogs.jsx';
 import { describeNetworkError } from '../../utils/errorHandling.js';
 import { hasRoomsSignal } from './has-rooms.js';
 
-export async function renderPendingInvites(app, client) {
+/** `fresh` are invites the watch saw, which a cached invite-list reply can still lack. */
+export async function renderPendingInvites(app, client, fresh = []) {
   const list = app.doc.getElementById('invites-list');
   const heading = app.doc.getElementById('invites-heading');
   if (!list || !heading) return;
 
-  const invites = await client.getInvitedRooms();
+  const listed = await client.getInvitedRooms();
+  const invites = [...listed, ...fresh.filter((inv) => !listed.some((l) => l.roomId === inv.roomId))];
   if (invites.length === 0) {
     heading.style.display = 'none';
     list.replaceChildren();

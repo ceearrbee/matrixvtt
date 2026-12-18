@@ -78,9 +78,10 @@ const KINDS = {
   attributes: FieldAttributes,
 };
 
-export function renderFormFields(ui, entity, isEdit) {
+/** `npc` renders only the fields the ruleset marks `npc: true`, for the creature form. */
+export function renderFormFields(ui, entity, isEdit, { npc = false } = {}) {
   const fields = ui.state.settings?.systemConfig?.character_form?.fields;
-  return dispatchSections(KINDS, fields, (config, i) => ({
+  return dispatchSections(KINDS, npc ? fields?.filter((f) => f?.npc) : fields, (config, i) => ({
     key: i, ui, config, entity, isEdit, inSection: false,
   }));
 }

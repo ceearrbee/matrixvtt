@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Endpoints:
+Local addresses:
 - `http://localhost:5173/`: Widget entrypoint
 - `http://localhost:5173/app.html`: Standalone entrypoint
 
@@ -19,13 +19,13 @@ Endpoints:
 
 Standalone mode is a static browser client interacting directly with Matrix Client-Server APIs. It lacks a custom backend and offline support.
 
-Execution flow:
+How it works:
 1. Access `app.html`.
 2. Authenticate with a Matrix homeserver.
 3. Select or create a room.
 4. Initialize the VTT and share state with widget users in the room.
 
-Operational characteristics:
+What the browser keeps:
 - Authentication state persists locally across browser restarts, following the same client-side storage model as Element Web.
 - Recent room metadata is cached locally.
 - Signing out clears the stored credentials from the browser.
@@ -46,12 +46,14 @@ Local testing (Element):
 /addwidget https://localhost:5173/matrixvtt/?matrix_user_id=$matrix_user_id&matrix_room_id=$matrix_room_id
 ```
 
-Production deployment:
+Hosted version:
 ```text
-/addwidget https://your-host.example/matrixvtt/?matrix_user_id=$matrix_user_id&matrix_room_id=$matrix_room_id
+/addwidget https://ceearrbee.github.io/matrixvtt/?matrix_user_id=$matrix_user_id&matrix_room_id=$matrix_room_id
 ```
 
-Configuration notes:
+If you host MatrixVTT yourself, replace `https://ceearrbee.github.io/matrixvtt/` with your own address (see [Base Path Configuration](#base-path-configuration)).
+
+Rules for the widget URL:
 - The widget URL requires HTTPS.
 - Both `matrix_room_id` and `matrix_user_id` parameters are mandatory for state resolution and CORS compliance.
 - Explicit pathing (e.g., `/mvtt/index.html`) is required if the server rewrites the bare path.
@@ -59,7 +61,7 @@ Configuration notes:
 
 ## Matrix Requirements
 
-MatrixVTT prerequisites:
+What you need:
 - Reachable homeserver.
 - Accessible room.
 - Moderator or administrator privileges for state modification.
@@ -109,7 +111,7 @@ Self-hosted Element:
 Append `?userId=$matrix_user_id` to the widget URL. Required for homeservers restricting OpenID discovery via CORS or policy.
 
 ### Standalone Authentication Persistence
-Authentication persists across browser restarts until sign-out. Use Sign out (or Factory reset) to remove stored credentials from the browser. Room lists are retained locally.
+Authentication persists across browser restarts until sign-out. Use Sign out (or **Clear this browser**, under **Trouble signing in?** in the sidebar) to remove stored credentials from the browser. Room lists are retained locally.
 
 ### Session Initialization Failure
 Session creation requires room-state write capabilities. Ensure the account possesses moderator or administrator privileges.

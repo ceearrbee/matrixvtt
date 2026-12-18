@@ -4,7 +4,7 @@
  * tabs. The legacy `[data-tab="log"]` selector is gone - assertions
  * target the channel-rail `.log-panel` surface directly.
  */
-import { test, expect, waitForVttShell } from './fixtures/logged-in.js';
+import { test, expect, waitForVttShell, showMobilePane } from './fixtures/logged-in.js';
 
 test.describe('log panel', () => {
   test('renders the channel-rail log panel root', async ({ page }) => {
@@ -12,8 +12,10 @@ test.describe('log panel', () => {
     await expect(page.locator('.log-panel').first()).toBeVisible({ timeout: 10_000 });
   });
 
-  test('exposes a search / filter affordance', async ({ page }) => {
+  test('exposes a search / filter affordance', async ({ page, isMobile }) => {
     await waitForVttShell(page);
+    // The collapsed chat under the phone's map has no filter button.
+    if (isMobile) await showMobilePane(page, 'chat');
     // LogControls renders a trigger button (.log-controls__trigger)
     // that opens a search + filter popover. Either the trigger or the
     // popover's search input proves the surface is wired.

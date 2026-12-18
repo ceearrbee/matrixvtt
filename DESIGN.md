@@ -7,6 +7,14 @@ When this file and a component disagree, the component is the bug.
 North star: **"The Player's Almanac."** Quiet, bookish chrome; the tactical map
 and the words on a handout are the loudest things on screen, never the toolbar.
 
+## Two looks
+
+`src/ui/look.js` picks one of two shells. **Table** is the default. **Classic**
+is the earlier interface, behind Settings > Look; High Contrast and Nondescript
+always open it. Everything below applies to both looks unless a section names
+one. "The Table look" lists what Table changes. Classic stays as it is: a change
+made for Table must not alter it.
+
 ## Themes and the token contract
 
 Dark-default, four themes from one `--color-*` contract: Dark, Light, High
@@ -79,15 +87,109 @@ welcome / empty / onboarding surfaces only. Not for routine app chrome.
 
 ## Surfaces and elevation
 
-Flat by default. A docked surface (one that does not float above the app plane)
+This section describes Classic, and dialogs in both looks. Flat by default. A docked surface (one that does not float above the app plane)
 gets a **0.5px hairline border** and a tonal surface step, not a shadow.
 `box-shadow` is reserved for genuinely floating layers: modals, dropdowns,
 drawers, toasts (see the `floating-control` / `drawer-*` / `elev-*` shadow
 recipes in `design.json`). Corners stay at the 2-3px radius tokens.
 
+## The Table look
+
+Code: `src/ui/table/`, loaded only under Table. Every selector starts with
+`[data-shell="table"]`, because the stylesheets stay in the page after a switch
+back to Classic.
+
+### Color
+
+`table-tokens.css` is the only Table stylesheet that names a hex color;
+`tableMaterials.test.js` checks this. It redefines the surface, ink, border and
+status tokens on `:root`, so shared components and dialogs match without changes.
+
+- Both times of day are white paper with dark ink. **Evening** (Dark theme) is
+  the same paper with the light turned down: `#bfc1bf`, `#b5b7b5`, `#aaadab`.
+  **Day** (Light theme): `#f3f4f3`, `#e9ebea`, `#dcdfde`. The automatic theme
+  follows the system.
+- The background is one dark wood texture under a wash (`--table-wash`), shown
+  large so that it stays quieter than the map.
+- Paper is neutral white. No cream, gold or leather, and no glow.
+- Player fog is one solid dark gray (`--color-map-fog`). It must stay opaque,
+  because it hides what is under it.
+- Marks painted on the map have their own palette on `#map-canvas`.
+- Every ink and surface pair meets WCAG AA (`tableContrast.test.js`). Put text on
+  an object, never directly on the wood.
+
+### Materials
+
+`materials.css` holds wood, paper (`.table-paper`) and black plastic
+(`.table-plastic`, which swaps the palette for everything on it). The shape of
+one object is in the file of that object.
+
+| Part | Object |
+|---|---|
+| Story and journal | Wire-bound ruled notebook |
+| Sheet | Printed form with a black line around it |
+| Cards | Ruled index cards |
+| Dice | Faceted dice in a plastic tray with a blue mat |
+| Map tools, phone bar | Black plastic |
+| Turn order | Folded name cards |
+| GM screen | Folded board with three sheets clipped to it |
+| Room notice | Yellow sticky note |
+
+Story text sits on the ruled lines: names and text take whole 28px lines. Do not
+turn an object that holds controls or numbers, because turned text looks ragged.
+
+### Objects
+
+An object stays only if it shows a state, can be handled, and confirms what
+happened.
+
+| Object | State | Handling | Confirmation |
+|---|---|---|---|
+| End turn button | Who has the turn | Press to end the turn | The button names the next person |
+| Dots | Action, bonus action, reaction, or points | Press, or play a card | Empty ring |
+| Cards | Ready or sunk | Press; a sunk card takes a second press | The card sinks, the story records it |
+| Sheet | Hit points or stress, conditions | Press the number or box | The boxes fill |
+| Dice | Who threw (color), result | Press Roll | The dice stay on their faces |
+| GM screen | Private or shown | Drag past it, or press Show | The story says what the GM shows |
+
+Map tools are one list of plain line icons. Draw is a toggle that opens the
+drawing tools below it. Every drag also has a button for keyboard and touch.
+
+A control that is rarely needed waits in a menu: the guide and the people in the
+room are in the campaign menu, and the dice tray names who sees a roll only when
+that is not everyone.
+
+### Elevation and shape
+
+An object lies on the table with a small shadow (`--table-lie`). A raised card,
+the notebook and the card with the turn have a larger one (`--table-lift`). A
+sunk card is darker. A 2px ring inside the card marks the turn card and the card
+that asks for a second press. Dots and avatars are round. Light comes from the
+top left.
+
+### Type
+
+The same three families and roles. Work Sans sets controls, cards and numbers.
+Source Serif 4 sets handouts, notes and other text to read.
+
+### Layout
+
+- **1100px and up:** tools and turn cards on the left, map in the middle,
+  notebook on the right, your seat along the front edge.
+- **769 to 1099px:** the same, with the front edge lowered at first. Lower works
+  at every width while a map is down.
+- **768px and under:** one pane at a time: Table, Book, and Sheet (players) or
+  Screen (GM).
+- **No map down:** the open book takes the middle and the tool rail is absent.
+
+### Motion
+
+Dice tumble for 0.5s and cards rise or sink in 0.25s. Both stop under reduced
+motion, and the state stays readable from position, color and text.
+
 ## Motion and accessibility
 
-- WCAG 2.1 AA across all four themes.
+- WCAG 2.1 AA across all four themes and both looks.
 - `prefers-reduced-motion: reduce` neutralizes all animation/transition; the
   override sits at the top of `styles.css` and must not be overridden.
 - Keep the **2px focus ring at 2px offset** on every interactive element
@@ -118,15 +220,17 @@ Shared building blocks (reuse before inventing):
 
 ## The rules (do / don't)
 
-Do: ration Table Blue to live/selected/focused/primary; separate docked surfaces
-with the hairline and tonal steps, not shadow; set prose in Source Serif 4 and
+Do: ration the accent to live/selected/focused/primary; in Classic, separate
+docked surfaces with the hairline and tonal steps, not shadow; in Table, add an
+object only when it passes the three checks; set prose in Source Serif 4 and
 everything else in Work Sans; pair every status color with an icon or label; keep
 the 2px focus ring; reach for `--space-*` / `--border-radius-*` / `--z-*` tokens.
 
 Don't: rebuild a wall-of-panels HUD (use mode-gated progressive disclosure);
 drift into SaaS dashboard tropes (gradient hero metrics, identical icon-card
-grids); add fantasy skeuomorphism (parchment, faux leather, filigree, Ren-fair
-fonts); collapse into a chat clone; use a colored border-stripe >1px as an
-accent; use gradient text, glassmorphism, or a second accent; put the eyebrow on
-routine chrome; shadow a docked (non-floating) surface; hardcode a hex or literal
-color name where a token exists.
+grids); add fantasy decoration (scrolls, filigree, Ren-fair fonts) to either
+look, or Table's materials to Classic; use cream paper, gold or leather;
+collapse into a chat clone; use a colored border-stripe >1px as an accent;
+use gradient text, glassmorphism, or a second accent; put the eyebrow on routine
+chrome; shadow a docked (non-floating) surface in Classic; hardcode a hex or
+literal color name where a token exists; name a game system in `src/ui/table/`.

@@ -94,7 +94,7 @@ describe('renderVisionMask darkvision tint', () => {
 describe('fog auto-reveal uses max(vision, darkvision)', () => {
   function smGM(token) {
     const sm = {
-      tokens: new Map([[token.id, token]]),
+      tokens: new Map([[token.id, { map_id: 'm', ...token }]]),
       walls: new Map(),
       maps: new Map([['m', { width_cells: 10, height_cells: 10, cell_px: 40 }]]),
       activeMapId: 'm',

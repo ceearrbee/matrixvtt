@@ -155,6 +155,27 @@ describe('createMapBgLayer', () => {
     api2.dispose();
   });
 
+  // An mxc image gets its src only after the authenticated download, so
+  // Konva sees no load to wait for; the next render must repaint it.
+  it('repaints an image layer once its image loads', () => {
+    const mr = makeMr();
+    const pending = pendingImage();
+    mr._tokenImages.set('mxc://hs/map', pending);
+    const api2 = createMapBgLayer(stage, mr);
+    mapsSignal.value = new Map([['m1', {
+      id: 'm1', width_cells: 4, height_cells: 4, cell_px: 40, image_url: 'mxc://hs/map',
+    }]]);
+    activeMapIdSignal.value = 'm1';
+    const before = api2.layer.find('Image')[0];
+
+    pending.complete = true;
+    pending.naturalWidth = 512;
+    api2.sync();
+
+    expect(api2.layer.find('Image')[0]).not.toBe(before);
+    api2.dispose();
+  });
+
   it('keeps image layers above a tile fill', () => {
     mapsSignal.value = new Map([['m1', {
       id: 'm1', width_cells: 4, height_cells: 4, cell_px: 40,

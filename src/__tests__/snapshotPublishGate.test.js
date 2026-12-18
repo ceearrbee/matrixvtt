@@ -37,6 +37,29 @@ describe('publishYjsSnapshot permission gate', () => {
   });
 });
 
+describe('the room power levels for the snapshot event', () => {
+  const withLevels = (canEdit, powerLevels) => Object.assign(makeSm(canEdit), {
+    powerLevels, widgetManager: { ...makeSm(canEdit).widgetManager, userId: '@gm:x' },
+  });
+
+  it('skips the publish when this user is below the level the room sets for snapshots', async () => {
+    const sm = withLevels(true, { users: { '@gm:x': 50 }, events: { 'com.matrixvtt.yjs.snapshot': 100 } });
+    expect(await publishYjsSnapshot(sm)).toBe(false);
+    expect(sm.sendStateEvent).not.toHaveBeenCalled();
+  });
+
+  it('skips the boot republish for the same user without reading the room', async () => {
+    const sm = withLevels(true, { users: { '@gm:x': 50 }, state_default: 100 });
+    expect(await republishSnapshotIfMissing(sm)).toBe(false);
+    expect(sm.widgetManager.getApi).not.toHaveBeenCalled();
+  });
+
+  it('publishes when this user meets the level', async () => {
+    const sm = withLevels(true, { users: { '@gm:x': 100 }, events: { 'com.matrixvtt.yjs.snapshot': 100 } });
+    expect(await publishYjsSnapshot(sm)).toBe(true);
+  });
+});
+
 describe('republishSnapshotIfMissing permission gate', () => {
   it('short-circuits for non-editors without touching the api', async () => {
     const sm = makeSm(false);

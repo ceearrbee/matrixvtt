@@ -106,25 +106,3 @@ export async function syncHPFromToken(state, tokenId, token) {
     }
   }
 }
-
-/**
- * Sync linked character/NPC sheets after a bulk token HP mutation (e.g. healAll).
- */
-export async function syncSheetsForTokens(state, tokensMap) {
-  if (!state || !tokensMap) return;
-  const seenSheets = new Set();
-  for (const token of tokensMap.values()) {
-    const sheetId = token?.sheet_id;
-    if (!sheetId || seenSheets.has(sheetId)) continue;
-    seenSheets.add(sheetId);
-    const { hp_current: hpCurrent, hp_max: hpMax } = token;
-    const pc = state.characters?.get?.(sheetId);
-    if (pc && hpDiffers(pc, hpCurrent, hpMax) && typeof state.updateCharacter === 'function') {
-      await state.updateCharacter(sheetId, withHP(pc, hpCurrent, hpMax)).catch(() => {});
-    }
-    const npc = state.npcs?.get?.(sheetId);
-    if (npc && hpDiffers(npc, hpCurrent, hpMax) && typeof state.updateNPC === 'function') {
-      await state.updateNPC(sheetId, withHP(npc, hpCurrent, hpMax)).catch(() => {});
-    }
-  }
-}

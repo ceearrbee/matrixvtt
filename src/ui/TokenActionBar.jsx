@@ -62,7 +62,7 @@ export function TokenActionBar({ ui }) {
     ...actions.map((a) => h('button', {
       key: a.id,
       type: 'button',
-      class: 'dbt dbt--sm',
+      class: a.danger ? 'dbt dbt--sm dbt--danger' : 'dbt dbt--sm',
       'data-bar-action': a.id,
       onClick: () => a.run(ui),
     }, a.label)),

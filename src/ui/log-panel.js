@@ -15,6 +15,7 @@ import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandli
 import { setSyncPhase } from './sync/sync-progress.js';
 import { formatSceneRootBody, formatSayLogBody } from './chat-log-format.js';
 import { canSpeakAsToken } from '../state/reader.js';
+import { wikilinkTargets } from './wikilink-refs.js';
 
 const MAX_LOG_ENTRIES = 2000;
 
@@ -168,17 +169,7 @@ export async function backfillRecentHistory(ui, { minEntries = 25, maxPages = 12
 }
 
 function _processHistoricalMessages(ui, messages) {
-  const resolveEntity = {
-    refs: {
-      characters: ui.state?.characters,
-      npcs: ui.state?.npcs,
-      items: ui.state?.items,
-      spells: ui.state?.spells,
-      maps: ui.state?.maps,
-      fallback: true,
-    },
-    tables: ui.state?.tables,
-  };
+  const resolveEntity = wikilinkTargets(ui.state, { fallback: true });
   for (const e of messages.reverse()) {
     ui._seenLogEventIds.add(e.event_id);
     const body = e.content.body ?? '';

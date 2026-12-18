@@ -6,7 +6,7 @@ import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import { h } from 'preact';
 import { ArrivalSurfaces } from '../ui/ArrivalSurfaces.jsx';
 import { setupInviteOpenSignal } from '../ui/arrival-queue.js';
-import { requestTourOffer, tourStepsSignal, tourOfferSignal } from '../ui/tour/tour-state.js';
+import { endTour } from '../ui/tour/tour-state.js';
 import { showNextStepsAgain } from '../ui/next-steps-session.js';
 import {
   mapsSignal, tokensSignal, charactersSignal, initiativeSignal, roomMembersSignal, roomAccessSignal,
@@ -47,8 +47,7 @@ beforeEach(() => {
   showNextStepsAgain('@gm:hs');
   showNextStepsAgain('@pl:hs');
   setupInviteOpenSignal.value = false;
-  tourStepsSignal.value = null;
-  tourOfferSignal.value = null;
+  endTour();
   mapsSignal.value = new Map();
   tokensSignal.value = new Map();
   charactersSignal.value = new Map();
@@ -61,7 +60,6 @@ afterEach(cleanup);
 describe('one arrival surface at a time', () => {
   it('a new GM sees the privacy notice, then Next steps, then the tour offer', () => {
     const ui = makeUi();
-    requestTourOffer(ROOM);
     const { container } = render(h(ArrivalSurfaces, { ui }));
     expect(shown(container)).toEqual({ privacy: true, nextSteps: false, tour: false });
 
@@ -77,7 +75,6 @@ describe('one arrival surface at a time', () => {
 
   it('shows nothing while the setup invite modal is open', () => {
     const ui = makeUi();
-    requestTourOffer(ROOM);
     setupInviteOpenSignal.value = true;
     const { container } = render(h(ArrivalSurfaces, { ui }));
     expect(shown(container)).toEqual({ privacy: false, nextSteps: false, tour: false });
@@ -89,7 +86,6 @@ describe('one arrival surface at a time', () => {
   it('offers the tour in place of Next steps once the first chip is done', () => {
     const ui = makeUi();
     localStorage.setItem(`vtt:readable-notice-seen:${ROOM}::@gm:hs`, '1');
-    requestTourOffer(ROOM);
     const { container } = render(h(ArrivalSurfaces, { ui }));
     expect(shown(container)).toEqual({ privacy: false, nextSteps: true, tour: false });
 

@@ -168,7 +168,7 @@ describe('buildStarterScene with ruleset sample foes', () => {
               expect(npc[section.current_field]).toBeLessThanOrEqual(npc[section.max_field]);
             }
             if (section.kind === 'resource_pool') expect(npc[section.field]).toBeTypeOf('number');
-            if (section.kind === 'wounds') expect(Array.isArray(npc.wounds)).toBe(true);
+            if (section.kind === 'wounds') expect(npc[section.field]).toBeTypeOf('number');
             for (const track of section.kind === 'box_track' ? section.tracks : []) {
               expect(npc[section.field][track.name]).toHaveLength(track.capacities.length);
             }

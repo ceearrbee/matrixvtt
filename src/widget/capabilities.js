@@ -17,6 +17,7 @@ export const RECEIVABLE_STATE_TYPES = [
 const SENDABLE_STATE_TYPES = [...RECEIVABLE_STATE_TYPES];
 
 const ROOM_METADATA_STATE_TYPES = [
+  EVENT_TYPES.ROOM_CREATE,
   EVENT_TYPES.ROOM_NAME,
   EVENT_TYPES.ROOM_TOPIC,
   EVENT_TYPES.POWER_LEVELS,
@@ -128,12 +129,14 @@ const PLAYER_EVENT_LEVELS = {
 /**
  * Produce an updated power-levels content object that promotes GMs to 50 and
  * assigns the GM/player event thresholds. Non-destructive: unknown fields on
- * `current` pass through untouched.
+ * `current` pass through untouched. Room creators (version 12) are skipped,
+ * because the homeserver rejects a power_levels event that lists one.
  */
-export function computeNewPowerLevels(current, gmUserIds) {
+export function computeNewPowerLevels(current, gmUserIds, creators = []) {
   const users = { ...current.users };
   const defaultLevel = current.users_default ?? 0;
   for (const gmId of gmUserIds) {
+    if (creators.includes(gmId)) continue;
     if ((users[gmId] ?? defaultLevel) < 50) users[gmId] = 50;
   }
   return {

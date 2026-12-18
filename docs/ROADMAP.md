@@ -9,9 +9,6 @@ If one of them matters to your table, say so in an [issue](https://github.com/ce
 
 ## Maps
 
-**Map thumbnails.** The map list shows names only. A small picture of each map would make it easier to find the
-right one.
-
 **Darkvision and light falloff.** Lights have a hard edge, and darkvision is a tinted ring past normal sight.
 Bright light that fades to dim, and darkvision that follows the ruleset, would bring vision closer to how most
 systems describe it.

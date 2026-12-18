@@ -25,6 +25,7 @@ import { App } from '../ui/App.jsx';
 import { resetUiSignals } from '../state/ui-signals.js';
 import { startTour, endTour } from '../ui/tour/tour-state.js';
 import { dismissNextSteps, showNextStepsAgain } from '../ui/next-steps-session.js';
+import './helpers/classic-look.js';
 
 function makeUi() {
   return /** @type {any} */ ({
@@ -59,7 +60,7 @@ describe('tour in the shell', () => {
     map.getBoundingClientRect = () => /** @type {any} */ ({
       left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300,
     });
-    act(() => { startTour(false); });
+    act(() => { startTour(); });
     expect(document.querySelector('.tour-popover')).not.toBeNull();
   });
 });

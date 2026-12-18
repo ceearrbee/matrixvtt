@@ -20,8 +20,9 @@ const INVITE_SYNC_FILTER = JSON.stringify({
 const RETRY_BACKOFF_MS = 10000;
 
 /**
- * Start the invite long-poll. `onInvites` fires when new invites
- * arrive so the caller can re-render the invites section.
+ * Start the invite long-poll. `onInvites` gets the new invites from the
+ * reply itself: Synapse caches identical /sync replies for minutes, so a
+ * fresh invite-list fetch can come back without them.
  * `app.inviteAbort` holds the AbortController; `stopInvitePolling`
  * aborts and detaches.
  */
@@ -45,9 +46,9 @@ export function startInvitePolling(app, client, onInvites) {
       try {
         const data = await client.sync(since, 30000, INVITE_SYNC_FILTER, controller.signal);
         since = data?.next_batch || since;
-        const invites = data?.rooms?.invite || {};
-        if (Object.keys(invites).length > 0 && !controller.signal.aborted) {
-          onInvites();
+        const invites = client.invitesIn(data);
+        if (invites.length > 0 && !controller.signal.aborted) {
+          onInvites(invites);
         }
       } catch (err) {
         if (controller.signal.aborted) return;

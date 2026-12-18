@@ -18,7 +18,7 @@ vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
   useSensor: vi.fn(),
   useSensors: vi.fn(() => []),
-  PointerSensor: {},
+  MouseSensor: {}, TouchSensor: {},
   closestCenter: vi.fn(),
 }));
 vi.mock('@dnd-kit/sortable', () => ({
@@ -151,6 +151,12 @@ describe('the GM keeps their own controls', () => {
     expect(container.querySelector('.combat-tab__turn-actions [data-action="end-turn"]')).not.toBeNull();
     expect(container.querySelector('.ie__end-turn')).not.toBeNull();
     expect(yourTurnLabels(container).length).toBeGreaterThan(0);
+  });
+
+  it('the turn order list holds only list items', () => {
+    const { container } = render(h(CombatTab, { ui: gm() }));
+    const children = [...container.querySelector('.initiative-entries').children];
+    expect(children.map((el) => el.getAttribute('role'))).toEqual(['listitem', 'listitem']);
   });
 });
 

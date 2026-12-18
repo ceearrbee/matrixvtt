@@ -6,13 +6,19 @@
 import { h } from 'preact';
 import { CombatIcon, DiceIcon } from './icons/index.jsx';
 import { useRef, useState } from 'preact/hooks';
-import { resolveAttack } from './attack-modal.js';
+import { resolveAttack, tellAttack } from './attack-modal.js';
 import { tokensSignal, charactersSignal, npcsSignal } from '../state/signals.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { tokensOnActiveMap } from './combat/initiative-entry.js';
 import { buildCombatAction } from '../chat/vtt-action.js';
-import { ACTION_TYPES, VTT_ACTION_FIELD } from '../utils/constants.js';
+import { ACTION_TYPES } from '../utils/constants.js';
+import { sheetOf } from '../map/actions/harm-models.js';
+import { applyDamage } from '../map/actions/combat.js';
+import { rerollPool, spendPoint } from './narrative/reroll.js';
+import { resolveCharacterActions } from './play-actions/sources.js';
+
+const attacksOf = (state, token) => resolveCharacterActions(sheetOf(state, token), { filter: 'attack' });
 
 function SelectMode({ ui, attackerTokenId, targetTokenId, onConfirm, onClose }) {
   // Subscribe so the attacker's sheet, attacks, and target name stay
@@ -20,10 +26,7 @@ function SelectMode({ ui, attackerTokenId, targetTokenId, onConfirm, onClose }) 
   tokensSignal.value; charactersSignal.value; npcsSignal.value;
   const selectRef = useRef(null);
   const attackerToken = ui.state.tokens.get(attackerTokenId);
-  const sheet = ui.state.characters.get(attackerToken.sheet_id) || ui.state.npcs.get(attackerToken.sheet_id);
-  const attacks = sheet?.attacks?.length
-    ? sheet.attacks
-    : [{ name: 'Unarmed Strike', attack_bonus: 0, damage: '1', damage_type: 'bludgeoning' }];
+  const attacks = attacksOf(ui.state, attackerToken);
   const targetToken = ui.state.tokens.get(targetTokenId);
 
   const confirm = () => onConfirm(attacks[parseInt(selectRef.current.value)]);
@@ -52,43 +55,60 @@ function SelectMode({ ui, attackerTokenId, targetTokenId, onConfirm, onClose }) 
 function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }) {
   // Subscribe so the target dropdown picks up tokens added/removed
   // while the modal is open.
-  tokensSignal.value;
+  tokensSignal.value; charactersSignal.value; npcsSignal.value;
   const targetRef = useRef(null);
   const resultRef = useRef(null);
   const rollingRef = useRef(false);
-  const [rolled, setRolled] = useState(false);
+  const [rolled, setRolled] = useState(/** @type {{ total: number, final: boolean } | null} */ (null));
   const attackerToken = ui.state.tokens.get(attackerTokenId);
   const isGM = ui.state.isGM();
 
   const targets = [];
   for (const [tid, t] of tokensOnActiveMap(ui)) {
     if (tid === attackerTokenId) continue;
-    if (!isGM && t.visible === false) continue;
+    if (!isGM && ui.state.isTokenVisibleToPlayer?.(t) === false) continue;
     targets.push([tid, t]);
   }
 
   const bonusStr = attackData.attack_bonus != null
     ? (attackData.attack_bonus >= 0 ? `+${attackData.attack_bonus}` : `${attackData.attack_bonus}`)
     : '±0';
+  const judged = ui.state.settings?.systemConfig?.combat?.defenseKey !== null;
+  const dieStr = attackData.attack_die ? `d${attackData.attack_die} ` : '';
 
-  const onRoll = async () => {
-    if (rolled || rollingRef.current) return;
+  const sheet = sheetOf(ui.state, attackerToken);
+  const pool = rolled && !rolled.final && rerollPool(ui.state.settings?.systemConfig, sheet);
+
+  const onReroll = async () => {
+    if (rollingRef.current) return;
+    // Held across the write, so a second press cannot spend another point.
+    rollingRef.current = true;
+    const spent = await spendPoint(ui, sheet, pool);
+    rollingRef.current = false;
+    if (spent) await roll({ ...attackData, best: rolled.total, note: [pool.reroll.note, attackData.note].filter(Boolean).join(', ') });
+  };
+
+  const roll = async (attack) => {
+    if (rollingRef.current) return;
     rollingRef.current = true;
     try {
       const targetId = targetRef.current?.value;
-      const didRoll = await resolveAttack(ui, attackerTokenId, targetId, attackData, resultRef.current);
-      if (!didRoll) return;
-      setRolled(true);
+      const result = await resolveAttack(ui, attackerTokenId, targetId, attack, resultRef.current);
+      if (!result) return;
+      setRolled(result);
       const applyBtn = /** @type {HTMLButtonElement | null} */ (resultRef.current?.querySelector('#apply-damage-btn'));
       if (applyBtn) {
         applyBtn.addEventListener('click', async () => {
           const damageTotal = parseInt(applyBtn.dataset.damage, 10);
-          await ui.mapRenderer?.applyDamage(targetId, damageTotal, {
-            action_id: applyBtn.dataset.actionId,
-            actor_token_id: attackerTokenId,
-          });
-          await ui.markCombatActionUsed?.(attackerTokenId, 'action_used');
+          const action = { action_id: applyBtn.dataset.actionId, actor_token_id: attackerTokenId };
+          // The damage writes through the state, so it lands with no map mounted too.
+          const landed = ui.mapRenderer
+            ? await ui.mapRenderer.applyDamage(targetId, damageTotal, action)
+            : await applyDamage({ state: ui.state }, targetId, damageTotal, action);
+          if (!landed) return;
+          await ui.markCombatActionUsed?.(attackerTokenId, attackData.cost ?? 'action_used');
           applyBtn.disabled = true;
+          setRolled({ ...result, final: true });
           applyBtn.textContent = `✓ Applied ${damageTotal} damage`;
         });
       }
@@ -105,15 +125,19 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
             actor_token_id: attackerTokenId,
             target_token_id: targetId,
           });
-          await ui.chat?._send?.(
+          await tellAttack(
+            ui,
             `**${attackerToken.name}** rolled **${damageTotal}**${dmgType} damage against **${target?.name || 'target'}** (GM to apply).`,
-            { [VTT_ACTION_FIELD]: action },
+            action,
           );
-          await ui.markCombatActionUsed?.(attackerTokenId, 'action_used');
+          await ui.markCombatActionUsed?.(attackerTokenId, attackData.cost ?? 'action_used');
           postBtn.disabled = true;
+          setRolled({ ...result, final: true });
           postBtn.textContent = `✓ Posted ${damageTotal} damage to chat`;
         });
       }
+      // A card names its cost and pays it on a miss too. A reroll is the same attack.
+      if (attackData.cost && attack.best === undefined) await ui.markCombatActionUsed(attackerTokenId, attackData.cost, attackData.uses);
     } finally {
       rollingRef.current = false;
     }
@@ -127,7 +151,7 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
   }, [
         h('div', { style: 'margin-bottom:var(--space-xl);' }, [
           h('div', { style: 'font-size:var(--font-size-xs);color:var(--color-text-secondary);margin-bottom:var(--space-sm);' }, [
-            h('strong', null, attackerToken.name), ` · ${bonusStr} to hit`,
+            h('strong', null, attackerToken.name), judged ? ` · ${dieStr}${bonusStr} to hit` : attackData.description && ` · ${attackData.description}`,
             attackData.damage ? ` · ${attackData.damage}${attackData.damage_type ? ` ${attackData.damage_type}` : ''}` : '',
           ]),
           h('div', { class: 'form-group' }, [
@@ -136,7 +160,7 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
               class: 'form-select', id: 'attack-target', ref: targetRef,
               title: 'Select the creature you are targeting',
               onChange: () => {
-                setRolled(false);
+                setRolled(null);
                 if (resultRef.current) resultRef.current.innerHTML = '';
               },
             }, targets.map(([tid, t]) => h('option', { value: tid, selected: tid === targetTokenId }, t.name))),
@@ -144,7 +168,8 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
         ]),
         h('div', { id: 'attack-result-area', ref: resultRef }),
         h('div', { class: 'form-actions' }, [
-          h('button', { class: 'btn-primary', onClick: onRoll, disabled: rolled, 'aria-label': 'Roll the attack dice', title: 'Roll the attack with its modifiers' }, [h(DiceIcon, {}), ' Roll Attack']),
+          h('button', { class: 'btn-primary', onClick: () => roll(attackData), disabled: !!rolled, 'aria-label': 'Roll the attack dice', title: 'Roll the attack with its modifiers' }, [h(DiceIcon, {}), ' Roll Attack']),
+          pool && h('button', { class: 'btn-secondary', id: 'attack-reroll-btn', onClick: onReroll }, pool.reroll.label),
       h('button', { class: 'btn-secondary', onClick: onClose, 'aria-label': 'Close attack modal', title: 'Finish and close' }, 'Close'),
     ]),
   ]);
@@ -179,11 +204,11 @@ export async function openAttackSelectModal(ui, targetTokenId) {
   const attackerToken = ui.state.tokens.get(attackerTokenId);
   if (!attackerToken) return;
 
-  const sheet = ui.state.characters.get(attackerToken.sheet_id) || ui.state.npcs.get(attackerToken.sheet_id);
-  const attacks = sheet?.attacks?.length
-    ? sheet.attacks
-    : [{ name: 'Unarmed Strike', attack_bonus: 0, damage: '1', damage_type: 'bludgeoning' }];
-
+  const attacks = attacksOf(ui.state, attackerToken);
+  if (attacks.length === 0) {
+    ui._toast(`${attackerToken.name} has no attacks on their sheet.`, 'warn');
+    return;
+  }
   if (attacks.length === 1) {
     await ui._showAttackModal(attackerTokenId, attacks[0], targetTokenId);
     return;

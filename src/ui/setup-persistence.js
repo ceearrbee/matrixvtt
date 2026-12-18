@@ -8,6 +8,7 @@
  */
 
 import { logger } from '../utils/logger.js';
+import { VTTError, ErrorType } from '../utils/errorHandling.js';
 import { esc } from '../utils/domHelpers.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { plSplitFailedSignal } from '../state/ui-signals.js';
@@ -94,10 +95,9 @@ export async function saveInitialState(ui, onProgress) {
   const initiative = ui.state.initiative;
   const settings   = { ...ui.state.settings };
 
-  if (!map) {
-    logger.error('UI', 'saveInitialState: map is null at start - aborting save');
-    ui._toast('Campaign could not be saved: the map is missing. Reload and try again.', 'error');
-    return;
+  // A room that opens with its map put away has no active map by design.
+  if (!map && ui.state.activeMapId) {
+    throw new VTTError(ErrorType.STATE_WRITE, 'The campaign map is missing, so nothing was saved. Reload and try again.');
   }
 
   try {

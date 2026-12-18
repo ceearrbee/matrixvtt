@@ -292,7 +292,8 @@ export class WidgetManager {
   /**
    * Fetch media through the host client, which holds the access token a
    * widget is never given. Returns null when the host cannot, so the
-   * caller falls back rather than showing nothing.
+   * caller falls back rather than showing nothing. The host API has no
+   * thumbnail call, so a requested size is ignored and the full file comes back.
    */
   async downloadMedia(mxc) {
     const api = /** @type {any} */ (this.widgetApi);

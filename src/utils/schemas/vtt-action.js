@@ -21,6 +21,7 @@ const VttActionSchema = v.object({
   roll: v.optional(v.object({ total: v.pipe(v.number(), v.finite()) })),
   outcome: v.optional(v.picklist(Object.values(ATTACK_OUTCOMES))),
   delta: v.optional(v.pipe(v.number(), v.finite())),
+  effect: v.optional(v.pipe(v.string(), v.maxLength(120))),
   hp: v.optional(v.object({ after: hitPoints, max: hitPoints })),
 });
 

@@ -15,12 +15,36 @@ vi.mock('../ui/ScenesForum.jsx', () => ({ ScenesForum: () => h('div', { 'data-st
 const { LogContainer } = await import('../ui/LogContainer.jsx');
 const {
   activeMapToolSignal, oneShotMapModeSignal, logCollapsedSignal, resetUiSignals, bumpLogVersion,
+  activeChannelSignal,
 } = await import('../state/ui-signals.js');
+const { CHANNEL_KEYS } = await import('../utils/constants.js');
 const { act } = await import('preact/test-utils');
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ui = (isGM) => /** @type {any} */ ({ state: { isGM: () => isGM } });
 const strip = (host) => host.querySelector('.log-strip');
+
+describe('LogContainer scene view', () => {
+  let host;
+  beforeEach(() => { resetUiSignals(); host = document.createElement('div'); document.body.appendChild(host); });
+  afterEach(() => { render(null, host); host.remove(); resetUiSignals(); });
+
+  it('has a way back from a picked scene to the live log', async () => {
+    const back = () => /** @type {HTMLButtonElement} */ (host.querySelector('.log-container__back'));
+    render(h(LogContainer, { ui: ui(false) }), host);
+    expect(back()).toBeNull();
+
+    activeChannelSignal.value = `${CHANNEL_KEYS.SCENE_PREFIX}evt-1`;
+    await flush();
+    expect(host.querySelector('[data-stub="scenes"]')).not.toBeNull();
+
+    back().click();
+    await flush();
+    expect(activeChannelSignal.value).toBe(CHANNEL_KEYS.LIVE);
+    expect(host.querySelector('[data-stub="log-panel"]')).not.toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('.log-container__content'));
+  });
+});
 
 describe('LogContainer collapse', () => {
   let host;
@@ -62,6 +86,13 @@ describe('LogContainer collapse', () => {
     oneShotMapModeSignal.value = { kind: 'area', mode: 'reveal' };
     await flush();
     expect(strip(host)).not.toBeNull();
+  });
+
+  it('never collapses when the shell turns folding off', async () => {
+    render(h(LogContainer, { ui: ui(true), fold: false }), host);
+    activeMapToolSignal.value = 'wall';
+    await flush();
+    expect(strip(host)).toBeNull();
   });
 
   it('never collapses for a player', async () => {

@@ -72,4 +72,22 @@ test.describe('fog of war', () => {
 
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.revealed.length === 0);
   });
+
+  test('every map setup tool stays inside the toolbar, and More opens on the map', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a desktop window size');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await waitForVttReady(page);
+    await openFogPanel(page);
+    const inside = (inner, outer) => inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height;
+    const more = page.locator('[data-map-more]');
+    await more.scrollIntoViewIfNeeded();
+    expect(inside(await more.boundingBox(), await page.locator('.draw-toolbar').boundingBox())).toBe(true);
+    await more.click();
+    const menu = page.getByRole('menu', { name: 'More map actions' });
+    expect(inside(await menu.boundingBox(), await page.locator('.almanac-map').boundingBox())).toBe(true);
+    await page.keyboard.press('Escape');
+
+    await page.locator('#toggle-toolbar').click();
+    await expect.poll(async () => (await page.locator('.draw-toolbar__content').boundingBox()).height).toBe(0);
+  });
 });

@@ -73,7 +73,7 @@ describe('<CharacterSheet> - rendering', () => {
 
   it('renders the first two letters of the name in the avatar', () => {
     const { container } = render(h(CharacterSheet, { ui: mkUi({ currentCharacter: makeChar({ name: 'Arielle' }) }) }));
-    expect(container.querySelector('.entity-avatar').textContent).toBe('Ar');
+    expect(container.querySelector('.entity-avatar').textContent).toBe('AR');
   });
 
   it('renders without crash when class_level / species / attributes / conditions are missing', () => {

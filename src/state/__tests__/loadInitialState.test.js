@@ -33,8 +33,8 @@ describe('loadInitialState', () => {
 
     expect(receiveStateEvents).toHaveBeenCalledWith(YJS_EVENT_TYPES.SNAPSHOT);
     const calledTypes = receiveStateEvents.mock.calls.map((c) => c[0]);
-    // Power levels first, then the snapshot; no per-type LWW fetches.
-    expect(calledTypes).toEqual([EVENT_TYPES.POWER_LEVELS, YJS_EVENT_TYPES.SNAPSHOT]);
+    // Creators and power levels first, then the snapshot; no per-type LWW fetches.
+    expect(calledTypes).toEqual([EVENT_TYPES.ROOM_CREATE, EVENT_TYPES.POWER_LEVELS, YJS_EVENT_TYPES.SNAPSHOT]);
   });
 
   it('does not throw when no snapshot is present', async () => {

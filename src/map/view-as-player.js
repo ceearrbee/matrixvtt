@@ -1,4 +1,5 @@
 import { viewAsPlayerSignal } from '../state/ui-signals.js';
+import { isOwnedByPlayer, isTokenHiddenFromPlayers, revealedSetOf } from '../state/reader.js';
 
 /**
  * True when this client draws the map with GM-only content showing: a
@@ -9,11 +10,20 @@ export function drawsGmView(mr) {
 }
 
 /**
- * For hit tests: a predicate for tokens the GM has hidden from players,
- * while the GM looks as a player, so they cannot be clicked. Null
- * otherwise, including for a real player.
+ * For hit tests: a predicate for tokens this client cannot pick. Tokens on
+ * another map are out of reach for everyone. A player, and a GM looking as
+ * one, also cannot pick what players cannot see. A GM looking as a player
+ * keeps a player's own tokens, which that player sees from the fog.
  */
-export function playerViewSkip(mr) {
-  if (!mr.state?.isGM?.() || !viewAsPlayerSignal.value) return null;
-  return (token) => token.visible === false || token.layer === 'gm';
+export function tokenHitSkip(mr) {
+  const state = mr.state;
+  const mapId = state.activeMapId;
+  const isGM = !!state.isGM?.();
+  if (isGM && !viewAsPlayerSignal.value) return (token) => token.map_id !== mapId;
+
+  const revealed = revealedSetOf(state.fog);
+  const hidden = isGM
+    ? (token) => !isOwnedByPlayer(state, token) && isTokenHiddenFromPlayers(token, revealed)
+    : (token) => state.isTokenVisibleToPlayer?.(token, revealed) === false;
+  return (token) => token.map_id !== mapId || token.layer === 'gm' || hidden(token);
 }

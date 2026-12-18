@@ -129,6 +129,17 @@ describe('Matrix ID invite', () => {
     await vi.waitFor(() => expect(ui.widgetManager.inviteUser).toHaveBeenCalledWith('@mox:mozilla.org'));
   });
 
+  it('waits out a server rate limit and sends the invite', async () => {
+    const limited = Object.assign(new Error('Too many requests'), { errcode: 'M_LIMIT_EXCEEDED', retry_after_ms: 10 });
+    const ui = makeUI('invite', { inviteUser: vi.fn().mockRejectedValueOnce(limited).mockResolvedValue({}) });
+    showInvitePlayerModal(ui);
+    await vi.waitFor(() => expect($('#invite-user-id')).not.toBeNull());
+    $('#invite-user-id').value = '@mox:mozilla.org';
+    $('#send-invite-btn').click();
+    await vi.waitFor(() => expect(ui.widgetManager.inviteUser).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('Invited @mox:mozilla.org'), 'success'));
+  });
+
   it('rejects a malformed Matrix ID before sending', async () => {
     const ui = makeUI('invite');
     showInvitePlayerModal(ui);

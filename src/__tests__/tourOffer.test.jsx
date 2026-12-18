@@ -1,14 +1,10 @@
-// The tour is offered once per user: to a GM when campaign setup ends,
-// and to a player the first time they are in a room that has a campaign.
-// Either answer is remembered per user.
+// The tour is offered once per user, GM or player, the first time they are
+// in a room that has a campaign. Either answer is remembered per user.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import { TourOffer } from '../ui/tour/TourOffer.jsx';
-import {
-  tourStepsSignal, tourOfferSignal, requestTourOffer, startTour, endTour,
-} from '../ui/tour/tour-state.js';
-import { GM_TOUR, PLAYER_TOUR } from '../ui/tour/tour-steps.js';
+import { tourRunningSignal, startTour, endTour } from '../ui/tour/tour-state.js';
 import { STORAGE_KEYS } from '../utils/constants.js';
 
 function makeUi({ isGM = false, userId = '@u:hs', roomId = '!r:hs', campaign = true } = {}) {
@@ -28,58 +24,36 @@ const button = (container, label) =>
 
 beforeEach(() => {
   localStorage.clear();
-  tourStepsSignal.value = null;
-  tourOfferSignal.value = null;
+  endTour();
   document.body.innerHTML = '';
 });
 afterEach(() => cleanup());
 
 describe('the tour offer', () => {
-  it('asks a player in a room with a campaign', () => {
-    const { container } = render(h(TourOffer, { ui: makeUi() }));
+  it.each([[true], [false]])('asks anyone in a room with a campaign (GM: %s)', (isGM) => {
+    const { container } = render(h(TourOffer, { ui: makeUi({ isGM }) }));
     expect(offer(container).textContent).toContain('Take a short tour?');
     expect(button(container, 'Start tour')).toBeTruthy();
     expect(button(container, 'Not now')).toBeTruthy();
   });
 
-  it('does not ask a player in a plain chat room', () => {
-    const { container } = render(h(TourOffer, { ui: makeUi({ campaign: false }) }));
+  it.each([[true], [false]])('asks nobody in a plain chat room (GM: %s)', (isGM) => {
+    const { container } = render(h(TourOffer, { ui: makeUi({ isGM, campaign: false }) }));
     expect(offer(container)).toBeNull();
   });
 
-  it('asks a GM only once setup has finished', () => {
-    const ui = makeUi({ isGM: true });
-    const { container } = render(h(TourOffer, { ui }));
-    expect(offer(container)).toBeNull();
-    act(() => { requestTourOffer('!r:hs'); });
-    expect(offer(container)).toBeTruthy();
-  });
-
-  it('does not carry a GM offer into another room', () => {
-    act(() => { requestTourOffer('!old:hs'); });
-    const { container } = render(h(TourOffer, { ui: makeUi({ isGM: true, roomId: '!new:hs' }) }));
-    expect(offer(container)).toBeNull();
-  });
-
-  it('Start tour starts the tour for the role, remembers the answer and hides the offer', () => {
+  it('Start tour starts the tour, remembers the answer and hides the offer', () => {
     const { container } = render(h(TourOffer, { ui: makeUi() }));
     fireEvent.click(button(container, 'Start tour'));
-    expect(tourStepsSignal.value).toBe(PLAYER_TOUR);
+    expect(tourRunningSignal.value).toBe(true);
     expect(localStorage.getItem(flagKey())).toBe('1');
     expect(offer(container)).toBeNull();
-  });
-
-  it('starts the GM tour for a GM', () => {
-    const { container } = render(h(TourOffer, { ui: makeUi({ isGM: true }) }));
-    act(() => { requestTourOffer('!r:hs'); });
-    fireEvent.click(button(container, 'Start tour'));
-    expect(tourStepsSignal.value).toBe(GM_TOUR);
   });
 
   it('Not now remembers the answer without starting the tour', () => {
     const { container } = render(h(TourOffer, { ui: makeUi() }));
     fireEvent.click(button(container, 'Not now'));
-    expect(tourStepsSignal.value).toBeNull();
+    expect(tourRunningSignal.value).toBe(false);
     expect(localStorage.getItem(flagKey())).toBe('1');
     expect(offer(container)).toBeNull();
   });
@@ -112,7 +86,7 @@ describe('the tour offer', () => {
 
   it('counts a tour started from the menu as an answer', () => {
     const { container } = render(h(TourOffer, { ui: makeUi() }));
-    act(() => { startTour(false); });
+    act(() => { startTour(); });
     expect(offer(container)).toBeNull();
     act(() => { endTour(); });
     expect(offer(container)).toBeNull();

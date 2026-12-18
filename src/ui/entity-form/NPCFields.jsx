@@ -76,7 +76,7 @@ function ActionInput({ id, label, className, type = 'text', value }) {
   ]);
 }
 
-function ActionFieldset({ action, index, onRemove, showCombatStats }) {
+function ActionFieldset({ action, index, onRemove, showCombatStats, attackDie }) {
   const id = (part) => `action-${action._k}-${part}`;
   return h('fieldset', { class: 'action-fieldset' }, [
     h('legend', { class: 'form-label action-fieldset__legend' }, [
@@ -91,6 +91,7 @@ function ActionFieldset({ action, index, onRemove, showCombatStats }) {
     h(ActionInput, { id: id('name'), label: 'Name', className: 'action-name', value: action.name || '' }),
     h(ActionInput, { id: id('desc'), label: 'Description', className: 'action-desc', value: action.description || '' }),
     showCombatStats && h('div', { class: 'form-row' }, [
+      attackDie && h(ActionInput, { id: id('attack-die'), label: attackDie.label, className: 'action-attack-die', type: 'number', value: action.attack_die ?? attackDie.default }),
       h(ActionInput, { id: id('attack'), label: 'Attack bonus', className: 'action-attack', type: 'number', value: action.attack_bonus || '' }),
       h(ActionInput, { id: id('damage'), label: 'Damage', className: 'action-damage', value: action.damage || '' }),
       h(ActionInput, { id: id('damage-type'), label: 'Damage type', className: 'action-damage-type', value: action.damage_type || '' }),
@@ -106,13 +107,15 @@ function ActionFieldset({ action, index, onRemove, showCombatStats }) {
  * by `_parseActions(modal)` in entity/forms.js.
  */
 export function NPCActions({ ui, entity, isEdit }) {
-  const showCombatStats = rulesetHasAttackStats(ui?.state?.settings?.systemConfig);
+  const systemConfig = ui?.state?.settings?.systemConfig;
+  const showCombatStats = rulesetHasAttackStats(systemConfig);
+  const attackDie = systemConfig?.combat?.attack_die;
   const seed = (isEdit && Array.isArray(entity?.actions)) ? entity.actions : [{}];
   const [actions, setActions] = useState(seed.map((a, i) => ({ ...a, _k: i })));
   const removeAt = (i) => setActions((arr) => arr.filter((_, j) => j !== i));
   return h('div', null, [
     h('div', { id: 'entity-actions-list' }, actions.map((a, i) => h(ActionFieldset, {
-      key: a._k, action: a, index: i, onRemove: () => removeAt(i), showCombatStats,
+      key: a._k, action: a, index: i, onRemove: () => removeAt(i), showCombatStats, attackDie,
     }))),
     h('button', {
       type: 'button', class: 'dbt', id: 'add-action-btn', style: 'width:100%;margin-bottom:var(--space-2xl);',

@@ -13,7 +13,7 @@ const { FIRST_USE_STEPS, FIRST_USE_HINT } = await import('../ui/first-use-hints.
 const { activeToolGroupSignal, activeMapToolSignal, oneShotMapModeSignal } =
   await import('../state/ui-signals.js');
 const { initiativeSignal } = await import('../state/signals.js');
-const { tourStepsSignal } = await import('../ui/tour/tour-state.js');
+const { tourRunningSignal, startTour } = await import('../ui/tour/tour-state.js');
 const { TOOL_GROUPS } = await import('../utils/constants.js');
 const { FOG_BRUSH_TOOLS } = await import('../utils/ui-constants.js');
 const { ARRIVAL } = await import('../ui/arrival-queue.js');
@@ -51,7 +51,7 @@ beforeEach(() => {
   activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
   activeMapToolSignal.value = 'pointer';
   oneShotMapModeSignal.value = null;
-  tourStepsSignal.value = null;
+  tourRunningSignal.value = false;
   document.body.innerHTML = '';
 });
 afterEach(() => { cleanup(); document.body.innerHTML = ''; });
@@ -167,10 +167,21 @@ describe('FirstUseHints, never stacks', () => {
     },
   );
 
+  it('waits until the reader leaves a text field, since a hint takes focus', () => {
+    addAnchorsFor(FIRST_USE_HINT.MAP_SETUP);
+    activeToolGroupSignal.value = TOOL_GROUPS.GM;
+    const field = document.body.appendChild(document.createElement('textarea'));
+    field.focus();
+    render(h(FirstUseHints, { ui: makeUi() }));
+    expect(popover()).toBeNull();
+    act(() => { field.blur(); });
+    expect(popover()).not.toBeNull();
+  });
+
   it('waits while the guided tour runs', () => {
     addAnchorsFor(FIRST_USE_HINT.MAP_SETUP);
     activeToolGroupSignal.value = TOOL_GROUPS.GM;
-    tourStepsSignal.value = [{ anchor: 'map', title: 'The map', body: 'Body.' }];
+    startTour();
     render(h(FirstUseHints, { ui: makeUi() }));
     expect(popover()).toBeNull();
   });

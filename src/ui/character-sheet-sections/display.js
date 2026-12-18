@@ -14,6 +14,7 @@ import { buildCharacterFormulaContext } from '../../engine/characterFormulaConte
 import { EmptyState } from '../EmptyState.jsx';
 import { ENTITY_TYPES } from '../../utils/constants.js';
 import { DynamicAttributes } from '../DynamicAttributes.jsx';
+import { ResourcePool } from './tracks.js';
 import { getPrivateNote, setPrivateNote } from '../../utils/private-notes.js';
 
 function resolveInventory(character, itemsMap) {
@@ -59,25 +60,35 @@ function TrustedMarkup({ html, class: cls }) {
 }
 
 export function ResourceTrack({ ui, character, config }) {
-  const cur = character[config.current_field ?? 'hp_current'] ?? 0;
+  const field = config.current_field ?? 'hp_current';
+  const cur = character[field] ?? 0;
   const max = character[config.max_field ?? 'hp_max'] ?? 0;
   const canEdit = ui.state.canEditEntity(character);
   const pct = max > 0 ? Math.max(0, Math.min(100, (cur / max) * 100)) : 0;
   const label = config.label ?? 'HP';
   const id = config.id ?? 'hp';
   const kind = character.type === ENTITY_TYPES.NPC ? 'npc' : 'character';
-  const adjust = (delta) => ui.adjustHP?.(character.id, delta, kind);
+  // HP has its own write path (sync to tokens and initiative); any other track patches its own field.
+  const isHp = field === 'hp_current';
+  const clamped = (n) => Math.max(0, max > 0 ? Math.min(max, n) : n);
+  const patchTrack = (n) => ui.patchEntity?.(character.id, { [field]: clamped(n) });
+  const adjust = (delta) => (isHp ? ui.adjustHP?.(character.id, delta, kind) : patchTrack(cur + delta));
+  const onBlur = (e) => {
+    const n = parseInt(e.target.value, 10);
+    const next = Number.isNaN(n) ? cur : clamped(n);
+    // The box is not remounted when the stored value stays put, so it shows that value itself.
+    e.target.value = String(next);
+    if (next === cur) return;
+    if (isHp) ui.setHP?.(character.id, e.target.value, kind);
+    else patchTrack(next);
+  };
   const adjustBtn = (delta, text) => h('button', {
     class: 'dbt dbt--compact',
     'aria-label': `${delta > 0 ? 'Increase' : 'Reduce'} ${label} by ${Math.abs(delta)}`,
     title: `${delta > 0 ? '+' : ''}${delta} ${label}`,
     onClick: () => adjust(delta),
   }, text);
-  return h('div', {
-    class: 'hp-bar', role: 'meter', 'aria-label': label,
-    title: `${label}: ${cur} / ${max}`,
-    'aria-valuenow': cur, 'aria-valuemin': 0, 'aria-valuemax': max,
-  }, [
+  return h('div', { class: 'hp-bar', title: `${label}: ${cur} / ${max}` }, [
     h('div', { class: 'hp-bar__header' }, [
       h('span', { class: 'hp-bar__label' }, label),
       canEdit
@@ -87,7 +98,7 @@ export function ResourceTrack({ ui, character, config }) {
               key: `${id}-${character.id}-${cur}`,
               defaultValue: cur, min: 0, max,
               'aria-label': `Current ${label}`,
-              onBlur: (e) => ui.setHP?.(character.id, e.target.value, kind),
+              onBlur,
               onKeyDown: (e) => { if (e.key === 'Enter') e.target.blur(); },
             }),
             ` / ${max}`,
@@ -97,7 +108,10 @@ export function ResourceTrack({ ui, character, config }) {
           ])
         : h('span', { class: 'hp-bar__value' }, `${cur} / ${max}`),
     ]),
-    h('div', { class: 'hp-bar__track' },
+    h('div', {
+      class: 'hp-bar__track', role: 'meter', 'aria-label': label,
+      'aria-valuenow': cur, 'aria-valuemin': 0, 'aria-valuemax': max,
+    },
       h('div', { class: 'hp-bar__fill', style: `width: ${pct}%; background: ${getHPColor(pct)};` })),
   ]);
 }
@@ -268,7 +282,12 @@ export function Aspects({ character }) {
   ]);
 }
 
-export function Wounds({ character }) {
+/**
+ * `wounds` - a counted track when the section names a `field` (the same
+ * keys as `resource_pool`), otherwise the list in `character.wounds`.
+ */
+export function Wounds({ ui, character, config }) {
+  if (config?.field) return h(ResourcePool, { ui, character, config });
   const wounds = Array.isArray(character.wounds) ? character.wounds : [];
   return h(Fragment, null, [
     h('div', { class: 'section-header' }, 'Wounds'),

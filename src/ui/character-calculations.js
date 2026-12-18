@@ -16,6 +16,7 @@ import { computeDerived } from '../engine/computeDerived.js';
  * @returns {number|null}
  */
 export function calcModifier(systemConfig, score) {
+  if (score === undefined || score === null) return null;
   return computeDerived(systemConfig, 'ability_mod', { score });
 }
 

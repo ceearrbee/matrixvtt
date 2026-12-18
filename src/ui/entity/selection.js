@@ -30,6 +30,12 @@ function _selectEntity(ui, id, collection, selectionKey, tab, opts = {}) {
     if (t.sheet_id === id) { tokenId = tid; break; }
   }
 
+  // A pick with no token must not sit behind an older token or the other kind of sheet.
+  if (!tokenId) {
+    ui.mapRenderer?.setSelectedToken(null);
+    ui.state.selectedToken = null;
+    ui.state[selectionKey === 'selectedNPCId' ? 'selectedCharacterId' : 'selectedNPCId'] = null;
+  }
   ui.state[selectionKey] = id;
   if (tokenId && ui.mapRenderer) {
     ui.mapRenderer.setSelectedToken(tokenId);

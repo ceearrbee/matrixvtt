@@ -35,7 +35,7 @@ function mountSpells(spellsMap, spellIds) {
     toggleSpellSlotPip: vi.fn(),
     showSpellForm: vi.fn(),
     deleteSpell: vi.fn(),
-    applyLongRest: vi.fn(),
+    applyRest: vi.fn(),
   };
   return render(h(Spells, { ui }));
 }

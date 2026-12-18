@@ -11,7 +11,7 @@ const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 for (const theme of ['light', 'high-contrast', 'nondescript']) {
   test(`full page passes axe in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((t) => {
-      localStorage.setItem('vtt:accessibility', JSON.stringify({ theme: t }));
+      localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'classic', theme: t }));
     }, theme);
     await waitForVttShell(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

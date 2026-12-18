@@ -1,0 +1,246 @@
+/** Guide text for the GM: the screen, building a map, creatures and content, fights and people. */
+import { hasRulebook, hasSpells } from '../guide-needs.js';
+import { AT } from '../guide-targets.js';
+
+const NO_MAP = 'This appears once a map is down.';
+const NO_FIGHT = 'This appears once a fight starts.';
+
+/** @type {import('../guide-topics.js').Chapter[]} */
+export const GM_CHAPTERS = [
+  {
+    id: 'screen', title: 'Your screen', for: 'gm', topics: [
+      {
+        id: 'creature', title: 'Run a creature', words: 'npc monster attack actions',
+        text: ['Select its token, or pick it under NPCs.', 'Its sheet and actions then lie on the first paper.', 'Press an action to use it.'],
+        show: AT.SCREEN,
+      },
+      {
+        id: 'put-down', title: 'Show a map', words: 'look put down put away switch',
+        text: ['Look opens a map for you alone.', 'Put down gives it to everyone.', 'Put away brings the open book back.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'show-handout', title: 'Show a handout', words: 'letter picture take back',
+        text: ['Add a handout, then press Show when players may read it.', 'Take back hides it again.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'give-handout', title: 'Give a handout to one player', words: 'letter secret private',
+        text: ['Press Give and pick a player, or drag the handout onto their name card.', 'The other players do not see it here.', 'Anyone in this room can still read it in another Matrix app.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'drag-past', title: 'Drag past the screen', words: 'drag reveal',
+        text: ['Drag a map or handout from its paper onto the map, where the outline shows.', 'Let go, and everyone gets it. Let go anywhere else, and nothing happens.', 'It does the same as Put down and Show.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'gm-notes', title: 'Your notes', words: 'prep private',
+        text: ['Write a note adds a page that players do not see here.', 'Anyone in this room can read it in another chat app, so keep real secrets elsewhere.'],
+        show: AT.NOTES,
+      },
+      {
+        id: 'lower-screen', title: 'Make room for the map', words: 'lower raise',
+        text: ['Lower screen folds your papers down.', 'Raise screen brings them back.'],
+        show: AT.NOTES,
+      },
+      {
+        id: 'view-as-player', title: 'See what players see', words: 'view preview',
+        text: ['Open Map and press Player view.', 'The map then looks as it does for your players, fog included.', 'Press it again to go back.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+    ],
+  },
+  {
+    id: 'build', title: 'Building a map', for: 'gm', topics: [
+      {
+        id: 'new-map', title: 'Make a map', words: 'background texture dungeon cavern upload image source',
+        text: ['Press Add or edit maps, then New map.', 'Source offers built-in textures, a generated dungeon or cavern, your own image, or only a grid.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'import-map', title: 'Import a map file', words: 'dungeondraft dd2vtt uvtt universal',
+        text: ['Press Add or edit maps, then Import UVTT.', 'It reads Dungeondraft and Universal VTT files, walls and lights included.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'grid', title: 'Fit the grid', words: 'size cell offset hex square calibrate layers lighting',
+        text: ['Open the map under Add or edit maps.', 'Set its width, height and cell size until the grid fits the picture.', 'The same form has extra layers and the lighting.'],
+        show: AT.SHOW,
+      },
+      {
+        id: 'add-token', title: 'Put tokens on the map', words: 'place party bring move',
+        text: ['Press Add, then Token, then press the map.', 'To bring tokens from another map, right-click or press and hold a square, then choose Place Tokens Here.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+      {
+        id: 'token-tools', title: 'Hide, copy or remove a token', words: 'duplicate visible facing hp public',
+        text: ['Select it and press Hide to keep it from players, or Remove to take it off the map.', 'Remove asks first.', 'Right-click, or press and hold, for Duplicate and Set Facing.', 'For an NPC it also has Show HP to players.'],
+        show: AT.MAP,
+      },
+      {
+        id: 'several-tokens', title: 'Change several tokens at once', words: 'group select box damage heal condition',
+        text: ['With Select, drag a box over them, or hold Shift and press each one.', 'Damage, Heal and Condition then change all of them.', 'On a phone there is no box.'],
+        show: AT.MAP,
+      },
+      {
+        id: 'fog', title: 'Fog', words: 'hide reveal brush box explore',
+        text: ['Press Fog at the edge of the map. If it is missing, press Add, then Fog.', 'Reveal parts with a box or a brush.', 'Players see only what you reveal and what their own tokens see.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+      {
+        id: 'walls', title: 'Walls and doors', words: 'sight block open close',
+        text: ['Press Add, then Wall or door, and drag to draw. Later, press Walls.', 'Walls block sight and tokens.', 'Press a wall with the tool in hand to open it for sight, but not for tokens.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+      {
+        id: 'lights', title: 'Lights and sight', words: 'torch lamp dark vision share',
+        text: ['Press Add, then Light, and press the map. Later, press Lights.', 'Players see what it lights.', 'In Settings, Players share sight lets them see through each other\'s tokens.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+      {
+        id: 'pins', title: 'Pins and travel', words: 'note marker door stairs party move',
+        text: ['Press Add, then Pin, and press the map. Later, press Pins.', 'A pin can hold a note or lead to a pin on another map.', 'Right-click such a pin, or press and hold, to move the party through.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
+    ],
+  },
+  {
+    id: 'content', title: 'NPCs and content', for: 'gm', topics: [
+      {
+        id: 'create', title: 'Create something new', words: 'character npc item spell map handout page scene table token',
+        text: ['Press the campaign name, then Create new.', 'Everything you can make is in one list.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'npcs', title: 'Your NPCs', words: 'list find monster companion control',
+        text: ['Press NPCs on the notes paper for the whole list.', 'Open one to edit it or to choose a player who runs it.', 'The edit form can also hide it from players.'],
+        show: AT.NOTES,
+      },
+      {
+        id: 'rulebook', title: 'Add from the rulebook', words: 'srd compendium search monster', needs: hasRulebook,
+        text: ['Open the list of NPCs, items or spells.', 'Press SRD, or Add from SRD.', 'Search by name, then add what you need.'],
+        show: AT.NOTES,
+      },
+      {
+        id: 'gm-items', title: 'Hand out items', words: 'treasure loot give',
+        text: ['Open a full sheet, then Items, then All items.', 'You can see who holds each thing, edit it, or add one.'],
+        show: AT.SCREEN,
+      },
+      {
+        id: 'gm-spells', title: 'Add a spell', words: 'spellbook magic', needs: hasSpells,
+        text: ['Press Create new, then Spell.', 'Characters can then prepare and cast it.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'roll-tables', title: 'Roll tables', words: 'random loot encounter',
+        text: ['Open GM tools in the menu, then Tables.', 'Each entry has a weight, and a higher weight comes up more often.', 'A result can go to a character or onto the map.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'weather', title: 'Time of day and weather', words: 'environment night rain',
+        text: ['Open GM tools in the menu, then Environment.', 'Pick a time and the weather.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'library', title: 'Use things again', words: 'library save template another campaign',
+        text: ['Press the library button on a character, NPC, item or map to keep it.', 'Content library in the menu puts it into any campaign.'],
+        show: AT.PLATE,
+      },
+    ],
+  },
+  {
+    id: 'run-fight', title: 'Running a fight', for: 'gm', topics: [
+      {
+        id: 'start-fight', title: 'Start a fight', words: 'combat initiative roll',
+        text: ['Put the tokens on the map and press Start combat. On a desktop it is in Fight.', 'Choose who rolls for the order.', 'Settings can make this one roll per side, or no roll.'],
+        show: AT.START_FIGHT, waits: 'Start combat appears once a map is down and nobody is fighting.',
+      },
+      {
+        id: 'run-turns', title: 'Pass the turn', words: 'next previous marker brass end',
+        text: ['Press End turn, or the name of whoever has the turn.', 'Previous turn steps back. It is in Fight, or under the turn cards on a phone.'],
+        show: AT.MARKER, waits: NO_FIGHT,
+      },
+      {
+        id: 'change-order', title: 'Change the order', words: 'drag reorder add remove initiative',
+        text: ['Drag a card to another place, or use the arrow keys on it.', 'Right-click a token, or press and hold, to add it to the fight or take it out.'],
+        show: AT.ORDER, waits: NO_FIGHT,
+      },
+      {
+        id: 'end-fight', title: 'End a fight', words: 'stop combat',
+        text: ['Open Fight and press End combat. On a phone it is the last button under the turn cards.', 'It ends the fight for everyone.'],
+        show: AT.TURN_CONTROLS, waits: NO_FIGHT,
+      },
+      {
+        id: 'after-fight', title: 'After a fight', words: 'heal all clear conditions damage log',
+        text: ['Press Ctrl+K and type heal to heal every token.', 'Type clear to take all conditions away.', 'GM tools has a log of the damage.'],
+        show: AT.PLATE,
+      },
+    ],
+  },
+  {
+    id: 'people', title: 'People', for: 'gm', topics: [
+      {
+        id: 'invite', title: 'Invite players', words: 'link join guest matrix',
+        text: ['Press Invite players in the menu and copy the link.', 'The same window says who can join with it.', 'It can also let guests in with only a name.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'requests', title: 'Let someone in', words: 'knock approve deny request',
+        text: ['A request to join appears above the turn cards.', 'Press Approve to let the person in.'],
+      },
+      {
+        id: 'remove-person', title: 'Remove someone', words: 'kick ban',
+        text: ['Open the menu and press the number of people online.', 'Beside each name are buttons to remove or ban.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'second-gm', title: 'A second GM', words: 'co-gm moderator promote',
+        text: ['Make the person a moderator of this room in another Matrix app.', 'They then get the screen and all GM tools.'],
+      },
+      {
+        id: 'assign', title: 'Give a character to a player', words: 'owner assign release',
+        text: ['Open the full sheet of the character.', 'Choose a person under Assign to player.'],
+        show: AT.SCREEN,
+      },
+    ],
+  },
+];
+
+/** @type {import('../guide-topics.js').Chapter[]} */
+export const SETTINGS_CHAPTERS = [
+  {
+    id: 'settings', title: 'Settings', topics: [
+      {
+        id: 'look', title: 'Look and theme', words: 'classic dark light contrast motion labels',
+        text: ['Open Settings, then Appearance.', 'Look switches between Table and Classic for you alone.', 'High contrast and Nondescript use Classic.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'alerts', title: 'Turn alerts and announcements', words: 'sound chime notify',
+        text: ['Open Settings, then Player.', 'Choose how you hear about your turn and which of your actions post a line to the story.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'campaign', title: 'Campaign settings', words: 'name grid draw fog initiative', for: 'gm',
+        text: ['Open Settings, then GM · Campaign.', 'It has the name, the grid for new maps, and whether players can draw.', 'It also has how fights start.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'backup', title: 'Back up the campaign', words: 'export restore save file', for: 'gm',
+        text: ['Open Settings, then GM · Campaign, then Backup.', 'It saves the whole campaign to a file.', 'Restoring one replaces everything in this campaign.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'system', title: 'Change the game system', words: 'ruleset import custom', for: 'gm',
+        text: ['Open Settings, then Ruleset. Pick a system and press Save settings.', 'Import ruleset is under Advanced.', 'Back up first, because sheets change with it.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'repair', title: 'When something looks wrong', words: 'reload autosave sync server delete',
+        text: ['Open Settings, then About, then the Advanced part.', 'Reload from server fetches everything again.', 'The GM can also delete the campaign there.'],
+        show: AT.PLATE,
+      },
+    ],
+  },
+];

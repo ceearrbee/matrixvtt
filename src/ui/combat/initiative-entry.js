@@ -11,6 +11,12 @@ export function initiativeBonus(ui, token) {
   return sheetFor(ui, token)?.initiative_bonus || 0;
 }
 
+/** Is the entry waiting for a roll this viewer may make: any for the GM, only their own tokens for a player. */
+export function canRollInitiative(entry, token, isGM, userId) {
+  const mine = !!token?.owner_user_id && token.owner_user_id === userId;
+  return entry.initiative == null && (isGM || mine);
+}
+
 export function rollInitiativeValue(ui, bonus) {
   const template = ui._getRollFormula('initiative');
   return ui.diceRoller.roll(ui._expandFormula(template, { bonus, mod: bonus, score: bonus })).result;

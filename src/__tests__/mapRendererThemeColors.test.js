@@ -93,3 +93,16 @@ describe('MapRenderer.updateThemeColors - HP palette', () => {
     mr.destroy();
   });
 });
+
+describe('MapRenderer colours come from the map element', () => {
+  it('reads its own container, so a shell can give the map a different palette from its dialogs', () => {
+    const canvas = makeCanvas();
+    const read = vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((el) => /** @type {any} */ ({
+      getPropertyValue: (name) => (name === '--color-text-warning' && el === canvas ? '#f0b45a' : ''),
+    }));
+    const mr = /** @type {any} */ (new MapRenderer(canvas, makeState()));
+    expect(mr._colors.turn).toBe('#f0b45a');
+    mr.destroy();
+    read.mockRestore();
+  });
+});

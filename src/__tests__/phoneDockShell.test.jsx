@@ -4,6 +4,7 @@ import { h } from 'preact';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import fs from 'node:fs';
 import { signal } from '@preact/signals';
+import './helpers/classic-look.js';
 
 vi.mock('../ui/useKeyboardShortcuts.js', () => ({ useKeyboardShortcuts: () => {} }));
 vi.mock('../ui/Header.jsx', () => ({ Header: () => null }));

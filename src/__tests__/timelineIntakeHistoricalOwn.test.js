@@ -13,8 +13,9 @@
  * Fix: only skip own messages when they're LIVE (not historical).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { VTT_EVENTS } from '../utils/constants.js';
+import { VTT_EVENTS, VTT_ACTION_FIELD, ACTION_TYPES } from '../utils/constants.js';
 import { handleTimelineEvent } from '../chat/timeline-intake.js';
+import { mapMatrixEvent } from '../client/timeline-router.js';
 
 function makeChat(myUserId) {
   return /** @type {any} */ ({
@@ -64,8 +65,51 @@ describe('handleTimelineEvent - own historical messages', () => {
       event_id: '$live1',
       content: { msgtype: 'm.text', body: 'hello' },
       _historical: false,
+      local_echo: true,
     });
     expect(dispatched.length).toBe(0);
+  });
+
+  it('shows an own LIVE message this tab holds no local echo for (sent from another tab)', async () => {
+    const chat = makeChat('@gm:m');
+    await handleTimelineEvent(chat, {
+      type: 'm.room.message',
+      sender: '@gm:m',
+      event_id: '$other-tab',
+      content: { msgtype: 'm.text', body: 'typed in the other tab' },
+      _historical: false,
+      local_echo: false,
+    });
+    expect(dispatched.map((d) => d.body)).toEqual(['typed in the other tab']);
+  });
+
+  it('shows an own LIVE roll sent from another tab, and skips it where it was rolled', async () => {
+    const chat = makeChat('@gm:m');
+    const roll = {
+      type: 'm.room.message',
+      sender: '@gm:m',
+      event_id: '$roll',
+      content: {
+        msgtype: 'm.text',
+        body: 'rolled 1d20: 14',
+        [VTT_ACTION_FIELD]: { v: 1, type: ACTION_TYPES.ROLL, action_id: 'r1', formula: '1d20', total: 14 },
+      },
+      _historical: false,
+    };
+    await handleTimelineEvent(chat, { ...roll, local_echo: true });
+    expect(dispatched.length).toBe(0);
+    await handleTimelineEvent(chat, { ...roll, local_echo: false });
+    expect(dispatched.length).toBe(1);
+  });
+
+  it('mapMatrixEvent marks an SDK event still awaiting its server echo as a local echo', () => {
+    const sdkEvent = (status) => ({
+      getType: () => 'm.room.message', getStateKey: () => undefined,
+      getContent: () => ({}), getSender: () => '@gm:m', getId: () => '$e',
+      getTs: () => 1, getRoomId: () => '!r:m', getUnsigned: () => ({}), status,
+    });
+    expect(mapMatrixEvent(sdkEvent('sending')).local_echo).toBe(true);
+    expect(mapMatrixEvent(sdkEvent(null)).local_echo).toBe(false);
   });
 
   it('dispatches CHAT_MESSAGE for foreign messages regardless of historical flag', async () => {

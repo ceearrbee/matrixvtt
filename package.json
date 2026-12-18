@@ -1,6 +1,6 @@
 {
   "name": "matrixvtt",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "A browser virtual tabletop that keeps each campaign in a Matrix room",
   "main": "src/app.js",
   "type": "module",
@@ -21,6 +21,7 @@
     "test:smoke": "vitest run --config vitest.smoke.config.js",
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "test:e2e": "playwright test",
+    "test:live": "playwright test --config playwright.live.config.js",
     "test:e2e:install": "playwright install --with-deps",
     "test:lhci": "VITE_BASE=/ npm run build && lhci autorun --config=./lighthouserc.json",
     "test:watch": "vitest",
@@ -51,7 +52,7 @@
     "joi": "^17.13.9",
     "qs": "^6.17.1",
     "@toast-ui/editor": {
-      "dompurify": "3.4.17"
+      "dompurify": "3.5.1"
     }
   },
   "size-limit": [
@@ -118,14 +119,14 @@
     "@matrix-widget-toolkit/api": "^5.0.3",
     "@preact/signals": "^2.9.0",
     "@toast-ui/editor": "^3.2.2",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "focus-trap": "^8.1.0",
     "fuse.js": "^7.3.0",
     "idb-keyval": "^6.2.2",
     "konva": "^10.3.0",
     "marked": "^18.0.3",
-    "matrix-js-sdk": "^41.5.0",
-    "matrix-widget-api": "^1.16.1",
+    "matrix-js-sdk": "^45.4.0",
+    "matrix-widget-api": "^1.20.0",
     "p-retry": "^8.0.0",
     "preact": "^10.29.1",
     "rxjs": "^7.8.1",
@@ -146,7 +147,6 @@
     "@stryker-mutator/vitest-runner": "^9.6.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/preact": "^3.2.4",
-    "@types/matrix-js-sdk": "^11.1.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitest/coverage-v8": "^4.1.9",
     "@vitest/ui": "^4.1.2",

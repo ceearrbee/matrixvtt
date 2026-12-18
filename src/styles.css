@@ -319,8 +319,8 @@ input {
    the token contract. The library stylesheet keeps layout/positioning;
    surface, ink, borders, radius, and elevation come from the theme so
    all four themes track. Status is border + sonner's built-in icon,
-   never color alone. */
-.vtt-sonner[data-sonner-toast] {
+   never color alone. The library loads later, so these selectors outrank it. */
+.vtt-sonner[data-sonner-toast][data-styled='true'] {
   background: var(--color-background-secondary);
   color: var(--color-text-primary);
   border: 0.5px solid var(--color-border-primary);
@@ -329,24 +329,24 @@ input {
   font-family: var(--font-headline);
   font-size: var(--font-size-sm);
 }
-.vtt-sonner[data-sonner-toast] [data-title] {
+.vtt-sonner[data-sonner-toast][data-styled='true'] [data-title] {
   color: var(--color-text-primary);
   font-weight: 500;
 }
-.vtt-sonner[data-sonner-toast][data-type='error'] { border-color: var(--color-border-danger); }
-.vtt-sonner[data-sonner-toast][data-type='error'] [data-icon] { color: var(--color-text-danger); }
-.vtt-sonner[data-sonner-toast][data-type='warning'] { border-color: var(--color-border-warning); }
-.vtt-sonner[data-sonner-toast][data-type='warning'] [data-icon] { color: var(--color-text-warning); }
-.vtt-sonner[data-sonner-toast][data-type='success'] { border-color: var(--color-border-success); }
-.vtt-sonner[data-sonner-toast][data-type='success'] [data-icon] { color: var(--color-text-success); }
-.vtt-sonner[data-sonner-toast][data-type='info'] { border-color: var(--color-border-info); }
-.vtt-sonner[data-sonner-toast][data-type='info'] [data-icon] { color: var(--color-text-info); }
-.vtt-sonner[data-sonner-toast] [data-close-button] {
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='error'] { border-color: var(--color-border-danger); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='error'] [data-icon] { color: var(--color-text-danger); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='warning'] { border-color: var(--color-border-warning); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='warning'] [data-icon] { color: var(--color-text-warning); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='success'] { border-color: var(--color-border-success); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='success'] [data-icon] { color: var(--color-text-success); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='info'] { border-color: var(--color-border-info); }
+.vtt-sonner[data-sonner-toast][data-styled='true'][data-type='info'] [data-icon] { color: var(--color-text-info); }
+.vtt-sonner[data-sonner-toast][data-styled='true'] [data-close-button] {
   background: var(--color-background-secondary);
   color: var(--color-text-secondary);
   border: 0.5px solid var(--color-border-primary);
 }
-.vtt-sonner[data-sonner-toast] [data-close-button]:hover {
+.vtt-sonner[data-sonner-toast][data-styled='true'] [data-close-button]:hover {
   background: var(--color-background-hover);
   color: var(--color-text-primary);
 }
@@ -1300,7 +1300,7 @@ input {
 
 .dbt--danger:hover {
   background: var(--color-text-danger);
-  color: var(--color-text-inverse);
+  color: var(--color-background-primary);
 }
 
 /* Initiative Tracker */
@@ -1530,7 +1530,7 @@ input {
   transition: max-height 0.3s ease, opacity 0.2s ease;
 }
 
-.draw-toolbar--collapsed .draw-toolbar__content {
+.draw-toolbar.draw-toolbar--collapsed .draw-toolbar__content {
   max-height: 0;
   opacity: 0;
   padding: 0;
@@ -1667,12 +1667,25 @@ input {
 .dtb-btn[data-tooltip]:focus-visible::after { opacity: 1; }
 
 /* Toolbar with text labels: touch, wide screens, or the Settings choice.
-   One column, each button an icon with its name and shortcut key. */
+   Two columns, each button an icon with its name and shortcut key. */
 .draw-toolbar--labelled .draw-toolbar__content {
-  flex-direction: column;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: stretch;
+  min-height: 0;
+  padding: var(--space-xs);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
+.draw-toolbar--labelled .dtb-sep { grid-column: 1 / -1; }
+/* The list scrolls on a short map, so its menus hang off the toolbar to escape the clip. */
+.draw-toolbar--labelled .dtb-more,
+.draw-toolbar--labelled .dtb-template { position: static; }
+.draw-toolbar--labelled .dtb-more__menu,
+.draw-toolbar--labelled .dtb-template__picker {
+  inset: auto auto 0 calc(100% + var(--space-xs));
+}
+.draw-toolbar--labelled .dtb-btn[data-tooltip]::after { display: none; }
 .dtb-btn--labelled {
   width: auto;
   min-width: 0;
@@ -2627,6 +2640,10 @@ input {
   margin: 0;
 }
 
+.dice-bar__macro-delete { font-size: var(--font-size-xs); }
+.dice-bar__macro-delete summary { cursor: pointer; }
+.dice-bar__macro-delete .dbt { margin: var(--space-2xs) var(--space-xs) 0 0; }
+
 .dice-bar__result {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
@@ -2880,6 +2897,13 @@ input {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.log-container__back {
+  position: sticky;
+  top: var(--space-sm);
+  z-index: 1;
+  margin: var(--space-sm) var(--space-md) 0;
 }
 
 /* Forum cards for the Scenes sub-tab. */
@@ -4482,6 +4506,36 @@ input {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
+/* A handout for one player, docked like the notice above it. The Table look
+   draws its own folded letter in table/handout.css. */
+[data-shell="conversation"] .letters { flex: 0 0 auto; }
+[data-shell="conversation"] .letter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs) var(--space-md);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-lg);
+  border: 0;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+[data-shell="conversation"] .letter:hover { background: var(--color-background-hover); }
+[data-shell="conversation"] .letter__title { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+[data-shell="conversation"] .letter__from { color: var(--color-text-secondary); }
+[data-shell="conversation"] .letters__more {
+  display: block;
+  padding: var(--space-2xs) var(--space-lg);
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
 /* A room's access said in words: "Public room", or that MatrixVTT
    cannot open an encrypted one. */
 .room-access {
@@ -5369,19 +5423,20 @@ button.item-card__tag--holder:hover {
 .your-turn-banner {
   background: var(--color-background-warning);
   border-left: 3px solid var(--color-text-warning);
-  color: var(--color-text-warning);
+  color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   padding: var(--space-xs) var(--space-sm);
   text-transform: uppercase;
-  animation: pulse-opacity 1.4s ease-in-out infinite;
+  /* Only the stripe pulses: fading the words dropped them below AA contrast. */
+  animation: pulse-stripe 1.4s ease-in-out infinite;
 }
 
-@keyframes pulse-opacity {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.5; }
+@keyframes pulse-stripe {
+  50% { border-left-color: transparent; }
 }
+
 
 /* Initiative entry second line */
 .ie__body {
@@ -6055,7 +6110,8 @@ button.item-card__tag--holder:hover {
 }
 .combat-init-strip__row[tabindex] {
   cursor: grab;
-  touch-action: none;
+  /* A swipe scrolls the strip; only a 250 ms hold starts a drag. */
+  touch-action: manipulation;
 }
 .combat-init-strip__row--dragging {
   opacity: 0.6;
@@ -6226,6 +6282,32 @@ button.item-card__tag--holder:hover {
   padding: var(--space-2xs) var(--space-sm) var(--space-xs);
 }
 
+/* Maps window: the list beside the form, or above it on a phone */
+.maps-window {
+  display: flex;
+  min-height: 500px;
+}
+
+.maps-window__list {
+  display: flex;
+  flex: 0 0 40%;
+  flex-direction: column;
+  border-right: 0.5px solid var(--color-border);
+}
+
+.maps-window__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .maps-window { flex-direction: column; }
+  .maps-window__list { flex: none; border-right: 0; }
+}
+
 /* Map list item */
 .map-list-item {
   padding: var(--space-xl);
@@ -6254,6 +6336,40 @@ button.item-card__tag--holder:hover {
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-md);
+}
+
+.map-thumb {
+  flex: none;
+  width: 56px;
+  height: 42px;
+  object-fit: cover;
+  border: 0.5px solid var(--color-border);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--color-background-tertiary);
+}
+
+.map-thumb--failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: var(--font-size-xs);
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+}
+
+.map-thumb--grid {
+  background-image:
+    linear-gradient(var(--color-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+.map-list-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
 }
 
 .map-list-item__info {
@@ -6318,7 +6434,6 @@ button.item-card__tag--holder:hover {
 
 /* Drawing toolbar tooltips: show on focus as well as hover (touch-friendly) */
 .dtb-btn[data-tooltip]:focus::after {
-  display: block;
   opacity: 1;
 }
 
@@ -6639,6 +6754,11 @@ button.item-card__tag--holder:hover {
   .dtb-more__menu {
     top: auto;
     bottom: calc(100% + var(--space-xs));
+  }
+  /* No room beside the toolbar on a phone, so its menus open over it. */
+  .draw-toolbar--labelled .dtb-more__menu,
+  .draw-toolbar--labelled .dtb-template__picker {
+    inset: auto var(--space-xs) var(--space-xs) auto;
   }
   .dtb-btn[data-tooltip]::after {
     left: auto;
@@ -7056,6 +7176,11 @@ button.item-card__tag--holder:hover {
   margin-bottom: var(--space-lg);
   display: block;
 }
+.floating-doc__image-failed {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
 .floating-doc__markdown {
   font-family: var(--font-body);
   font-size: 15px;
@@ -7074,6 +7199,14 @@ button.item-card__tag--holder:hover {
   gap: var(--space-xs);
   margin-bottom: var(--space-md);
 }
+.floating-doc__private {
+  margin: var(--space-lg) 0 0;
+  padding-top: var(--space-md);
+  border-top: 0.5px solid var(--color-border-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.floating-doc__private b { color: var(--color-text-primary); }
 .floating-doc__footer {
   display: flex;
   gap: var(--space-sm);
@@ -8080,6 +8213,14 @@ button.item-card__tag--holder:hover {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
+}
+
+.cond-list__level .form-input { width: 64px; }
+.cond-list__level {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-xs);
 }
 
 .cond-list__actions {

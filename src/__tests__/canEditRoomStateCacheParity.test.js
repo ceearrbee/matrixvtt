@@ -9,6 +9,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { canEditRoomState } from '../widget/room-adapter.js';
+import { EVENT_TYPES } from '../utils/constants.js';
+
+const powerLevelReads = (wm) => wm.widgetApi.receiveStateEvents.mock.calls
+  .filter(([type]) => type === EVENT_TYPES.POWER_LEVELS).length;
 
 function makeWm({ powerLevel }) {
   return {
@@ -32,24 +36,24 @@ describe('widget canEditRoomState - cache parity', () => {
     const wm = makeWm({ powerLevel: 100 });
     expect(await canEditRoomState(wm)).toBe(true);
     expect(await canEditRoomState(wm)).toBe(true);
-    expect(wm.widgetApi.receiveStateEvents).toHaveBeenCalledTimes(1);
+    expect(powerLevelReads(wm)).toBe(1);
   });
 
   it('caches a false result the same way', async () => {
     const wm = makeWm({ powerLevel: 0 });
     expect(await canEditRoomState(wm)).toBe(false);
     expect(await canEditRoomState(wm)).toBe(false);
-    expect(wm.widgetApi.receiveStateEvents).toHaveBeenCalledTimes(1);
+    expect(powerLevelReads(wm)).toBe(1);
   });
 
   it('expires after 30s and re-fetches', async () => {
     const wm = makeWm({ powerLevel: 100 });
     await canEditRoomState(wm);
-    expect(wm.widgetApi.receiveStateEvents).toHaveBeenCalledTimes(1);
+    expect(powerLevelReads(wm)).toBe(1);
 
     // Move expiry into the past to force a refresh.
     wm._canEditCache.expiry = Date.now() - 1;
     await canEditRoomState(wm);
-    expect(wm.widgetApi.receiveStateEvents).toHaveBeenCalledTimes(2);
+    expect(powerLevelReads(wm)).toBe(2);
   });
 });

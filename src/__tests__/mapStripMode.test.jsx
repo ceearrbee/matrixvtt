@@ -111,3 +111,20 @@ describe('MapStrip toolbar - contextual groups', () => {
     expect(container.querySelector(`[data-tool-group="${TOOL_GROUPS.GM}"]`)).toBeNull();
   });
 });
+
+describe('MapStrip bare, as the Table look mounts it', () => {
+  it('leaves out the toolbar and the collapse control, and ignores a stored collapse', () => {
+    const ui = mkUi();
+    ui.widgetManager = { userId: '@me:m', roomId: '!r:m' };
+    const { container, unmount } = render(h(MapStrip, { ui }));
+    fireEvent.click(container.querySelector('.map-strip__collapse'));
+    expect(container.querySelector('.map-strip--collapsed')).not.toBeNull();
+    unmount();
+
+    const bare = render(h(MapStrip, { ui, bare: true })).container;
+    expect(bare.querySelector('.map-strip')).not.toBeNull();
+    expect(bare.querySelector('.map-strip--collapsed')).toBeNull();
+    expect(bare.querySelector('.map-strip__collapse')).toBeNull();
+    expect(bare.querySelector('.draw-toolbar')).toBeNull();
+  });
+});

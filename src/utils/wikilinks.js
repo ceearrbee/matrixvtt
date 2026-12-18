@@ -113,21 +113,6 @@ export function renderWikilinks(text, titleToId, tablesById = null, refs = null,
   });
 }
 
-export function resolveWikiTokens(html, ui, opts = { fallback: true }) {
-  if (typeof html !== 'string' || !html.includes('[[')) return html;
-  const refs = {
-    characters: ui?.state?.characters,
-    npcs: ui?.state?.npcs,
-    items: ui?.state?.items,
-    spells: ui?.state?.spells,
-    maps: ui?.state?.maps,
-    fallback: opts?.fallback ?? true,
-  };
-  const titleToId = ui?.state?.handouts;
-  const tables = ui?.state?.tables;
-  return renderWikilinks(html, titleToId, tables, refs, opts);
-}
-
 function escapeHtml(s) {
   return s
     .replace(/&/g, '&amp;')

@@ -15,6 +15,8 @@ import { buildPaletteCommands } from '../ui/palette-commands.js';
 import {
   mapsSignal, tokensSignal, charactersSignal, initiativeSignal, roomMembersSignal,
 } from '../state/signals.js';
+import { lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 vi.mock('../ui/InvitePlayerModal.jsx', () => ({ showInvitePlayerModal: vi.fn() }));
 vi.mock('../utils/room-snapshot-probe.js', () => ({ probeRoomSnapshotState: async () => 'absent' }));
@@ -81,6 +83,16 @@ describe('next-steps dismissal lasts one session', () => {
 
 describe('Show next steps entries', () => {
   const find = (items, key) => items.find((i) => i.key === key);
+  // Classic is the look with a checklist to bring back.
+  beforeEach(() => { lookSignal.value = LOOKS.CLASSIC; });
+  afterEach(() => { lookSignal.value = LOOKS.TABLE; });
+
+  it('is left out in the Table look, which shows no checklist', () => {
+    lookSignal.value = LOOKS.TABLE;
+    dismissNextSteps('@gm:hs');
+    expect(find(buildGlobalMenuItems(makeUi(), { isGM: true, canLeave: false }), 'next-steps')).toBeUndefined();
+    expect(buildPaletteCommands(makeUi(), { isGM: true, combatActive: false }).find((c) => c.id === 'next-steps')).toBeUndefined();
+  });
 
   it('appears in the Help group of the global menu only while hidden', () => {
     const ui = makeUi();

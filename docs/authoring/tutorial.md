@@ -119,6 +119,8 @@ Mirror the section list for the New Character modal:
 }
 ```
 
+Group longer forms with `{ "kind": "section", "title": "...", "fields": [...] }`, and explain an input with `"help": "..."`. See [RULESET-SPEC §Character creation form](../RULESET-SPEC.md#character-creation-form).
+
 Input IDs become `entity-archetype` (the form's submit reader picks them up by kebab-casing the `id`).
 
 ---

@@ -24,7 +24,7 @@ describe('placePopover', () => {
   it('sits inside an anchor too large to go beside', () => {
     const p = placePopover(rect(0, 0, 1000, 700), size, view);
     expect(p.placement).toBe('inside');
-    expect(p.top).toBeGreaterThan(0);
+    expect(p.top).toBe((700 - size.height) / 2);
     expect(p.left).toBeGreaterThan(0);
   });
 

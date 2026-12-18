@@ -50,7 +50,65 @@
     }
   ],
   "dice": {
-    "check": "1d4"
+    "check": "1d4",
+    "raise": 4,
+    "all_ones": "Critical failure",
+    "outcomes": [
+      {
+        "key": "success",
+        "label": "Success",
+        "min": 4
+      },
+      {
+        "key": "failure",
+        "label": "Failure"
+      }
+    ]
+  },
+  "combat": {
+    "defenseKey": "parry",
+    "defenseLabel": "Parry",
+    "fumbleThreshold": 0,
+    "attack_die": {
+      "label": "Attack die (sides)",
+      "default": 4
+    },
+    "damage_explodes": true,
+    "raise_damage": "1d6"
+  },
+  "action_economy": [],
+  "cards": {
+    "piles": [
+      {
+        "label": "Attacks",
+        "source": "character_actions",
+        "filter": "attack",
+        "turn": true
+      },
+      {
+        "label": "Moves",
+        "source": "character_actions",
+        "filter": "other"
+      },
+      {
+        "label": "Traits",
+        "source": "attributes",
+        "value": "d{n}"
+      },
+      {
+        "label": "Items",
+        "source": "inventory_consumables"
+      }
+    ],
+    "conditions": [
+      {
+        "condition": "shaken",
+        "reason": "You are Shaken",
+        "except": [
+          "spirit"
+        ]
+      }
+    ]
   },
   "rolls": {
     "attribute": "{1d{score}!|1d6!}+{bonus}",
@@ -58,9 +116,6 @@
     "save": "{1d{score}!|1d6!}+{bonus}",
     "initiative": "1d6",
     "attack": "{1d{score}!|1d6!}+{bonus}"
-  },
-  "formulas": {
-    "ability_mod": "@score"
   },
   "harm_model": {
     "type": "wounds",
@@ -85,11 +140,51 @@
         "tier": "incapacitated",
         "max": null
       }
-    ]
+    ],
+    "resist_field": "toughness",
+    "count_field": "wounds_count",
+    "max_field": "wounds_max",
+    "max_default": 3,
+    "hit_condition": "shaken",
+    "out_condition": "incapacitated"
   },
   "progression": {
     "type": "points",
     "pool_field": "advances"
+  },
+  "character_form": {
+    "fields": [
+      {
+        "kind": "row",
+        "npc": true,
+        "fields": [
+          {
+            "kind": "number",
+            "id": "parry",
+            "label": "Parry",
+            "min": 0,
+            "default": 5
+          },
+          {
+            "kind": "number",
+            "id": "toughness",
+            "label": "Toughness",
+            "min": 0,
+            "default": 5
+          },
+          {
+            "kind": "number",
+            "id": "wounds_max",
+            "label": "Wounds taken before going down",
+            "min": 0,
+            "default": 3
+          }
+        ]
+      },
+      {
+        "kind": "attributes"
+      }
+    ]
   },
   "character_sheet": {
     "sections": [
@@ -116,7 +211,35 @@
       },
       {
         "kind": "wounds",
-        "light": true
+        "light": true,
+        "field": "wounds_count",
+        "max_field": "wounds_max",
+        "label": "Wounds"
+      },
+      {
+        "kind": "stat_grid",
+        "light": true,
+        "stats": [
+          {
+            "label": "Parry",
+            "field": "parry"
+          },
+          {
+            "label": "Toughness",
+            "field": "toughness"
+          }
+        ]
+      },
+      {
+        "kind": "resource_pool",
+        "field": "bennies",
+        "label": "Bennies",
+        "min": 0,
+        "refresh": 3,
+        "reroll": {
+          "label": "Spend a benny, roll again",
+          "note": "spends a benny"
+        }
       },
       {
         "kind": "conditions"
@@ -133,7 +256,23 @@
         "kind": "attributes"
       },
       {
-        "kind": "wounds"
+        "kind": "wounds",
+        "field": "wounds_count",
+        "max_field": "wounds_max",
+        "label": "Wounds"
+      },
+      {
+        "kind": "stat_grid",
+        "stats": [
+          {
+            "label": "Parry",
+            "field": "parry"
+          },
+          {
+            "label": "Toughness",
+            "field": "toughness"
+          }
+        ]
       },
       {
         "kind": "conditions"
@@ -146,7 +285,23 @@
         "kind": "attributes"
       },
       {
-        "kind": "wounds"
+        "kind": "wounds",
+        "field": "wounds_count",
+        "max_field": "wounds_max",
+        "label": "Wounds"
+      },
+      {
+        "kind": "stat_grid",
+        "stats": [
+          {
+            "label": "Parry",
+            "field": "parry"
+          },
+          {
+            "label": "Toughness",
+            "field": "toughness"
+          }
+        ]
       },
       {
         "kind": "defenses"
@@ -259,8 +414,7 @@
   "starter_npcs": [
     {
       "name": "Pip Harker, lookout",
-      "hp": 1,
-      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Extra: one wound takes him out. Parry 5, Toughness 5.",
+      "notes": "Watches the cellar stairs for the gang and shouts when he sees you. Runs if hurt. Extra: one wound takes him out.",
       "fields": {
         "attributes": {
           "agility": 6,
@@ -269,11 +423,17 @@
           "strength": 6,
           "vigor": 6
         },
-        "wounds": [],
+        "parry": 5,
+        "toughness": 5,
+        "wounds_count": 0,
+        "wounds_max": 0,
+        "bennies": 0,
         "actions": [
           {
             "name": "Club",
+            "attack_die": 6,
             "attack_bonus": 0,
+            "damage": "1d6+1d4",
             "description": "Fighting d6. Damage Strength d6 plus d4."
           }
         ]
@@ -281,8 +441,7 @@
     },
     {
       "name": "Ordo Vane, leader",
-      "hp": 3,
-      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Wild Card: three wounds. Parry 6, Toughness 7.",
+      "notes": "Runs the gang that is emptying the stores. Fights only when cornered. Wild Card: three wounds.",
       "fields": {
         "attributes": {
           "agility": 8,
@@ -291,11 +450,17 @@
           "strength": 8,
           "vigor": 8
         },
-        "wounds": [],
+        "parry": 6,
+        "toughness": 7,
+        "wounds_count": 0,
+        "wounds_max": 3,
+        "bennies": 2,
         "actions": [
           {
             "name": "Shortsword",
+            "attack_die": 8,
             "attack_bonus": 0,
+            "damage": "1d8+1d6",
             "description": "Fighting d8. Damage Strength d8 plus d6."
           }
         ]

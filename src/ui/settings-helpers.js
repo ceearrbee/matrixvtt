@@ -6,8 +6,9 @@
  */
 
 import { STORAGE_KEYS, VTT_EVENTS } from '../utils/constants.js';
+import { LOOKS } from '../utils/ui-constants.js';
 import { logger } from '../utils/logger.js';
-import { themeSignal } from '../state/ui-signals.js';
+import { themeSignal, lookSignal } from '../state/ui-signals.js';
 
 function _get(key, defaults) {
   try {
@@ -22,7 +23,7 @@ function _set(key, settings) {
 }
 
 const ACC_KEY = STORAGE_KEYS.ACCESSIBILITY;
-const ACC_DEFAULTS = { reduced_motion: false, theme: 'auto', single_key_shortcuts: true };
+const ACC_DEFAULTS = { reduced_motion: false, theme: 'auto', look: LOOKS.TABLE, single_key_shortcuts: true };
 const ACC_CLASSES  = { reduced_motion: 'reduced-motion' };
 const VALID_THEMES = ['auto', 'dark', 'light', 'high-contrast', 'nondescript'];
 
@@ -44,6 +45,7 @@ export function setAccessibilitySetting(key, value) {
   s[key] = value;
   _set(ACC_KEY, s);
   if (key === 'theme') _applyTheme(value);
+  else if (key === 'look') lookSignal.value = value;
   else {
     const cls = ACC_CLASSES[key];
     if (cls) document.documentElement.classList.toggle(cls, value);
@@ -64,6 +66,7 @@ export function applyAccessibilitySettings() {
   }
   Object.entries(s).forEach(([k, v]) => {
     if (k === 'theme') { _applyTheme(v); return; }
+    if (k === 'look') { lookSignal.value = v; return; }
     const cls = ACC_CLASSES[k];
     if (cls) document.documentElement.classList.toggle(cls, v);
   });

@@ -25,8 +25,13 @@ export function swipeIntent(startY, endY) {
   return null;
 }
 
-/** Whether chat lines are on screen, so new ones count as read. */
-export function isChatShowing({ isMobile, pane }) {
+/**
+ * Whether chat lines are on screen, so new ones count as read. `beside` is
+ * false where the map pane shows no chat: the Table look with a map down.
+ * `story` is false while the Table notebook shows its Journal page.
+ */
+export function isChatShowing({ isMobile, pane, beside = true, story = true }) {
+  if (!story) return false;
   if (!isMobile) return true;
-  return pane === 'chat' || pane === 'map';
+  return pane === 'chat' || (beside && pane === 'map');
 }

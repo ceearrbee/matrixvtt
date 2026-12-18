@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import Konva from 'konva';
 import { tokensSignal, activeMapIdSignal } from '../state/signals.js';
 import { createTokensLayer } from '../map/layers/tokens.js';
+import dnd5e from '../content/rulesets/dnd5e.json';
 
 // happy-dom has no Canvas 2D context; Konva's SceneCanvas calls
 // ctx.scale(...) on construction. Same permissive stub the other
@@ -128,6 +129,18 @@ describe('tokens layer child lookup', () => {
     expect(group.findOne('.condDot-2').visible()).toBe(false);
     expect(group.findOne('.aura-0').visible()).toBe(true);
     expect(group.findOne('.aura-1').visible()).toBe(false);
+  });
+
+  it('draws the exhaustion level on its condition badge', () => {
+    dispose();
+    const mr = makeMr();
+    mr.state.settings = { systemConfig: { conditions: dnd5e.conditions } };
+    ({ groups, dispose } = createTokensLayer(stage, mr));
+    tokensSignal.value = new Map([['t1', token({ conditions: ['exhaustion'], exhaustion_level: 3 })]]);
+
+    const group = groups.get('t1');
+    expect(group.findOne('.condText-0').text()).toBe('E3');
+    expect(group.findOne('.condDot-1').visible()).toBe(false);
   });
 
   it('gives a recycled-free group its own reference set', () => {

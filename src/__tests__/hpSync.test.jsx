@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent } from '@testing-library/preact';
-import { adjustTokenHP, adjustHP, setHP, applyLongRest } from '../ui/gm/entity-ops.js';
+import { adjustTokenHP, adjustHP, setHP, applyRest } from '../ui/gm/entity-ops.js';
 import { healAll } from '../ui/gm/bulk-ops.js';
 import { applyDamageToTokens, applyHealing } from '../map/actions/combat.js';
 import { updateToken } from '../ui/tokens-panel.js';
@@ -87,7 +87,7 @@ describe('Item 3E: HP synchronized across token, sheet, and initiative', () => {
     expect(state.initiative.order[1].hp_current).toBe(5);
   });
 
-  it('setHP and applyLongRest sync sheet, bound token, and active initiative entry', async () => {
+  it('setHP syncs sheet, bound token, and active initiative entry; applyRest syncs after the fight', async () => {
     const state = makeSyncedState();
     const ui = makeUi(state);
 
@@ -96,10 +96,10 @@ describe('Item 3E: HP synchronized across token, sheet, and initiative', () => {
     expect(state.tokens.get('t-pc').hp_current).toBe(12);
     expect(state.initiative.order[0].hp_current).toBe(12);
 
-    await applyLongRest(ui);
+    state.initiative = { ...state.initiative, active: false };
+    await applyRest(ui);
     expect(state.characters.get('c1').hp_current).toBe(30);
     expect(state.tokens.get('t-pc').hp_current).toBe(30);
-    expect(state.initiative.order[0].hp_current).toBe(30);
   });
 
   it('applyDamageToTokens and applyHealing sync token, linked sheet, and active initiative entry', async () => {

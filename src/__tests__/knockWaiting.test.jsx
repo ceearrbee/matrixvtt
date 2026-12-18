@@ -72,10 +72,8 @@ describe('KnockWaiting', () => {
     await waitFor(() => expect(app.auth.client.getInvitedRooms).toHaveBeenCalled());
     expect(queryByRole('button', { name: /^Join/ })).toBeNull();
 
-    app.auth.client.getInvitedRooms.mockResolvedValue([
-      { roomId: '!other:hs', name: 'Other' }, { roomId: '!r:hs', name: 'Lich Campaign' },
-    ]);
-    polling.onInvites();
+    // The invites come from the watch's reply: Synapse caches identical /sync replies, so a refetch can predate them.
+    polling.onInvites([{ roomId: '!other:hs', name: 'Other' }, { roomId: '!r:hs', name: 'Lich Campaign' }]);
     await waitFor(() => expect(container.textContent).toContain('The GM let you in'));
     fireEvent.click(getByRole('button', { name: 'Join "Lich Campaign"' }));
     expect(enterRoom).toHaveBeenCalledWith(app, '!r:hs', 'Lich Campaign');
@@ -118,7 +116,7 @@ describe('KnockWaiting', () => {
   it('keeps waiting when the invites are for other rooms', async () => {
     const app = makeApp([{ roomId: '!other:hs', name: 'Other' }]);
     const { container } = render(h(KnockWaiting, { app, knock: knock() }));
-    polling.onInvites();
+    polling.onInvites([{ roomId: '!other:hs', name: 'Other' }]);
     await waitFor(() => expect(app.auth.client.getInvitedRooms).toHaveBeenCalled());
     expect(container.textContent).not.toContain('The GM let you in');
   });

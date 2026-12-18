@@ -71,7 +71,8 @@ function CompanionTab({ id, label, title, current, onClick, pulse = false, badge
 /** @type {Set<string>} */
 const SHEET_FAMILY = new Set([TABS.SHEET, TABS.SPELLS, TABS.SKILLS, TABS.ITEMS]);
 
-export function RightCompanion({ ui }) {
+/** `bare` leaves out the collapse button and the resize handle, for a host that closes the panel itself. */
+export function RightCompanion({ ui, bare = false }) {
   // Reading these signals re-renders when the ruleset, initiative or roster
   // change, which is what gates the Spells/Skills/Combat tabs and the
   // sheet sub-nav.
@@ -108,7 +109,7 @@ export function RightCompanion({ ui }) {
     onClick: () => { companionCollapsedSignal.value = !companionCollapsedSignal.value; },
   }, collapsed ? '«' : '»');
 
-  if (collapsed) {
+  if (collapsed && !bare) {
     return h('aside', {
       class: 'right-companion right-companion--collapsed',
       role: 'complementary',
@@ -141,7 +142,7 @@ export function RightCompanion({ ui }) {
     role: 'complementary',
     'aria-label': 'Companion',
   }, [
-    h('div', {
+    !bare && h('div', {
       key: 'resize',
       class: 'right-companion__resize',
       role: 'separator',
@@ -181,7 +182,7 @@ export function RightCompanion({ ui }) {
         }),
         h(CompanionTab, { id: TABS.NPC, label: lbl(CONCEPT_ICONS.npc, 'NPCs'), title: 'NPC list', current: tab, onClick: select(TABS.NPC) }),
       ]),
-      collapseBtn,
+      !bare && collapseBtn,
     ]),
     showSubTabs && h('div', {
       class: 'ctabs ctabs--sub sheet-tabs', role: 'tablist', 'aria-label': 'Sheet sections',

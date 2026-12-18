@@ -9,19 +9,7 @@ import { formatChatLogEntry, isLongBody } from './chat-log-format.js';
 import { memberDisplayName } from './member-name.js';
 import { canSpeakAsToken } from '../state/reader.js';
 import { trustVttAction } from '../chat/vtt-action-trust.js';
-
-function entityResolver(state) {
-  return {
-    refs: {
-      characters: state?.characters,
-      npcs: state?.npcs,
-      items: state?.items,
-      spells: state?.spells,
-      maps: state?.maps,
-    },
-    tables: state?.tables,
-  };
-}
+import { wikilinkTargets } from './wikilink-refs.js';
 
 /**
  * @param {any} ui
@@ -54,7 +42,7 @@ export function logInboundChat(ui, detail) {
     isSceneRoot: !!isSceneRoot,
     sceneTitle,
     visibility,
-    fmt: { format, formatted_body, resolveEntity: entityResolver(ui.state) },
+    fmt: { format, formatted_body, resolveEntity: wikilinkTargets(ui.state) },
   });
   const alreadyLogged = !!eventId && !!ui._seenLogEventIds?.has(eventId);
   const action = trustVttAction(ui.state, sender, vttAction ?? null);

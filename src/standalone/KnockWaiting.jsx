@@ -39,7 +39,9 @@ export function KnockWaiting({ app, knock }) {
         if (alive) retry = setTimeout(check, RETRY_MS);
       }
     };
-    startInvitePolling(app, client, check);
+    startInvitePolling(app, client, (invites) => {
+      if (alive && invites.some((inv) => inv.roomId === knock.roomId)) setLetIn(true);
+    });
     // Abort only this watch: the campaigns page starts its own on the way back.
     const mine = app.inviteAbort;
     check();

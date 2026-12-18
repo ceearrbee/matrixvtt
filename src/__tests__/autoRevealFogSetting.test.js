@@ -17,7 +17,7 @@ const map10 = { width_cells: 10, height_cells: 10, cell_px: 40 };
 
 function makeSm(token) {
   const sm = {
-    tokens: new Map([[token.id, token]]),
+    tokens: new Map([[token.id, { map_id: 'm1', ...token }]]),
     walls: new Map(),
     maps: new Map([['m1', map10]]),
     activeMapId: 'm1',

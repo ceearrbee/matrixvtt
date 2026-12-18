@@ -145,9 +145,8 @@ export function Spells({ ui }) {
   if (!character) return h(NoCharacterSelected, { ui });
 
   const canEdit = ui.state.canEditEntity(character);
-  // Player-only sheet actions: expending slots, preparing spells, taking
-  // a long rest. GMs author content (Add/Edit/Delete) but don't drive
-  // the player's resource pool.
+  // Player-only sheet actions: expending slots and preparing spells. GMs
+  // author content (Add/Edit/Delete) but don't drive the player's resource pool.
   const canPlayerEdit = canEdit && !ui.state.isGM();
   const spells = ui.state.getCurrentSpells();
   const spellSlots = character.spell_slots ?? {};
@@ -163,10 +162,6 @@ export function Spells({ ui }) {
         onClick: () => ui.showSpellForm(null),
       }, '+ Add Spell'),
       canEdit && h(SrdButton, { ui, kind: 'spell' }),
-      canPlayerEdit && h('button', {
-        class: 'dbt dbt--sm', title: 'Restore HP and all spell slots', 'aria-label': 'Take long rest',
-        onClick: () => ui.applyLongRest(),
-      }, 'Long rest'),
     ]),
     hasSpellSystem && h(SpellSlots, { ui, spellSlots, canEdit: canPlayerEdit }),
     spells.length === 0

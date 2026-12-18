@@ -1,5 +1,5 @@
 /**
- * The View as player toggle in the map toolbar: GM only, a real button
+ * The Player view toggle in the map toolbar: GM only, a real button
  * with aria-pressed, and local to this client.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -17,23 +17,23 @@ function makeUi(isGM) {
 
 beforeEach(() => { viewAsPlayerSignal.value = false; });
 
-describe('View as player toggle', () => {
+describe('Player view toggle', () => {
   it('is offered to the GM as a toggle button that starts off', () => {
     const { getByRole } = render(h(DrawToolbar, { ui: makeUi(true) }));
-    const button = getByRole('button', { name: 'View as player' });
+    const button = getByRole('button', { name: 'Player view' });
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(button.tabIndex).not.toBe(-1);
   });
 
   it('is not offered to a player', () => {
     const { queryByRole } = render(h(DrawToolbar, { ui: makeUi(false) }));
-    expect(queryByRole('button', { name: 'View as player' })).toBeNull();
+    expect(queryByRole('button', { name: 'Player view' })).toBeNull();
   });
 
   it('flips the local view and the pressed state, with no room write', () => {
     const ui = makeUi(true);
     const { getByRole } = render(h(DrawToolbar, { ui }));
-    const button = getByRole('button', { name: 'View as player' });
+    const button = getByRole('button', { name: 'Player view' });
     fireEvent.click(button);
     expect(viewAsPlayerSignal.value).toBe(true);
     expect(button.getAttribute('aria-pressed')).toBe('true');

@@ -95,13 +95,13 @@ export const PUBLIC_SURFACE = {
     'toggleCombatAction', 'markCombatActionUsed',
     'handleDiceRoll', 'rollAttributeCheck', 'rollSkillCheck', 'rollNPCAction',
     'rollDice', 'rollWithAdvantage', 'rollWithDisadvantage',
-    'saveCurrentFormula', 'rollMacro',
+    'saveCurrentFormula', 'rollMacro', 'deleteMacro',
     'setRollVisibility',
   ],
 
   // GM operations (gm-wiring).
   gm: [
-    'applyLongRest', 'adjustXP',
+    'applyRest', 'adjustXP',
     'toggleFog', 'revealAllFog', 'hideAllFog',
     'healAll', 'clearAllConditions',
     'setHP', 'adjustHP', 'adjustTokenHP',

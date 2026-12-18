@@ -8,6 +8,7 @@
 import { h } from 'preact';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
+import { tableLookOn } from './look.js';
 import { MODAL_WIDTHS } from '../utils/ui-constants.js';
 import { TOOLS, GM_TOOLS } from './DrawToolbar.jsx';
 
@@ -56,7 +57,7 @@ const GLOBAL_ROWS = [
   { key: 'Ctrl+K',     desc: 'Search the campaign or run a command, from anywhere including the chat box' },
   { key: '/',          desc: 'The same palette, when you are not typing in a field' },
   { key: '?',          desc: 'Show this keyboard shortcut help' },
-  { key: 'F',          desc: 'Focus mode: hide both side rails, and show them again' },
+  { key: 'F',          desc: 'Focus mode: hide both side rails, and show them again', classic: true },
   { key: 'Esc',        desc: 'Close the open drawer' },
   { key: '← →',        desc: 'Move between the companion tabs, once one has focus' },
 ];
@@ -72,20 +73,20 @@ const COMMAND_ROWS = [
   { key: '/asd Name',    desc: 'Describe an action as a named character' },
 ];
 
-/** Rows a player does not get (GM map tools, previous turn, debug) are marked `gm`. */
+/** Rows a player does not get (GM map tools, previous turn, debug) are marked `gm`. Table has no `classic` rows. */
 export function shortcutRowsFor(isGM) {
-  return SHORTCUTS.filter((row) => isGM || !row.gm);
+  return SHORTCUTS.filter((row) => (isGM || !row.gm) && !(row.classic && tableLookOn()));
 }
 
 const KBD_STYLE = 'font-family:var(--font-mono);background:var(--color-background-secondary);border:0.5px solid var(--color-border-primary);border-radius:var(--border-radius-lg);padding:var(--space-2xs) var(--space-sm);';
 
 function rowTable(rows) {
   return h('table', { style: 'border-collapse:collapse;width:100%;font-size:0.875rem;' },
-    rows.map(({ key, desc }) => h('tr', null, [
+    h('tbody', null, rows.map(({ key, desc }) => h('tr', null, [
       h('td', { style: 'padding:var(--space-xs) var(--space-xl) var(--space-xs) 0;white-space:nowrap;' },
         h('kbd', { style: KBD_STYLE }, key)),
       h('td', { style: 'padding:var(--space-xs) 0;' }, desc),
-    ])));
+    ]))));
 }
 
 const heading = (text, first) => h('h3', {

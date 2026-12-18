@@ -118,15 +118,15 @@ describe('ActAsButton on a sheet', () => {
 });
 
 describe('the token bar', () => {
-  it('gives the GM Act as after the other actions', () => {
-    const actions = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE });
-    expect(actions.at(-1).id).toBe('act-as');
-    expect(actions.at(-1).label).toBe('Act as');
+  it('gives the GM Act as, after Hide and before Remove', () => {
+    const ids = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).map((a) => a.id);
+    expect(ids.slice(-3)).toEqual(['hide', 'act-as', 'remove']);
+    expect(buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).find((a) => a.id === 'act-as').label).toBe('Act as');
   });
 
   it('runs actAs from the bar', () => {
     const ui = makeUi();
-    const act = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).at(-1);
+    const act = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).find((a) => a.id === 'act-as');
     act.run(ui);
     expect(speakAsSignal.value).toBe(HERE.id);
   });

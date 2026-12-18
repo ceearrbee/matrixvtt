@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   createTokenRefresher, activateTokenRefresher, getActiveRefresher, getRefresherFor,
-  setActiveRefresher, revokeRefreshToken,
+  setActiveRefresher, revokeRefreshToken, refreshingFetch,
 } from '../client/token-refresh.js';
 
 const SESSION = {
@@ -251,5 +251,66 @@ describe('revokeRefreshToken', () => {
     expect(await revokeRefreshToken({ clientId: 'cid' }, 'rt-9', fetchFn)).toBe(false);
     expect(await revokeRefreshToken(endpoint, undefined, fetchFn)).toBe(false);
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshingFetch', () => {
+  const REFRESH_URL = 'https://account.example/token';
+  const grant = (token = 'rt-0') => ({
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: 'cid' }),
+  });
+
+  it('answers a refresh grant from the refresher in token endpoint shape', async () => {
+    const refresher = { refresh: vi.fn().mockResolvedValue({
+      accessToken: 'at-1', refreshToken: 'rt-1', expiry: new Date(Date.now() + 300000),
+    }) };
+    const fetchFn = vi.fn();
+
+    const res = await refreshingFetch(refresher, fetchFn)(REFRESH_URL, grant());
+
+    expect(refresher.refresh).toHaveBeenCalledWith('rt-0');
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ token_type: 'Bearer', access_token: 'at-1', refresh_token: 'rt-1' });
+    expect(body.expires_in).toBeGreaterThan(295);
+    expect(body.expires_in).toBeLessThanOrEqual(300);
+  });
+
+  it('leaves expires_in out when the tokens have no expiry', async () => {
+    const refresher = { refresh: vi.fn().mockResolvedValue({ accessToken: 'at-1', refreshToken: 'rt-1' }) };
+    const body = await (await refreshingFetch(refresher, vi.fn())(REFRESH_URL, grant())).json();
+    expect(body).not.toHaveProperty('expires_in');
+  });
+
+  it('turns a rejected grant into the server\'s error reply so the SDK ends the session', async () => {
+    const err = Object.assign(new Error('x'), { httpStatus: 400, oauthError: 'invalid_grant' });
+    const refresher = { refresh: vi.fn().mockRejectedValue(err) };
+    const res = await refreshingFetch(refresher, vi.fn())(REFRESH_URL, grant());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_grant' });
+  });
+
+  it('rethrows a network failure so the SDK retries', async () => {
+    const refresher = { refresh: vi.fn().mockRejectedValue(new TypeError('offline')) };
+    await expect(refreshingFetch(refresher, vi.fn())(REFRESH_URL, grant())).rejects.toThrow('offline');
+  });
+
+  it('passes every other request through untouched', async () => {
+    const refresher = { refresh: vi.fn() };
+    const fetchFn = vi.fn().mockResolvedValue('reply');
+    const init = { method: 'GET', headers: { Authorization: 'Bearer at-0' } };
+    await expect(refreshingFetch(refresher, fetchFn)('https://hs.example/x', init)).resolves.toBe('reply');
+    expect(fetchFn).toHaveBeenCalledWith('https://hs.example/x', init);
+    expect(refresher.refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not treat another grant type as a refresh', async () => {
+    const refresher = { refresh: vi.fn() };
+    const fetchFn = vi.fn().mockResolvedValue('reply');
+    const init = { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code' }) };
+    await refreshingFetch(refresher, fetchFn)(REFRESH_URL, init);
+    expect(refresher.refresh).not.toHaveBeenCalled();
   });
 });

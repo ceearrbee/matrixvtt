@@ -26,6 +26,7 @@ import {
 } from '../state/ui-signals.js';
 import { settingsSignal, initiativeSignal } from '../state/signals.js';
 import { TABS, UI_MODES } from '../utils/constants.js';
+import './helpers/classic-look.js';
 
 function makeUi(overrides = {}) {
   const characters = new Map([

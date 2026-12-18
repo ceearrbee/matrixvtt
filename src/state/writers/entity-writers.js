@@ -8,7 +8,9 @@
 import { EVENT_TYPES } from '../../utils/constants.js';
 import { canMoveToken, isGmLevel } from '../reader.js';
 import { syncInitiativeOrderHP } from '../hp-sync.js';
+import { poolFields } from '../rulesets.js';
 import { segmentsIntersect } from '../../utils/geometry.js';
+import { playerMayWriteToken } from '../token-write-guard.js';
 import { revealFogAroundToken } from './world-writers.js';
 import { getCombatSettings } from '../../utils/combat-settings.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
@@ -26,15 +28,8 @@ export async function updateToken(sm, tokenId, token) {
     return;
   }
 
-  if (enforceAuth && !isGmLevel(sm.powerLevels, userId)) {
-    const existing = sm.tokens?.get?.(tokenId);
-    if (!existing || !canMoveToken(sm, tokenId)) {
-      throw new VTTError(ErrorType.PERMISSION, 'Denied');
-    }
-    if ((token.owner_user_id !== undefined && token.owner_user_id !== existing.owner_user_id) ||
-        (token.controlled_by !== undefined && token.controlled_by !== existing.controlled_by)) {
-      throw new VTTError(ErrorType.PERMISSION, 'Denied');
-    }
+  if (enforceAuth && !isGmLevel(sm.powerLevels, userId) && !playerMayWriteToken(sm, userId, tokenId, token)) {
+    throw new VTTError(ErrorType.PERMISSION, 'Denied');
   }
 
   const map = sm.map;
@@ -88,6 +83,7 @@ function _crossesSolidWall(sm, token, newCol, newRow, cellPx) {
   const from = { x: (token.col + size / 2) * cellPx, y: (token.row + size / 2) * cellPx };
   const to = { x: (newCol + size / 2) * cellPx, y: (newRow + size / 2) * cellPx };
   for (const wall of sm.walls.values()) {
+    if (wall?.map_id !== token.map_id) continue;
     if (wall?.blocks_movement === false) continue;
     if (!wall?.p1 || !wall?.p2) continue;
     if (segmentsIntersect(from, to, wall.p1, wall.p2)) return true;
@@ -181,6 +177,7 @@ function _sheetUpsert(yjsField, coll) {
     const hpCurrent = value?.hp_current;
     const hpMax = value?.hp_max;
     const syncHp = hpCurrent !== undefined || hpMax !== undefined;
+    const pool = poolFields(sm.settings?.systemConfig, value);
     sm.yjs.doc.transact(() => {
       sm.yjs[yjsField].set(id, value);
       for (const [tokenId, token] of sm.tokens.entries()) {
@@ -190,9 +187,11 @@ function _sheetUpsert(yjsField, coll) {
           (hpCurrent !== undefined && token.hp_current !== hpCurrent) ||
           (hpMax !== undefined && token.hp_max !== hpMax)
         );
-        if (!urlChanged && !hpChanged) continue;
+        const poolChanged = Object.entries(pool).some(([field, number]) => token[field] !== number);
+        if (!urlChanged && !hpChanged && !poolChanged) continue;
         sm.yjs.tokensMap.set(tokenId, {
           ...token,
+          ...pool,
           image_url: nextUrl,
           ...(hpCurrent !== undefined ? { hp_current: hpCurrent } : {}),
           ...(hpMax !== undefined ? { hp_max: hpMax } : {}),

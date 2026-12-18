@@ -6,6 +6,7 @@
 
 import { signal, computed } from '@preact/signals';
 import { TABS, LAYOUT_MODES } from '../../utils/constants.js';
+import { LOOKS } from '../../utils/ui-constants.js';
 
 /**
  * Currently-visible tab in the sheet panel. `tab-navigation.switchTab`
@@ -51,6 +52,12 @@ export const selectedEntitySignal = computed(() => {
 export const themeSignal = signal('auto');
 
 /**
+ * The stored Look setting (LOOKS). `activeLook` in ui/look.js decides
+ * whether the theme lets it apply.
+ */
+export const lookSignal = signal(/** @type {string} */ (LOOKS.TABLE));
+
+/**
  * Open floating doc panels (handouts + pages). Each entry:
  *   { key: '<kind>:<id>', kind: 'handout' | 'page', id }
  * Multiple may be open at once. Array order is stacking order - the
@@ -82,6 +89,9 @@ export const mobilePaneSignal = signal(
  * player's pane follows the dock default (the map, once there is one).
  */
 export const mobilePaneChosenSignal = signal(false);
+
+/** The page of the Table notebook that is up where it shows one page at a time. */
+export const notebookPageSignal = signal(/** @type {'story' | 'journal'} */ ('story'));
 
 /** The player's phone chat dock: open to the full log, or the short strip. */
 export const phoneDockExpandedSignal = signal(false);

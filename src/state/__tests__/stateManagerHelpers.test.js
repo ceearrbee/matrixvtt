@@ -67,7 +67,7 @@ describe('StateManager.isTokenVisibleToPlayer', () => {
     expect(typeof sm.isTokenVisibleToPlayer).toBe('function');
     sm.settings = { gm_user_ids: [] };
     sm.fog = { mode: 'hidden', revealed: [] };
-    const hidden = { id: 't1', col: 0, row: 0, owner_user_id: '@someone-else:m', visible: true };
+    const hidden = { id: 't1', map_id: 'm', col: 0, row: 0, owner_user_id: '@someone-else:m', visible: true };
     expect(sm.isTokenVisibleToPlayer(hidden, new Set())).toBe(false);
     expect(sm.isTokenVisibleToPlayer(hidden, new Set(['0,0']))).toBe(true);
   });

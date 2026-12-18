@@ -137,6 +137,46 @@ describe('createFogLayer', () => {
     expect(rectCount).toBe(1 + 3);
   });
 
+  it('paintFog opens the cells under a token the player owns, once each', () => {
+    setTestFog({ mode: 'hidden', revealed: ['1,1'] });
+    const rects = [];
+    const ctx = { beginPath() {}, fill() {}, rect: (...r) => rects.push(r.join()) };
+    const mr = makeMr(false);
+    mr.state.tokens = new Map([
+      ['mine', { map_id: TEST_MAP_ID, owner_user_id: '@me:x', col: 1, row: 1, size: 2 }],
+      ['theirs', { map_id: TEST_MAP_ID, owner_user_id: '@you:x', col: 0, row: 0 }],
+      ['elsewhere', { map_id: 'other', owner_user_id: '@me:x', col: 3, row: 3 }],
+    ]);
+    mr.state.activeMapId = TEST_MAP_ID;
+    paintFog(ctx, mr);
+    expect(rects.slice(1).sort()).toEqual(['40,40,40,40', '40,80,40,40', '80,40,40,40', '80,80,40,40']);
+  });
+
+  it('paintFog opens the cell a dragged token is over, not the one it left', () => {
+    setTestFog({ mode: 'hidden', revealed: [] });
+    const rects = [];
+    const ctx = { beginPath() {}, fill() {}, rect: (...r) => rects.push(r.join()) };
+    const mr = makeMr(false);
+    mr.state.tokens = new Map([['mine', { map_id: TEST_MAP_ID, owner_user_id: '@me:x', col: 1, row: 1 }]]);
+    mr.state.activeMapId = TEST_MAP_ID;
+    mr._dragPreview = new Map([['mine', { col: 3, row: 2 }]]);
+    paintFog(ctx, mr);
+    expect(rects.slice(1)).toEqual(['120,80,40,40']);
+  });
+
+  it('paintFog leaves fog over the tokens a GM placed, so the GM sees what players see', () => {
+    setTestFog({ mode: 'hidden', revealed: ['1,1'] });
+    const rects = [];
+    const ctx = { beginPath() {}, fill() {}, rect: (...r) => rects.push(r.join()) };
+    const mr = makeMr(true);
+    mr.state.tokens = new Map([
+      ['ogre', { map_id: TEST_MAP_ID, owner_user_id: '@me:x', col: 3, row: 3 }],
+    ]);
+    mr.state.activeMapId = TEST_MAP_ID;
+    paintFog(ctx, mr);
+    expect(rects.slice(1)).toEqual(['40,40,40,40']);
+  });
+
   it('dispose stops further signal-driven updates', () => {
     expect(layer.visible()).toBe(true);
     dispose();

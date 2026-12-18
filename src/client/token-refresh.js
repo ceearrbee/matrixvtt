@@ -112,12 +112,13 @@ export function createTokenRefresher(session, deps = {}) {
 
   return {
     userId: session.userId,
+    clientId: session.clientId,
     accessToken: () => accessToken,
     refreshToken: () => refreshToken,
     expiresAt: () => expiresAt,
     /**
-     * The SDK's tokenRefreshFunction. A caller holding an older refresh
-     * token gets the current pair instead of spending the new token twice.
+     * A caller holding an older refresh token gets the current pair
+     * instead of spending the new token twice.
      */
     refresh(staleRefreshToken) {
       if (staleRefreshToken && staleRefreshToken !== refreshToken) {
@@ -127,6 +128,38 @@ export function createTokenRefresher(session, deps = {}) {
         .finally(() => { inflight = null; });
       return inflight;
     },
+  };
+}
+
+const jsonResponse = (status, body) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+/**
+ * A fetch for the SDK client of an OIDC session. The SDK refreshes
+ * tokens itself and offers no refresh hook, so its refresh_token grant is
+ * answered by the shared refresher in the shape of a token endpoint
+ * reply, and every other request goes straight to fetch.
+ */
+export function refreshingFetch(refresher, fetchFn = (url, init) => fetch(url, init)) {
+  return async (url, init) => {
+    const body = init?.body;
+    if (!(body instanceof URLSearchParams) || body.get('grant_type') !== 'refresh_token') {
+      return fetchFn(url, init);
+    }
+    try {
+      const { accessToken, refreshToken, expiry } = await refresher.refresh(body.get('refresh_token'));
+      return jsonResponse(200, {
+        token_type: 'Bearer',
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: expiry ? Math.max(1, Math.round((expiry.getTime() - Date.now()) / 1000)) : undefined,
+      });
+    } catch (err) {
+      if (!err.oauthError) throw err;
+      return jsonResponse(err.httpStatus, { error: err.oauthError });
+    }
   };
 }
 

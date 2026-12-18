@@ -77,52 +77,63 @@ const inFlight = new Map();
 /**
  * @param {string|null|undefined} url
  * @param {() => void} [onReady] - called once, when an unresolved mxc lands
+ * @param {{ width: number, height: number }} [size] - a thumbnail of this size, not the full image
  * @returns {string|null} a URL usable right now, or null while it loads
  */
-export function resolveMedia(url, onReady) {
+export function resolveMedia(url, onReady, size) {
   if (!url) return null;
   if (typeof url !== 'string' || !isAllowedUrl(url)) return '';
   if (!url.startsWith('mxc://')) return url;
 
-  const hit = resolved.get(url);
+  const key = size ? `${url}#${size.width}x${size.height}` : url;
+  const hit = resolved.get(key);
   if (hit) {
-    resolved.delete(url);
-    resolved.set(url, hit);
+    resolved.delete(key);
+    resolved.set(key, hit);
     return hit;
   }
 
   const homeserver = homeserverSignal.peek();
   const download = mediaDownloaderSignal.peek();
-  if (!download) return legacyUrl(url, homeserver);
+  if (!download) return legacyUrl(url, homeserver, size);
 
-  const pending = inFlight.get(url);
+  const pending = inFlight.get(key);
   if (pending) {
     if (onReady) pending.push(onReady);
     return null;
   }
-  inFlight.set(url, onReady ? [onReady] : []);
-  fetchMedia(url, homeserver, download);
+  inFlight.set(key, onReady ? [onReady] : []);
+  fetchMedia(key, url, size, homeserver, download);
   return null;
 }
 
-async function fetchMedia(url, homeserver, download) {
+// A 429 or 5xx asks us to wait. Caching the legacy URL (a 404 on a current server) would blank the image until reload.
+const RETRY_DELAYS_MS = [1000, 4000];
+const isBusy = (err) => err?.status === 429 || err?.status >= 500;
+
+async function fetchMedia(key, url, size, homeserver, download, retries = 0) {
   let value;
   try {
-    const blob = await download(url);
+    const blob = await download(url, size);
     if (!blob) throw new Error('media download returned nothing');
     value = URL.createObjectURL(blob);
   } catch (err) {
+    if (isBusy(err) && retries < RETRY_DELAYS_MS.length) {
+      // inFlight keeps its callers, so a retry does not start a second fetch and the callers hear the result.
+      setTimeout(() => { if (inFlight.has(key)) fetchMedia(key, url, size, homeserver, download, retries + 1); }, RETRY_DELAYS_MS[retries]);
+      return;
+    }
     // A homeserver predating Matrix 1.11 has no such endpoint, and an
     // offline tab has no network. Either way the legacy URL is the best
     // remaining guess, and caching it stops a retry storm.
     logger.warn('media', 'Authenticated media failed, falling back:', err?.message || err);
-    value = legacyUrl(url, homeserver);
+    value = legacyUrl(url, homeserver, size);
   }
 
-  resolved.set(url, value);
+  resolved.set(key, value);
   evict();
-  const waiting = inFlight.get(url) ?? [];
-  inFlight.delete(url);
+  const waiting = inFlight.get(key) ?? [];
+  inFlight.delete(key);
   for (const cb of waiting) cb();
 }
 
@@ -132,8 +143,9 @@ function parts(url, homeserver) {
   return { base, path };
 }
 
-function legacyUrl(url, homeserver) {
+function legacyUrl(url, homeserver, size) {
   const { base, path } = parts(url, homeserver);
+  if (size) return `${base}/_matrix/media/v3/thumbnail/${path}?width=${size.width}&height=${size.height}&method=scale`;
   return `${base}/_matrix/media/v3/download/${path}`;
 }
 

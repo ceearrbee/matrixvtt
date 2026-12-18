@@ -1,20 +1,12 @@
-import { FOG_MODES } from '../../utils/ui-constants.js';
-
-export function getFogRevealedSet(state, isGM) {
-  if (isGM) return null;
-  const fog = state?.fog ?? { mode: null, revealed: [] };
-  return fog.mode === FOG_MODES.HIDDEN ? new Set(fog.revealed || []) : null;
-}
-
-function isCombatTokenVisible(state, token, isGM, fogRevealedSet = null) {
+function isCombatTokenVisible(state, token, isGM) {
   if (isGM || !token) return true;
   if (typeof state?.isTokenVisibleToPlayer === 'function') {
-    return state.isTokenVisibleToPlayer(token, fogRevealedSet);
+    return state.isTokenVisibleToPlayer(token);
   }
   return token.visible !== false;
 }
 
-export function isCombatEntryVisible(state, entry, isGM, fogRevealedSet = null) {
+export function isCombatEntryVisible(state, entry, isGM) {
   if (isGM) return true;
   if (!entry?.token_id) return true;
   const token = state?.tokens?.get?.(entry.token_id);
@@ -23,12 +15,11 @@ export function isCombatEntryVisible(state, entry, isGM, fogRevealedSet = null) 
     if (state?.tokens && state.tokens.size > 0) return false;
     return true;
   }
-  return isCombatTokenVisible(state, token, isGM, fogRevealedSet);
+  return isCombatTokenVisible(state, token, isGM);
 }
 
 export function filterVisibleOrder(state, order, isGM) {
-  const fogRevealedSet = getFogRevealedSet(state, isGM);
   return (order || [])
     .map((entry, index) => ({ entry, index }))
-    .filter(({ entry }) => isCombatEntryVisible(state, entry, isGM, fogRevealedSet));
+    .filter(({ entry }) => isCombatEntryVisible(state, entry, isGM));
 }

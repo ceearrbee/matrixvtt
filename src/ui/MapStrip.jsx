@@ -40,7 +40,8 @@ function MapEmptyPlaceholder({ ui }) {
 // out map-dominant in CSS, so this is the marker, not a height.
 const DEFAULT_STRIP_HEIGHT = 360;
 
-export function MapStrip({ ui }) {
+/** `bare` leaves out the toolbar and the collapse control, for a shell that places its own. */
+export function MapStrip({ ui, bare = false }) {
   // Subscribing here keeps the empty-state in sync with map changes
   // (GM picks a different map, room sync delivers a fresh activeMapId).
   const activeMapId = activeMapIdSignal.value;
@@ -58,7 +59,7 @@ export function MapStrip({ ui }) {
   // expanded. The almanac lays the split out map-dominant by design,
   // so there is no height to honour beyond that distinction.
   const [storedHeight, persistHeight] = useMapStripSize(userId, roomId);
-  const collapsed = storedHeight === 0;
+  const collapsed = !bare && storedHeight === 0;
 
   const onToggleCollapse = () => persistHeight(collapsed ? DEFAULT_STRIP_HEIGHT : 0);
 
@@ -67,7 +68,7 @@ export function MapStrip({ ui }) {
     class: `map-strip map-container map-viewport${collapsed ? ' map-strip--collapsed' : ''}`,
     role: 'main', 'aria-label': 'Game map',
   }, [
-    h('button', {
+    !bare && h('button', {
       key: 'collapse',
       type: 'button',
       class: 'map-strip__collapse',
@@ -100,7 +101,7 @@ export function MapStrip({ ui }) {
     // fresh campaign's first screen stacks twelve controls - stroke
     // colour, line width, measure, zoom - on top of the placeholder
     // that is asking the GM to add the map they would act on.
-    hasMap && h(DrawToolbar, { key: 'toolbar', ui }),
+    hasMap && !bare && h(DrawToolbar, { key: 'toolbar', ui }),
     h('div', { key: 'inspector', id: 'token-inspector', class: 'token-inspector', style: 'display: none;' }),
   ]);
 }

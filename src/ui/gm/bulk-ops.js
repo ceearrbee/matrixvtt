@@ -8,7 +8,7 @@
 import { h } from 'preact';
 import { confirmAsync } from '../confirm-dialogs.jsx';
 import { logger } from '../../utils/logger.js';
-import { syncSheetsForTokens } from '../../state/hp-sync.js';
+import { recoveryPatch } from './recovery.js';
 
 const RATE_LIMIT_DELAY_MS = 100;
 
@@ -39,16 +39,36 @@ async function _writeTokensSequentially(ui, nextTokens) {
   }
 }
 
+const healing = (systemConfig, source) => recoveryPatch(systemConfig, source, { slots: false }).patch;
+
+// Each linked sheet is written once, however many tokens share it.
+async function _healSheets(ui, tokens) {
+  const { systemConfig } = ui.state.settings ?? {};
+  const seen = new Set();
+  for (const { sheet_id: sheetId } of tokens.values()) {
+    if (!sheetId || seen.has(sheetId)) continue;
+    seen.add(sheetId);
+    const isPC = ui.state.characters.has(sheetId);
+    const sheet = isPC ? ui.state.characters.get(sheetId) : ui.state.npcs.get(sheetId);
+    const patch = sheet ? healing(systemConfig, sheet) : {};
+    if (Object.keys(patch).length === 0) continue;
+    const next = { ...sheet, ...patch };
+    const write = isPC ? ui.state.updateCharacter(sheetId, next) : ui.state.updateNPC(sheetId, next);
+    await write.catch(() => {});
+  }
+}
+
 export async function healAll(ui) {
   if (_denyIfNotGM(ui, 'only GM can heal all tokens', 'Healing all tokens is a GM action. Ask a GM in this room.')) return;
   const tokenCount = ui.state.tokens.size;
 
   confirmAsync(
-    h('span', null, ['Heal all ', h('strong', null, String(tokenCount)), ` token${tokenCount !== 1 ? 's' : ''} to maximum HP?`]),
+    h('span', null, ['Heal all ', h('strong', null, String(tokenCount)), ` token${tokenCount !== 1 ? 's' : ''} to full health?`]),
     async () => {
+      const { systemConfig } = ui.state.settings ?? {};
       const healedTokens = new Map();
       for (const [id, token] of ui.state.tokens) {
-        healedTokens.set(id, { ...token, hp_current: token.hp_max });
+        healedTokens.set(id, { ...token, ...healing(systemConfig, token) });
       }
       const healedInitiative = ui.state.initiative.active
         ? {
@@ -56,7 +76,7 @@ export async function healAll(ui) {
             order: ui.state.initiative.order.map((entry) => {
               const token = healedTokens.get(entry.token_id);
               return token
-                ? { ...entry, hp_current: token.hp_max, hp_max: token.hp_max }
+                ? { ...entry, hp_current: token.hp_current, hp_max: token.hp_max }
                 : entry;
             }),
           }
@@ -65,7 +85,7 @@ export async function healAll(ui) {
       _optimisticallyApplyTokens(ui, healedTokens);
       if (healedInitiative) ui.state.initiative = healedInitiative;
       await _writeTokensSequentially(ui, healedTokens);
-      await syncSheetsForTokens(ui.state, healedTokens);
+      await _healSheets(ui, healedTokens);
       if (healedInitiative) {
         await ui.state.updateInitiative(healedInitiative);
       }

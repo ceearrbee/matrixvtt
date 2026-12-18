@@ -22,12 +22,15 @@ function useSettled(value, delayMs) {
   return settled;
 }
 
-/** @param {any} ui */
-export function useLogCollapse(ui) {
+/**
+ * @param {any} ui
+ * @param {boolean} fold  false where the log takes no height from the map
+ */
+export function useLogCollapse(ui, fold = true) {
   // On a phone the map and the log are separate panes, so there is
   // nothing to make room for.
   const phone = useIsMobile();
-  const isGM = ui?.state?.isGM?.() === true && !phone;
+  const isGM = ui?.state?.isGM?.() === true && !phone && fold;
   const tool = activeLogTool(activeMapToolSignal.value, oneShotMapModeSignal.value);
   const collapsed = logCollapsedSignal.value;
 

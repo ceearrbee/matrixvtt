@@ -57,6 +57,17 @@
     "attack": "{bonus}d6"
   },
   "action_economy": [],
+  "cards": {
+    "piles": [
+      { "label": "Clichés", "source": "attributes", "value": "{n} dice" },
+      { "label": "Actions", "source": "character_actions", "value": "{n} dice" },
+      { "label": "Moves", "source": "ruleset_common_actions" },
+      { "label": "Items", "source": "inventory_consumables" }
+    ],
+    "conditions": [
+      { "condition": "out-of-the-fight", "reason": "You are Out of the Fight" }
+    ]
+  },
   "formulas": {
     "ability_mod": "@score"
   },
@@ -370,6 +381,7 @@
     ]
   },
   "combat": {
+    "defenseKey": null,
     "common_actions": [
       {
         "label": "Single Combat",
