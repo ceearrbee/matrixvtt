@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Deploys only after the CI workflow (check + e2e + lighthouse) succeeds
+# Deploys only after the CI workflow (check + lighthouse) succeeds
 # on master/main; manual dispatch skips the wait.
 on:
   workflow_run:

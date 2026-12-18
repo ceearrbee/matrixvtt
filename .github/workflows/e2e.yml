@@ -1,0 +1,59 @@
+name: E2E
+
+# The full browser matrix runs about an hour on a two-core runner, so it
+# runs only when started by hand: Actions > E2E > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Playwright + axe-core (Chromium / Firefox / WebKit / mobile)
+    runs-on: ubuntu-latest
+    # About 1100 tests across four engines on a two-core runner. This is a
+    # hang catcher, not a budget. maxFailures is what keeps a failing run short.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The browser bundles are ~500MB and change only when Playwright
+      # does. The system libraries they link against are not cacheable,
+      # so those are installed either way.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps
+
+      - name: Build
+        run: npm run build
+
+      - name: E2E (full browser matrix + axe-core)
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

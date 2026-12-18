@@ -75,8 +75,8 @@ scripts/publish-clean.sh -m "What this release changes"
 ```
 
 This stages the release on the `clean-main` branch for the public repository and prints the push command. Push it
-yourself. CI then runs `check`, `e2e` and `lighthouse`, and the deploy to GitHub Pages starts only when all three
-pass.
+yourself. CI then runs `check` and `lighthouse`, and the deploy to GitHub Pages starts only when both pass. The
+browser matrix runs only on demand: Actions > E2E > Run workflow.
 
 ## 8. Check the live site
 

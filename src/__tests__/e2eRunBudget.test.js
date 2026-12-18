@@ -19,7 +19,7 @@ describe('playwright.config.js', () => {
 });
 
 describe('workflow job budgets', () => {
-  for (const wf of ['.github/workflows/ci.yml', '.github/workflows/deploy.yml']) {
+  for (const wf of ['.github/workflows/ci.yml', '.github/workflows/e2e.yml', '.github/workflows/deploy.yml']) {
     it(`${wf} gives every job a timeout`, () => {
       const text = read(wf).slice(read(wf).indexOf('\njobs:'));
       const jobs = [...text.matchAll(/^ {2}([a-z][\w-]*):$/gm)].map((m) => m[1]);
