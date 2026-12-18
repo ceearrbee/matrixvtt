@@ -84,7 +84,7 @@ export function createTokensLayer(stage, mr) {
     const fogRevealed = getRevealedSet(mr.state?.fog?.revealed);
     const visible = visibleTokensForViewer(tokens, viewer);
     const keep = new Set();
-    mr._activeTurnRing = null;
+    mr._turnRing?.visible(false);
 
     for (const token of visible) {
       const id = token.id;
@@ -122,6 +122,7 @@ export function createTokensLayer(stage, mr) {
       placeAllLabels(groups, pinGroups, mr);
     }
     layer.batchDraw();
+    mr._turnRing?.getLayer()?.batchDraw();
   }
 
   const dispose = effect(() => {

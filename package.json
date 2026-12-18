@@ -1,6 +1,6 @@
 {
   "name": "matrixvtt",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "A browser virtual tabletop that keeps each campaign in a Matrix room",
   "main": "src/app.js",
   "type": "module",

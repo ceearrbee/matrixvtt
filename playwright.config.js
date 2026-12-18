@@ -43,7 +43,8 @@ export default defineConfig({
     // Firefox + WebKit + mobile run in the matrix CI job. Locally,
     // `npx playwright test --project=chromium` is the fast path.
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit',  use: { ...devices['Desktop Safari']  } },
+    // WebKit on the Linux runners paints in software, about 3 times slower than Chromium.
+    { name: 'webkit',  use: { ...devices['Desktop Safari']  }, timeout: 60_000 },
     { name: 'mobile',  use: { ...devices['iPhone SE']       } },
   ],
 });

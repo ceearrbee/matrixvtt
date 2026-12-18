@@ -208,9 +208,30 @@
   function makeFakeSdk(stateEventsByRoom) {
     const emitter = new FakeSdkEventEmitter();
     let stopRelay = null;
+    const sdkEvent = (e) => ({
+      getType: () => e.type,
+      getStateKey: () => e.state_key,
+      getContent: () => e.content,
+      getSender: () => e.sender,
+      getId: () => e.event_id,
+      getTs: () => e.origin_server_ts,
+      getRoomId: () => e.room_id,
+      event: e,
+    });
     const fakeRoom = {
       get roomId() { return cfg().roomId; },
       currentState: {
+        // The SDK's Map<type, Map<stateKey, MatrixEvent>>, which ClientManager.getRoomState walks.
+        get events() {
+          const byType = new Map();
+          for (const m of stateEventsByRoom.values()) {
+            for (const e of m.values()) {
+              if (!byType.has(e.type)) byType.set(e.type, new Map());
+              byType.get(e.type).set(e.state_key, sdkEvent(e));
+            }
+          }
+          return byType;
+        },
         // Honour the optional type filter the way matrix-js-sdk does
         // (returns only events of that type when supplied; everything
         // otherwise). Required so the snapshot loader's
@@ -219,16 +240,7 @@
         getStateEvents: (type) => Array.from(stateEventsByRoom.values()).flatMap((m) =>
           Array.from(m.values())
             .filter((e) => !type || e.type === type)
-            .map((e) => ({
-              getType: () => e.type,
-              getStateKey: () => e.state_key,
-              getContent: () => e.content,
-              getSender: () => e.sender,
-              getId: () => e.event_id,
-              getTs: () => e.origin_server_ts,
-              getRoomId: () => e.room_id,
-              event: e,
-            })),
+            .map(sdkEvent),
         ),
       },
       timeline: [],

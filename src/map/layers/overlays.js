@@ -38,6 +38,9 @@ export function createOverlaysLayer(stage, mr) {
     },
   });
   layer.add(shape);
+  // One ring for the current combatant. Its pulse redraws this light layer, not the tokens layer.
+  const turnRing = new Konva.Circle({ visible: false, listening: false });
+  layer.add(turnRing);
 
   function sync() {
     const activeId = activeMapIdSignal.value;
@@ -53,7 +56,7 @@ export function createOverlaysLayer(stage, mr) {
     layer.batchDraw();
   }
 
-  return { layer, sync };
+  return { layer, sync, turnRing };
 }
 
 export function paintAoEHighlight(ctx, mr) {

@@ -468,10 +468,19 @@ describe('MapRenderer combat turn-ring pulse', () => {
     renderer.destroy();
   });
 
-  it('pulses the ring the token sync marked active, at most every 50 ms', () => {
+  it('redraws only the overlay layer that holds the ring, never the tokens layer', () => {
+    const { renderer } = makeRenderer();
+    renderer.scheduleCombatFrame();
+    const layers = renderer._combatAnim.getLayers();
+    expect(layers).toEqual([renderer._turnRing.getLayer()]);
+    expect(layers).not.toContain(renderer._tokensLayer);
+    renderer.destroy();
+  });
+
+  it('pulses the turn ring at most every 50 ms', () => {
     const { renderer } = makeRenderer();
     const ring = { visible: () => true, opacity: vi.fn() };
-    renderer._activeTurnRing = ring;
+    renderer._turnRing = ring;
 
     expect(renderer.pulseTurnRing(1000)).toBe(true);
     expect(renderer.pulseTurnRing(1020)).toBe(false);
@@ -482,7 +491,7 @@ describe('MapRenderer combat turn-ring pulse', () => {
 
   it('skips the redraw when no ring is active', () => {
     const { renderer } = makeRenderer();
-    renderer._activeTurnRing = null;
+    renderer._turnRing = { visible: () => false, opacity: vi.fn() };
     expect(renderer.pulseTurnRing(1000)).toBe(false);
     renderer.destroy();
   });

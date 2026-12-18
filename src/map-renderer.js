@@ -93,7 +93,7 @@ export class MapRenderer {
     /** @type {import('konva').default.Layer | null} */
     this._tokensLayer = null;
     /** @type {any} */
-    this._activeTurnRing = null;
+    this._turnRing = null;
     this._lastPulseAt = -Infinity;
     /** @type {(() => void) | null} */
     this._disposeTokensLayer = null;
@@ -313,22 +313,23 @@ export class MapRenderer {
 
   /**
    * Pulse the active combatant's turn ring by changing its opacity and
-   * redrawing only the tokens layer. The tokens layer sync keeps
-   * `_activeTurnRing` pointing at the current combatant's ring.
+   * redrawing only the overlay layer that holds it. The tokens layer sync
+   * places and shows the ring.
    */
   scheduleCombatFrame() {
-    if (this._combatAnim || !this._tokensLayer || prefersReducedMotion()) return;
+    const layer = this._turnRing?.getLayer();
+    if (this._combatAnim || !layer || prefersReducedMotion()) return;
     this._lastPulseAt = -Infinity;
     this._combatAnim = new Konva.Animation(
       (frame) => this.pulseTurnRing(frame?.time ?? performance.now()),
-      this._tokensLayer,
+      layer,
     );
     this._combatAnim.start();
   }
 
   /** Returns false to tell Konva the frame needs no redraw. */
   pulseTurnRing(time) {
-    const ring = this._activeTurnRing;
+    const ring = this._turnRing;
     if (!ring?.visible()) return false;
     if (time - this._lastPulseAt < TURN_PULSE_FRAME_MS) return false;
     this._lastPulseAt = time;

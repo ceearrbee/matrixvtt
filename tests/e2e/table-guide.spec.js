@@ -180,8 +180,8 @@ for (const [size, viewport] of /** @type {const} */ ([
   ['desktop', { width: 1280, height: 800 }], ['middle', { width: 900, height: 800 }], ['phone', { width: 390, height: 844 }],
 ])) {
   for (const role of /** @type {const} */ (['GM', 'player'])) {
-    test(`every Show me in the guide of a ${role} finds its control, ${size}`, async ({ page }) => {
-      test.setTimeout(120_000);
+    test(`every Show me in the guide of a ${role} finds its control, ${size}`, async ({ page, browserName }) => {
+      test.setTimeout(browserName === 'webkit' ? 240_000 : 120_000);
       await page.setViewportSize(viewport);
       await openTable(page, { role });
       await startFight(page);

@@ -2,6 +2,7 @@
 // focus accent (distinct from the turn ring), labels use Work Sans, and
 // condition badges never shrink below a readable size.
 import { describe, it, expect, beforeAll } from 'vitest';
+import Konva from 'konva';
 import { buildGroup, updateGroup } from '../map/layers/token-group.js';
 import { readThemeColors } from '../map/theme-colors.js';
 
@@ -24,6 +25,7 @@ function makeMr(colors) {
     gridSize: 40,
     _colors: colors,
     stage: { scaleX: () => 1 },
+    _turnRing: new Konva.Circle({ visible: false }),
     state: {
       map: { grid_size_px: 40 },
       settings: {},
@@ -52,9 +54,12 @@ describe('token canvas theme', () => {
   it('draws the selected ring in the accent and the turn ring in the turn colour', () => {
     const group = buildGroup();
     const colors = { ...readThemeColors(), selected: 'SEL', turn: 'TURN', badgeBg: 'BG', badgeText: 'FG' };
-    updateGroup(group, token, 't1', makeMr(colors));
+    const mr = makeMr(colors);
+    updateGroup(group, token, 't1', mr);
     expect(child(group, 'selRing').stroke()).toBe('SEL');
-    expect(child(group, 'turnRing').stroke()).toBe('TURN');
+    expect(mr._turnRing.stroke()).toBe('TURN');
+    expect(mr._turnRing.visible()).toBe(true);
+    expect(mr._turnRing.position()).toEqual(group.position());
     expect(child(group, 'name').fontFamily()).toMatch(/Work Sans/);
     const badge = child(group, 'condText-0');
     expect(badge.fontSize()).toBeGreaterThanOrEqual(10);

@@ -95,7 +95,6 @@ export function buildGroup() {
     })));
   }
   add(group, 'selRing', new Konva.Circle({ visible: false, listening: false }));
-  add(group, 'turnRing', new Konva.Circle({ visible: false, listening: false }));
   add(group, 'body', new Konva.Circle({}));
   add(group, 'sprite', new Konva.Image({ visible: false, listening: false, image: undefined }));
   add(group, 'initials', new Konva.Text({ listening: false, align: 'center', verticalAlign: 'middle', fill: 'white' }));
@@ -216,11 +215,10 @@ export function updateGroup(group, token, id, mr) {
   }
 
   const isTurn = currentTurnTokenId(mr.state?.initiative) === id;
-  const turn = parts.turnRing;
-  turn.visible(isTurn);
-  if (isTurn) mr._activeTurnRing = turn;
-  if (isTurn) {
-    turn.position({ x, y });
+  const turn = mr._turnRing;
+  if (isTurn && turn) {
+    turn.visible(true);
+    turn.position(group.position());
     turn.radius(radius + 8);
     turn.stroke(palette.turn || HP_COLORS.WARN);
     turn.strokeWidth(3 / zoom);

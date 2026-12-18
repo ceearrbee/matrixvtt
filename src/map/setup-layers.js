@@ -55,6 +55,7 @@ function buildLayers(mr) {
   const speechBubbles = createSpeechBubblesLayer(stage, mr);
   const actionFloats = createActionFloatsLayer(stage, mr);
   mr._tokensLayer = tokens.layer;
+  mr._turnRing = overlays.turnRing;
   mr._disposeTokensLayer = tokens.dispose;
   mr._syncTokensLayer = tokens.sync;
   // Exposed so the tokens layer's label pass can deconflict token labels
