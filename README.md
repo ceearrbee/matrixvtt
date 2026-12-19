@@ -1,5 +1,7 @@
 THIS IS A WORK IN PROGRESS, THERE WILL BE MAJOR DESIGN, IMPLEMENTATION CHANGES AS IT IS AN EXPERIMENT!!!!
 
+I MADE A ROOM!! #matrixvtt:mozilla.org !!!!
+
 # MatrixVTT
 
 MatrixVTT is a virtual tabletop for running tabletop roleplaying games in a web browser. You get a shared map with
