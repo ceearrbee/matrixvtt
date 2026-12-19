@@ -5,6 +5,9 @@
  * because `StateManager` and a few callers already import from
  * `./writer.js`. New code should import the domain-specific file:
  *   - writers/world-writers.js    → fog, maps, walls, drawings
+ *   - writers/clock-path-writers.js → clocks and pin-to-pin paths
+ *   - writers/guide-writers.js    → guides and their progress
+ *   - writers/pack-writers.js     → additive pack import
  *   - writers/entity-writers.js   → tokens + per-collection CRUD
  *   - writers/combat-writers.js   → initiative, damage, templates
  *   - writers/session-writers.js  → settings
@@ -14,6 +17,9 @@
  */
 
 export * from './writers/world-writers.js';
+export * from './writers/clock-path-writers.js';
+export * from './writers/guide-writers.js';
+export * from './writers/pack-writers.js';
 export * from './writers/entity-writers.js';
 export * from './writers/combat-writers.js';
 export * from './writers/session-writers.js';

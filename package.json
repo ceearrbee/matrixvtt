@@ -1,6 +1,6 @@
 {
   "name": "matrixvtt",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "description": "A browser virtual tabletop that keeps each campaign in a Matrix room",
   "main": "src/app.js",
   "type": "module",
@@ -69,7 +69,7 @@
     {
       "name": "chat-integrator chunk",
       "path": "dist/assets/chat-integrator-*.js",
-      "limit": "195 kB"
+      "limit": "200 kB"
     },
     {
       "name": "yjs runtime",

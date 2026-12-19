@@ -13,8 +13,8 @@ import { resetSignals } from './state-init.js';
 
 export const YJS_KEYED_MAPS = [
   'tokensMap', 'charactersMap', 'npcsMap', 'itemsMap', 'spellsMap',
-  'handoutsMap', 'tablesMap', 'pinsMap', 'templatesMap', 'wallsMap',
-  'lightsMap', 'mapsMap', 'pagesMap', 'assetsMap',
+  'handoutsMap', 'tablesMap', 'pinsMap', 'clocksMap', 'pathsMap', 'templatesMap', 'wallsMap',
+  'lightsMap', 'mapsMap', 'pagesMap', 'assetsMap', 'guidesMap', 'guideProgressMap',
 ];
 export const YJS_SINGLETON_MAPS = ['fogMap', 'fogCellsMap', 'initiativeMap', 'settingsMap'];
 
@@ -52,6 +52,10 @@ export function clearAllState(sm, opts = {}) {
   sm.handouts.clear();
   sm.tables.clear();
   sm.pins.clear();
+  sm.clocks.clear();
+  sm.paths.clear();
+  sm.guides.clear();
+  sm.guideProgress.clear();
   sm.templates.clear();
   sm.walls.clear();
   sm.lights?.clear();

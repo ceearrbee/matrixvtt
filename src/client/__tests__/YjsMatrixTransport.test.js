@@ -179,13 +179,14 @@ describe('YjsMatrixTransport', () => {
       expect(calls).toHaveLength(1);
     });
 
-    it('sends nothing while the local document is empty', async () => {
-      yjs.getStateVector.mockReturnValue(Y.encodeStateVector(new Y.Doc()));
+    it('sends nothing while the room has no campaign settings', async () => {
+      yjs.settingsMap = new Map();
       await vi.advanceTimersByTimeAsync(180000);
       expect(mc.sendVTTEvent).not.toHaveBeenCalled();
     });
 
     it('an empty document asks for repair once a peer shows the room has a campaign', async () => {
+      yjs.settingsMap = new Map();
       yjs.getStateVector.mockReturnValue(Y.encodeStateVector(new Y.Doc()));
       await vi.advanceTimersByTimeAsync(10000);
       expect(mc.sendVTTEvent).not.toHaveBeenCalled();
@@ -203,7 +204,7 @@ describe('YjsMatrixTransport', () => {
     });
 
     it('its own echoed events do not count as a campaign', async () => {
-      yjs.getStateVector.mockReturnValue(Y.encodeStateVector(new Y.Doc()));
+      yjs.settingsMap = new Map();
       transport.handleIncomingEvent({
         type: YJS_EVENT_TYPES.SYNC_VECTOR,
         sender: '@me:m',
@@ -213,14 +214,12 @@ describe('YjsMatrixTransport', () => {
       expect(mc.sendVTTEvent).not.toHaveBeenCalled();
     });
 
-    it('starts broadcasting once the document has content', async () => {
-      yjs.getStateVector.mockReturnValue(Y.encodeStateVector(new Y.Doc()));
+    it('starts broadcasting once the campaign settings exist', async () => {
+      yjs.settingsMap = new Map();
       await vi.advanceTimersByTimeAsync(10000);
       expect(mc.sendVTTEvent).not.toHaveBeenCalled();
 
-      const doc = new Y.Doc();
-      doc.getMap('settings').set('', { name: 'Keep' });
-      yjs.getStateVector.mockReturnValue(Y.encodeStateVector(doc));
+      yjs.settingsMap.set('', { name: 'Keep' });
       await vi.advanceTimersByTimeAsync(80000);
       const calls = mc.sendVTTEvent.mock.calls.filter(c => c[1] === YJS_EVENT_TYPES.SYNC_VECTOR);
       expect(calls).toHaveLength(1);

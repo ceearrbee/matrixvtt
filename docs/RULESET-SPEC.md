@@ -88,7 +88,7 @@ Grouped notation `{A|B}` accepts two or more `|`-separated groups; each group is
 
 ### Results
 
-Three optional keys name what a check total means. Without them a roll shows only its total.
+Four optional keys name what a check total means. Without them a roll shows only its total.
 
 ```jsonc
 "dice": {
@@ -105,6 +105,7 @@ Three optional keys name what a check total means. Without them a roll shows onl
 | Field | Description |
 |-------|-------------|
 | `outcomes` | Result bands, highest `min` first. The first band whose `min` is at or below the total applies. A band without `min` matches every total, so it goes last. `key` and `label` are required. |
+| `target` | `"at_or_over"` (default) or `"at_or_under"`. Says whether a check total must reach a target number or stay at or under it. Guide checks use it to compute the margin. |
 | `raise` | Points above the target that make one raise. Must be above 0. A check counts raises from the `min` of its band ("Success, 1 raise"). An attack counts them from the target's defense, and damage from the resist number (see §Harm Model). |
 | `all_ones` | Name of the result when every die shows 1. It overrides the bands, makes an attack a fumble, and cannot be rerolled. |
 

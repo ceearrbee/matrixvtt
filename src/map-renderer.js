@@ -12,7 +12,7 @@ import { logger } from './utils/logger.js';
 import { readThemeColors } from './map/theme-colors.js';
 import {
   tokensSignal, fogSignal, activeMapIdSignal, drawingsSignal,
-  wallsSignal, templatesSignal, pinsSignal, mapsSignal,
+  wallsSignal, templatesSignal, pinsSignal, pathsSignal, mapsSignal,
 } from './state/signals.js';
 import { effect } from '@preact/signals';
 import { createStage, destroyStage, resizeStage, syncStageTransform, fitToViewport } from './map/stage.js';
@@ -128,7 +128,7 @@ export class MapRenderer {
       drawingsSignal.value;
       fogSignal.value; activeMapIdSignal.value;
       wallsSignal.value; templatesSignal.value;
-      pinsSignal.value; mapsSignal.value;
+      pinsSignal.value; pathsSignal.value; mapsSignal.value;
       viewAsPlayerSignal.value;
 
       if (primed) this.requestRender();
@@ -248,6 +248,7 @@ export class MapRenderer {
   setTool(name) {
     if (this._fogBrush && name !== this.activeTool) cancelBrushStroke(this);
     this.activeTool = name;
+    this._connectFrom = null;
     syncActiveMapTool(name);
     this.render();
   }

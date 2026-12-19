@@ -6,6 +6,8 @@
  * through this module are re-exported at the historical path.
  */
 import { tokenAt, wallAt, templateAt, pinAt, lightAt, strokeHitTest } from '../hit-test.js';
+import { pathAt } from '../path-geometry.js';
+import { connectPinAt } from '../actions/connect-pins.js';
 import { getTokenRadius } from '../token-geometry.js';
 import { pendingPlacementSignal } from '../../state/signals.js';
 import { spawnItemToken } from '../../ui/tables/loot-actions.js';
@@ -269,6 +271,7 @@ function _startToolAction(mr, x, y) {
   if (mr.activeTool === 'erase') return _eraseAt(mr, x, y);
   if (mr.activeTool === 'light') return placeLightAt(mr, x, y);
   if (mr.activeTool === 'pin') return placePinAt(mr, x, y);
+  if (mr.activeTool === 'connect') return connectPinAt(mr, x, y);
   if (mr.activeTool === 'measure') {
     mr._measureStart = { x, y }; mr._measureEnd = { x, y };
     strokeBegin({ x, y });
@@ -342,4 +345,6 @@ async function _eraseAt(mr, x, y) {
   if (!isGM) return;
   const lightHit = lightAt({ lights: onOpenMap(mr, mr.state.lights), x, y, cellPx });
   if (lightHit) return mr.state.removeLight(lightHit.id);
+  const pathHit = pathAt({ paths: mr.state.paths, pins: mr.state.pins, mapId, cellPx, x, y });
+  if (pathHit) return mr.state.removePath(pathHit.id).catch(showErrorNotification);
 }

@@ -21,6 +21,8 @@
   "walls": [],
   "lights": [],
   "pins": [],
+  "clocks": [],
+  "paths": [],
   "templates": [],
   "maps": [
     {
@@ -39,6 +41,8 @@
   ],
   "pages": [],
   "assets": [],
+  "guides": [],
+  "guideProgress": [],
   "fog": {},
   "initiative": {
     "active": false,

@@ -34,7 +34,7 @@ function makeStateManager() {
     doc,
     tokensMap: doc.getMap('t'), charactersMap: doc.getMap('c'), npcsMap: doc.getMap('n'),
     itemsMap: doc.getMap('i'), spellsMap: doc.getMap('s'), handoutsMap: doc.getMap('h'),
-    tablesMap: doc.getMap('ta'), pinsMap: doc.getMap('p'), templatesMap: doc.getMap('te'),
+    tablesMap: doc.getMap('ta'), pinsMap: doc.getMap('p'), clocksMap: doc.getMap('cl'), pathsMap: doc.getMap('pt'), guidesMap: doc.getMap('gd'), guideProgressMap: doc.getMap('gp'), templatesMap: doc.getMap('te'),
     wallsMap: doc.getMap('w'), lightsMap: doc.getMap('l'), mapsMap: doc.getMap('m'),
     pagesMap: doc.getMap('pa'), fogMap: doc.getMap('f'), initiativeMap: doc.getMap('in'),
     settingsMap: doc.getMap('se'), drawingsArray: doc.getArray('d'),

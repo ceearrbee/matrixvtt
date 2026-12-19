@@ -32,6 +32,7 @@ import { CampaignsIcon, PlusIcon, MenuIcon, DotIcon, RefreshIcon, PanelIcon } fr
 import { openNewMenu } from './NewEntityMenu.jsx';
 import { setPhase } from './ui-mode.js';
 import { PresenceBadge } from './PresenceBadge.jsx';
+import { ClockList } from './clocks/ClockList.jsx';
 
 export function Header({
   ui,
@@ -75,6 +76,7 @@ export function Header({
         h('h1', { class: 'vtt-header__title' }, title),
         h('span', { class: `vtt-header__subtitle${subtitle === 'No combat' ? ' vtt-header__subtitle--idle' : ''}` }, subtitle),
       ]),
+      h(ClockList, { key: 'clocks' }),
       (active || phase === UI_MODES.COMBAT) && h('button', {
         type: 'button',
         class: 'dbt dbt--sm vtt-header__phase-toggle',

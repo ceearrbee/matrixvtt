@@ -5,11 +5,12 @@
  */
 
 import { allocateEntityId } from '../../utils/stable-id.js';
-import { isGM, getActiveMap, canDraw, canRemoveMark } from '../reader.js';
+import { getActiveMap, canDraw, canRemoveMark } from '../reader.js';
 import { segmentBlockedByWalls } from '../../utils/geometry.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
 import { validateWall, validateLight, validatePin, areValidStrokePoints } from '../../utils/schemas/content.js';
 import { updateSettings } from './session-writers.js';
+import { requireGM } from './require-gm.js';
 import { writeFog, addFogCells, deleteFog } from '../fog-store.js';
 import { setPreviewMap } from '../map-preview.js';
 import { FOG_MODES, FOG_START } from '../../utils/ui-constants.js';
@@ -32,10 +33,6 @@ function _validateWritePayload(sm, payload, validate, kind) {
       : new VTTError(ErrorType.VALIDATION, `Invalid ${kind}: ${e.message}`, e);
   }
   return withMap;
-}
-
-function requireGM(sm, action) {
-  if (!isGM(sm)) throw new VTTError(ErrorType.PERMISSION, `Only the GM can ${action}.`);
 }
 
 export async function updateFog(sm, fog) {
@@ -132,7 +129,7 @@ export async function deleteMap(sm, id) {
   const nextId = [...sm.maps.keys()].find((key) => key !== id);
   const y = sm.yjs;
   y.doc.transact(() => {
-    for (const ymap of [y.tokensMap, y.wallsMap, y.lightsMap, y.pinsMap, y.templatesMap]) {
+    for (const ymap of [y.tokensMap, y.wallsMap, y.lightsMap, y.pinsMap, y.pathsMap, y.templatesMap]) {
       for (const [key, value] of [...ymap.entries()]) {
         if (value.map_id === id) ymap.delete(key);
       }
@@ -209,7 +206,13 @@ export async function updatePin(sm, id, patch) {
 export async function removePin(sm, id) {
   requireGM(sm, 'remove a pin');
   if (!sm.pins.has(id)) return;
-  sm.yjs.pinsMap.delete(id);
+  const y = sm.yjs;
+  y.doc.transact(() => {
+    for (const [pathId, path] of [...y.pathsMap.entries()]) {
+      if (path.from_pin_id === id || path.to_pin_id === id) y.pathsMap.delete(pathId);
+    }
+    y.pinsMap.delete(id);
+  });
 }
 
 export async function addDrawing(sm, stroke) {

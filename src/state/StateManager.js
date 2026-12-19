@@ -11,7 +11,7 @@ import {
   handoutsSignal, tablesSignal, mapsSignal, pagesSignal, assetsSignal, fogSignal, initiativeSignal,
   settingsSignal, activeMapIdSignal, roomMapIdSignal, previewMapIdSignal, drawingsSignal, roomMembersSignal,
   pendingKnocksSignal,
-  pinsSignal, templatesSignal, wallsSignal, lightsSignal,
+  pinsSignal, clocksSignal, pathsSignal, guidesSignal, guideProgressSignal, templatesSignal, wallsSignal, lightsSignal,
 } from './signals.js';
 import { FOG_MODES } from '../utils/ui-constants.js';
 import {
@@ -58,6 +58,10 @@ export class StateManager {
     this.maps       = new ReactiveMap(mapsSignal);
     this.pages      = new ReactiveMap(pagesSignal);
     this.pins       = new ReactiveMap(pinsSignal);
+    this.clocks     = new ReactiveMap(clocksSignal);
+    this.paths      = new ReactiveMap(pathsSignal);
+    this.guides     = new ReactiveMap(guidesSignal);
+    this.guideProgress = new ReactiveMap(guideProgressSignal);
     this.templates  = new ReactiveMap(templatesSignal);
     this.walls      = new ReactiveMap(wallsSignal);
     this.lights     = new ReactiveMap(lightsSignal);
@@ -245,6 +249,21 @@ export class StateManager {
   addPin(pin)                 { return writer.addPin(this, pin); }
   updatePin(id, patch)        { return writer.updatePin(this, id, patch); }
   removePin(id)               { return writer.removePin(this, id); }
+
+  addClock(clock)             { return writer.addClock(this, clock); }
+  updateClock(id, patch)      { return writer.updateClock(this, id, patch); }
+  tickClock(id, delta)        { return writer.tickClock(this, id, delta); }
+  removeClock(id)             { return writer.removeClock(this, id); }
+
+  addPath(path)               { return writer.addPath(this, path); }
+  removePath(id)              { return writer.removePath(this, id); }
+
+  addGuide(guide)                  { return writer.addGuide(this, guide); }
+  removeGuide(id)                  { return writer.removeGuide(this, id); }
+  setGuideProgress(key, position)  { return writer.setGuideProgress(this, key, position); }
+  resetGuideProgress(guideId)      { return writer.resetGuideProgress(this, guideId); }
+
+  importPack(plan)            { return writer.importPack(this, plan); }
 
   addTemplate(template)       { return writer.addTemplate(this, template); }
   removeTemplate(id)          { return writer.removeTemplate(this, id); }

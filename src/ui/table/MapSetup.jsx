@@ -3,11 +3,11 @@
  * until the open map has one, so a plain map keeps a short rail.
  */
 import { h } from 'preact';
-import { activeMapIdSignal, fogSignal, lightsSignal, pinsSignal, wallsSignal } from '../../state/signals.js';
+import { activeMapIdSignal, fogSignal, lightsSignal, pathsSignal, pinsSignal, wallsSignal } from '../../state/signals.js';
 import { activeMapToolSignal } from '../../state/ui-signals.js';
 import { FOG_MODES } from '../../utils/ui-constants.js';
 import { pickMapTool } from '../../map/tool-groups.js';
-import { FogIcon, LightIcon, PinIcon, PlusIcon, WallIcon } from '../icons/index.jsx';
+import { FogIcon, LightIcon, PathIcon, PinIcon, PlusIcon, WallIcon } from '../icons/index.jsx';
 import { ToolButton } from '../toolbar/ToolButton.jsx';
 import { ToolMenu } from '../toolbar/ToolMenu.jsx';
 import { useToolbarLabels } from '../toolbar-labels.js';
@@ -16,6 +16,7 @@ const TOOLS = [
   { tool: 'wall', label: 'Walls', inAdd: 'Wall or door', name: 'Wall tool (W)', Icon: WallIcon, placed: wallsSignal },
   { tool: 'light', label: 'Lights', inAdd: 'Light', name: 'Light tool (O)', Icon: LightIcon, placed: lightsSignal },
   { tool: 'pin', label: 'Pins', inAdd: 'Pin', name: 'Pin tool (I)', Icon: PinIcon, placed: pinsSignal },
+  { tool: 'connect', label: 'Paths', inAdd: 'Path between pins', name: 'Connect pins tool (J)', Icon: PathIcon, placed: pathsSignal },
 ];
 
 export function MapSetup({ ui, fogOpen, onFogOpen }) {

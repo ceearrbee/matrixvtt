@@ -18,8 +18,8 @@ import { isGM } from './reader.js';
 
 export const KEYED_COLLECTIONS = [
   'tokens', 'characters', 'npcs', 'items', 'spells',
-  'handouts', 'tables', 'walls', 'lights', 'pins', 'templates', 'maps',
-  'pages', 'assets',
+  'handouts', 'tables', 'walls', 'lights', 'pins', 'clocks', 'paths', 'templates', 'maps',
+  'pages', 'assets', 'guides', 'guideProgress',
 ];
 
 export function wireYjsBridges(sm) {
@@ -115,9 +115,10 @@ function bridgeKeyedCollection(sm, field) {
   });
 }
 
-function shouldDropForVisibility(sm, field, val) {
+export function shouldDropForVisibility(sm, field, val) {
   if (!val || typeof val !== 'object') return false;
   if (isGM(sm)) return false;
+  if ((field === 'clocks' || field === 'paths') && val.gm_only === true) return true;
   if (field === 'npcs' && val.is_hidden === true) return true;
   if (field === 'tokens') {
     const myId = sm.widgetManager?.userId;

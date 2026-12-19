@@ -21,6 +21,7 @@ import {
 import { isRateLimitError, isRetriableSendError } from '../utils/matrixRetry.js';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
+import { roomCarriesVtt } from '../state/vtt-room.js';
 import { bytesToBase64, base64ToBytes } from '../state/snapshot-chunks.js';
 
 const DRAIN_BASE_MS = 2000;
@@ -272,7 +273,13 @@ export class YjsMatrixTransport {
     this._sendChunkedUpdate(diff);
   }
 
+  // A room with no campaign carries no MatrixVTT traffic until a peer speaks Yjs in it.
+  _mayTalk() {
+    return roomCarriesVtt(this.yjsManager) || this._heardFromPeer;
+  }
+
   async _sendChunkedUpdate(update) {
+    if (!this._mayTalk()) return true;
     const sequenceId = `${this.matrixClient.userId}-${Date.now()}-${this._sequenceCounter++}`;
     const totalChunks = Math.ceil(update.length / this._MAX_CHUNK_SIZE);
 
@@ -331,12 +338,8 @@ export class YjsMatrixTransport {
     const schedule = (delayMs) => {
       this._divergenceTimer = setTimeout(async () => {
         if (this._destroyed) return;
-        const vector = this.yjsManager.getStateVector();
-        // A room with no campaign carries no MatrixVTT traffic: stay
-        // quiet until this document has content or a peer has spoken.
-        const hasContent = Y.decodeStateVector(vector).size > 0;
-        if (this.matrixClient.status === 'connected' && (hasContent || this._heardFromPeer)) {
-          const content = { vector: this._uint8ToBase64(vector) };
+        if (this.matrixClient.status === 'connected' && this._mayTalk()) {
+          const content = { vector: this._uint8ToBase64(this.yjsManager.getStateVector()) };
           try {
             await this.matrixClient.sendVTTEvent(this.roomId, YJS_EVENT_TYPES.SYNC_VECTOR, null, content);
           } catch (err) {

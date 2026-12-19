@@ -11,6 +11,7 @@ import { VTTError, ErrorType } from '../utils/errorHandling.js';
 import { EVENT_TYPES, STORAGE_KEYS, VTT_EVENTS } from '../utils/constants.js';
 import { canSendStateEventType, canSendRoomEventType } from './reader.js';
 import { stripSystemConfigForWrite } from './settings-marshal.js';
+import { isVttEventType, roomCarriesVtt } from './vtt-room.js';
 import {
   pendingStorage, pendingKey, withinPendingCap, PENDING_MAX_BYTES,
 } from './pending-storage.js';
@@ -20,7 +21,15 @@ import { isRetriableSendError } from '../utils/matrixRetry.js';
 const MAX_EVENT_BYTES = 63000;
 const DRAIN_DELAY_MS = 2000;
 
+// A room without a campaign is plain chat: MatrixVTT events stay out of it.
+function heldForPlainRoom(sm, type) {
+  if (!isVttEventType(type) || roomCarriesVtt(sm.yjs)) return false;
+  logger.debug('Queue', `room has no campaign, ${type} not sent`);
+  return true;
+}
+
 export async function sendStateEvent(sm, type, stateKey, content) {
+  if (heldForPlainRoom(sm, type)) return;
   if (type === EVENT_TYPES.SETTINGS && content) {
     content = stripSystemConfigForWrite(content);
   }
@@ -82,6 +91,7 @@ export async function sendStateEvent(sm, type, stateKey, content) {
 let _roomEventSeq = 0;
 
 export async function sendRoomEvent(sm, type, content) {
+  if (heldForPlainRoom(sm, type)) return;
   if (!canSendRoomEventType(sm, type)) {
     throw new VTTError(
       ErrorType.PERMISSION,

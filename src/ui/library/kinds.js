@@ -20,6 +20,17 @@ async function insertSheet(ui, entry, { collection, eventType, noun }) {
   return saveChildEntity(ui, { eventType, id, entity, noun, verb: 'create' });
 }
 
+// The state writers throw on a refusal (not the GM, invalid content); say why instead of rejecting the browser's click handler.
+async function addOrToast(ui, noun, add) {
+  try {
+    await add();
+    return true;
+  } catch (err) {
+    ui._toast?.(`Could not add the ${noun}: ${err.message}`, 'error');
+    return false;
+  }
+}
+
 export const LIBRARY_KINDS = {
   [LIBRARY_KIND.CHARACTER]: {
     noun: 'character',
@@ -97,5 +108,17 @@ export const LIBRARY_KINDS = {
       const { system = 'custom', ...systemConfig } = entry.data;
       return applyRulesetConfig(ui, system, systemConfig);
     },
+  },
+
+  [LIBRARY_KIND.GUIDE]: {
+    insert: (ui, entry) => addOrToast(ui, 'guide', async () => {
+      await ui.state.addGuide({ ...entry.data, id: resolveEntryId(entry.data.id ?? entry.id, ui.state.guides) });
+    }),
+  },
+
+  // A clock comes in empty: it is saved as a template, not at its saved progress.
+  [LIBRARY_KIND.CLOCK]: {
+    insert: (ui, entry) => addOrToast(ui, 'clock', () =>
+      ui.state.addClock({ ...entry.data, id: resolveEntryId(entry.data.id ?? entry.id, ui.state.clocks), filled: 0 })),
   },
 };

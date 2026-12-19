@@ -45,6 +45,16 @@ export function mapFacts(data = {}) {
   return rows;
 }
 
+export function guideFacts(data = {}) {
+  const beats = Array.isArray(data.beats) ? data.beats : [];
+  const checks = beats.reduce((sum, beat) => sum + (beat?.checks?.length ?? 0), 0);
+  return [
+    { label: 'Pace', value: data.pace === 'self' ? 'Self-paced' : 'GM-paced' },
+    { label: 'Beats', value: String(beats.length) },
+    { label: 'Checks', value: String(checks) },
+  ];
+}
+
 const SKIP_FIELDS = new Set(['id', 'notes', 'image_url']);
 
 export function genericFacts(data = {}) {

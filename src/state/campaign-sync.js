@@ -14,8 +14,26 @@ import { FOG_MODES } from '../utils/ui-constants.js';
 import { fogSignal } from './signals.js';
 import { writeFog } from './fog-store.js';
 import { KEYED_COLLECTIONS } from './stateManager-yjs-bridges.js';
+import { EVENT_TYPES } from '../utils/constants.js';
+import { isValidEntry } from '../utils/schemas.js';
 
 const CAMPAIGN_FORMAT_VERSION = 1;
+
+// Entries of these collections are checked on the way in, so one bad entry cannot break the room.
+const CHECKED_TYPES = {
+  guides: EVENT_TYPES.GUIDE,
+  clocks: EVENT_TYPES.CLOCK,
+  paths: EVENT_TYPES.PATH,
+  guideProgress: EVENT_TYPES.GUIDE_PROGRESS,
+};
+
+function checkedEntries(field, entries) {
+  const type = CHECKED_TYPES[field];
+  if (!type) return { kept: entries, skipped: 0 };
+  const offered = Array.isArray(entries) ? entries : [];
+  const kept = offered.filter((entry) => isValidEntry(type, entry));
+  return { kept, skipped: offered.length - kept.length };
+}
 
 /**
  * Serialise all VTT state into a plain JSON-serialisable object.
@@ -44,7 +62,8 @@ export function exportCampaign(state) {
  * Restore StateManager collections + singletons from an export blob.
  * Local-only - does not fire Matrix events. Used by dev reset and the
  * import-from-file flow, which calls `syncCampaignToMatrix` afterwards
- * to push to the room.
+ * to push to the room. An entry that fails its validator is left out.
+ * @returns {{ skipped: number }}
  */
 export function importCampaign(state, data) {
   const buildMap = (entries) => {
@@ -57,8 +76,11 @@ export function importCampaign(state, data) {
   };
 
   state.settings = { ...state.settings, ...data.settings };
+  let skipped = 0;
   for (const field of KEYED_COLLECTIONS) {
-    state[field]?.replace(buildMap(data[field]));
+    const { kept, skipped: left } = checkedEntries(field, data[field]);
+    skipped += left;
+    state[field]?.replace(buildMap(kept));
   }
 
   const rawFog = data.fog ?? { mode: FOG_MODES.HIDDEN, revealed: [] };
@@ -81,6 +103,7 @@ export function importCampaign(state, data) {
   state.initiative = { ...(data.initiative ?? { active: false, round: 0, current_index: 0, order: [] }) };
   state.drawings = [...(data.drawings ?? [])];
   if (data.activeMapId !== undefined) state.activeMapId = data.activeMapId;
+  return { skipped };
 }
 
 /**

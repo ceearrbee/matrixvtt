@@ -10,6 +10,7 @@ import { LogContainer } from '../LogContainer.jsx';
 import { DiceBar } from '../DiceBar.jsx';
 import { unreadChatSignal } from '../notify/unread-chat.js';
 import { ScenesDrawer, JournalDrawer } from '../index-sections.js';
+import { isAreaLocked } from '../guides/guide-view.js';
 
 const PAGES = /** @type {const} */ ([['story', 'Story'], ['journal', 'Journal']]);
 
@@ -51,7 +52,7 @@ export function Notebook({ ui, open, phone = false }) {
       'aria-label': 'Journal', hidden: paged && page !== 'journal',
     }, [
       !paged && h('h2', { class: 'notebook__title' }, 'Journal'),
-      h(JournalDrawer, { ui, key: 'journal' }),
+      !isAreaLocked(ui, 'handouts') && h(JournalDrawer, { ui, key: 'journal' }),
       h('h3', { class: 'notebook__subtitle' }, 'Scenes'),
       h(ScenesDrawer, { ui, key: 'scenes' }),
     ]),

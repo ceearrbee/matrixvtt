@@ -6,6 +6,11 @@ export function raisesOver(ruleset, total, target) {
   return step > 0 ? Math.max(0, Math.floor((total - target) / step)) : 0;
 }
 
+/** How far a check total beats its target: above 0 passes, below 0 fails. */
+export function checkMargin(ruleset, total, target) {
+  return ruleset?.dice?.target === 'at_or_under' ? target - total : total - target;
+}
+
 const raiseText = (raises) => (raises === 1 ? '1 raise' : `${raises} raises`);
 
 /** Every die shows 1, and the ruleset has a name for that. */

@@ -13,7 +13,7 @@ import { renderItemCardSections } from '../item-card-sections.js';
 import { renderSpellPreviewSections } from '../spell-preview-sections.js';
 import { mediaSrc } from '../../utils/media-src.js';
 import { formatRulesetLabel } from '../../library/sources.js';
-import { rulesetFacts, mapFacts, genericFacts } from './preview-facts.js';
+import { rulesetFacts, mapFacts, genericFacts, guideFacts } from './preview-facts.js';
 
 function FactGrid({ facts }) {
   if (!facts.length) {
@@ -55,6 +55,8 @@ function previewBody(ui, entry) {
     }
     case LIBRARY_KIND.RULESET:
       return h(FactGrid, { facts: rulesetFacts(data) });
+    case LIBRARY_KIND.GUIDE:
+      return h(FactGrid, { facts: guideFacts(data) });
     default:
       return h(FactGrid, { facts: genericFacts(data) });
   }
@@ -67,6 +69,8 @@ const KIND_LABELS = {
   [LIBRARY_KIND.SPELL]: 'Spell',
   [LIBRARY_KIND.MAP]: 'Map',
   [LIBRARY_KIND.RULESET]: 'Ruleset',
+  [LIBRARY_KIND.GUIDE]: 'Guide',
+  [LIBRARY_KIND.CLOCK]: 'Clock',
 };
 
 function formatUpdated(ts) {

@@ -14,7 +14,7 @@ describe('library constants', () => {
 
   it('enumerates the supported kinds', () => {
     expect(Object.values(LIBRARY_KIND).sort()).toEqual(
-      ['character', 'item', 'map', 'npc', 'ruleset', 'spell']
+      ['character', 'clock', 'guide', 'item', 'map', 'npc', 'ruleset', 'spell']
     );
   });
 

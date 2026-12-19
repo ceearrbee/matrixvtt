@@ -34,6 +34,8 @@ import { phonePane, showPane } from './phone-panes.js';
 import { isPicking, seatEntity, seatSections, trackSummary } from './seat.js';
 import { tableTourFor } from './guide/table-tour.js';
 import { GuideHost } from './guide/GuideHost.jsx';
+import { ActiveGuide } from '../guides/ActiveGuide.jsx';
+import { isAreaLocked } from '../guides/guide-view.js';
 import { TableHints } from './guide/TableHints.jsx';
 import './table.css';
 import './notebook.css';
@@ -54,7 +56,7 @@ export function TableShell({ ui }) {
   const middle = useMediaQuery(MIDDLE_WIDTH);
   const [picked, setPicked] = useState(/** @type {boolean | null} */ (null));
   const [watching, setWatching] = useState(false);
-  const hasMap = !!activeMapIdSignal.value && !!ui.state.map;
+  const hasMap = !!activeMapIdSignal.value && !!ui.state.map && !isAreaLocked(ui, 'maps');
   const isGM = ui.state.isGM();
   const mine = isGM ? null : seatEntity(ui.state);
   // The cards to pick from need the whole front edge, so there is nothing to lower.
@@ -97,6 +99,7 @@ export function TableShell({ ui }) {
     h('div', { id: 'vtt-sr-announcements', key: 'sr', 'aria-live': 'polite', 'aria-atomic': 'true', class: 'sr-only' }),
     h('div', { id: 'vtt-sr-critical', key: 'sr-critical', 'aria-live': 'assertive', 'aria-atomic': 'true', class: 'sr-only' }),
     h(FloatingDocs, { ui, key: 'docs' }),
+    h(ActiveGuide, { ui, key: 'active-guide' }),
     h(TourHost, { steps: tableTourFor({ isGM, harm, phone, hasComposer: !!ui.widgetManager?.isAppClient }), prepare: phone ? (step) => showPane(step.pane) : undefined, key: 'tour' }),
     h(TableHints, { ui, arrival, phone, hasMap, fogOpen, quiet: guideOpenSignal.value, key: 'hints' }),
     h(GuideHost, { ui, phone, key: 'guide' }),

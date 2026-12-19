@@ -90,6 +90,7 @@ describe('map undo', () => {
     const sm = /** @type {any} */ ({
       yjs, tokens: new Map(), characters: new Map(), npcs: new Map(), items: new Map(),
       spells: new Map(), handouts: new Map(), tables: new Map(), pins: new Map(),
+      clocks: new Map(), paths: new Map(), guides: new Map(), guideProgress: new Map(),
       templates: new Map(), walls: new Map(), lights: new Map(), maps: new Map(),
       pages: new Map(), lastSentState: new Map(), _retryQueue: new Map(), _debounceTimers: new Map(),
     });

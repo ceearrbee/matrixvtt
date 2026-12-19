@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { YjsManager, YJS_EVENT_TYPES } from '../YjsManager.js';
+import { campaignYjsManager } from '../../__tests__/helpers/campaign-yjs.js';
 import { YjsMatrixTransport } from '../../client/YjsMatrixTransport.js';
 import { VTT_EVENTS } from '../../utils/constants.js';
 
@@ -34,8 +35,8 @@ describe('YjsMatrixTransport durability', () => {
     vi.useFakeTimers();
     sessionStorage.clear();
 
-    managerA = new YjsManager(roomId);
-    managerB = new YjsManager(roomId);
+    managerA = campaignYjsManager(roomId);
+    managerB = campaignYjsManager(roomId);
     clientA = { userId: '@alice:m.org', status: 'connected', sendVTTEvent: vi.fn() };
     clientB = { userId: '@bob:m.org', status: 'connected', sendVTTEvent: vi.fn().mockResolvedValue({}) };
     transportA = new YjsMatrixTransport(clientA, managerA, roomId);
@@ -125,7 +126,7 @@ describe('YjsMatrixTransport durability', () => {
     transportA.destroy();
     managerA.destroy();
 
-    const managerA2 = new YjsManager(roomId);
+    const managerA2 = campaignYjsManager(roomId);
     const clientA2 = { userId: '@alice:m.org', status: 'connected', sendVTTEvent: vi.fn() };
     clientA2.sendVTTEvent.mockImplementation(async (rid, type, key, content) => {
       await Promise.resolve();

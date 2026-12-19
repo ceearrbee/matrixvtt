@@ -11,6 +11,7 @@ import { pickClickedTool } from '../toolbar/map-tool-buttons.jsx';
 import { useToolbarLabels } from '../toolbar-labels.js';
 import { TAB, folderStep, folderTabs, shortName, startFolder } from './edge-folder.js';
 import { seatEntity } from './seat.js';
+import { isAreaLocked } from '../guides/guide-view.js';
 import { DrawSheet, FightSheet, MapSheet, MoreSheet, PlaySheet } from './FolderSheets.jsx';
 import { MeSheet, TokenSheet, TurnSheet } from './FolderMoments.jsx';
 import './edge-folder.css';
@@ -53,10 +54,11 @@ export function EdgeFolder({ ui, isGM, fogOpen, onFogOpen }) {
   const token = isGM ? tokensSignal.value.get(selectedTokenSignal.value) : null;
   const entity = isGM ? null : seatEntity(ui.state);
   const grouped = selectedTokenIdsSignal.value.size > 1;
+  const fightLocked = isAreaLocked(ui, 'combat');
   const tabs = folderTabs({
     isGM, tokenLabel: token ? (grouped ? 'Group' : shortName(token.name)) : null,
     hasCharacter: !!entity, myTurn: !isGM && fighting && ui._isMyCombatTurn?.() === true,
-  });
+  }).filter((t) => !fightLocked || (t.id !== TAB.FIGHT && t.id !== TAB.TURN));
   const [state, dispatch] = useReducer(folderStep, undefined, startFolder);
   const moment = tabs.find((t) => t.moment)?.id ?? null;
   useLayoutEffect(() => { dispatch({ type: 'moment', id: moment }); }, [moment]);

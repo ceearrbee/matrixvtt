@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rulesetFacts, mapFacts, genericFacts } from '../ui/library/preview-facts.js';
+import { rulesetFacts, mapFacts, genericFacts, guideFacts } from '../ui/library/preview-facts.js';
 
 describe('rulesetFacts', () => {
   it('summarises meta and content counts', () => {
@@ -57,5 +57,17 @@ describe('genericFacts', () => {
     expect(labels).not.toContain('stats');
     expect(labels).not.toContain('notes');
     expect(labels).not.toContain('id');
+  });
+});
+
+describe('guideFacts', () => {
+  it('counts beats and checks and names the pace', () => {
+    const beat = (checks) => ({ id: 'b', title: 'B', text: '', unlocks: [], checks, choices: [] });
+    const facts = guideFacts({ pace: 'self', beats: [beat([{}, {}]), beat([{}])] });
+    expect(Object.fromEntries(facts.map((f) => [f.label, f.value]))).toEqual({ Pace: 'Self-paced', Beats: '2', Checks: '3' });
+  });
+
+  it('copes with a guide that has no beats', () => {
+    expect(guideFacts({}).find((f) => f.label === 'Beats').value).toBe('0');
   });
 });

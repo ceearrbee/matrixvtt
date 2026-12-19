@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act } from '@testing-library/preact';
 import { attachIOMethods } from '../ui/io-wiring.js';
-import { campaignImportError, campaignReplaceSummary } from '../ui/campaign-import.js';
+import { campaignImportError, campaignReplaceSummary, campaignImportedToast } from '../ui/campaign-import.js';
 import { exportCampaign } from '../state/campaign-sync.js';
 
 function fileOf(data) {
@@ -76,5 +76,13 @@ describe('campaign import checks', () => {
     act(() => { document.querySelector('#campaign-import-confirm [data-modal-close], #campaign-import-confirm .modal-close').click(); });
     await pending;
     expect(state.settings.name).toBe('Keep');
+  });
+
+  it('reports success, or the entries it left out', () => {
+    expect(campaignImportedToast({ skipped: 0 })).toEqual(['Campaign imported successfully', 'success']);
+    expect(campaignImportedToast({ skipped: 1 })).toEqual([
+      'Campaign imported. 1 entry could not be read and was left out.', 'warn',
+    ]);
+    expect(campaignImportedToast({ skipped: 3 })[0]).toContain('3 entries could not be read and were left out');
   });
 });

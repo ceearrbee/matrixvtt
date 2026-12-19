@@ -3,13 +3,10 @@
  * All combat-shaped state writes live here.
  */
 
-import { isGM, canWriteInitiative, canDraw, canRemoveMark } from '../reader.js';
+import { canWriteInitiative, canDraw, canRemoveMark } from '../reader.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
 import { validateTemplate } from '../../utils/schemas/content.js';
-
-function requireGM(sm, action) {
-  if (!isGM(sm)) throw new VTTError(ErrorType.PERMISSION, `Only the GM can ${action}.`);
-}
+import { requireGM } from './require-gm.js';
 
 export async function updateInitiative(sm, init) {
   if (!canWriteInitiative(sm, sm.initiative, init)) {

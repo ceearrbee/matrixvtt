@@ -11,6 +11,7 @@ import { LIBRARY_KINDS } from '../ui/library/kinds.js';
 import { saveChildEntity } from '../ui/child-entity-crud.js';
 import { applyRulesetConfig } from '../ui/ruleset-io.js';
 import { EVENT_TYPES, LIBRARY_KIND } from '../utils/constants.js';
+import { validateGuide } from '../utils/schemas/guide.js';
 
 function stubUi({ isGM = true, character = null } = {}) {
   return {
@@ -20,6 +21,10 @@ function stubUi({ isGM = true, character = null } = {}) {
       npcs: new Map(),
       items: new Map(),
       spells: new Map(),
+      guides: new Map(),
+      clocks: new Map(),
+      addGuide: vi.fn(async (guide) => { validateGuide(guide); }),
+      addClock: vi.fn(async () => undefined),
       isGM: () => isGM,
       getCurrentCharacter: () => character,
       getCurrentCharacterId: () => (character ? character.id : null),
@@ -82,5 +87,64 @@ describe('LIBRARY_KINDS insert', () => {
     const config = ui.state.createMap.mock.calls[0][0];
     expect(config.id).toBeUndefined();
     expect(config).toMatchObject({ name: 'Cave', image_url: 'mxc://a' });
+  });
+
+  describe('guide', () => {
+    const guide = (over = {}) => ({
+      id: 'cellar', name: 'Cellar', pace: 'gm', disclosure: false,
+      beats: [{ id: 'a', title: 'A', text: '', unlocks: [], checks: [], choices: [] }], ...over,
+    });
+    const entryOf = (data) => ({ id: 'lib-1', kind: 'guide', name: data.name ?? 'Cellar', data });
+
+    it('adds the guide under its own id when the id is free', async () => {
+      const ui = stubUi();
+      expect(await LIBRARY_KINDS.guide.insert(ui, entryOf(guide()))).toBe(true);
+      expect(ui.state.addGuide).toHaveBeenCalledWith(guide());
+    });
+
+    it('gives the guide a fresh id when its id is taken', async () => {
+      const ui = stubUi();
+      ui.state.guides.set('cellar', guide());
+      await LIBRARY_KINDS.guide.insert(ui, entryOf(guide()));
+      expect(ui.state.addGuide.mock.calls[0][0].id).toBe('cellar-2');
+    });
+
+    it('refuses an invalid guide with a toast, the way the writer does', async () => {
+      const ui = stubUi();
+      expect(await LIBRARY_KINDS.guide.insert(ui, entryOf(guide({ beats: [] })))).toBe(false);
+      expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('beats'), 'error');
+    });
+
+    it('reports a refused write, such as a player adding a guide', async () => {
+      const ui = stubUi({ isGM: false });
+      ui.state.addGuide.mockRejectedValue(new Error('Only the GM can add a guide.'));
+      expect(await LIBRARY_KINDS.guide.insert(ui, entryOf(guide()))).toBe(false);
+      expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('Only the GM'), 'error');
+    });
+  });
+
+  describe('clock', () => {
+    const clock = { id: 'doom', name: 'Doom', segments: 6, filled: 4, gm_only: false };
+    const entry = { id: 'lib-2', kind: 'clock', name: 'Doom', data: clock };
+
+    it('adds the clock empty, under its own id when free', async () => {
+      const ui = stubUi();
+      expect(await LIBRARY_KINDS.clock.insert(ui, entry)).toBe(true);
+      expect(ui.state.addClock).toHaveBeenCalledWith({ ...clock, filled: 0 });
+    });
+
+    it('gives the clock a fresh id when its id is taken', async () => {
+      const ui = stubUi();
+      ui.state.clocks.set('doom', clock);
+      await LIBRARY_KINDS.clock.insert(ui, entry);
+      expect(ui.state.addClock.mock.calls[0][0].id).toBe('doom-2');
+    });
+
+    it('reports a clock the writer refuses', async () => {
+      const ui = stubUi();
+      ui.state.addClock.mockRejectedValue(new Error('Clock segments must be a whole number from 2 to 12'));
+      expect(await LIBRARY_KINDS.clock.insert(ui, entry)).toBe(false);
+      expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('segments'), 'error');
+    });
   });
 });

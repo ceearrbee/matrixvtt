@@ -216,6 +216,17 @@ export const PinIcon = () => h(Svg, {}, [
   h('line', { x1: 8, y1: 9, x2: 8, y2: 13.5 }),
 ]);
 
+export const ClockIcon = () => h(Svg, {}, [
+  h('circle', { cx: 8, cy: 8, r: 5.5 }),
+  h('path', { d: 'M 8 4.5 L 8 8 L 10.5 9.5' }),
+]);
+
+export const PathIcon = () => h(Svg, {}, [
+  h('circle', { cx: 3.5, cy: 12, r: 1.5 }),
+  h('circle', { cx: 12.5, cy: 4, r: 1.5 }),
+  h('path', { d: 'M 4.8 11 L 11.2 5', 'stroke-dasharray': '2 2' }),
+]);
+
 export const MicIcon = () => h(Svg, {}, [
   h('rect', { x: 6, y: 2.5, width: 4, height: 7, rx: 2 }),
   h('path', { d: 'M 4 8 Q 4 11.5 8 11.5 Q 12 11.5 12 8' }),

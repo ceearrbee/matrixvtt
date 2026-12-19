@@ -49,9 +49,9 @@ describe('manual chunk budgets', () => {
     expect(unwatched).toEqual(UNBUDGETED);
   });
 
-  it('holds the chat-integrator limit where five bumps left it', () => {
+  it('holds the chat-integrator limit where six bumps left it', () => {
     const entry = budgets.find((b) => b.name === 'chat-integrator chunk');
-    expect(entry.limit).toBe('195 kB');
+    expect(entry.limit).toBe('200 kB');
   });
 
   it('keeps bundled ruleset JSON out of chat-integrator, in a budgeted chunk', () => {

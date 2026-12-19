@@ -19,9 +19,10 @@ export function BackupSection({ ui, onBeforeImport }) {
           label: 'Restore from backup', accept: '.json',
           onFile: (f) => { onBeforeImport?.(); ui.importCampaign(f); },
         }),
+        h(FilePickButton, { label: 'Import pack', accept: '.json', onFile: (f) => ui.importPack(f) }),
       ]),
       h('p', { class: 'form-hint' },
-        'A backup saves the whole campaign, or moves it to another room. Restoring replaces everything in this room.'),
+        'A backup saves the whole campaign, or moves it to another room. Restoring replaces everything in this room. A pack only adds guides, clocks, maps and more, and keeps what is here.'),
     ]),
     h('div', { class: 'form-group' }, [
       h('div', { class: 'form-label' }, 'Characters and NPCs'),

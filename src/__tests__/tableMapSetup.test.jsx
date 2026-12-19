@@ -42,13 +42,13 @@ describe('the rail', () => {
   it('holds only Add on a map without fog, walls or lights', () => {
     const { rail, add } = mount();
     expect(rail()).toEqual(['Add to this map']);
-    expect(add()).toEqual(['Token', 'Fog', 'Wall or door', 'Light', 'Pin']);
+    expect(add()).toEqual(['Token', 'Fog', 'Wall or door', 'Light', 'Pin', 'Path between pins']);
   });
 
   it('gives each tool a button once the open map has one, and takes it out of Add', () => {
     const { rail, add } = mount({ fog: FOG_MODES.HIDDEN, walls: on('m-1', 'w'), lights: on('m-2', 'l') });
     expect(rail()).toEqual(['Fog', 'Wall tool (W)', 'Add to this map']);
-    expect(add()).toEqual(['Token', 'Light', 'Pin']);
+    expect(add()).toEqual(['Token', 'Light', 'Pin', 'Path between pins']);
   });
 
   it('picks a tool from Add and keeps it on the rail while it is in use', () => {

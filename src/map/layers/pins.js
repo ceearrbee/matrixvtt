@@ -15,7 +15,7 @@ import Konva from 'konva';
 import { pinsSignal, activeMapIdSignal } from '../../state/signals.js';
 import { destinationOf } from '../actions/pin-travel.js';
 import { TOKEN_COLORS, MAP_COLORS } from '../../utils/ui-constants.js';
-import { drawsGmView } from '../view-as-player.js';
+import { drawsGmView, pinVisible } from '../view-as-player.js';
 import { syncPinBadge } from './hidden-badge.js';
 
 
@@ -95,7 +95,7 @@ export function createPinsLayer(stage, mr) {
     if (!all) return [];
     const gm = isGM();
     const activeId = activeMapIdSignal.value;
-    return [...all].filter(([, p]) => p && (gm || !p.gm_only) && p.map_id === activeId);
+    return [...all].filter(([, p]) => p && pinVisible(p, gm) && p.map_id === activeId);
   }
 
   function sync() {

@@ -8,12 +8,14 @@
  *   - ./schemas/world.js    (settings, map, fog)
  *   - ./schemas/actors.js   (token, character, initiative)
  *   - ./schemas/content.js  (item, spell, drawing, handout, table, stroke)
+ *   - ./schemas/guide.js    (guide, guide progress)
  */
 
 import { ErrorType, VTTError } from './errorHandling.js';
 import { EVENT_TYPES } from './constants.js';
 import { validateSettings, validateMap, validateFog } from './schemas/world.js';
 import { validateToken, validateCharacter, validateInitiative } from './schemas/actors.js';
+import { validateGuide, validateGuideProgress } from './schemas/guide.js';
 import {
   validateItem,
   validateSpell,
@@ -25,6 +27,8 @@ import {
   validateWall,
   validateLight,
   validatePin,
+  validateClock,
+  validatePath,
 } from './schemas/content.js';
 
 export {
@@ -54,6 +58,10 @@ const VALIDATORS = {
   [EVENT_TYPES.WALL]: validateWall,
   [EVENT_TYPES.LIGHT]: validateLight,
   [EVENT_TYPES.PIN]: validatePin,
+  [EVENT_TYPES.CLOCK]: validateClock,
+  [EVENT_TYPES.PATH]: validatePath,
+  [EVENT_TYPES.GUIDE]: validateGuide,
+  [EVENT_TYPES.GUIDE_PROGRESS]: validateGuideProgress,
 };
 
 export function validateStateEvent(type, content, systemConfig = null) {
@@ -68,6 +76,17 @@ export function validateStateEvent(type, content, systemConfig = null) {
   } catch (error) {
     if (error instanceof VTTError) throw error;
     throw new VTTError(ErrorType.VALIDATION, `Validation error: ${error.message}`, error);
+  }
+}
+
+/** True when `content` is an entry that passes the validator of `type`. An empty object is a tombstone, not an entry. */
+export function isValidEntry(type, content, systemConfig = null) {
+  if (!content || typeof content !== 'object' || Object.keys(content).length === 0) return false;
+  try {
+    validateStateEvent(type, content, systemConfig);
+    return true;
+  } catch {
+    return false;
   }
 }
 

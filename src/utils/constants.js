@@ -178,6 +178,12 @@ export const DISPOSITIONS = Object.freeze({
   NEUTRAL:  'neutral'
 });
 
+// Parts of the app a guide can hide until a beat unlocks them.
+export const GUIDE_AREAS = Object.freeze(['dice', 'sheet', 'combat', 'maps', 'handouts', 'chat']);
+
+// Who moves a guide on: the GM for everyone, or each user alone.
+export const GUIDE_PACE = Object.freeze({ GM: 'gm', SELF: 'self' });
+
 export const EVENT_TYPES = Object.freeze({
   SETTINGS: 'com.vtt.settings',
   MAP: 'com.vtt.map',
@@ -193,6 +199,10 @@ export const EVENT_TYPES = Object.freeze({
   PAGE: 'com.vtt.page',
   TABLE: 'com.vtt.table',
   PIN: 'com.vtt.pin',
+  CLOCK: 'com.vtt.clock',
+  PATH: 'com.vtt.path',
+  GUIDE: 'com.vtt.guide',
+  GUIDE_PROGRESS: 'com.vtt.guide_progress',
   PING: 'com.vtt.ping',
   MEASURE: 'com.vtt.measure',
   TEMPLATE: 'com.vtt.template',
@@ -266,6 +276,8 @@ export const LIBRARY_KIND = Object.freeze({
   SPELL:     'spell',
   MAP:       'map',
   RULESET:   'ruleset',
+  GUIDE:     'guide',
+  CLOCK:     'clock',
 });
 
 // Matrix caps a state event near 64KB; stay clear so headers/signatures fit.

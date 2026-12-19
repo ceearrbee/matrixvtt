@@ -50,6 +50,10 @@ export class YjsManager {
     this.wallsMap      = this.doc.getMap('walls');
     this.lightsMap     = this.doc.getMap('lights');
     this.pinsMap       = this.doc.getMap('pins');
+    this.clocksMap     = this.doc.getMap('clocks');
+    this.pathsMap      = this.doc.getMap('paths');
+    this.guidesMap     = this.doc.getMap('guides');
+    this.guideProgressMap = this.doc.getMap('guideProgress');
     this.templatesMap  = this.doc.getMap('templates');
     this.mapsMap       = this.doc.getMap('maps');
     this.pagesMap      = this.doc.getMap('pages');
@@ -73,6 +77,10 @@ export class YjsManager {
     this.walls      = new YjsSignalBridge(this.wallsMap, 'map');
     this.lights     = new YjsSignalBridge(this.lightsMap, 'map');
     this.pins       = new YjsSignalBridge(this.pinsMap, 'map');
+    this.clocks     = new YjsSignalBridge(this.clocksMap, 'map');
+    this.paths      = new YjsSignalBridge(this.pathsMap, 'map');
+    this.guides     = new YjsSignalBridge(this.guidesMap, 'map');
+    this.guideProgress = new YjsSignalBridge(this.guideProgressMap, 'map');
     this.templates  = new YjsSignalBridge(this.templatesMap, 'map');
     this.maps       = new YjsSignalBridge(this.mapsMap, 'map');
     this.assets     = new YjsSignalBridge(this.assetsMap, 'map');

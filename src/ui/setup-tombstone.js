@@ -26,6 +26,10 @@ export function _countResidualEntities(ui) {
     + (s.walls?.size ?? 0)
     + (s.templates?.size ?? 0)
     + (s.pins?.size ?? 0)
+    + (s.clocks?.size ?? 0)
+    + (s.paths?.size ?? 0)
+    + (s.guides?.size ?? 0)
+    + (s.guideProgress?.size ?? 0)
     + (s.lights?.size ?? 0)
     + (s.pages?.size ?? 0)
     + (s.maps?.size ?? 0)
@@ -58,6 +62,10 @@ function _localYjsCollections(ui) {
     { type: EVENT_TYPES.TABLE,     map: ui.state.tables },
     { type: EVENT_TYPES.MAP,       map: ui.state.maps },
     { type: EVENT_TYPES.PIN,       map: ui.state.pins },
+    { type: EVENT_TYPES.CLOCK,     map: ui.state.clocks },
+    { type: EVENT_TYPES.PATH,      map: ui.state.paths },
+    { type: EVENT_TYPES.GUIDE,     map: ui.state.guides },
+    { type: EVENT_TYPES.GUIDE_PROGRESS, map: ui.state.guideProgress },
     { type: EVENT_TYPES.TEMPLATE,  map: ui.state.templates },
     { type: EVENT_TYPES.WALL,      map: ui.state.walls },
     { type: EVENT_TYPES.LIGHT,     map: ui.state.lights },
@@ -105,6 +113,10 @@ const _TOMBSTONE_WRITERS = {
   [EVENT_TYPES.TABLE]:     (sm, id) => sm.removeTable(id),
   [EVENT_TYPES.MAP]:       (sm, id) => sm.deleteMap(id),
   [EVENT_TYPES.PIN]:       (sm, id) => sm.removePin(id),
+  [EVENT_TYPES.CLOCK]:     (sm, id) => sm.removeClock(id),
+  [EVENT_TYPES.PATH]:      (sm, id) => sm.removePath(id),
+  [EVENT_TYPES.GUIDE]:     (sm, id) => sm.removeGuide(id),
+  [EVENT_TYPES.GUIDE_PROGRESS]: (sm, key) => sm.resetGuideProgress(key.split(':')[0]),
   [EVENT_TYPES.TEMPLATE]:  (sm, id) => sm.removeTemplate(id),
   [EVENT_TYPES.WALL]:      (sm, id) => sm.removeWall(id),
   [EVENT_TYPES.LIGHT]:     (sm, id) => sm.removeLight(id),

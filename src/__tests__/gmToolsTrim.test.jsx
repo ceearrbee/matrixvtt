@@ -40,10 +40,10 @@ describe('GM tools tabs', () => {
     host.remove();
   });
 
-  it('lists Tables, Environment and Damage log only', () => {
+  it('lists Tables, Clocks, Guides, Environment and Damage log only', () => {
     render(h(GMTab, { ui: makeUi() }), host);
     const ids = [...host.querySelectorAll('[data-gm-subnav-id]')].map((b) => b.getAttribute('data-gm-subnav-id'));
-    expect(ids).toEqual(['tables', 'env', 'damage']);
+    expect(ids).toEqual(['tables', 'clocks', 'guides', 'env', 'damage']);
   });
 
   it('opens on Tables', () => {

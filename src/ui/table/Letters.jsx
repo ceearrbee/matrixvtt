@@ -6,6 +6,7 @@ import { openDocsSignal } from '../../state/ui-signals.js';
 import { STORAGE_KEYS } from '../../utils/constants.js';
 import { isGivenTo } from '../handout-readers.js';
 import { useStorageSubscription } from '../hooks/use-storage.js';
+import { isAreaLocked } from '../guides/guide-view.js';
 
 const readIds = (raw) => (raw ? raw.split(',') : []);
 const writeIds = (ids) => ids.join(',');
@@ -31,6 +32,7 @@ export function Letters({ ui, limit = Infinity }) {
     setOpened([...opened.filter((id) => !takenBack.includes(id)), ...reading]);
   }, [reading.join(), takenBack.join()]);
 
+  if (isAreaLocked(ui, 'handouts')) return null;
   const shown = letters.slice(-limit);
   return h('div', { class: 'letters', 'aria-live': 'polite' }, [
     ...shown.map(([id, { title }]) => h('button', {

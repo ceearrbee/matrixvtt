@@ -61,7 +61,7 @@ export const PUBLIC_SURFACE = {
     'showImportMarkdownDialog', 'importMarkdown',
     'importCharacterFromMarkdown', 'importNPCFromMarkdown',
     'exportRuleset', 'importRuleset', 'importUvttFile',
-    'importCampaign',
+    'importCampaign', 'importPack',
     'downloadMarkdown',
   ],
 

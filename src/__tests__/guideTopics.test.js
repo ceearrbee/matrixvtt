@@ -21,6 +21,22 @@ describe('guide text', () => {
   });
 });
 
+describe('guide text for writing guides', () => {
+  const topic = TOPICS.find((t) => t.id === 'guide-write');
+
+  it('names the buttons it points at, for the GM only', () => {
+    const text = topic.text.join(' ');
+    for (const label of ['New guide', 'Edit', 'Import pack']) expect(text).toContain(label);
+    expect(topic.for ?? 'gm').toBe('gm');
+    expect(idsOf(view(false))).not.toContain('guide-write');
+    expect(idsOf(view(true))).toContain('guide-write');
+  });
+
+  it('is found by searching for pack', () => {
+    expect(searchTopics(view(true), 'pack').map((t) => t.id)).toContain('guide-write');
+  });
+});
+
 describe('guide text on a touch screen', () => {
   it('offers press and hold wherever it says right-click, since a phone has no right button', () => {
     const lines = TOPICS.flatMap((t) => t.text).filter((line) => /right-click/i.test(line));

@@ -32,7 +32,8 @@
     }
   ],
   "dice": {
-    "check": "3d6"
+    "check": "3d6",
+    "target": "at_or_under"
   },
   "combat": { "defenseKey": null },
   "action_economy": [],

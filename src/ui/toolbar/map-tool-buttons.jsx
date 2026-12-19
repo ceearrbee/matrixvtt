@@ -7,7 +7,7 @@ import { h } from 'preact';
 import { TOOL_GROUPS } from '../../utils/constants.js';
 import { pickMapTool } from '../../map/tool-groups.js';
 import {
-  WallIcon, LightIcon, PinIcon, PingIcon,
+  WallIcon, LightIcon, PinIcon, PathIcon, PingIcon,
   SelectIcon, PencilIcon, LineToolIcon, RectToolIcon, CircleToolIcon, RulerIcon,
 } from '../icons/index.jsx';
 import { ToolButton } from './ToolButton.jsx';
@@ -26,6 +26,7 @@ const TOOL_ICONS = {
   wall: WallIcon,
   light: LightIcon,
   pin: PinIcon,
+  connect: PathIcon,
 };
 
 // Visible name and shortcut key shown beside each tool when labels are on.
@@ -33,7 +34,7 @@ const TOOL_ICONS = {
 const TOOL_LABELS = Object.freeze({
   pointer: ['Select', 'V'], pencil: ['Pencil', 'P'], line: ['Line', 'L'], rect: ['Rectangle', 'R'],
   circle: ['Circle', 'C'], measure: ['Measure', 'M'], wall: ['Wall', 'W'], light: ['Light', 'O'],
-  pin: ['Pin', 'I'],
+  pin: ['Pin', 'I'], connect: ['Connect', 'J'],
 });
 
 // Tool tuple shape: [id, glyph, tooltip-with-shortcut, aria-label, sr-only-name].
@@ -57,6 +58,7 @@ export const GM_TOOLS = [
   ['wall', '', 'Draw sight-blocking wall (W)', 'Wall tool (W)', 'Wall tool'],
   ['light', '', 'Place a light source (O)', 'Light tool (O)', 'Light tool'],
   ['pin', '', 'Drop a map pin, then click the map (I)', 'Pin tool (I)', 'Pin tool'],
+  ['connect', '', 'Draw a path between two pins (J)', 'Connect pins tool (J)', 'Connect pins tool'],
   null,
 ];
 
@@ -66,7 +68,7 @@ export const GM_TOOLS = [
 const GROUP_TOOL_IDS = Object.freeze({
   [TOOL_GROUPS.NAVIGATION]: new Set(['pointer', 'measure']),
   [TOOL_GROUPS.DRAWING]:    new Set(['pencil', 'line', 'rect', 'circle', 'template-circle']),
-  [TOOL_GROUPS.GM]:         new Set(['wall', 'light', 'pin']),
+  [TOOL_GROUPS.GM]:         new Set(['wall', 'light', 'pin', 'connect']),
 });
 
 /** The tools of one group, in toolbar order. A GM's tools are marked `kind: 'gm'`. */

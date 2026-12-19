@@ -100,6 +100,7 @@ describe('sendStateEvent - change detection', () => {
   beforeEach(() => {
     wm = createMockWidgetManager({ isWidgetStub: false });
     sm = new StateManager(wm);
+    sm.yjs.settingsMap.size = 1;
   });
 
   it('skips send when content is identical to last sent', async () => {

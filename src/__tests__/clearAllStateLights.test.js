@@ -26,6 +26,10 @@ function makeFakeSm() {
       handoutsMap:    doc.getMap('handouts'),
       tablesMap:      doc.getMap('tables'),
       pinsMap:        doc.getMap('pins'),
+      clocksMap:      doc.getMap('clocks'),
+      pathsMap:       doc.getMap('paths'),
+      guidesMap:      doc.getMap('guides'),
+      guideProgressMap: doc.getMap('guideProgress'),
       templatesMap:   doc.getMap('templates'),
       wallsMap:       doc.getMap('walls'),
       lightsMap:      doc.getMap('lights'),
@@ -45,6 +49,10 @@ function makeFakeSm() {
     handouts:   new Map(),
     tables:     new Map(),
     pins:       new Map(),
+    clocks:     new Map(),
+    paths:      new Map(),
+    guides:     new Map(),
+    guideProgress: new Map(),
     templates:  new Map(),
     walls:      new Map(),
     lights:     new Map(),
@@ -79,8 +87,8 @@ describe('clearAllState - Yjs keyed maps enumeration', () => {
   it('also clears every other keyed map alongside lights', () => {
     const keyed = [
       'tokensMap', 'charactersMap', 'npcsMap', 'itemsMap', 'spellsMap',
-      'handoutsMap', 'tablesMap', 'pinsMap', 'templatesMap', 'wallsMap',
-      'lightsMap', 'mapsMap', 'pagesMap',
+      'handoutsMap', 'tablesMap', 'pinsMap', 'clocksMap', 'pathsMap', 'guidesMap', 'guideProgressMap',
+      'templatesMap', 'wallsMap', 'lightsMap', 'mapsMap', 'pagesMap',
     ];
     for (const name of keyed) sm.yjs[name].set('a', { id: 'a' });
 

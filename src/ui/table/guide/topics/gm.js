@@ -103,6 +103,11 @@ export const GM_CHAPTERS = [
         text: ['Press Add, then Pin, and press the map. Later, press Pins.', 'A pin can hold a note or lead to a pin on another map.', 'Right-click such a pin, or press and hold, to move the party through.'],
         show: AT.ADD, waits: NO_MAP,
       },
+      {
+        id: 'paths', title: 'Paths between pins', words: 'connect route road pointcrawl travel line',
+        text: ['Press Add, then Path between pins. Click one pin, then another.', 'Fill in a label and a cost, such as 2 days.', 'Players see a path only when you show it and both pins.'],
+        show: AT.ADD, waits: NO_MAP,
+      },
     ],
   },
   {
@@ -135,6 +140,26 @@ export const GM_CHAPTERS = [
       {
         id: 'roll-tables', title: 'Roll tables', words: 'random loot encounter',
         text: ['Open GM tools in the menu, then Tables.', 'Each entry has a weight, and a higher weight comes up more often.', 'A result can go to a character or onto the map.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'clocks', title: 'Clocks', words: 'countdown threat timer danger segments',
+        text: ['Open GM tools in the menu, then Clocks.', 'Add a clock, then press plus or minus to fill or empty a segment.', 'Tick Show to players, and they see it by the campaign name.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'guides', title: 'Guides', words: 'scripted scene walkthrough beats checks unlock tutorial',
+        text: ['Open GM tools in the menu, then Guides, and press Start.', 'Players see a card with the first beat, its checks and a Continue button.', 'A guide can hide dice, sheets and other parts until a beat unlocks them. Stop brings everything back.'],
+        show: AT.PLATE,
+      },
+      {
+        id: 'guide-write', title: 'Write or share a guide', words: 'edit new beats text library pack import clocks maps add',
+        text: [
+          'In Guides, press New guide, or Edit on one, to set its beats and what each beat unlocks.',
+          'The first button on the form opens the whole guide as text, where checks and choices are written.',
+          'The library button keeps a guide or clock for other campaigns.',
+          'Import pack, under Backup in Settings, adds guides, clocks and maps and keeps what is here.',
+        ],
         show: AT.PLATE,
       },
       {

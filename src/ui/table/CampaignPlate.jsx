@@ -16,6 +16,7 @@ import { openNewMenu } from '../NewEntityMenu.jsx';
 import { openSettingsModal } from '../Settings.jsx';
 import { showKeyboardHelp } from '../keyboard-help.js';
 import { syncChipText } from '../sync-chip.js';
+import { ClockList } from '../clocks/ClockList.jsx';
 
 function CampaignMenu({ ui, isGM, onClose }) {
   const row = (label, run) => h('button', {
@@ -73,6 +74,7 @@ export function CampaignPlate({ ui }) {
     isPublicJoinRule(roomAccessSignal.value.joinRule) && h('span', {
       class: 'room-access', key: 'public', title: 'Anyone can join this room and read everything in it.',
     }, 'Public room'),
+    h(ClockList, { key: 'clocks' }),
     open && h(FloatingPopup, { open, name: 'campaign', title: 'Menu', onClose: close, key: 'menu' },
       h(CampaignMenu, { ui, isGM, onClose: close })),
   ]);

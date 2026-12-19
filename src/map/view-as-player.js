@@ -9,6 +9,11 @@ export function drawsGmView(mr) {
   return !!mr.state?.isGM?.() && !viewAsPlayerSignal.value;
 }
 
+/** Players see a pin unless the GM marked it GM-only. */
+export function pinVisible(pin, gm) {
+  return gm || !pin.gm_only;
+}
+
 /**
  * For hit tests: a predicate for tokens this client cannot pick. Tokens on
  * another map are out of reach for everyone. A player, and a GM looking as

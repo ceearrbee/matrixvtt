@@ -39,6 +39,12 @@ const EXCEPTIONS = {
   'ui/Settings.jsx': {
     'room id': 'Label inside the collapsed Diagnostics fold of the About tab.',
   },
+  'ui/guides/GuideEditor.jsx': {
+    json: 'The button and field where a GM writes checks and choices as JSON, which is the feature.',
+  },
+  'ui/guides/guide-draft.js': {
+    json: 'Error text shown beside the JSON field of the guide editor.',
+  },
   'ui/setup-persistence.js': {
     'power level': 'Log line. The toast beside it already says "player permissions".',
   },

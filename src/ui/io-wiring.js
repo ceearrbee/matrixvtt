@@ -16,7 +16,7 @@ import { showImportMarkdownDialog as showImportMarkdownDialogFn, exportCharacter
 import { exportRuleset as exportRulesetFn, importRuleset as importRulesetFn } from './ruleset-io.js';
 import { importCampaign as importCampaignFn, syncCampaignToMatrix } from '../state/campaign-sync.js';
 import { runWithProgress } from './progress-modal.js';
-import { campaignImportError, confirmCampaignImport } from './campaign-import.js';
+import { campaignImportError, campaignImportedToast, confirmCampaignImport, importPackFile } from './campaign-import.js';
 import { importUvtt } from './maps/uvtt-import.js';
 // `exportState` lives under gm-ops because it's the GM-initiated bulk
 // serialisation action, not a pure import-export helper.
@@ -40,7 +40,7 @@ export function attachIOMethods(ui) {
         return;
       }
       if (!(await confirmCampaignImport(ui.state))) return;
-      importCampaignFn(ui.state, data);
+      const imported = importCampaignFn(ui.state, data);
 
       // syncCampaignToMatrix yields (step, label) callbacks; wrap once so
       // runWithProgress sees the (done, detail) shape it expects.
@@ -61,11 +61,12 @@ export function attachIOMethods(ui) {
       const { publishYjsSnapshot } = await import('../state/yjs-snapshot-publish.js');
       await publishYjsSnapshot(ui.state);
       ui.render();
-      ui._toast?.('Campaign imported successfully', 'success');
+      ui._toast?.(...campaignImportedToast(imported));
     } catch (err) {
       ui._toast?.(describeError('Campaign import failed', err), 'error');
     }
   };
+  ui.importPack = (file) => importPackFile(ui, file);
   ui.exportCharactersMarkdown = () => exportCharactersMarkdownFn(ui);
   ui.exportNPCsMarkdown = () => exportNPCsMarkdownFn(ui);
   ui.characterToMarkdown = (character, id) => characterToMarkdownFn(ui, character, id);

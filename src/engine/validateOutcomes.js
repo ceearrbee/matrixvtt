@@ -6,6 +6,9 @@
 import { requireKeys } from './validateCards.js';
 
 function validateBands(dice, errors) {
+  if (dice?.target !== undefined && !['at_or_under', 'at_or_over'].includes(dice.target)) {
+    errors.push('dice.target must be "at_or_under" or "at_or_over"');
+  }
   if (dice?.raise !== undefined && !(dice.raise > 0)) errors.push('dice.raise must be a number above 0');
   if (dice?.outcomes === undefined) return;
   if (!Array.isArray(dice.outcomes)) {

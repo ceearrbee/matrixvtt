@@ -17,6 +17,7 @@ import { ComposerActionsPopover } from './ComposerActionsPopover.jsx';
 import { useIsMobile } from './useIsMobile.js';
 import { DiceIcon, PlayIcon } from './icons/index.jsx';
 import { ChatCluster } from './composer/ChatCluster.jsx';
+import { isAreaLocked } from './guides/guide-view.js';
 import {
   DiceButtons, ModifierField, RollButton, DiceHelp, AdvantageButtons, ExtraRolls,
 } from './composer/dice-controls.jsx';
@@ -70,6 +71,8 @@ export function DiceBar({ ui, dice = true }) {
     return () => ro.disconnect();
   }, [isMobile]);
   const isGM = ui.state.isGM();
+  const chatLocked = isAreaLocked(ui, 'chat');
+  const showDice = dice && !isAreaLocked(ui, 'dice');
   const myTurn = typeof ui?._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
   const canEndTurn = combatActive && (isGM || myTurn);
 
@@ -77,7 +80,7 @@ export function DiceBar({ ui, dice = true }) {
   // Dice button toggles the floating ComposerActionsPopover, and end-turn
   // surfaces inline only when combat is active for the GM or current turn
   // owner.
-  const mobileExtras = isMobile && dice ? [
+  const mobileExtras = isMobile && showDice ? [
     canEndTurn && h('button', {
       key: 'next-turn',
       type: 'button',
@@ -98,10 +101,11 @@ export function DiceBar({ ui, dice = true }) {
     }, [h(DiceIcon, { key: 'icon' }), ' Dice']),
   ] : null;
 
-  const chat = ui.widgetManager?.isAppClient && h(ChatCluster, {
+  const chat = ui.widgetManager?.isAppClient && !chatLocked && h(ChatCluster, {
     key: 'chat', ui, isGM, extras: mobileExtras, isMobile,
   });
-  if (!dice) return h('div', { class: 'dice-bar', ref: diceBarRef }, chat);
+  if (!showDice && chatLocked) return null;
+  if (!showDice) return h('div', { class: 'dice-bar', ref: diceBarRef }, chat);
 
   return h('div', { class: 'dice-bar', ref: diceBarRef, role: 'toolbar', 'aria-label': 'Dice and chat' }, [
     !isMobile && h(QuickTray, { ui, key: 'quick-tray' }),

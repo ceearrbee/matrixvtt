@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { writeFog, addFogCells, readFog } from '../fog-store.js';
 import * as Y from 'yjs';
 import { YjsManager } from '../YjsManager.js';
+import { campaignYjsManager } from '../../__tests__/helpers/campaign-yjs.js';
 import { YjsMatrixTransport } from '../../client/YjsMatrixTransport.js';
 import { EVENT_TYPES } from '../../utils/constants.js';
 
@@ -15,7 +16,7 @@ describe('Distributed Sync Integration (Yjs + Matrix)', () => {
     vi.useFakeTimers();
 
     // Setup Client A
-    managerA = new YjsManager(roomId);
+    managerA = campaignYjsManager(roomId);
     clientA = {
       userId: '@alice:m.org',
       status: 'connected',
@@ -24,7 +25,7 @@ describe('Distributed Sync Integration (Yjs + Matrix)', () => {
     transportA = new YjsMatrixTransport(clientA, managerA, roomId);
 
     // Setup Client B
-    managerB = new YjsManager(roomId);
+    managerB = campaignYjsManager(roomId);
     clientB = {
       userId: '@bob:m.org',
       status: 'connected',
@@ -149,7 +150,7 @@ describe('Distributed Sync Integration (Yjs + Matrix)', () => {
     const marker = Date.now();
     
     // 3. New client C joins
-    const managerC = new YjsManager(roomId);
+    const managerC = campaignYjsManager(roomId);
     const clientC = { userId: '@charlie:m.org', status: 'connected', sendVTTEvent: vi.fn().mockResolvedValue({}) };
     const transportC = new YjsMatrixTransport(clientC, managerC, roomId);
 

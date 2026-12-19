@@ -18,6 +18,7 @@ import {
   completeAreaSelection, startAreaSelection, beginSelectMarquee,
 } from './actions/marquee.js';
 import { showPinForm, showEditPinForm, removePin } from './actions/pins.js';
+import { showPathForm } from './actions/connect-pins.js';
 import { showMapContextMenu, showTokenContextMenu, showPinContextMenu } from './context-menus.js';
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { oneShotMapModeSignal } from '../state/ui-signals.js';
@@ -65,6 +66,7 @@ export function attachMapActions(mr) {
   mr.showTokenContextMenu    = (t, sx, sy)    => showTokenContextMenu(mr, t, sx, sy);
   mr.showPinContextMenu      = (p, sx, sy)    => showPinContextMenu(mr, p, sx, sy);
   mr.showPinForm             = (c, r)         => showPinForm(mr, c, r);
+  mr.showPathForm            = (from, to)     => showPathForm(mr, from, to);
   mr.showEditPinForm         = (p)            => showEditPinForm(mr, p);
   mr.removePin               = (id)           => removePin(mr, id);
   mr._startFacingMode        = (id)     => startFacingMode(mr, id);

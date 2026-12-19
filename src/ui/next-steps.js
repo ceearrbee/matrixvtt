@@ -14,6 +14,7 @@
  */
 import { resolveBackgroundSource } from '../map/background-source.js';
 import { DEFAULTS } from '../utils/constants.js';
+import { roomCarriesVtt } from '../state/vtt-room.js';
 
 export const NEXT_STEP_KEYS = Object.freeze({
   MAP: 'map',
@@ -59,9 +60,7 @@ function hasUnclaimedCharacter(characters) {
 // say that none are loaded here: the snapshot fetch can fail and leave a
 // real campaign looking empty, so this alone never means "plain chat".
 export function roomHasCampaign(state) {
-  const settings = state?.yjs?.settingsMap;
-  if (!settings) return true;
-  return settings.size > 0;
+  return roomCarriesVtt(state?.yjs);
 }
 
 export const CAMPAIGN_STATUS = Object.freeze({

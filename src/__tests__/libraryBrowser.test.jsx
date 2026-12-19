@@ -60,6 +60,12 @@ describe('LibraryBrowser', () => {
     expect(container.querySelector('[data-library-preview="lib-1"]').textContent).toContain('Goblin');
   });
 
+  it('offers guides and clocks in the kind filter', () => {
+    const { container } = render(h(LibraryBrowser, { ui: makeUi(), sources: [makePersonalSource()] }));
+    const labels = [...container.querySelectorAll('#library-kind option')].map((o) => o.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Guides', 'Clocks']));
+  });
+
   it('filters by kind', async () => {
     const { container } = render(h(LibraryBrowser, { ui: makeUi(), sources: [makePersonalSource()] }));
     await waitFor(() => expect(container.querySelector('[data-library-row]')).not.toBeNull());

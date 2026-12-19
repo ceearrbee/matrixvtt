@@ -32,7 +32,7 @@ const TOPIC_FOR = {
   },
   tool: {
     pointer: 'token-bar', pencil: 'draw', line: 'draw', rect: 'draw', circle: 'draw', 'template-circle': 'templates', measure: 'measure',
-    wall: 'walls', light: 'lights', pin: 'pins',
+    wall: 'walls', light: 'lights', pin: 'pins', connect: 'paths',
   },
   more: { undo: 'undo', redo: 'undo', 'zoom-in': 'zoom', 'zoom-out': 'zoom', 'zoom-fit': 'zoom', 'clear-drawings': 'draw' },
   create: {

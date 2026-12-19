@@ -107,7 +107,7 @@ describe('Backup fold', () => {
     expect(backup.hasAttribute('open')).toBe(false);
     const labels = [...backup.querySelectorAll('button')].map((b) => b.textContent);
     expect(labels).toEqual(expect.arrayContaining([
-      'Back up campaign', 'Restore from backup',
+      'Back up campaign', 'Restore from backup', 'Import pack',
       'Export characters as text', 'Export NPCs as text', 'Import characters from text',
     ]));
   });

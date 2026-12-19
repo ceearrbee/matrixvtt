@@ -28,6 +28,7 @@ import {
   notificationHistorySignal, lastSeenTsSignal, unreadCount,
 } from '../state/notification-history.js';
 import { SceneIcon, BookIcon, MenuIcon } from './icons/index.jsx';
+import { isAreaLocked } from './guides/guide-view.js';
 
 // NPCs and Items live in the right-rail tabs, not here - the left rail is
 // the story/navigation index. The Maps manager is a modal from the menu.
@@ -57,7 +58,9 @@ const DRAWER_LABELS = {
 };
 
 export function IconRail({ ui }) {
-  const open = openIconRailDrawerSignal.value;
+  const journalLocked = isAreaLocked(ui, 'handouts');
+  const shut = (key) => journalLocked && key === ICON_RAIL_DRAWERS.JOURNAL;
+  const open = shut(openIconRailDrawerSignal.value) ? null : openIconRailDrawerSignal.value;
   const unread = unreadCount(notificationHistorySignal.value, lastSeenTsSignal.value);
 
   const toggle = (key) => {
@@ -111,7 +114,7 @@ export function IconRail({ ui }) {
         unread > 0 && h('span', { class: 'menu-badge', 'aria-hidden': 'true' }, String(unread)),
       ]),
       h('div', { class: 'icon-rail__divider', 'aria-hidden': 'true' }),
-      ...ICON_DEFS.map(iconBtn),
+      ...ICON_DEFS.filter((entry) => !shut(entry.key)).map(iconBtn),
       leftRailCollapsedSignal.value && h('button', {
         type: 'button',
         class: 'icon-rail__btn icon-rail__btn--expand',

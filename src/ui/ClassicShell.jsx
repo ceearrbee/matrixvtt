@@ -32,6 +32,8 @@ import { Letters } from './table/Letters.jsx';
 import { TourHost } from './tour/Tour.jsx';
 import { tourStepsFor } from './tour/tour-steps.js';
 import { FirstUseHints } from './FirstUseHints.jsx';
+import { ActiveGuide } from './guides/ActiveGuide.jsx';
+import { isAreaLocked } from './guides/guide-view.js';
 
 export function ClassicShell({ ui }) {
   const isMobile = useIsMobile();
@@ -78,6 +80,7 @@ export function ClassicShell({ ui }) {
   }, [phase]);
 
   const hideInit = !ui.state.initiative?.active && !ui.state.isGM();
+  const locked = { maps: isAreaLocked(ui, 'maps'), combat: isAreaLocked(ui, 'combat'), sheet: isAreaLocked(ui, 'sheet') };
 
   const [channelsOpen, setChannelsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -137,7 +140,7 @@ export function ClassicShell({ ui }) {
       'data-phone-dock': dock ? (dockExpanded ? 'expanded' : 'collapsed') : null,
       'data-icon-rail-open': iconRailDrawer || null,
       'data-focus': focusMode ? 'on' : null,
-      'data-companion-collapsed': companionCollapsedSignal.value ? 'true' : undefined,
+      'data-companion-collapsed': companionCollapsedSignal.value || locked.sheet ? 'true' : undefined,
       style: `--sheet-panel-width: ${sheetWidth}px;`,
     }, [
       // One left-navigation mount. LeftIndex picks its own variant: the
@@ -155,10 +158,10 @@ export function ClassicShell({ ui }) {
         // Map region - the "page". Active combat renders the slim
         // initiative strip across the top of the map; idle GMs get
         // the Start combat chip.
-        h('div', { class: 'almanac-map', key: 'map-region', tabindex: -1, 'data-tour': 'map' }, [
+        !locked.maps && h('div', { class: 'almanac-map', key: 'map-region', tabindex: -1, 'data-tour': 'map' }, [
           h(MapStrip, { ui, key: 'map' }),
-          h(InitiativeBar, { ui, key: 'init' }),
-          h(YourTurnBanner, { ui, key: 'your-turn' }),
+          !locked.combat && h(InitiativeBar, { ui, key: 'init' }),
+          !locked.combat && h(YourTurnBanner, { ui, key: 'your-turn' }),
         ]),
         // Chronicle - the chat/system feed with the composer docked at the
         // bottom. Mounted in every phase so conversation is always reachable.
@@ -171,7 +174,7 @@ export function ClassicShell({ ui }) {
       h('div', {
         class: 'shell__sheet', key: 'sheet',
         id: 'shell-sheet-drawer',
-      }, h(railFor(phase), { ui })),
+      }, !locked.sheet && h(railFor(phase), { ui })),
       h('button', {
         key: 'scrim',
         type: 'button',
@@ -196,6 +199,7 @@ export function ClassicShell({ ui }) {
       }),
     ]),
     h(FloatingDocs, { ui, key: 'floating-docs' }),
+    h(ActiveGuide, { ui, key: 'active-guide' }),
     h(TourHost, { steps: tourStepsFor(ui.state.isGM()), key: 'tour' }),
     h(FirstUseHints, { ui, key: 'first-use-hints' }),
     h(LegacyChatPopups, { ui, key: 'legacy-chat-popups' }),

@@ -27,7 +27,7 @@ function yjsMapFields() {
     },
   });
   const names = ['tokens', 'characters', 'npcs', 'items', 'spells', 'handouts', 'tables',
-    'walls', 'lights', 'pins', 'templates', 'maps', 'pages', 'assets', 'fog', 'initiative', 'settings'];
+    'walls', 'lights', 'pins', 'clocks', 'paths', 'guides', 'guideProgress', 'templates', 'maps', 'pages', 'assets', 'fog', 'initiative', 'settings'];
   for (const n of names) proxy[`${n}Map`] = doc.getMap(n);
   return fields;
 }

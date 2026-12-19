@@ -2,7 +2,7 @@
  * Composes every Konva layer for the map.
  *
  * Bottom-to-top stacking: map-bg → grid → drawings → walls → templates
- * → env-tint → tokens → overlays → fog → pings → speech bubbles → action floats.
+ * → env-tint → paths → pins → tokens → overlays → fog → pings → speech bubbles → action floats.
  *
  * Sets `mr._tokensLayer`, `mr._disposeTokensLayer`, `mr._syncTokensLayer`,
  * `mr._pingsApi`, `mr._actionFloatsApi`, `mr._layerDisposers`, `mr._layerSyncers`, and
@@ -21,6 +21,7 @@ import { createTokensLayer } from './layers/tokens.js';
 import { createOverlaysLayer } from './layers/overlays.js';
 import { createFogLayer } from './layers/fog.js';
 import { createPingsLayer } from './layers/pings.js';
+import { createPathsLayer } from './layers/paths.js';
 import { createPinsLayer } from './layers/pins.js';
 import { createSpeechBubblesLayer } from './layers/speech-bubbles.js';
 import { createActionFloatsLayer } from './layers/action-floats.js';
@@ -47,6 +48,7 @@ function buildLayers(mr) {
   const lights = createLightsLayer(stage, mr);
   const templates = createTemplatesLayer(stage, mr);
   const envTint = createEnvTintLayer(stage, mr);
+  const paths = createPathsLayer(stage, mr);
   const pins = createPinsLayer(stage, mr);
   const tokens = createTokensLayer(stage, mr);
   const overlays = createOverlaysLayer(stage, mr);
@@ -66,12 +68,12 @@ function buildLayers(mr) {
   mr._actionFloatsApi = actionFloats;
   mr._layerDisposers = [
     mapBg.dispose, grid.dispose, drawings.dispose, walls.dispose,
-    lights.dispose, templates.dispose, envTint.dispose, pins.dispose, fog.dispose,
+    lights.dispose, templates.dispose, envTint.dispose, paths.dispose, pins.dispose, fog.dispose,
     actionFloats.destroy, speechBubbles.destroy, pings.destroy,
   ];
   mr._layerSyncers = [
     mapBg.sync, grid.sync, drawings.sync, walls.sync, lights.sync,
-    templates.sync, envTint.sync, pins.sync, overlays.sync, fog.sync,
+    templates.sync, envTint.sync, paths.sync, pins.sync, overlays.sync, fog.sync,
   ];
   // Drag frames only repaint what a moving token can change: lights (token
   // light sources), overlays (AoE/measure previews anchored to tokens) and

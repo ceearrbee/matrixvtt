@@ -1,6 +1,6 @@
 /**
  * GMTab - GM-only modal panel. Owns sub-navigation across the GM tools
- * (Tables, Environment, Damage Log). Opened from the header `GM` button
+ * (Tables, Clocks, Guides, Environment, Damage Log). Opened from the header `GM` button
  * via `openGMPanelModal`. Backup lives in Settings, bulk heal and clear
  * conditions in the command palette.
  */
@@ -13,13 +13,17 @@ import { logger } from '../utils/logger.js';
 import { plSplitFailedSignal } from '../state/ui-signals.js';
 import { ensurePlayerPowerLevels } from './setup-persistence.js';
 import { TablesPanel } from './gm/panels/TablesPanel.jsx';
+import { ClocksPanel } from './gm/panels/ClocksPanel.jsx';
+import { GuidesPanel } from './gm/panels/GuidesPanel.jsx';
 import { EnvironmentPanel } from './gm/panels/EnvironmentPanel.jsx';
 import { DamageLogPanel } from './gm/panels/DamageLogPanel.jsx';
-import { DiceIcon, EnvironmentIcon, DamageIcon } from './icons/index.jsx';
+import { DiceIcon, ClockIcon, BookIcon, EnvironmentIcon, DamageIcon } from './icons/index.jsx';
 
 /** @type {Array<{ id: string, label: string, Icon: any, Component: (props: { ui: any, onClose?: () => void }) => any }>} */
 const SUBNAV = [
   { id: 'tables', label: 'Tables', Icon: DiceIcon, Component: TablesPanel },
+  { id: 'clocks', label: 'Clocks', Icon: ClockIcon, Component: ClocksPanel },
+  { id: 'guides', label: 'Guides', Icon: BookIcon, Component: GuidesPanel },
   { id: 'env', label: 'Environment', Icon: EnvironmentIcon, Component: EnvironmentPanel },
   { id: 'damage', label: 'Damage log', Icon: DamageIcon, Component: DamageLogPanel },
 ];

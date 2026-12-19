@@ -43,6 +43,7 @@ function makeRig({ isGM = true, walls = [], drawings = [], templates = [], light
       templates: new Map(templates.map((t) => [t.id, t])),
       lights: new Map(lights.map((l) => [l.id, l])),
       pins: new Map(pins.map((p) => [p.id, p])),
+      paths: new Map(),
       activeMapId,
       tokens: new Map(),
       map: { cell_px: 40 },

@@ -1,5 +1,5 @@
 /**
- * Schemas for items, spells, drawings, handouts, and tables.
+ * Schemas for items, spells, drawings, handouts, tables, pins, clocks and paths.
  */
 
 import { hexColor, failIfNotObject, failValidation, parseOrThrow, validateImageUrlField } from './helpers.js';
@@ -195,6 +195,39 @@ export function validatePin(content) {
   if (content.target_pin_id !== undefined && content.target_pin_id !== null
       && typeof content.target_pin_id !== 'string') {
     failValidation('Pin target_pin_id must be a string');
+  }
+  return true;
+}
+
+const NAME_MAX = 200;
+
+export function validateClock(content) {
+  failIfNotObject(content, 'Clock');
+  if (typeof content.id !== 'string' || !content.id) failValidation('Clock must have id');
+  if (typeof content.name !== 'string' || !content.name || content.name.length > NAME_MAX) {
+    failValidation(`Clock must have a name of 1 to ${NAME_MAX} characters`);
+  }
+  if (!Number.isInteger(content.segments) || content.segments < 2 || content.segments > 12) {
+    failValidation('Clock segments must be a whole number from 2 to 12');
+  }
+  if (!Number.isInteger(content.filled) || content.filled < 0 || content.filled > content.segments) {
+    failValidation('Clock filled must be a whole number from 0 to its segments');
+  }
+  if (typeof content.gm_only !== 'boolean') failValidation('Clock gm_only must be boolean');
+  return true;
+}
+
+export function validatePath(content) {
+  failIfNotObject(content, 'Path');
+  for (const key of ['id', 'map_id', 'from_pin_id', 'to_pin_id']) {
+    if (typeof content[key] !== 'string' || !content[key]) failValidation(`Path must have ${key} string`);
+  }
+  if (content.from_pin_id === content.to_pin_id) failValidation('Path must join two different pins');
+  if (typeof content.gm_only !== 'boolean') failValidation('Path gm_only must be boolean');
+  for (const key of ['label', 'cost']) {
+    if (content[key] !== undefined && (typeof content[key] !== 'string' || content[key].length > NAME_MAX)) {
+      failValidation(`Path ${key} must be a string of up to ${NAME_MAX} characters`);
+    }
   }
   return true;
 }

@@ -19,10 +19,10 @@ import { syncActiveMapTool } from '../map/tool-groups.js';
 const TOOL_MAP = {
   v: 'pointer', p: 'pencil', l: 'line', r: 'rect', c: 'circle',
   k: 'template-cone', m: 'measure', e: 'erase', w: 'wall', t: 'template-circle',
-  o: 'light', i: 'pin', b: 'template-line', s: 'template-square',
+  o: 'light', i: 'pin', j: 'connect', b: 'template-line', s: 'template-square',
 };
 
-const GM_ONLY_TOOLS = new Set(['wall', 'light', 'pin']);
+const GM_ONLY_TOOLS = new Set(['wall', 'light', 'pin', 'connect']);
 const DRAW_TOOLS = new Set([
   'pencil', 'line', 'rect', 'circle', 'template-circle', 'template-cone', 'template-line', 'template-square',
 ]);

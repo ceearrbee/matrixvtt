@@ -22,6 +22,8 @@ const KIND_LABELS = {
   [LIBRARY_KIND.SPELL]: 'Spells',
   [LIBRARY_KIND.MAP]: 'Maps',
   [LIBRARY_KIND.RULESET]: 'Rulesets',
+  [LIBRARY_KIND.GUIDE]: 'Guides',
+  [LIBRARY_KIND.CLOCK]: 'Clocks',
 };
 
 const KIND_BADGE = {
@@ -31,6 +33,8 @@ const KIND_BADGE = {
   [LIBRARY_KIND.SPELL]: 'Spell',
   [LIBRARY_KIND.MAP]: 'Map',
   [LIBRARY_KIND.RULESET]: 'Rules',
+  [LIBRARY_KIND.GUIDE]: 'Guide',
+  [LIBRARY_KIND.CLOCK]: 'Clock',
 };
 
 function matchesRuleset(entry, systemFilter, currentSystem) {

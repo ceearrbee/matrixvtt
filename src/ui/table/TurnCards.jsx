@@ -9,6 +9,7 @@ import { InitiativeBar } from '../InitiativeBar.jsx';
 import { dropForPlayer } from '../handout-readers.js';
 import { KnockRequests } from '../KnockRequests.jsx';
 import { harmOf } from './seat.js';
+import { isAreaLocked } from '../guides/guide-view.js';
 
 function PartyCards({ ui }) {
   const party = [...charactersSignal.value.values()];
@@ -31,6 +32,6 @@ export function TurnCards({ ui, inFolder = false }) {
   return h('div', { class: 'turn-cards', tabindex: -1 }, [
     h(KnockRequests, { ui, key: 'knocks' }),
     !fighting && h(PartyCards, { ui, key: 'party' }),
-    h(InitiativeBar, { ui, vertical: true, inFolder, key: 'init' }),
+    !isAreaLocked(ui, 'combat') && h(InitiativeBar, { ui, vertical: true, inFolder, key: 'init' }),
   ]);
 }

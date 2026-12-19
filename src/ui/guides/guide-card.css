@@ -1,0 +1,53 @@
+/* The guide card sits in the bottom right corner and is not dragged, unlike a handout. */
+.floating-doc.guide-card {
+  top: auto;
+  left: auto;
+  right: var(--space-xl);
+  bottom: var(--space-xl);
+  width: min(380px, calc(100vw - 24px));
+}
+.guide-card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-background-secondary);
+  border-bottom: 0.5px solid var(--color-border-secondary);
+  flex-shrink: 0;
+}
+.guide-card__open {
+  position: fixed;
+  right: var(--space-xl);
+  bottom: var(--space-xl);
+  z-index: var(--z-floating-doc);
+}
+.guide-card__beat-title { margin: 0 0 var(--space-md); }
+.guide-card__gm {
+  margin: var(--space-lg) 0 0;
+  padding-left: var(--space-md);
+  border-left: 2px solid var(--color-border-info);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.guide-card__checks { list-style: none; margin: var(--space-lg) 0 0; padding: 0; }
+.guide-check { margin-bottom: var(--space-md); }
+.guide-check__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
+.guide-check__label { flex: 1; min-width: 0; font-weight: 600; }
+.guide-check__math { margin: var(--space-sm) 0 0; padding-left: var(--space-xl); color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.guide-check__result,
+.guide-card__feedback { margin: var(--space-sm) 0 0; font-size: var(--font-size-sm); }
+.guide-card__choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-lg); }
+.guide-card__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-md) var(--space-lg);
+  border-top: 0.5px solid var(--color-border-secondary);
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .floating-doc.guide-card {
+    top: auto !important;
+    bottom: 8px;
+    max-height: 60vh;
+  }
+}

@@ -24,6 +24,7 @@ import {
   notificationHistorySignal, lastSeenTsSignal, unreadCount,
 } from '../state/notification-history.js';
 import { MenuIcon } from './icons/index.jsx';
+import { isAreaLocked } from './guides/guide-view.js';
 
 // The Maps manager is a modal (GlobalMenu / GM tools), not index
 // content, so it holds no section slot here.
@@ -75,7 +76,8 @@ export function LeftIndex({ ui }) {
   const iconLayout = layoutModeSignal.value === LAYOUT_MODES.ICON;
   const collapsed = leftRailCollapsedSignal.value;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
-  const sections = SECTIONS.filter((s) => !s.gmOnly || isGM);
+  const journalLocked = isAreaLocked(ui, 'handouts');
+  const sections = SECTIONS.filter((s) => (!s.gmOnly || isGM) && !(journalLocked && s.key === ICON_RAIL_DRAWERS.JOURNAL));
 
   const [openSections, setOpenSections] = useStorageSubscription(
     STORAGE_KEYS.LEFT_INDEX_SECTIONS,

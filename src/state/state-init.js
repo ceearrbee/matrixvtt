@@ -10,7 +10,7 @@
 import { DEFAULTS } from '../utils/constants.js';
 import {
   tokensSignal, charactersSignal, npcsSignal, itemsSignal, spellsSignal,
-  handoutsSignal, tablesSignal, pinsSignal, templatesSignal, wallsSignal,
+  handoutsSignal, tablesSignal, pinsSignal, clocksSignal, pathsSignal, guidesSignal, guideProgressSignal, templatesSignal, wallsSignal,
   lightsSignal, mapsSignal, pagesSignal, assetsSignal, fogSignal, initiativeSignal, settingsSignal,
   activeMapIdSignal, roomMapIdSignal, previewMapIdSignal, drawingsSignal, roomMembersSignal, roomAccessSignal, reactionsSignal,
 } from './signals.js';
@@ -25,6 +25,10 @@ export function resetSignals() {
   handoutsSignal.value = new Map();
   tablesSignal.value = new Map();
   pinsSignal.value = new Map();
+  clocksSignal.value = new Map();
+  pathsSignal.value = new Map();
+  guidesSignal.value = new Map();
+  guideProgressSignal.value = new Map();
   templatesSignal.value = new Map();
   wallsSignal.value = new Map();
   lightsSignal.value = new Map();

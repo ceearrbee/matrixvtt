@@ -43,4 +43,19 @@ describe('LibraryPreview', () => {
     expect(container.textContent).toContain('fate');
     expect(container.textContent).toContain('Attributes');
   });
+
+  it('labels a guide and counts its beats', () => {
+    const data = { id: 'g', name: 'Cellar', pace: 'gm', beats: [{ checks: [] }, { checks: [{}] }] };
+    const { container } = render(h(LibraryPreview, { ui: makeUi(), entry: { id: 'lib-g', kind: 'guide', name: 'Cellar', data } }));
+    expect(container.querySelector('.library-preview__badge').textContent).toBe('Guide');
+    expect(container.textContent).toMatch(/Beats2/);
+    expect(container.textContent).toMatch(/Checks1/);
+  });
+
+  it('labels a clock and shows its size', () => {
+    const data = { id: 'c', name: 'Doom', segments: 6, filled: 2, gm_only: false };
+    const { container } = render(h(LibraryPreview, { ui: makeUi(), entry: { id: 'lib-c', kind: 'clock', name: 'Doom', data } }));
+    expect(container.querySelector('.library-preview__badge').textContent).toBe('Clock');
+    expect(container.textContent).toMatch(/segments6/);
+  });
 });

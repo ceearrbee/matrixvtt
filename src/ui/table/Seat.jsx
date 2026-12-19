@@ -11,6 +11,7 @@ import { PhoneLine } from './PhoneLine.jsx';
 import { GmScreen } from './GmScreen.jsx';
 import { PickCharacter } from './PickCharacter.jsx';
 import { roomHasCampaign } from '../next-steps.js';
+import { isAreaLocked } from '../guides/guide-view.js';
 import { isPicking, seatEntity, seatSections, seatToken } from './seat.js';
 import './seat.css';
 import './hand.css';
@@ -46,19 +47,24 @@ export function Seat({ ui, lower = null, phone = false, watching = false, onWatc
     }
   }, [picking, entity?.id]);
   const { pools } = seatSections(ui.state.settings?.systemConfig, entity);
+  const locked = { dice: isAreaLocked(ui, 'dice'), sheet: isAreaLocked(ui, 'sheet'), combat: isAreaLocked(ui, 'combat') };
   const side = h('div', { class: 'seat__side', key: 'side' }, [
-    h(DiceTray, { ui, entity, phone, low: lower?.low === true, color: seatToken(ui.state, entity)?.color, key: 'dice' }),
-    h(TurnMarker, { ui, entity, pools: entity ? pools : [], key: 'turn' }),
+    !locked.dice && h(DiceTray, { ui, entity, phone, low: lower?.low === true, color: seatToken(ui.state, entity)?.color, key: 'dice' }),
+    !locked.combat && h(TurnMarker, { ui, entity, pools: entity ? pools : [], key: 'turn' }),
   ]);
   if (ui.state.isGM()) return h(GmScreen, { ui, entity, side, lower });
 
+  // Without a campaign there is no list to choose from.
+  const sheet = [
+    h(SheetCard, { ui, entity, onChoose: roomHasCampaign(ui.state) ? () => onWatching(false) : undefined, key: `sheet-${entity?.id}` }),
+    h(Hand, { ui, entity, lower, key: `hand-${entity?.id}` }),
+  ];
+  // Picking stays open under a sheet lock, since a check needs a character.
+  const parts = picking ? [h(PickCharacter, { ui, onWatch: () => onWatching(true), key: 'pick' })] : locked.sheet ? [] : sheet;
+
   return h('div', { class: 'seat', role: 'region', 'aria-label': 'Your place', ref: place }, [
-    phone && entity && h(PhoneLine, { ui, entity, lower, key: 'line' }),
-    ...(picking ? [h(PickCharacter, { ui, onWatch: () => onWatching(true), key: 'pick' })] : [
-      // Without a campaign there is no list to choose from.
-      h(SheetCard, { ui, entity, onChoose: roomHasCampaign(ui.state) ? () => onWatching(false) : undefined, key: `sheet-${entity?.id}` }),
-      h(Hand, { ui, entity, lower, key: `hand-${entity?.id}` }),
-    ]),
+    phone && entity && !locked.sheet && h(PhoneLine, { ui, entity, lower, key: 'line' }),
+    ...parts,
     side,
   ]);
 }

@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { YjsManager, YJS_EVENT_TYPES } from '../YjsManager.js';
+import { campaignYjsManager } from '../../__tests__/helpers/campaign-yjs.js';
 import { YjsMatrixTransport } from '../../client/YjsMatrixTransport.js';
 
 const roomId = '!diff:test';
@@ -22,7 +23,7 @@ describe('differential sync repair', () => {
   let drops; // Set of `${from}->${to}` routes to blackhole
 
   function makeNode(userId) {
-    const manager = new YjsManager(roomId);
+    const manager = campaignYjsManager(roomId);
     const client = { userId, status: 'connected', sendVTTEvent: vi.fn() };
     const transport = new YjsMatrixTransport(client, manager, roomId);
     const node = { userId, manager, client, transport };
@@ -185,7 +186,7 @@ describe('differential sync repair', () => {
     alice.manager.tokensMap.set('t1', { x: 1 });
     await vi.advanceTimersByTimeAsync(300);
 
-    const laggard = new YjsManager(roomId);
+    const laggard = campaignYjsManager(roomId);
     const laggingVector = b64(laggard.getStateVector());
     laggard.destroy();
 
