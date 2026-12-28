@@ -4,7 +4,7 @@ import { describeCard, cardNames } from './log-action-cards.js';
 import { LogResultCard } from './LogResultCard.jsx';
 
 /**
- * The newest live combat result, pinned above the feed at a larger size.
+ * The newest live combat result, pinned under the feed, by the message box, at a larger size.
  * Combat announcements already reach screen readers through the live
  * region, so this group carries no live role of its own. Every viewer
  * can dismiss it; the dismissal is local to this client.
@@ -29,7 +29,7 @@ export function LogSpotlight({ ui }) {
     role: 'group',
     'aria-label': 'Latest action',
   }, [
-    h(LogResultCard, { card, text }),
+    h(LogResultCard, { ui, card, text }),
     h('button', {
       type: 'button',
       class: 'dbt dbt--sm',

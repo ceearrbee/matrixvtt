@@ -1,71 +1,57 @@
-/** WCAG contrast gate for the Table look: the theme's ink on Table's own surfaces, by evening and day. */
+/** WCAG contrast gate for the Table look: the inks of each set on its own surfaces, in day, in dark and in High Contrast. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { readTokens, tokenRatio, underOverlay, BODY_PAIRS, STATUS_PAIRS } from './helpers/contrast.js';
+import { readTokens, tokenRatio, BODY_PAIRS, STATUS_PAIRS } from './helpers/contrast.js';
+import { SETS, shared, highContrast } from './helpers/table-set.js';
 
-const read = (path) => readFileSync(`${process.cwd()}/src/${path}`, 'utf8');
-const css = read('ui/table/table-tokens.css');
-const dark = readTokens(read('themes/dark.css'));
-const light = { ...dark, ...readTokens(read('themes/light.css')) };
-
-/** The declarations of the rule whose selector is exactly `selector`. */
-function blockOf(selector) {
-  const at = css.indexOf(`${selector} {`);
-  if (at === -1) throw new Error(`no rule for ${selector}`);
-  return css.slice(at, css.indexOf('}', at));
-}
-
-const surfacesOf = (selector) => readTokens(blockOf(selector));
-const evening = { ...dark, ...surfacesOf(':root:has([data-shell="table"])') };
-const dayOverride = surfacesOf(':root[data-theme="light"]:has([data-shell="table"])');
-const day = { ...light, ...dayOverride };
+/** The icon library is black print, so a portrait needs a light ground. */
+const theme = { ...readTokens(readFileSync('src/themes/dark.css', 'utf8')), '--color-black': '#000000' };
+const LOOKS = SETS.flatMap(({ name, day, dark }) => [
+  [`${name}, day`, { ...theme, ...shared, ...day }],
+  [`${name}, dark`, { ...theme, ...shared, ...dark }],
+  [`${name}, high contrast`, { ...theme, ...shared, ...day, ...highContrast }],
+]);
 
 const SURFACES = ['--color-background-primary', '--color-background-secondary', '--color-background-tertiary'];
+const PAPER = SURFACES[0];
 
-describe.each([['evening', evening], ['day', day]])('%s', (_name, tokens) => {
-  it.each([...BODY_PAIRS, ...STATUS_PAIRS, ['--color-text-tertiary', '--color-background-tertiary'],
-    ...['info', 'success', 'warning', 'danger'].flatMap((k) => SURFACES.map((s) => [`--color-text-${k}`, s]))])(
-    '%s on %s reaches 4.5:1', (text, surface) => {
-      expect(tokenRatio(tokens, text, surface)).toBeGreaterThanOrEqual(4.5);
-    });
+const WORDS = [
+  ...BODY_PAIRS, ...STATUS_PAIRS, ['--color-text-tertiary', '--color-background-tertiary'],
+  ...['info', 'success', 'warning', 'danger'].flatMap((k) => SURFACES.map((s) => [`--color-text-${k}`, s])),
+  ...['ink', 'ink-2', 'value', 'danger', 'disabled'].map((k) => [`--table-${k}`, PAPER]),
+  ...['info', 'success', 'warning', 'danger'].map((k) => ['--color-text-inverse', `--color-text-${k}`]),
+  ['--table-ink', '--table-label'],
+  ['--table-value', '--table-chip'],
+  ['--table-on-main', '--table-main'],
+  ['--table-on-bar', '--table-bar'],
+  ['--table-on-surface', '--table-surface'],
+  ['--table-on-surface', '--table-on-surface-key'],
+  ['--table-on-surface', '--table-foe'],
+  ['--table-tray-ink', '--table-tray'],
+  ['--table-tray-ink', '--table-tray-raised'],
+  ['--table-tray-accent', '--table-tray-deep'],
+];
+const EDGES = [
+  ...SURFACES.map((s) => ['--color-focus', s]),
+  ['--table-main-edge', PAPER],
+  ['--color-black', '--table-portrait'],
+  ['--table-health', PAPER],
+  ['--table-health-low', PAPER],
+];
 
-  it.each(SURFACES)('the focus ring on %s reaches 3:1', (surface) => {
-    expect(tokenRatio(tokens, '--color-focus', surface)).toBeGreaterThanOrEqual(3);
+describe.each(LOOKS)('%s', (_name, tokens) => {
+  it.each(WORDS)('%s on %s reaches 4.5:1', (text, surface) => {
+    expect(tokenRatio(tokens, text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(EDGES)('%s on %s reaches 3:1', (edge, surface) => {
+    expect(tokenRatio(tokens, edge, surface)).toBeGreaterThanOrEqual(3);
   });
 });
 
-/** The palette a plastic object swaps in, with its own names resolved from the tokens file. */
-const plastic = { '--color-background-primary': evening['--color-background-primary'] };
-for (const [, name, value] of css.matchAll(/(--table-[\w-]+):\s*(#[0-9a-f]{6});/g)) plastic[`--color-${name.slice(2)}`] ??= value;
-plastic['--color-white'] = '#ffffff';
-
-describe('objects with a colour of their own', () => {
-  it.each([
-    ['--color-table-plastic-ink', '--color-table-plastic'],
-    ['--color-table-plastic-ink', '--color-table-plastic-raised'],
-    ['--color-table-plastic-accent', '--color-table-plastic-deep'],
-    ['--color-table-plastic-ink', '--color-table-mat'],
-    ['--color-white', '--color-table-key'],
-  ])('%s on %s reaches 4.5:1', (text, surface) => {
-    expect(tokenRatio(plastic, text, surface)).toBeGreaterThanOrEqual(4.5);
-  });
-});
-
-describe('table tokens', () => {
-  it('gives the auto theme the same day surfaces as the light theme', () => {
-    expect(surfacesOf(':root:not([data-theme]):has([data-shell="table"])')).toEqual(dayOverride);
-  });
-});
-
-describe('the lamp over text', () => {
-  const lamp = (end) => css.match(new RegExp(`--table-lamp-${end}: (rgba\\([^)]*\\));`))[1];
-  const pairs = [...BODY_PAIRS, ...['info', 'success', 'warning', 'danger'].map((k) => [`--color-text-${k}`, '--color-background-primary'])];
-
-  describe.each([['evening', evening], ['day', day]])('%s', (_name, tokens) => {
-    describe.each(['dark', 'warm'])('under the %s end of the lamp', (end) => {
-      it.each(pairs)('%s on %s reaches 4.5:1', (text, surface) => {
-        expect(tokenRatio(underOverlay(tokens, lamp(end)), text, surface)).toBeGreaterThanOrEqual(4.5);
-      });
-    });
-  });
+it('dark is dark: light ink on a dark paper', () => {
+  for (const { day, dark } of SETS) {
+    expect(day[PAPER]).not.toBe(dark[PAPER]);
+    expect(day['--table-ink']).not.toBe(dark['--table-ink']);
+  }
 });

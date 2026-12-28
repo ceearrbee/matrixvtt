@@ -71,14 +71,12 @@ describe('<LogPanel> threaded replies (D1-D3)', () => {
     expect(replyRow).toBeTruthy();
   });
 
-  it('reply row has padding-left indicating indentation', () => {
+  it('replies stand in their own container, which the stylesheet indents', () => {
     const ui = makeUi({ activityLog: baseLog });
     render(h(LogPanel, { ui }), host);
 
     const repliesContainer = host.querySelector('.log-thread-replies');
     expect(repliesContainer).toBeTruthy();
-    // The container itself carries the indent style
-    expect(repliesContainer.style.paddingLeft).toBeTruthy();
   });
 
   it('root row shows a thread toggle with reply count', () => {

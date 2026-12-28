@@ -24,8 +24,8 @@ describe('resource_pool', () => {
     const ui = makeUi();
     const character = { id: 'c1', fate_points: 3 };
     render(_kindsForTest.resource_pool({ ui, character, config: baseConfig }));
-    expect(screen.getByText('Fate Points')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getAllByText('Fate Points').length).toBeGreaterThan(0);
+    expect(document.querySelector('.narrative-pool__value').textContent).toBe('Fate Points 3');
   });
 
   it('+ increments the field', () => {

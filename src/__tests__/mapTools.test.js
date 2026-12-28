@@ -16,6 +16,8 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import Konva from 'konva';
 import { setupTools, strokeIsActive, strokeCancel } from '../map/input/tools.js';
 import { pendingPlacementSignal } from '../state/signals.js';
+import { oneShotMapModeSignal } from '../state/ui-signals.js';
+import { cancelOneShotMapMode } from '../map/one-shot-mode.js';
 
 beforeAll(() => {
   if (HTMLCanvasElement.prototype.getContext.__stubbed) return;
@@ -115,6 +117,7 @@ afterEach(() => {
   rig?.stage.destroy(); rig?.container.remove(); rig = null;
   strokeCancel();
   pendingPlacementSignal.value = null;
+  oneShotMapModeSignal.value = null;
   vi.useRealTimers();
 });
 
@@ -374,5 +377,116 @@ describe('touch long-press', () => {
     fireTouch(rig.stage, 'touchstart', [{ clientX: 200, clientY: 150 }, { clientX: 240, clientY: 160 }]);
     vi.advanceTimersByTime(500);
     expect(rig.mr.showMapContextMenu).not.toHaveBeenCalled();
+  });
+});
+
+describe('two taps in place of a drag', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const tap = async (at) => {
+    fireMouseDown(rig.stage, at); fireMouseUp(rig.stage, at); fireClick(rig.stage, at);
+    await settle();
+  };
+  const start = (options) => {
+    rig = makeRig(options);
+    rig.mr.state.canDraw = () => true;
+    dispose = setupTools(rig.mr);
+  };
+
+  it.each([
+    ['rect', 'addDrawing', { type: 'rect', x: 40, y: 40, w: 80, h: 40 }],
+    ['wall', 'addWall', { p1: { x: 40, y: 40 }, p2: { x: 120, y: 80 } }],
+    ['template-circle', 'addTemplate', { shape: 'circle', radius: 2 }],
+  ])('%s: the first tap waits, the second one ends it', async (activeTool, write, shape) => {
+    start({ activeTool });
+    await tap({ x: 40, y: 40 });
+    expect(rig.mr.state[write]).not.toHaveBeenCalled();
+    expect(oneShotMapModeSignal.value).toMatchObject({ second: true });
+    await tap({ x: 120, y: 80 });
+    expect(rig.mr.state[write]).toHaveBeenCalledTimes(1);
+    expect(rig.mr.state[write].mock.calls[0][0]).toMatchObject(shape);
+    expect(oneShotMapModeSignal.value).toBeNull();
+  });
+
+  it('a drag still draws at once', async () => {
+    start({ activeTool: 'rect' });
+    fireMouseDown(rig.stage, { x: 10, y: 10 });
+    fireMouseMove(rig.stage, { x: 60, y: 60 });
+    fireMouseUp(rig.stage, { x: 60, y: 60 });
+    await settle();
+    expect(rig.mr.state.addDrawing).toHaveBeenCalledTimes(1);
+  });
+
+  it('two taps on one spot draw no shape without a size', async () => {
+    start({ activeTool: 'line' });
+    await tap({ x: 40, y: 40 });
+    await tap({ x: 40, y: 40 });
+    expect(rig.mr.state.addDrawing).not.toHaveBeenCalled();
+  });
+
+  it('a pencil dot does not wait', async () => {
+    start({ activeTool: 'pencil' });
+    await tap({ x: 40, y: 40 });
+    expect(rig.mr.state.addDrawing).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the measured line in view after the second tap', async () => {
+    start({ activeTool: 'measure' });
+    await tap({ x: 40, y: 40 });
+    await tap({ x: 120, y: 40 });
+    expect(rig.mr._measureStart).toEqual({ x: 40, y: 40 });
+    expect(rig.mr._measureEnd).toEqual({ x: 120, y: 40 });
+  });
+
+  it('an armed area takes two corners and leaves the selection alone', async () => {
+    start();
+    rig.mr.areaSelectionMode = 'reveal';
+    oneShotMapModeSignal.value = { kind: 'area', mode: 'reveal' };
+    await tap({ x: 40, y: 40 });
+    expect(rig.mr.completeAreaSelection).not.toHaveBeenCalled();
+    await tap({ x: 120, y: 80 });
+    expect(rig.mr.completeAreaSelection).toHaveBeenCalledTimes(1);
+    expect(rig.mr.areaSelectionStart).toEqual({ x: 40, y: 40 });
+    expect(rig.mr.areaSelectionCurrent).toEqual({ x: 120, y: 80 });
+    expect(rig.mr.setSelectedToken).not.toHaveBeenCalled();
+  });
+
+  it('Cancel after the first tap leaves nothing behind', async () => {
+    start({ activeTool: 'rect' });
+    await tap({ x: 40, y: 40 });
+    expect(cancelOneShotMapMode(rig.mr)).toBe(true);
+    expect(strokeIsActive()).toBe(false);
+    await tap({ x: 120, y: 80 });
+    expect(rig.mr.state.addDrawing).not.toHaveBeenCalled();
+  });
+});
+
+describe('moving a token by a tap', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const tapFor = async (token, at, settings) => {
+    rig = makeRig();
+    dispose = setupTools(rig.mr);
+    rig.tokens.set('t1', { id: 't1', name: 'Orc', col: 0, row: 0, ...token });
+    if (settings) rig.mr.state.settings = settings;
+    rig.mr.state.updateTokenPosition = vi.fn(async () => {});
+    pendingPlacementSignal.value = { kind: 'move-token', tokenId: 't1' };
+    fireClick(rig.stage, at);
+    await settle();
+    return rig.mr.state.updateTokenPosition;
+  };
+
+  it('moves it to the tapped cell, once', async () => {
+    const move = await tapFor({}, { x: 130, y: 90 });
+    expect(move).toHaveBeenCalledWith('t1', 3, 2);
+    expect(pendingPlacementSignal.value).toBeNull();
+    expect(rig.mr.setSelectedToken).not.toHaveBeenCalled();
+  });
+
+  it('centres a large token on the tap', async () => {
+    expect(await tapFor({ size: 2 }, { x: 160, y: 160 })).toHaveBeenCalledWith('t1', 3, 3);
+  });
+
+  it('finds the cell on a hex map', async () => {
+    // Column 3, row 1 of a pointy map with 40 px cells lies at 242, 100.
+    expect(await tapFor({}, { x: 242, y: 100 }, { grid_type: 'hex_pointy' })).toHaveBeenCalledWith('t1', 3, 1);
   });
 });

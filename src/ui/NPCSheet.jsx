@@ -40,33 +40,34 @@ export function NPCSheet({ ui }) {
   const sectionsRaw = ruleset?.npc_sheet?.sections ?? ruleset?.character_sheet?.sections;
   const sections = Array.isArray(sectionsRaw) ? sectionsRaw : [];
   const showMissingWarning = rulesetLoaded && sections.length === 0;
-  const meta = [
-    npc.cr != null ? `CR ${npc.cr}` : null,
-    npc.size_category,
-    npc.creature_type,
-  ].filter(Boolean).join(' · ');
 
   return h('div', { class: 'npc-sheet', 'data-entity-id': npc.id }, [
     h(SheetHeader, {
       variant: 'npc',
       name: npc.name,
-      subtitle: meta || null,
+      facts: [
+        { label: 'Challenge', value: npc.cr != null && `CR ${npc.cr}` },
+        { label: 'Size', value: npc.size_category },
+        { label: 'Type', value: npc.creature_type },
+      ],
       imageUrl: npc.image_url,
       onBack: () => ui.clearSelectedNPC(),
       actions: [
-        h(ActAsButton, { ui, sheetId: npc.id }),
         isGM && h('button', {
           class: 'dbt dbt--sm',
           'aria-label': 'Edit NPC', title: 'Edit NPC',
           onClick: () => ui.showEntityForm(ENTITY_TYPES.NPC, npc.id),
-        }, h(EditIcon, {})),
+        }, [h(EditIcon, {}), ' Edit']),
         isGM && h('button', {
           id: 'npc-place-btn',
           class: 'dbt dbt--sm', title: 'Place on map', 'aria-label': 'Place on map',
           onClick: () => ui.placeSheetOnMap(npc.id, ENTITY_TYPES.NPC),
         }, [h(MapsIcon, {}), ' Place']),
-        isGM && h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.NPC, entity: npc }),
       ].filter(Boolean),
+      more: isGM ? [
+        h(ActAsButton, { ui, sheetId: npc.id }),
+        h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.NPC, entity: npc, compact: false, label: 'Library' }),
+      ] : [],
     }),
     isGM && h('div', { class: 'npc-control' }, [
       h('label', { class: 'npc-control__label', for: 'npc-control-select' }, 'Controlled by'),

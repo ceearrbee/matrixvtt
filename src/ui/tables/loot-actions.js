@@ -49,13 +49,13 @@ export function showLootActionPrompt(ui, { tableName, entryText, itemId }) {
       const id = itemId || (await synthItemFromText(ui, entryText));
       if (id) beginItemDrop(ui, id);
     };
-    return h(Modal, { id: 'loot-action-modal', title: `Loot rolled: ${tableName}`, onClose: close }, [
+    return h(Modal, { id: 'loot-action-modal', title: `Rolled on ${tableName}`, onClose: close }, [
       h('p', { style: 'margin-top:0;' }, ['Rolled: ', h('strong', null, label)]),
       h('p', { class: 'muted-small' }, item
         ? ['Linked item: ', h('strong', null, item.name || itemId)]
         : 'No linked item; Award and Drop will create one from this text.'),
       h('div', { class: 'form-actions', style: 'flex-wrap:wrap;gap:var(--space-sm);' }, [
-        h('button', { class: 'dbt btn-primary', 'data-loot-award': true, onClick: award }, 'Award to PC…'),
+        h('button', { class: item ? 'dbt btn-primary' : 'dbt', 'data-loot-award': true, onClick: award }, 'Award to PC…'),
         h('button', { class: 'dbt', 'data-loot-drop': true, onClick: drop }, 'Drop on map'),
         h('button', { class: 'dbt', 'data-modal-close': true }, 'Just close'),
       ]),

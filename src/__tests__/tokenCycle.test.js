@@ -2,11 +2,11 @@
  * Keyboard token selection: N / Shift+N cycles tokens on the active
  * map in reading order (row, then col), so keyboard and screen-reader
  * users can acquire a token without the pointer. Closes the gap where
- * keyboard movement (M + arrows) existed but selection required a
+ * keyboard movement (arrows) existed but selection required a
  * mouse click.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
-import { cycleTokenId, announceTokenSelection } from '../map/token-cycle.js';
+import { describe, it, expect } from 'vitest';
+import { cycleTokenId } from '../map/token-cycle.js';
 
 const TOKENS = new Map([
   ['b', { id: 'b', name: 'Bandit', map_id: 'm1', col: 3, row: 1 }],
@@ -43,22 +43,5 @@ describe('cycleTokenId', () => {
 
   it('returns null when the map has no tokens', () => {
     expect(cycleTokenId({ tokens: new Map(), activeMapId: 'm1', currentId: null, dir: 1 })).toBe(null);
-  });
-});
-
-describe('announceTokenSelection', () => {
-  beforeEach(() => {
-    document.body.innerHTML = '<div id="vtt-sr-announcements"></div>';
-  });
-
-  it('writes the selection to the polite live region', () => {
-    announceTokenSelection({ id: 'a', name: 'Aria' });
-    expect(document.getElementById('vtt-sr-announcements').textContent)
-      .toBe('Aria selected. Press M to move, Escape to deselect.');
-  });
-
-  it('tolerates a missing region', () => {
-    document.body.innerHTML = '';
-    expect(() => announceTokenSelection({ id: 'a', name: 'Aria' })).not.toThrow();
   });
 });

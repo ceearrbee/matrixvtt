@@ -5,6 +5,7 @@
  * partial character object ready for createCharacter().
  */
 
+import './helpers/classic-look.js';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/preact';
 import { h } from 'preact';

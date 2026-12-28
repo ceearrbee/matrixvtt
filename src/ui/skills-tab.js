@@ -67,7 +67,7 @@ export function showAddSkillOverrideForm(ui, existingKey = null) {
   if (!character) return;
   const isEdit = existingKey !== null;
   openModal((close) =>
-    h(Modal, { id: 'skill-override-modal', title: isEdit ? 'Edit skill' : 'Add skill', maxWidth: '360px', autoFocusSelector: '#skill-key', guardUnsaved: true, onClose: close },
+    h(Modal, { id: 'skill-override-modal', title: isEdit ? 'Edit skill' : 'Add skill', maxWidth: '360px', autoFocusSelector: isEdit ? '#skill-bonus' : '#skill-key', guardUnsaved: true, onClose: close },
       h(SkillOverrideForm, { ui, character, existingKey, onClose: close }),
     ),
   );

@@ -61,6 +61,17 @@ describe('InitiativeEntry keyboard and screen reader behaviour', () => {
     expect(ui.reorderInitiative).toHaveBeenCalledWith(0, 1);
   });
 
+  it('shows no hit points for a creature whose game has none', () => {
+    renderRows(makeUi());
+    expect(host.querySelectorAll('[role="meter"]')).toHaveLength(2);
+    render(h(InitiativeEntry, {
+      ui: makeUi(), entry: { token_id: 't1', name: 'Kael', initiative: 12 }, index: 0, current_index: 0, isGM: true,
+      myTurn: false, actionEconomy: [], getHPPercentage: () => 0,
+    }), host);
+    expect(host.querySelector('[role="meter"]')).toBeNull();
+    expect(host.textContent).not.toContain('?/?');
+  });
+
   it('edits the initiative value through a labeled number field', () => {
     const ui = makeUi();
     renderRows(ui);

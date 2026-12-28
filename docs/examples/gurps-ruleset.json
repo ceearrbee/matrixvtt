@@ -5,6 +5,7 @@
   "meta": {
     "name": "GURPS (minimal)",
     "summary": "Roll three six-sided dice and try to land at or under your skill.",
+    "guide_icon": "delapouite/abacus",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",

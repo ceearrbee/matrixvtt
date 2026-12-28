@@ -7,6 +7,8 @@ import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
 import { enterRoom } from '../session.js';
 import { describeNetworkError } from '../../utils/errorHandling.js';
+import { CAMPAIGN_NOT_FOUND } from '../auth-errors.js';
+import { memberDisplayName } from '../../ui/member-name.js';
 import { rulesetDisplayName } from '../../state/rulesets.js';
 import { isRoomId } from '../../utils/matrix-ids.js';
 import {
@@ -50,7 +52,7 @@ function _entitiesFromSnapshot(stateArr) {
   }
 }
 
-export async function previewRoom(client, idOrAlias) {
+export async function previewRoom(client, idOrAlias, via = []) {
   let roomId = idOrAlias;
   if (idOrAlias.startsWith('#')) {
     try {
@@ -77,7 +79,7 @@ export async function previewRoom(client, idOrAlias) {
   // can still render a "private room - join to see details" panel rather
   // than blowing up the whole flow.
   const [name, vttState, fullState, members] = await Promise.all([
-    client.getRoomName(roomId),
+    client.getRoomName(roomId, via),
     client.getVttState(roomId),
     client.getRoomState(roomId).catch(() => []),
     client.getRoomMembers(roomId).catch(() => []),
@@ -107,12 +109,16 @@ export async function previewRoom(client, idOrAlias) {
     ? members.length
     : stateArr.filter((e) => e.type === EVENT_TYPES.ROOM_MEMBER && e.content?.membership === 'join').length;
 
+  const roomMembers = stateArr
+    .filter((e) => e.type === EVENT_TYPES.ROOM_MEMBER)
+    .map((e) => ({ userId: e.state_key, displayname: e.content?.displayname }));
   let vtt = null;
   if (vttState && Object.keys(vttState).length > 0) {
     vtt = {
       campaignName: vttState.name || '',
       system: vttState.system || null,
-      gmIds: Array.isArray(vttState.gm_user_ids) ? vttState.gm_user_ids : [],
+      gmNames: (Array.isArray(vttState.gm_user_ids) ? vttState.gm_user_ids : [])
+        .map((id) => memberDisplayName({ state: { roomMembers } }, id)),
     };
   }
 
@@ -157,7 +163,6 @@ function shouldSkipPreview(preview, idOrAlias) {
     && !preview.vtt
     && !preview.joinRule
     && preview.memberCount === 0
-    && isRoomId(preview.name)
   );
 }
 
@@ -174,7 +179,7 @@ function buildPreviewBody(preview) {
 
   let warning = '';
   if (notFound) {
-    warning = '<p class="error visible" style="margin: var(--space-xl) 0;">Room not found. Check the link and try again.</p>';
+    warning = '<p class="error visible" style="margin: var(--space-xl) 0;">' + CAMPAIGN_NOT_FOUND + '</p>';
   } else if (encrypted) {
     warning = `<p class="error visible" style="margin: var(--space-xl) 0;">${escapeHtml(ENCRYPTED_ROOM_MESSAGE)}</p>`;
   } else if (!accessible) {
@@ -183,8 +188,8 @@ function buildPreviewBody(preview) {
 
   let campaign = '';
   if (vtt) {
-    const gms = vtt.gmIds.length
-      ? `<div>GM: ${vtt.gmIds.map(escapeHtml).join(', ')}</div>`
+    const gms = vtt.gmNames.length
+      ? `<div>GM: ${vtt.gmNames.map(escapeHtml).join(', ')}</div>`
       : '';
     const systemLabel = rulesetDisplayName(vtt.system);
     const name = campaignLabel(preview);
@@ -270,11 +275,11 @@ export async function confirmAndEnterRoom(app, idOrAlias, displayName, forceWiza
   app.appLog.add('info', `→ confirmAndEnterRoom ${idOrAlias}`);
   let preview;
   try {
-    preview = await previewRoom(app.auth.client, idOrAlias);
+    preview = await previewRoom(app.auth.client, idOrAlias, via);
     app.appLog.add('info', `  preview ok name="${preview?.name ?? ''}" notFound=${!!preview?.notFound}`);
   } catch (err) {
     app.appLog.add('error', `✗ preview failed: ${err.message}`);
-    app.setError('discovery-error', `Could not preview ${idOrAlias}: ${describeNetworkError(err)}`);
+    app.setError('discovery-error', `Could not look up this campaign: ${describeNetworkError(err)}`);
     return;
   }
   const roomTitle = previewDisplayName(preview, displayName);

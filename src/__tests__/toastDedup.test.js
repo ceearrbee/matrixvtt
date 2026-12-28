@@ -6,8 +6,7 @@
  *  - The same (type, message) pair gets a stable `id` so sonner's
  *    own dedup collapses repeats into one visible toast.
  *  - Errors are sticky (duration: Infinity); other types auto-dismiss.
- *  - `_announce` fires for every call so screen-reader users hear the
- *    message even when the visible toast is being deduped.
+ *  - Sonner's own live region reads a toast, so `_announce` stays quiet.
  *
  * The visual deduplication, ARIA roles, and DOM structure are now
  * sonner's responsibility, not ours.
@@ -73,11 +72,10 @@ describe('toast → sonner delegation', () => {
     expect(infoId).not.toBe(errId);
   });
 
-  it('still announces every call to the screen-reader region', () => {
+  it('leaves the reading to sonner, so nobody hears a toast twice', () => {
     const ui = makeUi();
     toast(ui, 'Lost connection');
-    toast(ui, 'Lost connection');
-    expect(ui._announce).toHaveBeenCalledTimes(2);
+    expect(ui._announce).not.toHaveBeenCalled();
   });
 
   it('non-error types use a finite auto-dismiss duration', () => {

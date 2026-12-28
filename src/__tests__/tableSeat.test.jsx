@@ -1,4 +1,4 @@
-/** Your place at the table edge: sheet, dice tray, turn marker, beads and the full sheet. */
+/** The front of the desk: dice tray, turn marker, beads and the full sheet. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { h } from 'preact';
@@ -8,10 +8,12 @@ vi.mock('../ui/RightCompanion.jsx', () => ({
   RightCompanion: (p) => h('aside', { 'data-stub': 'companion', 'data-bare': String(!!p.bare) }, h('button', null, 'Inside')),
 }));
 
-const { Seat } = await import('../ui/table/Seat.jsx');
+const { DiceRow } = await import('../ui/table/DiceRow.jsx');
+const { DiceOverlay } = await import('../ui/table/DiceOverlay.jsx');
 const { FullSheet, useFullSheet } = await import('../ui/table/FullSheet.jsx');
 const { initiativeSignal, charactersSignal, tokensSignal } = await import('../state/signals.js');
-const { companionCollapsedSignal, rollVisibilitySignal } = await import('../state/ui-signals.js');
+const { companionCollapsedSignal, fullSheetOpenSignal, rollVisibilitySignal } = await import('../state/ui-signals.js');
+const { switchTab } = await import('../ui/tab-navigation.js');
 const { VTT_EVENTS, TABS } = await import('../utils/constants.js');
 
 const ruleset = (name) => JSON.parse(readFileSync(`${process.cwd()}/src/content/rulesets/${name}.json`, 'utf8'));
@@ -44,9 +46,11 @@ function makeUi({ isGM = false, system = 'dnd5e', character = MARA, turnOf = nul
     rollDice: vi.fn(), patchEntity: vi.fn(), switchTab: vi.fn(), selectCharacterById: vi.fn(), selectNPCById: vi.fn(),
   });
 }
+/** The front row of the desk and the thrown dice, as the shell puts them. */
+const place = (ui) => h('div', null, [h(DiceRow, { ui }), h(DiceOverlay, { ui })]);
 const mount = (opts) => {
   const ui = makeUi(opts);
-  return { ui, ...render(h(Seat, { ui })) };
+  return { ui, ...render(place(ui)) };
 };
 const roll = (detail) => act(() => {
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.DICE_ROLL_RESULT, { detail: { modifiers: 0, label: '', visibility: 'public', ...detail } }));
@@ -62,82 +66,36 @@ afterEach(() => {
   rollVisibilitySignal.value = 'public';
 });
 
-describe('sheet card', () => {
-  it('shows the player their own sheet, with ability numbers as plain text', () => {
-    const { container } = mount();
-    const card = container.querySelector('.sheet-card');
-    expect(card.textContent).toContain('Mara');
-    expect(card.textContent).toContain('Ranger 3');
-    const meter = card.querySelector('[role="meter"]');
-    expect(meter.getAttribute('aria-valuenow')).toBe('9');
-    expect(meter.querySelector('button, input')).toBeNull();
-    expect(card.querySelector('.sheet-card__numbers').textContent).toContain('+3');
-    expect(card.querySelector('.sheet-card__numbers button')).toBeNull();
-  });
-
-  it('lists the conditions, removes one on a press and opens the dialog for more', () => {
-    const { ui, getByRole } = mount({ conditions: ['prone'] });
-    fireEvent.click(getByRole('button', { name: /^Remove prone/i }));
-    expect(ui.mapRenderer.removeCondition).toHaveBeenCalledWith('t-mara', 'prone');
-    fireEvent.click(getByRole('button', { name: 'Add condition' }));
-    expect(ui.mapRenderer.showConditionDialog).toHaveBeenCalledWith('t-mara');
-  });
-
-  it('moves focus to + Condition when a removed condition takes its button away', () => {
-    const { getByRole } = mount({ conditions: ['prone'] });
-    const tag = getByRole('button', { name: /^Remove prone/i });
-    tag.focus();
-    fireEvent.click(tag);
-    expect(document.activeElement).toBe(getByRole('button', { name: 'Add condition' }));
-  });
-
-  it('opens the full sheet for the character on the card', () => {
-    const { ui, getByRole } = mount();
-    fireEvent.click(getByRole('button', { name: 'Full sheet' }));
-    expect(ui.selectCharacterById).toHaveBeenCalledWith('c-1');
-  });
-});
-
 describe('dice tray', () => {
-  it('waits with the dice the ruleset checks with, and throws them through the shared path', () => {
-    const { ui, container, getByRole } = mount({ system: 'fate' });
-    expect(container.querySelectorAll('.felt .die')).toHaveLength(4);
+  it('throws one die on one press', () => {
+    const { ui, getByRole } = mount();
+    fireEvent.click(getByRole('button', { name: 'Roll d6' }));
+    expect(ui.rollDice.mock.calls).toEqual([['1d6']]);
+  });
+
+  it('has a button for the check of a system that rolls several dice', () => {
+    const { ui, getByRole } = mount({ system: 'fate' });
     fireEvent.click(getByRole('button', { name: 'Roll 4dF' }));
     expect(ui.rollDice).toHaveBeenCalledWith('4dF');
   });
 
-  it('picks a die, and adds one on a second press', () => {
-    const { ui, getByRole } = mount();
-    fireEvent.click(getByRole('button', { name: 'Pick d6' }));
-    fireEvent.click(getByRole('button', { name: 'Pick d6' }));
-    fireEvent.click(getByRole('button', { name: 'Roll 2d6' }));
-    expect(ui.rollDice).toHaveBeenCalledWith('2d6');
+  it('builds a pool under Options and throws it with one Roll', () => {
+    const { ui, getByRole, findByRole } = mount();
+    fireEvent.click(getByRole('button', { name: 'Options' }));
+    return findByRole('button', { name: 'Add d6' }).then((add) => {
+      fireEvent.click(add);
+      fireEvent.click(getByRole('button', { name: 'Add d6' }));
+      fireEvent.click(getByRole('button', { name: 'Roll 2d6' }));
+      expect(ui.rollDice.mock.calls).toEqual([['2d6']]);
+    });
   });
 
-  it('leaves the dice on the faces they landed on, in the colour of the token', () => {
-    const { container } = mount();
-    roll({ expression: '2d20kh1+5', results: [4, 17], modifiers: 5, total: 22, label: 'Stealth check' });
-    const dice = [...container.querySelectorAll('.felt .die')];
-    expect(dice.map((d) => d.textContent)).toEqual(['4', '17']);
-    expect(dice[0].dataset.dropped).toBe('true');
-    expect(container.querySelector('.dice-tray').style.getPropertyValue('--die')).toBe('#336699');
-    expect(container.querySelector('.felt__total').textContent).toBe('22');
-    expect(container.querySelector('.dice-tray [aria-live]').textContent).toContain('Stealth check: 22');
-  });
-
-  it('reads out the number the tray shows, which is the check total when a system has one', () => {
+  it('names the last roll, as the check total when a system has one', () => {
     const { container } = mount();
     roll({ expression: '4dF', results: [1, 0, 1, 0], modifiers: 2, total: 4, label: 'Notice', check: { total: 5 } });
-    expect(container.querySelector('.felt__total').textContent).toBe('5');
-    expect(container.querySelector('.dice-tray [aria-live]').textContent).toBe('Notice: 5');
-  });
-
-  it('tumbles again for a second throw with the same faces', () => {
-    const { container } = mount();
-    roll({ expression: '1d20', results: [7], total: 7 });
-    const first = container.querySelector('.felt .die');
-    roll({ expression: '1d20', results: [7], total: 7 });
-    expect(container.querySelector('.felt .die')).not.toBe(first);
+    expect(container.querySelector('.dice-tray__last').textContent).toBe('Last: 5');
+    expect(container.querySelector('[role="status"]').textContent).toBe('Notice: 5. 4dF (1, 0, 1, 0).');
+    expect(container.querySelector('.dice-tray').style.getPropertyValue('--die')).toBe('#336699');
   });
 
   it('names who sees the roll only when that is not everyone', () => {
@@ -175,8 +133,8 @@ describe('turn marker and beads', () => {
   it('lets the GM end a player turn', () => {
     const ui = makeUi({ isGM: true, turnOf: 't-mara' });
     ui.state.widgetManager.userId = '@gm:m';
-    const { getByRole } = render(h(Seat, { ui }));
-    fireEvent.click(getByRole('button', { name: 'End the turn of Mara' }));
+    const { getByRole } = render(place(ui));
+    fireEvent.click(getByRole('button', { name: 'Next turn' }));
     expect(ui.nextTurn).toHaveBeenCalledTimes(1);
   });
 
@@ -209,43 +167,60 @@ describe('full sheet', () => {
 
   it('opens when anything asks for a sheet tab, takes focus, and gives it back on Escape', () => {
     const ui = makeUi();
-    const switchTab = ui.switchTab;
     const { container, unmount } = render(h(Host, { ui }));
     expect(panel(container)).toBeNull();
     /** @type {HTMLElement} */ (container.querySelector('#opener')).focus();
-    act(() => ui.switchTab(TABS.NPC));
-    expect(switchTab).toHaveBeenCalledWith(TABS.NPC);
+    act(() => switchTab(ui, TABS.NPC));
+    expect(fullSheetOpenSignal.value).toBe(true);
     expect(container.querySelector('[data-stub="companion"]').dataset.bare).toBe('true');
     expect(document.activeElement).toBe(panel(container));
     fireEvent.keyDown(panel(container), { key: 'Escape' });
     expect(panel(container)).toBeNull();
     expect(document.activeElement.id).toBe('opener');
     unmount();
-    expect(ui.switchTab).toBe(switchTab);
     expect(companionCollapsedSignal.value).toBe(false);
   });
 });
 
-describe('focus after picking a character', () => {
-  const pickMara = (ui) => act(() => {
-    ui.state.characters = new Map([[MARA.id, MARA]]);
-    charactersSignal.value = ui.state.characters;
+describe('dice tray ergonomics', () => {
+  it('shows inline Adv and Dis buttons when the ruleset supports them', () => {
+    const ui = makeUi();
+    ui.state.settings.systemConfig = {
+      ...ui.state.settings.systemConfig,
+      rolls: { advantage: '2d20kh1', disadvantage: '2d20kl1' },
+    };
+    ui.rollWithAdvantage = vi.fn();
+    ui.rollWithDisadvantage = vi.fn();
+    const { getByRole } = render(place(ui));
+    fireEvent.click(getByRole('button', { name: 'Roll with advantage' }));
+    fireEvent.click(getByRole('button', { name: 'Roll with disadvantage' }));
+    expect(ui.rollWithAdvantage).toHaveBeenCalledTimes(1);
+    expect(ui.rollWithDisadvantage).toHaveBeenCalledTimes(1);
   });
 
-  it('moves to the new sheet when the pressed card took the focus away', () => {
-    const { ui, container } = mount({ character: null });
-    /** @type {HTMLElement} */ (container.querySelector('.pick-card')).focus();
-    pickMara(ui);
-    expect(document.activeElement.classList.contains('sheet-card__name')).toBe(true);
+  it('gives GMs an inline Secret toggle synced with rollVisibilitySignal', () => {
+    const ui = makeUi({ isGM: true });
+    ui.state.widgetManager.userId = '@gm:m';
+    ui.setRollVisibility = vi.fn((mode) => { rollVisibilitySignal.value = mode; });
+    const { getByRole } = render(place(ui));
+    const secretBtn = getByRole('button', { name: 'Roll in secret (GM only)' });
+    expect(secretBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(secretBtn);
+    expect(ui.setRollVisibility).toHaveBeenCalledWith('hidden');
+    expect(secretBtn.getAttribute('aria-pressed')).toBe('true');
+    rollVisibilitySignal.value = 'public';
   });
 
-  it('stays where the player is typing, as in the chat composer', () => {
-    const { ui } = mount({ character: null });
-    const composer = document.createElement('textarea');
-    document.body.appendChild(composer);
-    composer.focus();
-    pickMara(ui);
-    expect(document.activeElement).toBe(composer);
-    composer.remove();
+  it('goes back to the audience it had before Secret', () => {
+    const ui = makeUi({ isGM: true });
+    ui.state.widgetManager.userId = '@gm:m';
+    ui.setRollVisibility = vi.fn((mode) => { rollVisibilitySignal.value = mode; });
+    rollVisibilitySignal.value = 'self';
+    const { getByRole } = render(place(ui));
+    const secretBtn = getByRole('button', { name: 'Roll in secret (GM only)' });
+    fireEvent.click(secretBtn);
+    fireEvent.click(secretBtn);
+    expect(rollVisibilitySignal.value).toBe('self');
+    rollVisibilitySignal.value = 'public';
   });
 });

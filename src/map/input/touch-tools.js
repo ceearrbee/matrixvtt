@@ -5,6 +5,7 @@
 import { pendingPlacementSignal } from '../../state/signals.js';
 import { shareMeasure } from '../shared-measure.js';
 import { strokeUpdate, strokeCancel, strokeIsActive } from './strokes.js';
+import { awaitsSecondTap, forgetFirstTap, takeFirstTap } from './two-taps.js';
 import { isFogBrushTool, extendFogBrush, cancelFogBrush } from '../actions/fog-brush.js';
 
 const LONG_PRESS_MS = 500;
@@ -53,6 +54,7 @@ function resolveTouchMode(mr) {
 
 function cancelActiveToolState(mr) {
   if (strokeIsActive()) strokeCancel();
+  forgetFirstTap();
   if (mr._fogBrush) cancelFogBrush(mr);
   if (mr.areaSelectionStart) {
     mr.areaSelectionStart = null;
@@ -100,10 +102,10 @@ export function setupTouchTools(mr, {
     };
     const { x, y } = worldCoords(mr, e);
     if (mode === 'area') {
-      mr.areaSelectionStart = { x, y };
+      if (!awaitsSecondTap()) mr.areaSelectionStart = { x, y };
       mr.areaSelectionCurrent = { x, y };
       mr.render?.();
-    } else if (mode === 'tool') {
+    } else if (mode === 'tool' && !awaitsSecondTap()) {
       startToolAction(mr, x, y);
     }
   };
@@ -137,8 +139,13 @@ export function setupTouchTools(mr, {
     const touchState = activeTouch;
     activeTouch = null;
     if (!touchState || touchState.longPressFired) return;
+    // The mouse events a browser adds after a tap would count as the second one, or press
+    // what appears under the finger. After a plain tap they stay, because they close open menus.
+    if (touchState.mode !== 'pan' && e.evt?.cancelable) e.evt.preventDefault();
+    const second = awaitsSecondTap();
 
     if (touchState.mode === 'area' && mr.areaSelectionMode && mr.areaSelectionStart) {
+      if (takeFirstTap(mr, touchState.moved)) return;
       await mr.completeAreaSelection?.();
       const c = mr.stage?.container?.();
       if (c?.style) c.style.cursor = 'default';
@@ -147,7 +154,8 @@ export function setupTouchTools(mr, {
     if (touchState.mode === 'tool' && strokeIsActive()) {
       const { x, y } = worldCoords(mr, e);
       strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
-      await finalizeToolAction(mr);
+      if (takeFirstTap(mr, touchState.moved)) return;
+      await finalizeToolAction(mr, second);
       return;
     }
     if (!touchState.moved && !mr.isDragging && (touchState.mode === 'one-shot' || touchState.mode === 'pan')) {

@@ -5,7 +5,6 @@ import {
   showTokenForm as showTokenFormFn,
   duplicateToken as duplicateTokenFn,
 } from './tokens-panel.js';
-import { showCharacterWizard as showCharacterWizardFn } from './character-wizard.js';
 import { showSpellForm as showSpellFormFn } from './spells-tab.js';
 import {
   showItemForm as showItemFormFn,
@@ -15,7 +14,6 @@ import {
   showHandoutForm as showHandoutFormFn,
 } from './handouts-panel.js';
 import { openDoc as openDocFn } from './FloatingDoc.jsx';
-import { showTableForm as showTableFormFn } from './tables/TableFormModal.jsx';
 import {
   showFirstTimeSetup as showFirstTimeSetupFn,
 } from './first-time-setup.js';
@@ -36,7 +34,9 @@ import {
 } from './preview/preview-modals.js';
 import { previewToken as previewTokenFn } from './preview/preview-token.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
-import { showBringTokensModal } from './BringTokensModal.jsx';
+import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
+
+const loadFailed = (err) => showErrorNotification(new VTTError(ErrorType.NETWORK, 'Could not open the dialog', err));
 
 export function attachModalMethods(ui) {
   // Top-level modals
@@ -44,7 +44,11 @@ export function attachModalMethods(ui) {
   // MapsPanel is lazy-loaded to keep the canvas-only bundles lean.
   ui.openMapsPanel = (selectedMapId = null) =>
     import('./MapsPanel.jsx').then((m) => m.openMapsPanel(ui, selectedMapId));
-  ui.showBringTokens = (col, row) => showBringTokensModal({ ui, col, row });
+  ui.askForRoll = (characterId) => import('./ask/AskForRoll.jsx').then((m) => m.openAskForRoll(ui, characterId), loadFailed);
+  ui.showFeedback = () => import('./feedback.js').then((m) => m.showFeedbackModal(ui), loadFailed);
+  ui.openRecap = () => import('./recap/RecapModals.jsx').then((m) => m.openRecap(ui), loadFailed);
+  ui.writeRecap = () => import('./recap/RecapModals.jsx').then((m) => m.openRecapForm(ui), loadFailed);
+  ui.showBringTokens = (col, row) => import('./BringTokensModal.jsx').then((m) => m.showBringTokensModal({ ui, col, row }), loadFailed);
 
   // Character / NPC forms - two wrappers that force the entity type
   // keep callers from confusing PC/NPC paths.
@@ -54,7 +58,7 @@ export function attachModalMethods(ui) {
 
   // Token / item / spell editors
   ui.showTokenForm = (id = null) => showTokenFormFn(ui, id);
-  ui.showCharacterWizard = () => showCharacterWizardFn(ui);
+  ui.showCharacterWizard = () => import('./character-wizard.js').then((m) => m.showCharacterWizard(ui), loadFailed);
   ui.showSpellForm = (id = null) => showSpellFormFn(ui, id);
   ui.showItemForm = (id = null) => showItemFormFn(ui, id);
   ui.showEditItemForm = (id) => showEditItemFormFn(ui, id);
@@ -63,7 +67,7 @@ export function attachModalMethods(ui) {
   // Handout / table
   ui.showHandoutForm = (id = null) => showHandoutFormFn(ui, id);
   ui.showHandoutModal = (id) => openDocFn('handout', id);
-  ui.showTableForm = (id = null) => showTableFormFn(ui, id);
+  ui.showTableForm = (id = null) => import('./tables/TableFormModal.jsx').then((m) => m.showTableForm(ui, id), loadFailed);
 
   // First-time / welcome
   ui.showFirstTimeSetup = (opts) => showFirstTimeSetupFn(ui, opts);

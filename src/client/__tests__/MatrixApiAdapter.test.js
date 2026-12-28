@@ -176,6 +176,21 @@ describe('MatrixApiAdapter (Refactored)', () => {
       }
     });
 
+    it('reads state from the server while only the cached sync has loaded', async () => {
+      const cb = mockSdk.on.mock.calls.find(c => c[0] === 'sync')[1];
+      const stale = { currentState: { getStateEvents: vi.fn(() => []) } };
+      mockSdk.getRoom = vi.fn(() => stale);
+      const fresh = { type: 'com.matrixvtt.yjs.snapshot', event_id: '$s', state_key: '1-0', content: { data: 'AA==' } };
+      mockSdk.roomState = vi.fn().mockResolvedValue([fresh]);
+
+      cb('PREPARED', null, { fromCache: true });
+      expect(await adapter.receiveStateEvents('com.matrixvtt.yjs.snapshot')).toEqual([fresh]);
+
+      cb('SYNCING', 'PREPARED', {});
+      await adapter.receiveStateEvents('com.matrixvtt.yjs.snapshot');
+      expect(stale.currentState.getStateEvents).toHaveBeenCalledTimes(1);
+    });
+
     it('dispatches vtt:sync-dead after 10 consecutive ERROR transitions', () => {
       const events = [];
       const handler = (e) => events.push(e.type);

@@ -86,3 +86,20 @@ describe('layoutTokenLabels', () => {
     expect(overlap(labelBox(labels[0]), pinObstacle)).toBe(false);
   });
 });
+
+describe('a name without room', () => {
+  const crowd = Array.from({ length: 5 }, (_, i) => token(i * 4, 100, 40, 40, 't', `t-${i}`));
+  const labels = layoutTokenLabels(crowd, { labelHeight: LABEL_H, labelWidthOf: () => 60 });
+
+  it('is hidden, and no name lies more than one row above its token', () => {
+    expect(labels.some((l) => l.hidden)).toBe(true);
+    for (const l of labels) expect(l.y).toBeGreaterThanOrEqual(100 - 2 * (LABEL_H + GAP));
+  });
+
+  it('takes no room from the next one', () => {
+    const shown = labels.filter((l) => !l.hidden);
+    for (const [i, a] of shown.entries()) {
+      for (const b of shown.slice(i + 1)) expect(overlap(labelBox(a), labelBox(b))).toBe(false);
+    }
+  });
+});

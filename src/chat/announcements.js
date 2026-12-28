@@ -12,8 +12,8 @@
  */
 
 import { VTT_ACTION_FIELD, ACTION_TYPES, EVENT_TYPES } from '../utils/constants.js';
-import { buildCombatAction, hitPoints } from './vtt-action.js';
-import { isTokenAnnounceable } from '../state/reader.js';
+import { buildCombatAction, hitPoints, rollField } from './vtt-action.js';
+import { isTokenAnnounceable, userOwnsCharacter } from '../state/reader.js';
 
 function _shouldAnnounce(chat) {
   return chat.state.settings?.performance?.enable_chat_announcements !== false;
@@ -35,17 +35,15 @@ function _actionExtra(chat, type, fields) {
   return { [VTT_ACTION_FIELD]: buildCombatAction(chat.state, type, fields) };
 }
 
-function _mirrorToLiveRegion(message, assertive = false) {
-  const id = assertive ? 'vtt-sr-critical' : 'vtt-sr-announcements';
-  const region = typeof document !== 'undefined' ? document.getElementById(id) : null;
-  if (region) region.textContent = message;
-}
-
 export async function postDiceRollToChat(chat, rollData) {
-  const { expression, results, modifiers, total, label, text } = rollData;
+  const { expression, results, modifiers, total, label, text, check } = rollData;
+  const request = check?.request;
 
-  const character = chat.state.getCurrentCharacter?.();
-  const speaker = character
+  const characterId = request ? check.characterId : rollData.characterId;
+  const character = characterId ? chat.state.characters.get(characterId) : chat.state.getCurrentCharacter?.();
+  // A GM rolls for a player's character, so the line names both.
+  const forOther = !request && character && chat.state.isGM?.() && !userOwnsCharacter(chat.state, chat.clientManager.userId, character.id);
+  const speaker = forOther ? 'GM' : character
     ? character.name
     : (chat.clientManager.userId?.split(':')[0]?.substring(1) || 'Unknown');
 
@@ -56,11 +54,15 @@ export async function postDiceRollToChat(chat, rollData) {
     : `**${total}** (${rollsStr})`;
 
   const labelPart = label ? ` [${label}]` : '';
-  const body = `${speaker} rolled ${expression}${labelPart}: ${resultStr}${text ? `. ${text}` : ''}`;
-  const tokenId = chat.state.selectedToken;
+  const body = request
+    ? `${speaker}, ${check.label} **${total}**${label.slice(check.label.length)} (${expression}: ${rollsStr})${text ? `. ${text}` : ''}`
+    : `${speaker} rolled ${expression}${forOther ? ` for ${character.name}` : ''}${labelPart}: ${resultStr}${text ? `. ${text}` : ''}`;
+  // An answer names its character. The selected token may be someone else's.
+  const tokenId = request ? null : chat.state.selectedToken;
   const action = _actionExtra(chat, ACTION_TYPES.ROLL, {
-    roll: Number.isFinite(total) ? { total } : undefined,
+    roll: Number.isFinite(total) ? rollField(rollData) : undefined,
     actor_token_id: chat.state.tokens?.has?.(tokenId) ? tokenId : undefined,
+    ...(request && { request_id: request.action_id, character_id: check.characterId }),
   });
   if (rollData.visibility === 'gm-room') {
     await chat._sendToGmRoom(body, { vtt_visibility: 'gm', vtt_gm_room: true, ...action });
@@ -94,7 +96,7 @@ export function announceDamage(chat, tokenName, damage, newHp, maxHp, options) {
 
 export function announceHeal(chat, tokenName, heal, newHp, maxHp, options) {
   return _announceHpChange(chat, ACTION_TYPES.HEAL, heal, newHp, maxHp, options,
-    (hpPart) => `**${tokenName}** heals ${heal} HP${hpPart}.`);
+    (hpPart) => `**${tokenName}** regains ${heal} HP${hpPart}.`);
 }
 
 export async function announceCombat(chat, message, actionType) {
@@ -119,14 +121,10 @@ export async function announceInitiativeOrder(chat, order) {
 
 export async function announceTurn(chat, round, name, tokenId) {
   const extra = _actionExtra(chat, ACTION_TYPES.TURN, { round, turn_token_id: tokenId });
-  const sent = (await _sendAction(chat, 'combat', `**Round ${round}.** ${name}'s turn.`, extra)) === true;
-  _mirrorToLiveRegion(`Round ${round}. ${name}'s turn.`);
-  return sent;
+  return (await _sendAction(chat, 'combat', `**Round ${round}.** ${name}'s turn.`, extra)) === true;
 }
 
-export async function announceMessage(chat, message, assertive = false) {
+export async function announceMessage(chat, message, extra) {
   if (!_shouldAnnounce(chat)) return false;
-  const sent = (await chat._send(message)) === true;
-  _mirrorToLiveRegion(message, assertive);
-  return sent;
+  return (await chat._send(message, extra)) === true;
 }

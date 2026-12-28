@@ -12,8 +12,9 @@ import { initialsOf, shortName } from '../../utils/format.js';
 import { cellToPixel, gridTypeOf } from '../../utils/grid-coords.js';
 import { currentTurnTokenId } from '../../state/reader.js';
 import { drawsGmView } from '../view-as-player.js';
-import { getOrLoadImage } from './image-cache.js';
+import { getOrLoadImage, isLoaded } from './image-cache.js';
 import { renderTokenOverlays } from '../token-overlays-draw.js';
+import { buildDiscParts, syncDisc, carrySlide } from './token-disc.js';
 
 const PULSE_PERIOD_MS = 1200;
 const ARROW_OVERHANG_PX = 5;
@@ -35,7 +36,7 @@ export function facingArrowEnd({ x, y, radius, facing }) {
   return { x: fx, y: fy };
 }
 
-function tokenCentre(t, map, gridType) {
+export function tokenCentre(t, map, gridType) {
   const cellPx = Number.isFinite(map?.cell_px) && map.cell_px > 0 ? map.cell_px : 40;
   const size = Number.isFinite(t?.size) && t.size > 0 ? t.size : 1;
   const col = Number.isFinite(t?.col) ? t.col : 0;
@@ -54,7 +55,7 @@ function tokenCentre(t, map, gridType) {
   };
 }
 
-function tokenRadius(size, cellPx) {
+export function tokenRadius(size, cellPx) {
   const validSize = Number.isFinite(size) && size > 0 ? size : 1;
   const validPx = Number.isFinite(cellPx) && cellPx > 0 ? cellPx : 40;
   const r = (validSize * validPx) / 2 - 2;
@@ -94,9 +95,13 @@ export function buildGroup() {
       strokeEnabled: false,
     })));
   }
+  const disc = buildDiscParts();
   add(group, 'selRing', new Konva.Circle({ visible: false, listening: false }));
   add(group, 'body', new Konva.Circle({}));
-  add(group, 'sprite', new Konva.Image({ visible: false, listening: false, image: undefined }));
+  add(group, 'portraitClip', disc.portraitClip);
+  add(disc.portraitClip, 'sprite', new Konva.Image({ visible: false, listening: false, image: undefined }));
+  add(group, 'rim', disc.rim);
+  add(group, 'rimPicture', disc.rimPicture);
   add(group, 'initials', new Konva.Text({ listening: false, align: 'center', verticalAlign: 'middle', fill: 'white' }));
   add(group, 'hpBg', new Konva.Rect({ visible: false, listening: false, fill: 'rgba(0,0,0,0.5)' }));
   add(group, 'hpFg', new Konva.Rect({ visible: false, listening: false }));
@@ -118,6 +123,12 @@ export function buildGroup() {
   // single name to its box with "…" instead of bleeding past it into the next
   // token - e.g. "Lieutenant Orc" → "Lieuten…" on a phone.
   add(group, 'name', new Konva.Text({ listening: false, fill: 'white', align: 'center', wrap: 'none', ellipsis: true, shadowColor: 'black', shadowBlur: 4, fillAfterStrokeEnabled: true, lineJoin: 'round' }));
+
+  group.on('mouseenter mouseleave', (e) => {
+    if (!group.getAttr('nameHidden')) return;
+    parts.name.visible(e.type === 'mouseenter');
+    group.getLayer()?.batchDraw();
+  });
 
   // Pre-allocate 6 condition slots (the visible cap in updateGroup's
   // conditions ring) and mutate them on render: reallocating Konva
@@ -191,7 +202,9 @@ export function updateGroup(group, token, id, mr) {
   if (!group.isDragging()) {
     const validWx = Number.isFinite(wx) ? wx : 0;
     const validWy = Number.isFinite(wy) ? wy : 0;
+    const was = group.position();
     group.position({ x: validWx, y: validWy });
+    carrySlide(group, was.x - validWx, was.y - validWy);
   }
   const x = 0;
   const y = 0;
@@ -226,22 +239,19 @@ export function updateGroup(group, token, id, mr) {
     turn.fillEnabled(false);
   }
 
-  // Body: sprite when image loaded, else filled circle with initials.
+  const isDragging = group.isDragging() || id === mr.draggedToken;
+
   const body = parts.body;
   const sprite = parts.sprite;
   const initials = parts.initials;
   const img = token.image_url ? getOrLoadImage(mr, token.image_url, `t-${id}`) : null;
-  if (img?.complete && img.naturalWidth > 0) {
+  const hasPortrait = isLoaded(img);
+  syncDisc(group, parts, { radius, isDragging, palette, picture: getOrLoadImage(mr, palette.tokenImage) });
+  if (hasPortrait) {
     sprite.visible(true);
     sprite.image(img);
     sprite.position({ x: x - radius, y: y - radius });
     sprite.size({ width: radius * 2, height: radius * 2 });
-    // Round clip via sceneFunc path unavailable on Konva.Image directly;
-    // apply a circular mask by setting a clip on the Group's subregion
-    // via cornerRadius trick: Konva.Image doesn't support cornerRadius
-    // at arbitrary radii, so use a cached Konva.Group would work but
-    // that complicates diffing. Workaround: fill circle behind the
-    // image so edges of the square sprite never poke past the token.
     body.visible(true);
     body.position({ x, y });
     body.radius(radius);

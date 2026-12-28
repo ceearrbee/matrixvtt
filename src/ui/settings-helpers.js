@@ -8,7 +8,7 @@
 import { STORAGE_KEYS, VTT_EVENTS } from '../utils/constants.js';
 import { LOOKS } from '../utils/ui-constants.js';
 import { logger } from '../utils/logger.js';
-import { themeSignal, lookSignal } from '../state/ui-signals.js';
+import { themeSignal, lookSignal, storyPositionSignal, diceColorSignal } from '../state/ui-signals.js';
 
 function _get(key, defaults) {
   try {
@@ -25,6 +25,8 @@ function _set(key, settings) {
 const ACC_KEY = STORAGE_KEYS.ACCESSIBILITY;
 const ACC_DEFAULTS = { reduced_motion: false, theme: 'auto', look: LOOKS.TABLE, single_key_shortcuts: true };
 const ACC_CLASSES  = { reduced_motion: 'reduced-motion' };
+const _applyStoryPosition = (value) => { storyPositionSignal.value = ['side', 'bottom'].includes(value) ? value : null; };
+const _applyDiceColor = (value) => { diceColorSignal.value = /^#[0-9a-f]{6}$/i.test(value) ? value : null; };
 const VALID_THEMES = ['auto', 'dark', 'light', 'high-contrast', 'nondescript'];
 
 export const getAccessibilitySettings = () => _get(ACC_KEY, ACC_DEFAULTS);
@@ -46,6 +48,8 @@ export function setAccessibilitySetting(key, value) {
   _set(ACC_KEY, s);
   if (key === 'theme') _applyTheme(value);
   else if (key === 'look') lookSignal.value = value;
+  else if (key === 'story_position') _applyStoryPosition(value);
+  else if (key === 'dice_color') _applyDiceColor(value);
   else {
     const cls = ACC_CLASSES[key];
     if (cls) document.documentElement.classList.toggle(cls, value);
@@ -64,6 +68,8 @@ export function applyAccessibilitySettings() {
     _set(ACC_KEY, s);
     document.documentElement.classList.remove('high-contrast');
   }
+  _applyStoryPosition(s.story_position);
+  _applyDiceColor(s.dice_color);
   Object.entries(s).forEach(([k, v]) => {
     if (k === 'theme') { _applyTheme(v); return; }
     if (k === 'look') { lookSignal.value = v; return; }

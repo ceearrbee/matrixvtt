@@ -28,6 +28,19 @@ describe('validateRuleset - shipped fixtures all pass', () => {
   });
 });
 
+describe('validateRuleset - meta.guide_icon', () => {
+  const errorsFor = (icon) => validateRuleset({ ...dnd5e, meta: { ...dnd5e.meta, guide_icon: icon } }).errors;
+
+  it.each(['delapouite/dice-twenty-faces-one', 'mxc://example.org/AbC_12-3', 'mxc://example.org:8448/abc'])('accepts %s', (icon) => {
+    expect(errorsFor(icon)).toEqual([]);
+  });
+
+  // A web address would tell its server who opened the room.
+  it.each(['https://example.org/cover.png', 'data:image/svg+xml,<svg/>', 'javascript:alert(1)', '../../x', 'mxc://example.org', '', 7, null])('rejects %s', (icon) => {
+    expect(errorsFor(icon)).toEqual([expect.stringMatching(/meta\.guide_icon/)]);
+  });
+});
+
 describe('validateRuleset - required fields', () => {
   it('rejects missing meta.name', () => {
     const r = validateRuleset({ attributes: [{ key: 'a', label: 'A' }], dice: { check: '1d20' } });

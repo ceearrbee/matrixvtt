@@ -180,6 +180,23 @@ describe('announceTurn, announceCombat and dice rolls carry vtt_action', () => {
     expect(actionOf(chat)).toMatchObject({ type: 'roll', roll: { total: 15 } });
   });
 
+  it('a GM who rolls for a character of a player is named as the one who rolled', async () => {
+    const chat = makeChat();
+    const sora = { id: 's', name: 'Sora', type: 'pc', claimed_by_user_id: '@pat:hs' };
+    chat.state.characters = new Map([['s', sora]]);
+    chat.state.getCurrentCharacter = () => sora;
+    chat.state.isGM = () => true;
+    const roll = { expression: '1d20', results: [12], modifiers: 0, total: 12 };
+    await postDiceRollToChat(chat, roll);
+    chat.state.getCurrentCharacter = () => null;
+    await postDiceRollToChat(chat, { ...roll, characterId: 's' });
+    chat.state.isGM = () => false;
+    await postDiceRollToChat(chat, { ...roll, characterId: 's' });
+    expect(sentContent(chat, 0).body).toContain('GM rolled 1d20 for Sora: **12**');
+    expect(sentContent(chat, 1).body).toContain('GM rolled 1d20 for Sora: **12**');
+    expect(sentContent(chat, 2).body).toContain('Sora rolled 1d20: **12**');
+  });
+
   it('a roll names the selected token as its actor', async () => {
     const chat = makeChat();
     chat.state.tokens = new Map([['tok-a', { name: 'Aria' }]]);

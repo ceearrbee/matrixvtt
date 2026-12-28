@@ -29,7 +29,7 @@ afterEach(() => {
 function cards(name, sheet) {
   charactersSignal.value = new Map([['a', { id: 'a', name: 'Mara', ...sheet }]]);
   roomMembersSignal.value = [];
-  const ui = /** @type {any} */ ({ state: { isGM: () => true, settings: { systemConfig: ruleset(name) } } });
+  const ui = /** @type {any} */ ({ state: { isGM: () => true, tokens: new Map(), settings: { systemConfig: ruleset(name) } } });
   return render(h(TurnCards, { ui })).container;
 }
 
@@ -47,22 +47,18 @@ function strip(name, token, { isGM = true, entry = {} } = {}) {
 
 describe('party cards', () => {
   it('count Fate stress boxes across the named tracks', () => {
-    const text = cards('fate', { stress: { Physical: [true, true, false], Mental: [false, false, false] } }).querySelector('.party-card__hp')?.textContent;
-    expect(text).toBe('2 / 6');
+    const text = cards('fate', { stress: { Physical: [true, true, false], Mental: [false, false, false] } }).querySelector('.name-card__harm')?.textContent;
+    expect(text).toBe('Stress 2/6');
   });
 
   it('show Savage Worlds wounds and Body Points', () => {
-    expect(cards('savage-worlds', { wounds_count: 1, wounds_max: 3 }).querySelector('.party-card__hp')?.textContent).toBe('1 / 3');
+    expect(cards('savage-worlds', { wounds_count: 1, wounds_max: 3 }).querySelector('.name-card__harm')?.textContent).toContain('1/3');
     cleanup();
-    expect(cards('opend6', { body_points_current: 14, body_points_max: 20 }).querySelector('.party-card__hp')?.textContent).toBe('14 / 20');
-  });
-
-  it('name the track in a title', () => {
-    expect(cards('fate', { stress: { Physical: [true], Mental: [] } }).querySelector('.party-card__hp')?.getAttribute('title')).toBe('Stress');
+    expect(cards('opend6', { body_points_current: 14, body_points_max: 20 }).querySelector('.name-card__harm')?.textContent).toContain('14/20');
   });
 
   it('show nothing for a sheet with no number to show', () => {
-    expect(cards('dnd5e', {}).querySelector('.party-card__hp')).toBeNull();
+    expect(cards('dnd5e', {}).querySelector('.name-card__harm')).toBeNull();
   });
 });
 

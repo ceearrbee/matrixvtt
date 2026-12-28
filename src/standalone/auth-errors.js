@@ -6,7 +6,7 @@
  * actionable copy, not Matrix-isms.
  *
  * Used by both the auth flow (login + SSO callback) and the join
- * flow (`_describeJoinError` in session.js); the shared helper lets
+ * flow (`enterRoom` in session.js); the shared helper lets
  * both paths agree on copy for shared errcodes like
  * `M_LIMIT_EXCEEDED`.
  */
@@ -60,25 +60,26 @@ const REGISTER_MESSAGES = {
   M_LIMIT_EXCEEDED: 'Server rate limit reached. Wait a moment and try again.',
 };
 
+export const CAMPAIGN_NOT_FOUND = 'This campaign was not found. Ask your GM for a new link.';
+const JOIN_FAILED = 'Could not join this campaign. Try again, or ask your GM for a new link.';
+
 const JOIN_MESSAGES = {
-  M_FORBIDDEN: (target) => `Cannot join ${target}: the room is private and you have no invite. Ask the GM to invite you, or check the link.`,
-  M_NOT_FOUND: (target) => `Room ${target} not found. Check the link and try again.`,
-  M_UNKNOWN: (target) => `Room ${target} not found. Check the link and try again.`,
-  M_LIMIT_EXCEEDED: () => 'Server rate limit reached. Wait a moment and try again.',
-  M_UNKNOWN_TOKEN: () => 'Your session has expired. Please sign in again.',
-  M_MISSING_TOKEN: () => 'Your session has expired. Please sign in again.',
+  M_FORBIDDEN: 'This campaign is private and you have no invite. Ask your GM to invite you, or to send a new link.',
+  M_NOT_FOUND: CAMPAIGN_NOT_FOUND,
+  M_UNKNOWN: CAMPAIGN_NOT_FOUND,
+  M_LIMIT_EXCEEDED: 'Server rate limit reached. Wait a moment and try again.',
+  M_UNKNOWN_TOKEN: 'Your session has expired. Please sign in again.',
+  M_MISSING_TOKEN: 'Your session has expired. Please sign in again.',
 };
 
 /**
  * @param {unknown} err
- * @param {{context?: 'login' | 'sso' | 'join' | 'register', target?: string}} [opts]
+ * @param {{context?: 'login' | 'sso' | 'join' | 'register'}} [opts]
  * @returns {string}
  */
 export function describeAuthError(err, opts = {}) {
   if (!err) {
-    return opts.context === 'join'
-      ? `Could not join${opts.target ? ' ' + opts.target : ''}.`
-      : 'Login failed. Try again.';
+    return opts.context === 'join' ? JOIN_FAILED : 'Login failed. Try again.';
   }
   const message = /** @type {string} */ (
     typeof err === 'object' && err && 'message' in err
@@ -93,9 +94,7 @@ export function describeAuthError(err, opts = {}) {
     return `Could not create the account: ${message}`;
   }
   if (opts.context === 'join') {
-    const join = JOIN_MESSAGES[code];
-    if (join) return join(opts.target ?? 'the room');
-    return `Could not join${opts.target ? ' ' + opts.target : ''}: ${message}`;
+    return JOIN_MESSAGES[code] ?? JOIN_FAILED;
   }
   const auth = AUTH_MESSAGES[code];
   if (auth) return auth;

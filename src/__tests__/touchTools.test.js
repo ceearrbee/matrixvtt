@@ -3,6 +3,7 @@ import Konva from 'konva';
 import { setupTools, strokeIsActive } from '../map/input/tools.js';
 import { setupPanZoom } from '../map/input/pan-zoom.js';
 import { pendingPlacementSignal } from '../state/signals.js';
+import { oneShotMapModeSignal } from '../state/ui-signals.js';
 
 beforeAll(() => {
   if (HTMLCanvasElement.prototype.getContext.__stubbed) return;
@@ -102,6 +103,24 @@ describe('touch tool input', () => {
     expect(mr.panY).toBe(0);
   });
 
+  it('draws a rectangle with two taps, and stops the mouse events a browser adds after a tap', async () => {
+    mr.activeTool = 'rect';
+    const preventDefault = vi.fn();
+    const tap = async (x, y) => {
+      stage._fire('touchstart', { evt: { touches: [touch(x, y)] } });
+      stage._fire('touchend', { evt: { touches: [], changedTouches: [touch(x, y)], cancelable: true, preventDefault } });
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    await tap(20, 20);
+    expect(mr.state.addDrawing).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalled();
+    await tap(100, 80);
+    expect(mr.state.addDrawing).toHaveBeenCalledTimes(1);
+    expect(mr.state.addDrawing.mock.calls[0][0]).toMatchObject({ type: 'rect', x: 20, y: 20, w: 80, h: 60 });
+    expect(oneShotMapModeSignal.value).toBeNull();
+  });
+
   it('updates and finishes area selection marquee on touch', async () => {
     mr.areaSelectionMode = 'reveal';
     stage._fire('touchstart', { evt: { touches: [touch(20, 20)] } });
@@ -136,6 +155,14 @@ describe('touch tool input', () => {
     await Promise.resolve();
     expect(mr.state.updateToken).toHaveBeenCalledTimes(1);
     expect(mr._exitFacingMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the click a browser adds after a placing tap, which would press what appears under the finger', () => {
+    const preventDefault = vi.fn();
+    pendingPlacementSignal.value = { kind: 'new-token' };
+    stage._fire('touchstart', { evt: { touches: [touch(45, 45)] } });
+    stage._fire('touchend', { evt: { touches: [], changedTouches: [touch(45, 45)], cancelable: true, preventDefault } });
+    expect(preventDefault).toHaveBeenCalled();
   });
 
   it('selects token on single-finger tap in pointer mode, but not after a pan drag', async () => {

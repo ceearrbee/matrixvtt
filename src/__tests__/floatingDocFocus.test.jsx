@@ -53,6 +53,18 @@ describe('floating doc focus', () => {
     expect(document.activeElement).toBe(other);
   });
 
+  it('comes back into view when the window shrinks', () => {
+    openDoc('handout', 'h1');
+    renderDocs(makeUi());
+    const panel = host.querySelector('.floating-doc');
+    Object.defineProperties(panel, { offsetWidth: { value: 320 }, offsetHeight: { value: 200 } });
+    const was = window.innerWidth;
+    window.innerWidth = 340;
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(panel.style.left).toBe('20px');
+    window.innerWidth = was;
+  });
+
   it('does not make the doc host a live region', () => {
     openDoc('handout', 'h1');
     renderDocs(makeUi());

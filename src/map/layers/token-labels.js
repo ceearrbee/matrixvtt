@@ -6,7 +6,8 @@ import { clampLabelX } from '../token-label-layout.js';
  * After all groups are positioned by their per-token sync pass, place each
  * token's name label just ABOVE its token, stacking labels upward in discrete
  * rows whenever two would overlap (crowded combat clusters). Delegates the
- * placement math to the pure, unit-tested `layoutTokenLabels` helper.
+ * placement math to the pure, unit-tested `layoutTokenLabels` helper. A name
+ * without room shows while its token is selected or under the pointer.
  *
  * Groups sit at the token's world centre with children in group-local coords
  * (token centre = local 0,0). The helper works in world space, so each anchor
@@ -33,12 +34,17 @@ export function placeAllLabels(tokenGroups, pinGroups, mr) {
     const maxLabelWidth = Math.max(radius * 4, 140 / zoom);
     const w = Math.min(measured, maxLabelWidth);
     name.width(w);
-    entries.push({
+    // The selected token has the first choice of a place.
+    entries[id === mr.selectedToken ? 'unshift' : 'push']({
       id: `tok:${id}`,
       box: { x: wx - radius, y: wy - radius, w: radius * 2, h: radius * 2 },
       labelWidth: w,
       labelHeight: name.fontSize?.() ?? 12,
-      apply: (a) => name.position({ x: a.x - wx, y: a.y - wy }),
+      apply: (a) => {
+        name.position({ x: a.x - wx, y: a.y - wy });
+        group.setAttr('nameHidden', a.hidden && id !== mr.selectedToken);
+        name.visible(!group.getAttr('nameHidden'));
+      },
     });
   }
 

@@ -19,7 +19,7 @@ const NEEDS_NONE = null;
 const TOPIC_FOR = {
   menu: {
     settings: 'look', invite: 'invite', maps: 'new-map', 'gm-tools': 'roll-tables', library: 'library', leave: 'leave',
-    notifications: 'notices', feedback: 'notices', docs: 'notices', palette: 'search',
+    notifications: 'notices', feedback: 'notices', docs: 'notices', palette: 'search', pause: 'pause', recap: 'last-time', 'write-recap': 'last-time',
     guide: NEEDS_NONE, 'take-tour': NEEDS_NONE, install: NEEDS_NONE,
   },
   command: {
@@ -44,7 +44,7 @@ const TOPIC_FOR = {
 
 const ui = /** @type {any} */ ({
   widgetManager: { userId: '@gm:m', isAppClient: true },
-  state: { settings: { systemConfig: { spell_schools: ['Evocation'] } }, initiative: { order: [] } },
+  state: { settings: { recap: { text: 'x', at: 1 }, systemConfig: { spell_schools: ['Evocation'] } }, initiative: { order: [] } },
 });
 const commands = (combatActive) => buildPaletteCommands(ui, {
   isGM: true, combatActive, selectedToken: { id: 't', name: 'Wolf', type: 'npc' }, selectionSize: 2,

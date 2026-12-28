@@ -25,10 +25,11 @@ function filterLabel(filter) {
   return entry ? entry[1] : 'All';
 }
 
+/** `move` puts the notebook at its other place in the Table look: `{ label, run }`. */
 export function LogControls({
   search, filter,
   onSearchChange, onFilterChange,
-  onLoadMore, canLoadMore, loading,
+  onLoadMore, canLoadMore, loading, move,
 }) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef(null);
@@ -107,6 +108,11 @@ export function LogControls({
         }, label)),
       ),
       h('div', { class: 'log-controls__actions' }, [
+        move && h('button', {
+          type: 'button',
+          class: 'dbt dbt--sm log-controls__move',
+          onClick: () => { setOpen(false); triggerRef.current?.focus(); move.run(); },
+        }, move.label),
         canLoadMore && h('button', {
           type: 'button',
           class: 'dbt dbt--sm log-controls__load',

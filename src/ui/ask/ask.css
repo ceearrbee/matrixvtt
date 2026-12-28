@@ -1,0 +1,18 @@
+/* A roll the GM asked for. */
+.roll-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border: 0.5px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+}
+.roll-request__text { display: grid; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.roll-request__text small { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.log-panel__feed .roll-request { margin: var(--space-md) var(--space-sm); }
+@media (max-width: 768px) {
+  .dice-row .roll-request { flex: 1 1 100%; }
+}

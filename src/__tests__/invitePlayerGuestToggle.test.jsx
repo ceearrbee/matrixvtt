@@ -50,6 +50,7 @@ describe('guest access toggle', () => {
     $('#guest-access-toggle').click();
     await vi.waitFor(() => expect(set).toHaveBeenCalledWith(true));
     await vi.waitFor(() => expect(ui._toast).toHaveBeenCalledWith(expect.stringMatching(/Guests can now join/), 'success'));
+    expect($('#invite-player-link').value).toContain('guests=1');
   });
 
   it('shows the error and reverts the checkbox when the write fails', async () => {

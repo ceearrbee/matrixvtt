@@ -1,205 +1,166 @@
-/* The Table look on a phone: the map or the book above, your place below,
-   and three panes behind the bar at the foot. */
+/* The Table look on a phone: the map and the card of the turn, or the story, or the sheet.
+   Five buttons lie at the foot. Dice and Things open a drawer in place of the card. */
 
 @media (max-width: 768px) {
   :root:has([data-shell="table"]) #app { padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) 0 env(safe-area-inset-left, 0); }
-  [data-shell="table"] { --table-gap: 0px; --table-touch: 44px; }
+  [data-shell="table"] { --table-touch: 44px; }
   [data-shell="table"] .table-surface,
-  [data-shell="table"] .table-surface[data-map="true"] {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-  }
-  [data-shell="table"] .table-edge { display: contents; }
-  [data-shell="table"] .table-surface:not([data-pane="table"]) :is(.turn-cards, .phone-tools, .table-rail, .almanac-map),
-  [data-shell="table"] .table-surface[data-pane="book"] :is(.seat, .gm-screen),
-  [data-shell="table"] .table-surface[data-pane="mine"] .notebook,
-  [data-shell="table"] .table-surface[data-pane="table"][data-map="true"] .notebook { display: none; }
+  [data-shell="table"] .table-surface[data-map="false"] { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden auto; }
+  [data-shell="table"] .table-surface:not([data-pane="table"]) :is(.table-arrival, .turn-cards, .almanac-map, .phone-turn, .phone-tool, .phone-drawer),
+  [data-shell="table"] .table-surface[data-pane="table"][data-map="true"] .notebook,
+  [data-shell="table"] .table-surface:has(> .full-sheet) > :not(.campaign-plate, .full-sheet) { display: none; }
 
-  /* First-run notes lie under the map, where they cannot cover its tools. */
-  [data-shell="table"] .room-notice { flex-wrap: nowrap; margin: var(--space-sm) var(--space-md) var(--space-md); rotate: none; }
-  [data-shell="table"] .table-arrival { order: 2; flex: none; max-height: 40%; overflow-y: auto; }
-  [data-shell="table"] :is(.almanac-map, .notebook) { order: 1; }
-  [data-shell="table"] :is(.seat, .gm-screen) { order: 3; }
-  [data-shell="table"] .table-surface:not([data-pane="table"]) .table-arrival { display: none; }
-
-  /* Plate and name cards */
-  [data-shell="table"] .campaign-plate { flex: none; flex-wrap: nowrap; min-height: 46px; padding: 0 14px; }
+  /* The line at the top */
+  [data-shell="table"] .campaign-plate { flex: none; flex-wrap: nowrap; min-height: 46px; margin: 5px var(--space-md) 9px; padding: 0 var(--space-md); }
   [data-shell="table"] .campaign-plate__name { min-height: var(--table-touch); }
   :root:has([data-shell="table"]) .campaign-menu .presence-badge__trigger { min-height: 44px; }
   [data-shell="table"] .campaign-plate__sync { min-width: var(--table-touch); min-height: var(--table-touch); }
   [data-shell="table"] .campaign-plate .room-access { display: none; }
-  [data-shell="table"] .turn-cards {
-    flex: none;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-md);
-    padding: 7px var(--space-md);
-    overflow: auto hidden;
-    scrollbar-width: none;
-  }
-  [data-shell="table"] .turn-cards:not(:has(*)) { display: none; }
-  [data-shell="table"] .turn-cards > * { flex: none; }
-  [data-shell="table"] .party-cards { display: flex; }
+
+  /* Notes and letters push the map down, so they cover none of it. */
+  [data-shell="table"] :is(.room-notice, .tour-offer) { flex-wrap: nowrap; margin: var(--space-sm) var(--space-md) var(--space-md); }
+  [data-shell="table"] .table-arrival { flex: none; max-height: 40%; overflow-y: auto; }
+
+  /* The map, with everyone in the fight along its top edge */
+  [data-shell="table"] .almanac-map { container: map / size; flex: 1 1 0; min-height: 160px; }
+  [data-shell="table"] .turn-cards { display: flex; flex: none; flex-direction: row; justify-content: flex-start; gap: var(--space-md); margin: 0; padding: var(--space-md) var(--space-md) 0; overflow: auto hidden; scrollbar-width: none; }
+  [data-shell="table"] .almanac-map .turn-cards { position: absolute; z-index: var(--z-panel); inset: 0 0 auto; pointer-events: none; }
+  [data-shell="table"] .almanac-map .turn-cards > * { pointer-events: auto; }
   /* Classic hides the strip on a phone, where its Combat pane has the order. */
-  [data-shell="table"] .turn-cards .combat-init-strip { display: flex !important; flex-direction: row; align-items: center; }
-  [data-shell="table"] .turn-cards .combat-init-strip__list { flex-direction: row; padding: 0; }
-  [data-shell="table"] :is(.party-card, .combat-init-strip__row) { max-width: 170px; padding-right: var(--space-lg); }
-  [data-shell="table"] .combat-init-strip__row[data-current="true"] { translate: 0 2px; }
-  /* A swipe slides the row of cards. Only a held finger drags one. */
+  [data-shell="table"] .turn-cards .combat-init-strip { display: flex !important; flex: none; }
+  /* A swipe slides the row of faces. Only a held finger drags one. */
   [data-shell="table"] .combat-init-strip__row[tabindex] { touch-action: pan-x; user-select: none; -webkit-user-select: none; }
+  [data-shell="table"] .turn-cards .combat-init-strip__meta { display: none; }
   [data-shell="table"] .combat-init-strip__actions { flex-wrap: nowrap; }
   [data-shell="table"] .combat-init-strip__actions .dbt { min-height: var(--table-touch); }
-  [data-shell="table"] .turn-cards .initiative-idle { flex-direction: row; }
-
-  /* The map and its tools */
-  [data-shell="table"] .almanac-map,
-  [data-shell="table"] .notebook { flex: 1 1 0; min-height: 0; }
-  [data-shell="table"] .phone-tools {
+  [data-shell="table"] .phone-fit {
     position: absolute;
     z-index: var(--z-panel);
-    top: 114px;
     right: var(--space-md);
-    display: grid;
-    gap: var(--space-md);
-  }
-  [data-shell="table"] .phone-tools button {
+    bottom: var(--space-md);
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
+    width: var(--table-touch);
+    height: var(--table-touch);
     padding: 0;
-    border: 0;
     cursor: pointer;
   }
-  [data-shell="table"] :is(.phone-tools, .phone-line__lower) svg {
-    width: 22px;
-    height: 22px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  [data-shell="table"] .phone-tools button:first-child svg { width: 20px; stroke-width: 1.2; }
-  [data-shell="table"] .table-rail {
-    position: absolute;
-    z-index: var(--z-panel);
-    top: 114px;
-    right: 62px;
-    max-height: calc(100% - 130px);
-  }
-  [data-shell="table"] .table-rail[data-open="false"] { display: none; }
-  [data-shell="table"] .table-rail .dtb-btn { min-width: var(--table-touch); min-height: var(--table-touch); }
-  [data-shell="table"] .table-rail :is(.dtb-more__menu, .dtb-template__picker) { inset: auto calc(100% + 6px) 0 auto; }
-  [data-shell="table"] .fog-strip { right: 62px; margin: 0; }
-  [data-shell="table"] .fog-strip .dtb-btn { min-height: var(--table-touch); }
-  [data-shell="table"] .token-action-bar .dbt { min-height: 40px; }
+  /* The bar of the selected token has the foot of the map, and the fog controls have the top. */
+  [data-shell="table"] .almanac-map:has(.token-action-bar) .phone-fit { top: 76px; bottom: auto; }
+  [data-shell="table"] .almanac-map:has(.token-action-bar):has(.fog-strip) .phone-fit { display: none; }
+  /* The bar would cover the squares a tap may go to. */
+  [data-shell="table"]:has(.map-mode-banner) .token-action-bar { display: none; }
+  [data-shell="table"] .phone-fit svg { width: 22px; height: 22px; fill: none; stroke: currentcolor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  [data-shell="table"] .fog-strip { top: 76px; right: var(--space-md); margin: 0; }
+  [data-shell="table"] :is(.fog-strip .dtb-btn, .token-action-bar .dbt) { min-height: var(--table-touch); }
 
-  /* The book */
-  [data-shell="table"] .notebook { margin: 0 var(--space-md) var(--space-md) var(--space-lg); }
-  [data-shell="table"] .notebook__page-btn { min-width: var(--table-touch); min-height: var(--table-touch); }
-
-  /* Classic keeps these in its Dice popover, which Table does not have. */
-  [data-shell="table"] .notebook :is(.dice-bar__chat-mode, .dice-bar__tone-anchor, .scene-start-btn, .long-post-btn) { display: inline-flex; align-items: center; justify-content: center; }
-
-  /* Your place: the line, the cards, then dice beside the marker. */
-  [data-shell="table"] .seat { display: flex; flex: none; flex-direction: column; height: auto; }
-  [data-shell="table"] .phone-line {
+  /* The card of the turn */
+  [data-shell="table"] .phone-turn {
     display: flex;
     flex: none;
-    align-items: center;
-    gap: var(--space-md);
-    min-height: 48px;
-    padding: 0 var(--space-xs) 0 var(--space-lg);
-    font-size: 13px;
+    flex-direction: column;
+    gap: var(--space-lg);
+    position: relative;
+    margin: var(--space-2xs) var(--space-lg) var(--space-xl);
+    padding: 14px var(--space-lg) var(--space-md);
+    font: 500 14px/1.3 var(--font-headline);
   }
-  [data-shell="table"] .phone-line button { min-height: var(--table-touch); white-space: nowrap; }
-  [data-shell="table"] :is(.phone-line__track, .phone-line__lower) {
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-  [data-shell="table"] .phone-line__track { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; padding: 0; }
-  [data-shell="table"] .phone-line__track small { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
-  [data-shell="table"] .phone-line__track b { font-size: 20px; }
-  [data-shell="table"] .phone-line__space { flex: 1; }
-  [data-shell="table"] .phone-line__dots { display: flex; flex: none; gap: var(--space-xs); }
-  [data-shell="table"] .phone-line__dots i {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1.5px solid var(--color-text-primary);
-    background: var(--color-text-primary);
-    color: var(--color-background-primary);
-    font: 600 13px var(--font-headline);
-  }
-  [data-shell="table"] .phone-line__dots i[data-spent="true"] {
-    border-color: var(--color-text-tertiary);
-    background: none;
-    color: var(--color-text-secondary);
-    text-decoration: line-through;
-  }
-  [data-shell="table"] .phone-line__lower { display: grid; place-items: center; min-width: 40px; padding: 0; }
-  [data-shell="table"] .table-surface[data-pane="table"] :is(.seat > .sheet-card:not(.sheet-card--empty), .turn-area__beads, .hand__lower) { display: none; }
-  [data-shell="table"] .hand--pick .hand__bar { min-height: 48px; }
-  [data-shell="table"] .hand--pick .hand__cards { height: 190px; }
-  [data-shell="table"] .hand--pick .hand-card { min-height: 172px; }
-  [data-shell="table"] .hand__bar button { min-height: 48px; }
-  [data-shell="table"] .hand__cards {
-    height: 166px;
-    padding: 14px var(--space-lg) 0;
-    scroll-padding-left: var(--space-lg);
-    scrollbar-width: none;
-  }
-  [data-shell="table"] .hand-slot { flex: 0 0 132px; }
-  [data-shell="table"] :is(.hand-card, .hand-slot[data-state="sunk"] .hand-card) { height: 148px; }
-  [data-shell="table"] .hand-slot:is(:hover, :focus-within):not([data-state="sunk"], [data-state="asked"]) { transform: none; }
-  [data-shell="table"] .hand-pin { top: -2px; right: -2px; width: var(--table-touch); height: var(--table-touch); }
-  [data-shell="table"] .hand-card__name { padding-right: 26px; }
-  [data-shell="table"] .table-surface[data-low="true"] .hand__cards { height: 54px; padding-top: var(--space-md); overflow-y: hidden; }
-  [data-shell="table"] .table-surface[data-low="true"] .hand-slot { transform: none; }
+  [data-shell="table"] .phone-turn:not(.phone-turn--bare)::before { content: ""; position: absolute; inset: 0 0 auto; height: 7px; background: var(--table-strip); }
+  [data-shell="table"] .phone-turn[data-turn="true"]::before { background: var(--table-strip-now); }
+  [data-shell="table"] .phone-turn.phone-turn--bare { padding: var(--space-md) var(--space-lg); border: 0; border-image: none; background: none; }
+  [data-shell="table"] .phone-turn__head { position: relative; display: flex; align-items: center; gap: var(--space-md); min-height: var(--table-touch); }
+  [data-shell="table"] .phone-turn__name { flex: 1; min-width: 0; }
+  [data-shell="table"] .phone-turn__name b { display: block; overflow: hidden; font-size: 19px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  [data-shell="table"] .phone-turn__name small { display: block; font-size: 14px; }
+  [data-shell="table"] .phone-turn__harm { flex: none; font-weight: 700; font-size: 22px; }
+  [data-shell="table"] .phone-turn__hp { display: flex; align-items: center; gap: var(--space-md); }
+  [data-shell="table"] .phone-turn .name-card__bar { order: 0; flex: 1 0 12px; height: 12px; margin: 0; }
+  [data-shell="table"] .phone-turn > .name-card__bar { flex: none; }
+  [data-shell="table"] .phone-turn__step { width: var(--table-touch); height: var(--table-touch); padding: 0; border: 1.5px solid var(--table-ink); border-radius: 50%; background: none; color: var(--table-ink); font: 600 20px var(--font-headline); cursor: pointer; }
+  [data-shell="table"] .phone-turn .name-card__actions { gap: var(--space-md); margin: 0; }
+  [data-shell="table"] .phone-turn .name-card__action { min-height: 50px; padding: var(--space-xs) var(--space-sm); font-size: 15px; overflow-wrap: break-word; }
+  [data-shell="table"] .phone-turn :is(.dice-row, .turn-area) { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-md); width: 100%; padding: 0; color: inherit; text-shadow: none; }
+  [data-shell="table"] .phone-turn .turn-area__beads { display: contents; }
+  [data-shell="table"] .phone-turn .turn-beads { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); }
+  [data-shell="table"] .phone-turn .turn-bead { min-height: var(--table-touch); padding: 0; color: inherit; font-size: 14px; text-align: left; text-shadow: none; }
+  [data-shell="table"] .phone-turn .turn-marker { flex: none; min-height: var(--table-touch); max-width: 60%; margin-left: auto; padding-inline: var(--space-lg); }
+  [data-shell="table"] .phone-turn .turn-area .turn-menu { width: var(--table-touch); min-height: var(--table-touch); }
+  [data-shell="table"] .phone-turn .turn-pool button { min-width: var(--table-touch); min-height: var(--table-touch); }
+  [data-shell="table"] .phone-tool { display: flex; flex: none; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 14px; color: var(--table-on-surface); font: 500 16px var(--font-headline); }
+  [data-shell="table"] .phone-tool .dbt { min-height: var(--table-touch); background: var(--color-background-primary); color: var(--color-text-primary); }
 
-  [data-shell="table"] .seat__side { position: relative; z-index: 1; flex: none; flex-direction: row; min-width: 0; gap: var(--space-md); padding: var(--space-sm) var(--space-md); }
-  [data-shell="table"] .dice-tray { flex: 1; flex-direction: row; align-items: center; min-width: 0; padding: 5px; }
-  [data-shell="table"] .felt { flex: 1; min-width: 0; min-height: 58px; }
-  [data-shell="table"] .dice-tray__row { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 0 var(--space-sm); }
-  [data-shell="table"] .dice-tray__row > .dice-bar__mod-input { width: 52px; min-height: var(--table-touch); }
-  [data-shell="table"] .dice-tray__options { min-height: var(--table-touch); padding: 0 var(--space-sm); }
-  [data-shell="table"] .dice-tray__audience { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 12px; text-align: center; }
-  [data-shell="table"] .turn-area { flex: none; padding: 0; background: none; box-shadow: none; }
-  [data-shell="table"] .turn-marker:not([data-mine="true"]) { border: 0; background: var(--table-paper); box-shadow: var(--table-lie); }
-  [data-shell="table"] .table-surface[data-pane="table"] .turn-area:not(:has(.turn-marker)) { display: none; }
+  /* Drawers: the dice, the things, and a thing opened */
+  [data-shell="table"] .phone-drawer { flex: none; max-height: 62%; overflow-y: auto; }
+  [data-shell="table"] .phone-drawer .dice-row { padding: var(--space-md) var(--space-lg); }
+  [data-shell="table"] .phone-drawer .dice-tray { display: flex; flex-flow: row wrap; gap: var(--space-md); width: 100%; }
+  [data-shell="table"] .phone-drawer .dice-tray__set { display: flex; flex: 0 0 100%; justify-content: space-between; }
+  [data-shell="table"] .phone-drawer .dice-tray__set button { min-width: var(--table-touch); min-height: var(--table-touch); }
+  [data-shell="table"] :is(.dice-tray__button, .dice-tray__row .dice-bar__mod-input) { min-width: var(--table-touch); min-height: var(--table-touch); }
+  [data-shell="table"] .phone-drawer .shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px var(--space-sm); padding: var(--space-xl) var(--space-lg); container-type: normal; }
+  [data-shell="table"] .phone-drawer .shelf__thing { display: flex; flex-direction: column; height: 114px; margin: 0; font: 600 15px/1.2 var(--font-headline); }
+  [data-shell="table"] .shelf__picture { flex: 1; min-height: 0; background: var(--picture) center / contain no-repeat; }
+  [data-shell="table"] .phone-drawer .shelf__name { position: static; white-space: normal; translate: none; }
+  [data-shell="table"] .open-thing,
+  [data-shell="table"] .open-thing:is([data-thing="tools"], [data-thing="cards"], [data-thing="notes"]) {
+    position: relative;
+    top: auto;
+    left: auto;
+    display: flex;
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    min-height: 200px;
+    max-height: 62%;
+    margin: var(--space-3xl) 14px 14px;
+    padding: var(--space-md) var(--space-lg);
+  }
+  [data-shell="table"] .open-thing[data-thing="maps"] { padding-left: var(--space-4xl); }
+  [data-shell="table"] .open-thing[data-thing="cards"] .open-thing__label { display: none; }
+  /* A narrow row puts its buttons under its name. */
+  [data-shell="table"] .show-row { flex-wrap: wrap; justify-content: flex-end; padding-block: var(--space-sm); }
+  [data-shell="table"] .show-row__what { flex: 1 0 calc(100% - 100px); }
+  [data-shell="table"] .open-thing__body { flex: 1; min-width: 0; overflow-y: auto; }
+  [data-shell="table"] .open-thing__body > .gm-paper { overflow: visible; }
+  [data-shell="table"] .open-thing__close { top: 0; right: 0; }
+  [data-shell="table"] .open-thing :is(.dbt, .gm-paper button, .gm-paper input) { min-height: var(--table-touch); }
+  [data-shell="table"] .open-thing .hand__cards { flex: none; flex-wrap: nowrap; overflow: auto hidden; }
+  [data-shell="table"] .open-thing .hand:not(.hand--pick) { display: flex; margin-right: 0; overflow: visible; }
+  [data-shell="table"] .open-thing .hand__bar { max-width: calc(100% - 52px); }
+  [data-shell="table"] .open-thing .hand__papers { flex: none; columns: 1; padding: var(--space-md) 0 0; }
+  [data-shell="table"] .hand__bar button { min-height: var(--table-touch); }
+  [data-shell="table"] :is(.hand-line__play, .hand-pin) { min-width: var(--table-touch); min-height: var(--table-touch); }
 
-  /* Sheet pane */
-  [data-shell="table"] .table-surface[data-pane="mine"] .seat { flex: 1; min-height: 0; }
-  [data-shell="table"] .table-surface[data-pane="mine"] :is(.phone-line, .hand:not(.hand--pick), .dice-tray, .turn-marker) { display: none; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .sheet-card { flex: 1; margin: var(--space-md) var(--space-md) 0; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .seat__side:not(:has(.turn-area)) { display: none; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .turn-area { flex: 1; padding: var(--space-sm) var(--space-lg); background: var(--table-paper); box-shadow: var(--table-lie); }
-  [data-shell="table"] .turn-bead { min-height: var(--table-touch); }
-  [data-shell="table"] :is(.sheet-card, .gm-paper) :is(button, input) { min-height: var(--table-touch); }
-  [data-shell="table"] .sheet-card .hp-bar .dbt { min-width: var(--table-touch); }
+  /* The story */
+  [data-shell="table"] .notebook { flex: 1 1 0; min-height: 0; margin: 50px var(--space-xl) 14px; border-image: var(--table-open-sheet) 40 60 90 50 fill / 20px 30px 45px 25px / 9px 14px 18px 12px stretch; }
+  [data-shell="table"] .table-surface[data-pane="table"][data-map="false"] .notebook { min-height: 200px; }
+  [data-shell="table"] .notebook__pages { left: 14px; }
+  [data-shell="table"] .notebook .notebook__page-btn:nth-child(n) { height: var(--table-touch); }
+  /* Classic keeps these in its Dice popover, which Table does not have. */
+  [data-shell="table"] .notebook :is(.dice-bar__chat-mode, .dice-bar__tone-anchor, .scene-start-btn, .long-post-btn) { display: inline-flex; align-items: center; justify-content: center; }
+  [data-shell="table"] .notebook :is(.log-controls__trigger, .dice-bar button, #chat-send, .reaction-badge, .log-thread-toggle, .log-actions button, .log-body__more) { min-width: var(--table-touch); min-height: var(--table-touch); }
+  /* The buttons of a message come up over its end when it is touched, and take no room before that. */
+  [data-shell="table"] .notebook .log-msg > .log-actions { position: absolute; z-index: 1; right: 0; bottom: 0; height: auto; background: var(--color-background-primary); }
+  [data-shell="table"] .notebook .log-msg { margin-bottom: var(--space-md); }
+  [data-shell="table"] .notebook #chat-input { min-height: var(--table-touch); font-size: 16px; }
 
-  /* The GM's screen: one paper at a time, the next one showing at the edge. */
-  [data-shell="table"] .gm-screen { display: flex; flex: none; flex-direction: column; gap: var(--space-md); height: 346px; margin: 0; padding: 14px var(--space-lg) var(--space-sm); }
-  [data-shell="table"] .gm-screen__papers { display: flex; flex: 1; gap: var(--screen-gap); min-height: 0; margin-top: calc(-1 * var(--space-lg)); padding: var(--space-lg) var(--space-2xs) var(--space-sm); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  [data-shell="table"] .gm-screen__papers > .gm-screen__panel { flex: 0 0 340px; scroll-snap-align: center; }
-  [data-shell="table"] .gm-screen .gm-screen__dice { flex: none; }
-  [data-shell="table"] .gm-screen__dice .seat__side { flex: 1; }
-  [data-shell="table"] .table-surface[data-pane="table"][data-low="true"] .gm-screen { height: 168px; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .gm-screen { flex: 1; height: auto; min-height: 0; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .gm-screen__papers { flex-direction: column; overflow: hidden auto; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .gm-screen .sheet-card { margin: 0; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .gm-screen__papers > .gm-screen__panel { flex: none; }
-  [data-shell="table"] .table-surface[data-pane="mine"] .gm-screen__dice { display: none; }
+  /* The sheet: the same form, with larger rows to press */
+  [data-shell="table"] .full-sheet {
+    --form-tabs: var(--table-touch);
+    --form-row: var(--table-touch);
+    --form-button: var(--table-touch);
 
-  /* Over everything: the full sheet, and menus as sheets from the foot. */
-  [data-shell="table"] .full-sheet { inset: 0; width: auto; }
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: var(--space-md) var(--space-xl) 14px;
+    padding-top: calc(var(--form-tabs) + var(--space-xl));
+  }
+  :root:has([data-shell="table"]) .full-sheet .ctab:nth-child(n) { height: var(--table-touch); }
+  [data-shell="table"] .full-sheet :is(select, summary, .form-input) { min-height: var(--table-touch); }
+  [data-shell="table"] .full-sheet .narrative-track__box { min-height: var(--table-touch); }
+
+  /* Menus come up from the foot. */
   :root:has([data-shell="table"]) .floating-popup:is([data-floating-popup="campaign"], [data-floating-popup="dice-options"]) {
     inset: auto 0 0;
     width: auto;
@@ -208,8 +169,6 @@
     padding-bottom: env(safe-area-inset-bottom, 0);
     overflow-y: auto;
   }
-  [data-shell="table"] .notebook :is(.log-controls__trigger, .dice-bar button, #chat-send) { min-width: var(--table-touch); min-height: var(--table-touch); }
-  [data-shell="table"] .notebook #chat-input { min-height: var(--table-touch); font-size: 16px; }
   .dice-options :is(select, summary) { min-height: 44px; }
   .dice-options .dice-tray__set { display: flex; flex: 1; justify-content: space-between; }
   .dice-options :is(button, .dice-tray__set button) { min-width: 44px; min-height: 44px; }
@@ -217,25 +176,63 @@
   [data-shell="table"] .phone-nav {
     display: grid;
     flex: none;
-    grid-template-columns: repeat(3, 1fr);
-    padding-bottom: env(safe-area-inset-bottom, 0);
-    border-radius: 0;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-2xs) calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
+    background: var(--table-phone-bar);
   }
   [data-shell="table"] .phone-nav button {
-    min-height: 52px;
-    border: 0;
+    position: relative;
+    min-height: 62px;
+    padding: var(--space-2xs) 0;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius-md);
     background: none;
-    color: inherit;
-    font: 500 14px var(--font-headline);
+    color: var(--table-on-surface);
+    text-shadow: var(--table-on-surface-shadow);
+    font: 600 14px/1.2 var(--font-headline);
     cursor: pointer;
   }
-  [data-shell="table"] .phone-nav [aria-current="page"] { background: var(--color-background-secondary); box-shadow: inset 0 3px var(--color-focus); font-weight: 600; }
-  [data-shell="table"] .phone-nav button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; }
+  [data-shell="table"] .phone-nav__picture { display: block; height: 40px; margin-bottom: var(--space-2xs); background: var(--picture) center / contain no-repeat; }
+  [data-shell="table"] .phone-nav [data-view="table"] { --picture: var(--table-view-table); }
+  [data-shell="table"] .phone-nav [data-view="story"] { --picture: var(--table-thing-journal); }
+  [data-shell="table"] .phone-nav [data-view="sheet"] { --picture: var(--table-thing-sheet); }
+  [data-shell="table"] .phone-nav [data-view="dice"] { --picture: var(--table-view-dice); }
+  [data-shell="table"] .phone-nav [data-view="things"] { --picture: var(--table-thing-maps); }
+  [data-shell="table"] .phone-nav .menu-badge { position: absolute; top: 2px; right: 12%; }
+  [data-shell="table"] :is(.phone-nav, .phone-turn, .phone-tool, .phone-drawer) button:focus-visible,
+  [data-shell="table"] .phone-fit:focus-visible { outline: 3px solid var(--table-on-surface); outline-offset: -3px; box-shadow: var(--table-ring); }
 }
 
-/* Too short for the map and your place together, as in landscape or at 200% zoom:
-   the surface scrolls to the dice, and the map keeps a height to draw in. */
-@media (max-width: 768px) and (max-height: 500px) {
-  [data-shell="table"] .table-surface { overflow-y: auto; }
-  [data-shell="table"] .table-surface[data-pane="table"] :is(.almanac-map, .notebook) { min-height: 200px; }
+/* A phone on its side, or a page at 200% zoom: the card lies beside the map. */
+@media (max-width: 768px) and (max-height: 480px) {
+  [data-shell="table"] .table-surface[data-pane="table"][data-map="true"]:not(:has(> .full-sheet)) {
+    display: grid;
+    grid-template: "plate side" auto "arrival side" auto "map side" minmax(0, 1fr) / minmax(0, 1fr) 300px;
+    overflow: hidden;
+  }
+  [data-shell="table"] .table-surface > .campaign-plate { grid-area: plate; }
+  [data-shell="table"] .table-surface > .table-arrival { grid-area: arrival; max-height: 120px; }
+  [data-shell="table"] .table-surface[data-map="true"] > .almanac-map { grid-area: map; min-height: 0; }
+  [data-shell="table"] .table-surface[data-map="true"] > :is(.phone-turn, .phone-tool, .phone-drawer, .open-thing) { grid-area: side; align-self: center; max-height: 100%; overflow-y: auto; }
+  [data-shell="table"] .table-surface[data-map="true"] > .open-thing { align-self: stretch; margin: var(--space-3xl) 14px 14px; overflow: visible; }
+  [data-shell="table"] .phone-nav { padding-block: var(--space-2xs); }
+  [data-shell="table"] .phone-nav button { min-height: var(--table-touch); }
+  [data-shell="table"] .phone-nav__picture { display: none; }
+}
+
+/* A low map has room for the bar of the selected token alone. */
+@container map (max-height: 300px) {
+  [data-shell="table"] .token-action-bar { max-height: calc(100% - 16px); overflow-y: auto; }
+  [data-shell="table"] .almanac-map:has(.token-action-bar) :is(.turn-cards, .phone-fit) { visibility: hidden; }
+}
+
+/* The narrowest phones, and larger text: the form keeps its columns apart and all its tabs in view. */
+@media (max-width: 360px) {
+  /* The message gets a line of its own above its buttons, as on a desk. */
+  [data-shell="table"] .notebook #chat-input { flex: 1 0 100%; }
+  :root:has([data-shell="table"]) .full-sheet .ctab { padding-inline: var(--space-sm); font-size: 14px; }
+  [data-shell="table"] .full-sheet .form-attacks__head,
+  :root:has([data-shell="table"]) .full-sheet .form-attacks .dbt:not(.global-menu__item) { grid-template-columns: minmax(0, 1fr) 40px 64px 20px; }
 }

@@ -47,13 +47,9 @@ describe('QuickTray End turn', () => {
     expect(host.querySelector('[data-quick="next-turn"]')).toBeNull();
   });
 
-  it('appears for GM when combat starts with "End turn" label and title', () => {
+  it('omits End turn for GM so it stays in CombatInitiativeStrip and CombatTab', () => {
     mount(host, true, { isGM: true });
-    const btn = host.querySelector('[data-quick="next-turn"]');
-    expect(btn).not.toBeNull();
-    expect(btn.disabled).toBe(false);
-    expect(btn.getAttribute('title')).toBe('End turn');
-    expect(btn.getAttribute('aria-label')).toBe('End turn');
+    expect(host.querySelector('[data-quick="next-turn"]')).toBeNull();
   });
 
   it('hides End turn from a player when it is not their turn, and shows it on their turn', () => {

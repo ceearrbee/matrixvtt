@@ -12,4 +12,5 @@ export * from './ui-signals/log.js';
 export * from './ui-signals/map-tools.js';
 export * from './ui-signals/table-phase.js';
 export * from './ui-signals/chrome.js';
+export * from './ui-signals/throw.js';
 export * from './ui-signals/reset.js';

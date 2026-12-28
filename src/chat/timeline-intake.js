@@ -110,7 +110,7 @@ export const CHAT_MSGTYPES = new Set(['m.text', 'm.emote', 'm.notice']);
 
 // These actions already have a local row on the acting client, so its own
 // echo would show the entry twice.
-const LOCAL_ROW_TYPES = new Set([ACTION_TYPES.ROLL, ACTION_TYPES.TURN, ACTION_TYPES.ROUND]);
+const LOCAL_ROW_TYPES = new Set([ACTION_TYPES.ROLL, ACTION_TYPES.TURN, ACTION_TYPES.ROUND, ACTION_TYPES.PAUSE, ACTION_TYPES.RESUME]);
 
 // An own live message is skipped unless it is an action announcement with no
 // local row. Checked on the raw field so an invalid payload still logs as plain chat.
@@ -173,7 +173,7 @@ function _handleRoomMessage(chat, event) {
       detail: {
         sender, body, msgtype, tone,
         speakAsTokenId, historical, whisperTo, vttVisibility, vttGmRoom,
-        eventId: event.event_id ?? null, threadOf,
+        eventId: event.event_id ?? null, ts: event.origin_server_ts, threadOf,
         format, formatted_body, isSceneRoot, sceneTitle, vttAction,
         stale: !historical && isStaleEvent(event),
       },

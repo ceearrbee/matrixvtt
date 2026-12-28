@@ -95,6 +95,8 @@ let _priorPhase = null;
  * Shows an Undo toast on auto-switch so the user can revert without the
  * combat layout if they prefer.
  */
+const isTableMounted = () => typeof document !== 'undefined' && !!document.querySelector('[data-shell="table"]');
+
 export function bindPhaseToInitiative(userId, roomId) {
   unbindPhaseFromInitiative();
   let lastActive = null;
@@ -104,6 +106,7 @@ export function bindPhaseToInitiative(userId, roomId) {
     if (active === lastActive) return;
     lastActive = active;
     if (active) {
+      if (isTableMounted()) return;
       if (phaseManuallyOverriddenSignal.value) return;
       if (tablePhaseSignal.value === UI_MODES.COMBAT) return; // already in combat
       _priorPhase = tablePhaseSignal.value;
@@ -117,7 +120,7 @@ export function bindPhaseToInitiative(userId, roomId) {
         },
       });
     } else {
-      if (!phaseManuallyOverriddenSignal.value || tablePhaseSignal.value === UI_MODES.COMBAT) {
+      if (!isTableMounted() && (!phaseManuallyOverriddenSignal.value || tablePhaseSignal.value === UI_MODES.COMBAT)) {
         setPhase(userId, roomId, _priorPhase ?? UI_MODES.NARRATIVE, { manual: false });
       }
       _priorPhase = null;

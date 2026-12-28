@@ -7,11 +7,12 @@ import { DiceRoller } from '../dice-roller.js';
 import { logInboundChat } from './inbound-chat.js';
 import { VTT_EVENTS } from '../utils/constants.js';
 import { registerStateEffects } from './state-effects.js';
+import { keepFocusOnPage } from './focus-rescue.js';
 import { startSnapshotInterval } from '../utils/state-snapshot.js';
 import { startSnapshotScheduler } from '../state/snapshot-scheduler.js';
 import { wireSyncProgress, setSyncPhase } from './sync/sync-progress.js';
 import { wireOfflineBanner } from './sync/offline-banner.js';
-import { syncOkSignal, queueCountSignal, notebookPageSignal } from '../state/ui-signals.js';
+import { syncOkSignal, queueCountSignal, notebookPageSignal, resetPauseSignal } from '../state/ui-signals.js';
 import { tableLookOn } from './look.js';
 import {
   hydratePhase, hydrateIconRailDrawer, hydrateLayoutMode, hydrateSheetPanelWidth, hydrateFocusMode,
@@ -61,7 +62,9 @@ export function initUIController(ui, state, widgetManager, chat) {
   chat?.hydrateFromTimeline?.(ui);
 
   restoreActiveScene(widgetManager?.roomId);
-  ui._disposeStateEffects = registerStateEffects(ui);
+  const stopStateEffects = registerStateEffects(ui);
+  const stopFocusRescue = keepFocusOnPage();
+  ui._disposeStateEffects = () => { stopStateEffects(); stopFocusRescue(); };
 
   // Periodic localStorage snapshot of campaign state. Best-effort -
   // never blocks user actions; silently no-ops if storage quota is
@@ -117,6 +120,7 @@ function _bindHandlers(ui) {
   ui.handleDiceRollResult = ui.handleDiceRollResult.bind(ui);
   ui.handleDamage = ui.handleDamage.bind(ui);
   ui.handleHeal = ui.handleHeal.bind(ui);
+  ui.handleAnnounce = ui.handleAnnounce.bind(ui);
   ui.handleViewSheet = ui.handleViewSheet.bind(ui);
 }
 
@@ -128,6 +132,7 @@ function _setupCoreListeners(ui) {
   window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, ui.handleDiceRollResult);
   window.addEventListener(VTT_EVENTS.DAMAGE, ui.handleDamage);
   window.addEventListener(VTT_EVENTS.HEAL, ui.handleHeal);
+  window.addEventListener(VTT_EVENTS.ANNOUNCE, ui.handleAnnounce);
   window.addEventListener(VTT_EVENTS.VIEW_SHEET, ui.handleViewSheet);
   window.addEventListener(VTT_EVENTS.ERROR, ui._onError);
 }
@@ -208,9 +213,12 @@ export function chatIsVisible(ui) {
   const isMobile = isMobileViewport();
   const table = tableLookOn();
   const onePage = table && (isMobile || !!ui.state.map);
+  const rawPane = phoneLayout(ui, isMobile).pane;
+  // In Table phone layout, both Classic 'chat' and 'journal' map to the Book pane.
+  const pane = table && rawPane === 'journal' ? 'chat' : rawPane;
   return isChatShowing({
     isMobile,
-    pane: phoneLayout(ui, isMobile).pane,
+    pane,
     beside: !table || !ui.state.map,
     story: !onePage || notebookPageSignal.value === 'story',
   });
@@ -228,6 +236,7 @@ export function destroyUI(ui) {
   resetMapViewSignals();
   resetPhonePaneSignals();
   resetOpenDocsSignal();
+  resetPauseSignal();
 
   ui._disposeStateEffects?.();
   ui._disposeStateEffects = null;
@@ -263,6 +272,7 @@ function _removeCoreListeners(ui) {
   window.removeEventListener(VTT_EVENTS.DICE_ROLL_RESULT, ui.handleDiceRollResult);
   window.removeEventListener(VTT_EVENTS.DAMAGE, ui.handleDamage);
   window.removeEventListener(VTT_EVENTS.HEAL, ui.handleHeal);
+  window.removeEventListener(VTT_EVENTS.ANNOUNCE, ui.handleAnnounce);
   window.removeEventListener(VTT_EVENTS.VIEW_SHEET, ui.handleViewSheet);
   window.removeEventListener(VTT_EVENTS.ERROR, ui._onError);
 }

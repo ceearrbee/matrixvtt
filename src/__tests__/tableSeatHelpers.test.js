@@ -1,9 +1,9 @@
-/** Pure parts of the seat: whose sheet, its sections, the turn, the beads and the dice on the felt. */
+/** Pure parts of the seat: whose sheet, its sections, the turn, the beads and the thrown dice. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { seatEntity, seatToken, seatSections, turnHolder, turnBeads } from '../ui/table/seat.js';
 import { activeMapIdSignal } from '../state/signals.js';
-import { waitingDice, thrownDice, addDie } from '../ui/table/dice-faces.js';
+import { thrownDice, addDie } from '../ui/table/dice-faces.js';
 import { FOG_MODES } from '../utils/ui-constants.js';
 
 const ruleset = (name) => JSON.parse(readFileSync(`${process.cwd()}/src/content/rulesets/${name}.json`, 'utf8'));
@@ -129,12 +129,7 @@ describe('turnBeads', () => {
   });
 });
 
-describe('dice on the felt', () => {
-  it('lays out the dice a notation will throw', () => {
-    expect(waitingDice('4dF').map((d) => d.sides)).toEqual(['f', 'f', 'f', 'f']);
-    expect(waitingDice('{1d8!|1d6!}').map((d) => d.sides)).toEqual(['8', '6']);
-    expect(waitingDice('40d6')).toHaveLength(6);
-  });
+describe('thrown dice', () => {
   it('keeps the faces that came up, and dims the one not kept', () => {
     expect(thrownDice({ expression: '2d20kh1+3', results: [4, 17] }).dice.map((d) => [d.text, d.dropped]))
       .toEqual([['4', true], ['17', false]]);
@@ -143,6 +138,7 @@ describe('dice on the felt', () => {
   });
   it('gives each die of a mixed pool its own shape, and says how many more there are', () => {
     expect(thrownDice({ expression: '{1d8!|1d6!}+2', results: [7, 4] }).dice.map((d) => d.sides)).toEqual(['8', '6']);
+    expect(thrownDice({ expression: '1d20+2d4', results: [7, 4, 1] }).dice.map((d) => d.sides)).toEqual(['20', '4', '4']);
     expect(thrownDice({ expression: '8d6', results: [1, 2, 3, 4, 5, 6, 1, 2] })).toMatchObject({ more: 2 });
   });
   it('adds a die on a second press and starts over on another face', () => {

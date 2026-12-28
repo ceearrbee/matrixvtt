@@ -131,6 +131,7 @@ test.describe('player-perspective entry', () => {
     const ownerOf = () => page.evaluate(() => window.matrixVTTClient.state.tokens.get('tok-aria').owner_user_id);
     expect(await ownerOf()).toBe(GM);
 
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
     await page.getByRole('region', { name: 'Who are you?' }).waitFor();
     await page.locator('.pick-card', { hasText: 'Aria Blackwood' }).filter({ hasText: 'Prepared by your GM' }).click();
     await page.locator('[data-confirm]').click();

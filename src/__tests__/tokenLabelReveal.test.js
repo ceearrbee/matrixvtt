@@ -39,3 +39,31 @@ describe('name of a token that leaves the fog', () => {
     stage.destroy();
   });
 });
+
+describe('names in a crowd', () => {
+  it('hides a name without room until its token is under the pointer or selected', () => {
+    const mr = {
+      zoom: 1, _tokenImages: new Map(), _colors: {}, selectedToken: null,
+      state: {
+        isGM: () => true, map: { cell_px: 40, width_cells: 10, height_cells: 10 }, fog: { revealed: [] }, tokens: new Map(),
+        settings: {}, initiative: { active: false, order: [], current_index: 0 }, widgetManager: { userId: '@me:x' },
+      },
+    };
+    activeMapIdSignal.value = 'map-a';
+    tokensSignal.value = new Map(Array.from({ length: 6 }, (_, i) => [`t${i}`, { id: `t${i}`, map_id: 'map-a', col: 2, row: 2, name: 'Orc' }]));
+    const stage = new Konva.Stage({ container: document.createElement('div'), width: 400, height: 300 });
+    const { groups, sync, dispose } = createTokensLayer(stage, mr);
+    const nameOf = (id) => /** @type {any} */ (groups.get(id).findOne('.name'));
+    const last = nameOf('t5');
+    expect(last.visible()).toBe(false);
+    groups.get('t5').fire('mouseenter');
+    expect(last.visible()).toBe(true);
+    groups.get('t5').fire('mouseleave');
+    expect(last.visible()).toBe(false);
+    mr.selectedToken = 't5';
+    sync();
+    expect(last.visible()).toBe(true);
+    dispose();
+    stage.destroy();
+  });
+});

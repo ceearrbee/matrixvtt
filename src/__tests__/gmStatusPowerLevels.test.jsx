@@ -54,6 +54,23 @@ describe('Truthful GM status display (power levels, not settings.gm_user_ids)', 
     expect(fakeRow.querySelector('svg')).toBeNull();
   });
 
+  it('offers Make GM for players only, and only to a GM who may change the levels', () => {
+    const offered = (mine) => {
+      const ui = makeUi({
+        isGM: true,
+        powerLevels: { users: { '@realgm:hs': mine, '@second:hs': 50 }, users_default: 0, events: { 'm.room.power_levels': 100 } },
+        roomMembers: ['realgm', 'second', 'bob'].map((n) => ({ userId: `@${n}:hs`, displayname: n })),
+      });
+      ui.state.widgetManager = ui.widgetManager;
+      const { container } = render(h(PresenceBadge, { ui, isGM: true }));
+      const names = [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')).filter((n) => /GM/.test(n));
+      cleanup();
+      return names;
+    };
+    expect(offered(100)).toEqual(['Make bob a GM']);
+    expect(offered(50)).toEqual([]);
+  });
+
   it('Settings About tab displays GMs from powerLevels >= 50 and ignores settings.gm_user_ids', () => {
     const ui = makeUi({
       isGM: false,

@@ -19,7 +19,6 @@
 import { h } from 'preact';
 import { useCallback } from 'preact/hooks';
 import { VTT_EVENTS, UI_MODES } from '../utils/constants.js';
-import { labelFor } from './mode-registry.js';
 import { syncOkSignal, tablePhaseSignal, queueCountSignal, layoutModeSignal } from '../state/ui-signals.js';
 import { LAYOUT_MODES } from '../utils/constants.js';
 import { syncChipText } from './sync-chip.js';
@@ -28,24 +27,19 @@ import {
 } from '../state/signals.js';
 import { isPublicJoinRule } from '../utils/room-access.js';
 import { openSettingsModal } from './Settings.jsx';
-import { CampaignsIcon, PlusIcon, MenuIcon, DotIcon, RefreshIcon, PanelIcon } from './icons/index.jsx';
+import { CampaignsIcon, PlusIcon, DotIcon, RefreshIcon } from './icons/index.jsx';
 import { openNewMenu } from './NewEntityMenu.jsx';
 import { setPhase } from './ui-mode.js';
 import { PresenceBadge } from './PresenceBadge.jsx';
 import { ClockList } from './clocks/ClockList.jsx';
 
-export function Header({
-  ui,
-  channelsOpen = false, sheetOpen = false,
-  onToggleChannels = null, onToggleSheet = null,
-}) {
+export function Header({ ui }) {
   settingsSignal.value; initiativeSignal.value; roomMembersSignal.value;
   const phase = tablePhaseSignal.value;
   // Icon layout drops the text labels on the icon-bearing header controls
   // (sync, Rooms); their title tooltip + aria-label carry the name.
   const iconMode = layoutModeSignal.value === LAYOUT_MODES.ICON;
   const isGM = !!ui?.state?.isGM?.();
-  const sheetToggleLabel = labelFor(phase).label;
   const { name } = ui.state.settings;
   const { active, round, current_index, order } = ui.state.initiative;
 
@@ -64,14 +58,6 @@ export function Header({
 
   return h('header', { class: 'vtt-header', role: 'banner' }, [
     h('div', { class: 'vtt-header__left' }, [
-      onToggleChannels && h('button', {
-        type: 'button',
-        class: 'shell__mobile-toggle shell__mobile-toggle--channels',
-        'aria-label': channelsOpen ? 'Close channels' : 'Open channels',
-        'aria-expanded': String(channelsOpen),
-        'aria-controls': 'shell-channels-drawer',
-        onClick: onToggleChannels,
-      }, h(MenuIcon, {})),
       h('div', { class: 'vtt-header__titles' }, [
         h('h1', { class: 'vtt-header__title' }, title),
         h('span', { class: `vtt-header__subtitle${subtitle === 'No combat' ? ' vtt-header__subtitle--idle' : ''}` }, subtitle),
@@ -142,19 +128,6 @@ export function Header({
           else import('./keyboard-help.js').then((m) => m.showKeyboardHelp({ isGM }));
         },
       }, '?'),
-      onToggleSheet && h('button', {
-        type: 'button',
-        class: 'shell__mobile-toggle shell__mobile-toggle--sheet',
-        'aria-label': sheetOpen ? `Close ${sheetToggleLabel.toLowerCase()} panel` : `Open ${sheetToggleLabel.toLowerCase()} panel`,
-        'aria-expanded': String(sheetOpen),
-        'aria-controls': 'shell-sheet-drawer',
-        onClick: onToggleSheet,
-      }, [
-        // Icon stands in for the label on mobile (CSS hides the word) so the
-        // header can't overflow; the accessible name still carries intent.
-        h('span', { class: 'shell__mobile-toggle__icon', 'aria-hidden': 'true' }, h(PanelIcon, {})),
-        h('span', { class: 'shell__mobile-toggle__label' }, sheetToggleLabel),
-      ]),
     ]),
   ]);
 }

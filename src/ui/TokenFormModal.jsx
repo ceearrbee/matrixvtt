@@ -5,6 +5,7 @@
 
 import { h } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import * as v from 'valibot';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { Field } from './form-kit/Field.jsx';
@@ -13,6 +14,7 @@ import { FormFooter } from './form-kit/FormFooter.jsx';
 import { useFormSubmit } from './form-kit/useFormSubmit.js';
 import { DISPOSITIONS, ENTITY_TYPES, ASSET_KINDS } from '../utils/constants.js';
 import { TOKEN_COLORS, TOKEN_SWATCHES } from '../utils/ui-constants.js';
+import { SheetField, placeChosenSheet } from './token-form/SheetField.jsx';
 import { PortraitUploader } from './token-form/PortraitUploader.jsx';
 import { VariantListEditor, initialVariants } from './token-form/VariantListEditor.jsx';
 import { TrackerListEditor, initialTrackers } from './token-form/TrackerListEditor.jsx';
@@ -27,8 +29,8 @@ import { getActiveMap } from '../state/reader.js';
 import { uploadImage } from './maps/upload-map-image.js';
 
 const input = (type, extra) => (attrs) => h('input', { type, ...attrs, ...extra });
-const select = (defaultValue, options) => (attrs) =>
-  h('select', { ...attrs, class: 'form-select', defaultValue },
+const select = (props, options) => (attrs) =>
+  h('select', { ...attrs, class: 'form-select', ...props },
     options.map(([value, label]) => h('option', { value }, label)));
 
 function useListRows(initial, blank) {
@@ -53,6 +55,10 @@ function TokenForm({ ui, token, onClose }) {
   const auras = useListRows(initialAuras(token), { radius: 2, color: TOKEN_COLORS.AURA_DEFAULT });
   const trackers = useListRows(initialTrackers(token), { label: '', value: 0, max: '' });
   const variants = useListRows(initialVariants(token), { label: '', image_url: '' });
+  const [sheet, setSheet] = useState('');
+  // The side goes with the type until the GM picks one.
+  const [type, setType] = useState(token?.type ?? ENTITY_TYPES.NPC);
+  const [side, setSide] = useState(isEdit ? token.disposition || DISPOSITIONS.NEUTRAL : null);
   const formRef = useRef(null);
 
   // "Use" stages the variant's image as the portrait until Save.
@@ -78,6 +84,7 @@ function TokenForm({ ui, token, onClose }) {
 
   const save = async (values) => {
     if (uploading) return false;
+    if (sheet) return placeChosenSheet(ui, sheet);
     const typedUrl = formRef.current.querySelector('#token-image-url')?.value ?? '';
     const data = buildTokenData(values, {
       color, imageUrl: portraitUrl || typedUrl,
@@ -88,7 +95,7 @@ function TokenForm({ ui, token, onClose }) {
   };
 
   const { onSubmit, busy } = useFormSubmit({
-    formRef, fields: TOKEN_FIELDS, schema: tokenFormSchema(bounds), save, onClose,
+    formRef, fields: sheet ? {} : TOKEN_FIELDS, schema: sheet ? v.object({}) : tokenFormSchema(bounds), save, onClose,
     action: isEdit ? 'save the token' : 'add the token',
   });
 
@@ -111,31 +118,29 @@ function TokenForm({ ui, token, onClose }) {
     onClose,
   },
     h('form', { id: 'token-form', ref: formRef, onSubmit, noValidate: true }, [
-      h(Section, { title: 'Basics' }, [
+      !isEdit && h(SheetField, { state: ui.state, value: sheet, onChange: setSheet }),
+      !sheet && h(Section, { title: 'Basics' }, [
         h(Field, { id: 'token-name', label: 'Name', required: true },
           input('text', { placeholder: 'e.g., Goblin', defaultValue: token?.name ?? '' })),
         h('div', { class: 'form-row' }, [
-          h(Field, { id: 'token-type', label: 'Type' }, select(token?.type ?? ENTITY_TYPES.NPC, [
+          h(Field, { id: 'token-type', label: 'Type' }, select({ value: type, onChange: (e) => setType(e.currentTarget.value) }, [
             [ENTITY_TYPES.NPC, 'NPC'], [ENTITY_TYPES.PC, 'Player character'], ['object', 'Object'],
           ])),
-          h(Field, { id: 'token-size', label: 'Size' }, select(String(token?.size ?? 1), [
+          h(Field, { id: 'token-size', label: 'Size' }, select({ defaultValue: String(token?.size ?? 1) }, [
             ['1', 'Medium (1x1)'], ['2', 'Large (2x2)'], ['3', 'Huge (3x3)'],
           ])),
         ]),
         h(Field, {
           id: 'token-disposition', label: 'Disposition',
           help: 'Used for side-based initiative and to tell allies from enemies.',
-        }, select(token?.disposition || DISPOSITIONS.NEUTRAL, [
+        }, select({
+          value: side ?? (type === ENTITY_TYPES.NPC ? DISPOSITIONS.HOSTILE : DISPOSITIONS.NEUTRAL), onChange: (e) => setSide(e.currentTarget.value),
+        }, [
           [DISPOSITIONS.NEUTRAL, 'Neutral'], [DISPOSITIONS.FRIENDLY, 'Friendly (ally)'], [DISPOSITIONS.HOSTILE, 'Hostile (enemy)'],
         ])),
-        h('div', { class: 'form-group' }, [
-          h('span', { class: 'form-label', id: 'token-color-label' }, 'Color'),
-          h('div', { class: 'color-picker-grid', id: 'color-picker', role: 'group', 'aria-labelledby': 'token-color-label' },
-            TOKEN_SWATCHES.map((c, i) => swatch(c, i))),
-        ]),
         h(PortraitUploader, { ui, portraitUrl, setPortraitUrl, uploading, onPortraitFile }),
       ]),
-      (show.hp || show.ac) && h(Section, { title: 'Stats' }, h('div', { class: 'form-row' }, [
+      !sheet && (show.hp || show.ac) && h(Section, { title: 'Stats' }, h('div', { class: 'form-row' }, [
         show.hp && h(Field, { id: 'token-hp-current', label: 'Current HP' },
           input('number', { min: 0, defaultValue: isEdit ? token.hp_current : 10 })),
         show.hp && h(Field, { id: 'token-hp-max', label: 'Max HP' },
@@ -143,15 +148,20 @@ function TokenForm({ ui, token, onClose }) {
         show.ac && h(Field, { id: 'token-ac', label: 'AC' },
           input('number', { min: 0, defaultValue: isEdit ? token.ac : 10 })),
       ])),
-      h(Section, { title: 'Position' }, h('div', { class: 'form-row' }, [
-        h(Field, { id: 'token-col', label: 'Column' },
-          input('number', { min: 0, max: bounds.maxCol, defaultValue: isEdit ? token.col : 3 })),
-        h(Field, { id: 'token-row', label: 'Row' },
-          input('number', { min: 0, max: bounds.maxRow, defaultValue: isEdit ? token.row : 3 })),
-        h(Field, { id: 'token-facing', label: 'Facing (degrees)', help: 'Blank means no facing.' },
-          input('number', { min: 0, max: 359, step: 1, defaultValue: initialFacingDeg(token) })),
-      ])),
-      h(Section, { title: 'Advanced', advanced: true }, [
+      !sheet && h(Section, { title: 'Advanced', advanced: true }, [
+        h('div', { class: 'form-group' }, [
+          h('span', { class: 'form-label', id: 'token-color-label' }, 'Color'),
+          h('div', { class: 'color-picker-grid', id: 'color-picker', role: 'group', 'aria-labelledby': 'token-color-label' },
+            TOKEN_SWATCHES.map((c, i) => swatch(c, i))),
+        ]),
+        h('div', { class: 'form-row' }, [
+          h(Field, { id: 'token-col', label: 'Column' },
+            input('number', { min: 0, max: bounds.maxCol, defaultValue: isEdit ? token.col : 3 })),
+          h(Field, { id: 'token-row', label: 'Row' },
+            input('number', { min: 0, max: bounds.maxRow, defaultValue: isEdit ? token.row : 3 })),
+          h(Field, { id: 'token-facing', label: 'Facing (degrees)', help: 'Blank means no facing.' },
+            input('number', { min: 0, max: 359, step: 1, defaultValue: initialFacingDeg(token) })),
+        ]),
         h('div', { class: 'form-row' }, [
           h(Field, { id: 'token-vision', label: 'Sight radius', help: 'How far it sees in light. Opens fog as it moves.' },
             input('number', { min: 0, defaultValue: String(isEdit ? (token.vision_radius ?? 0) : defaultSight) })),

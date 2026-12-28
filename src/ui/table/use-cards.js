@@ -6,9 +6,9 @@ import { cardTurn, cardUsesLeft, sunkReason } from './cards.js';
 import { playCard } from './play-card.js';
 import { seatToken } from './seat.js';
 
-export function useCards(ui, entity) {
+/** `token` is given where several tokens share the sheet. */
+export function useCards(ui, entity, token = seatToken(ui.state, entity)) {
   const [askedId, setAskedId] = useState(/** @type {string | null} */ (null));
-  const token = seatToken(ui.state, entity);
   const turn = cardTurn(initiativeSignal.value, token);
   const reasonOf = (card) => sunkReason(ui.state.settings?.systemConfig, card, turn, token?.conditions);
   // A card playing (it posts to chat) ignores a second press until it has finished.

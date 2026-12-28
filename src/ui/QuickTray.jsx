@@ -17,7 +17,8 @@ export function QuickTray({ ui }) {
   const combatActive = !!init?.active;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
   const myTurn = typeof ui?._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
-  const canEndTurn = combatActive && (isGM || myTurn) && !bannerOwnsTurnControls(ui?.state, init);
+  // GMs end turns from CombatInitiativeStrip or CombatTab; QuickTray keeps End turn for active players.
+  const canEndTurn = combatActive && !isGM && myTurn && !bannerOwnsTurnControls(ui?.state, init);
   const check = ui.state?.settings?.systemConfig?.dice?.check;
   return h('div', {
     class: 'quick-tray',

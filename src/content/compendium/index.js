@@ -8,9 +8,9 @@
 const loaders = {
   dnd5e: async () => {
     const [spells, monsters, items] = await Promise.all([
-      import('./dnd5e/spells.json', { with: { type: 'json' } }),
-      import('./dnd5e/monsters.json', { with: { type: 'json' } }),
-      import('./dnd5e/items.json', { with: { type: 'json' } }),
+      import('./dnd5e/spells.json'),
+      import('./dnd5e/monsters.json'),
+      import('./dnd5e/items.json'),
     ]);
     return {
       meta: spells.default.meta,

@@ -17,12 +17,22 @@
  * A player with a map starts on Map until a tab is tapped (phone-layout.js).
  */
 import { h } from 'preact';
-import { tablePhaseSignal, mobilePaneSignal, mobilePaneChosenSignal } from '../state/ui-signals.js';
+import { tablePhaseSignal, mobilePaneSignal, mobilePaneChosenSignal, openIconRailDrawerSignal } from '../state/ui-signals.js';
+import { ICON_RAIL_DRAWERS } from '../utils/constants.js';
+import { isAreaLocked } from './guides/guide-view.js';
 import { labelFor } from './mode-registry.js';
 import { unreadChatSignal } from './notify/unread-chat.js';
 import { phoneLayout } from './phone-layout.js';
 import { useIsMobile } from './useIsMobile.js';
 import { ChatIcon, MapsIcon, BookIcon } from './icons/index.jsx';
+
+// The Journal pane is the left rail, which is empty while no drawer is open.
+function openJournalDrawer(ui) {
+  const { JOURNAL, SCENES } = ICON_RAIL_DRAWERS;
+  const locked = isAreaLocked(ui, 'handouts');
+  const open = openIconRailDrawerSignal.value;
+  if (!open || (locked && open === JOURNAL)) openIconRailDrawerSignal.value = locked ? SCENES : JOURNAL;
+}
 
 export function MobileTabBar({ ui }) {
   const isMobile = useIsMobile();
@@ -55,6 +65,7 @@ export function MobileTabBar({ ui }) {
         onClick: () => {
           mobilePaneChosenSignal.value = true;
           mobilePaneSignal.value = t.pane;
+          if (t.pane === 'journal') openJournalDrawer(ui);
         },
       }, [
         h('span', { class: 'mobile-tab-bar__icon', 'aria-hidden': 'true' }, [

@@ -6,7 +6,7 @@
  */
 
 import { viaServersFor } from '../utils/matrix-ids.js';
-import { canonicalAliasFrom } from './invite-player.js';
+import { canonicalAliasFrom, guestAccessFrom } from './invite-player.js';
 
 function defaultBase() {
   if (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) return import.meta.env.BASE_URL;
@@ -27,16 +27,17 @@ export function buildInviteLink(target, via = []) {
 /**
  * @param {string} target
  * @param {string[]} [via]
- * @param {{ origin?: string, base?: string }} [linkOptions]
+ * @param {{ origin?: string, base?: string, guests?: boolean }} [linkOptions] `guests`: the room lets guests in, so the sign-in screen may offer it
  */
 export function appJoinLink(target, via = [], linkOptions = {}) {
-  const { origin, base } = linkOptions;
+  const { origin, base, guests } = linkOptions;
   if (typeof target !== 'string' || !target) return null;
   const root = base ?? defaultBase();
   const dir = root.endsWith('/') ? root : `${root}/`;
   const params = new URLSearchParams();
   params.set('join', target);
   for (const server of via) params.append('via', server);
+  if (guests) params.set('guests', '1');
   return `${origin ?? defaultOrigin()}${dir}app.html?${params}`;
 }
 
@@ -51,8 +52,11 @@ export function buildShareMessage({ roomName, playerLink }) {
  */
 export async function roomInviteLinks(manager, linkOptions = {}) {
   let alias;
+  let guests = false;
   try {
-    alias = canonicalAliasFrom(await manager.getRoomState());
+    const state = await manager.getRoomState();
+    alias = canonicalAliasFrom(state);
+    guests = guestAccessFrom(state);
   } catch {
     alias = null;
   }
@@ -66,7 +70,7 @@ export async function roomInviteLinks(manager, linkOptions = {}) {
   return {
     target,
     via,
-    playerLink: appJoinLink(target, via, linkOptions),
+    playerLink: appJoinLink(target, via, { ...linkOptions, guests }),
     matrixToLink: buildInviteLink(target, via),
   };
 }

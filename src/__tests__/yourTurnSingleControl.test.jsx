@@ -138,18 +138,18 @@ describe('a player on their own turn with the banner showing', () => {
 describe('the GM keeps their own controls', () => {
   const gm = () => makeUi({ isGM: true, owners: { t1: GM, t2: ME } });
 
-  it('QuickTray and the strip keep End turn', () => {
+  it('the strip keeps End turn while QuickTray omits the GM duplicate', () => {
     const tray = render(h(QuickTray, { ui: gm() }));
-    expect(tray.container.querySelector('[data-quick="next-turn"]')).not.toBeNull();
+    expect(tray.container.querySelector('[data-quick="next-turn"]')).toBeNull();
     cleanup();
     const strip = render(h(CombatInitiativeStrip, { ui: gm() }));
     expect(strip.container.querySelector('[data-action="end-turn"]')).not.toBeNull();
   });
 
-  it('the combat tab keeps End turn and the Your turn label', () => {
+  it('the combat tab keeps its single End turn action and the Your turn label', () => {
     const { container } = render(h(CombatTab, { ui: gm() }));
     expect(container.querySelector('.combat-tab__turn-actions [data-action="end-turn"]')).not.toBeNull();
-    expect(container.querySelector('.ie__end-turn')).not.toBeNull();
+    expect(container.querySelector('.ie__end-turn')).toBeNull();
     expect(yourTurnLabels(container).length).toBeGreaterThan(0);
   });
 

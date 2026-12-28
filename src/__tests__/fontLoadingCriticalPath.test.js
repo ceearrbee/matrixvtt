@@ -41,7 +41,7 @@ describe.each(ENTRIES)('%s font loading', (entry) => {
 
   it('blocks first paint on the chrome family only', () => {
     const active = html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
-    const links = [...active.matchAll(/<link[^>]*href="%BASE_URL%fonts\/[^"]+"[^>]*>/g)].map((m) => m[0]);
+    const links = [...active.matchAll(/<link[^>]*href="\/fonts\/[^"]+"[^>]*>/g)].map((m) => m[0]);
     const blocking = links.filter((l) => !/media=["']print["']/.test(l));
     const blockingSheets = blocking.filter((l) => l.includes('work-sans.css'));
     expect(blockingSheets).toHaveLength(1);
@@ -50,13 +50,13 @@ describe.each(ENTRIES)('%s font loading', (entry) => {
 
   it('defers the prose and display families behind the print-media swap', () => {
     expect(html).toMatch(
-      /<link[^>]*href="%BASE_URL%fonts\/serif-display\.css"[^>]*media="print"[^>]*onload="this\.media='all'"/,
+      /<link[^>]*href="\/fonts\/serif-display\.css"[^>]*media="print"[^>]*onload="this\.media='all'"/,
     );
   });
 
   it('still loads the serif stylesheet without scripting', () => {
     expect(html).toMatch(
-      /<noscript>\s*<link[^>]*href="%BASE_URL%fonts\/serif-display\.css"[^>]*>\s*<\/noscript>/,
+      /<noscript>\s*<link[^>]*href="\/fonts\/serif-display\.css"[^>]*>\s*<\/noscript>/,
     );
   });
 });

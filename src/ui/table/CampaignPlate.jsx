@@ -3,7 +3,7 @@
  * holds who is here and what Classic keeps in its header and left rail.
  */
 import { h } from 'preact';
-import { useCallback, useState } from 'preact/hooks';
+import { useCallback, useRef, useState } from 'preact/hooks';
 import { VTT_EVENTS } from '../../utils/constants.js';
 import { isPublicJoinRule } from '../../utils/room-access.js';
 import { settingsSignal, roomMembersSignal, roomAccessSignal } from '../../state/signals.js';
@@ -14,7 +14,6 @@ import { GlobalMenu } from '../GlobalMenu.jsx';
 import { FloatingPopup } from '../popups/FloatingPopup.jsx';
 import { openNewMenu } from '../NewEntityMenu.jsx';
 import { openSettingsModal } from '../Settings.jsx';
-import { showKeyboardHelp } from '../keyboard-help.js';
 import { syncChipText } from '../sync-chip.js';
 import { ClockList } from '../clocks/ClockList.jsx';
 
@@ -27,7 +26,7 @@ function CampaignMenu({ ui, isGM, onClose }) {
     isGM && row('Create new', () => openNewMenu(ui)),
     ui.widgetManager?.canLeave && row('Switch campaign',
       () => window.dispatchEvent(new CustomEvent(VTT_EVENTS.RETURN_TO_ROOMS))),
-    row('Keyboard shortcuts', () => showKeyboardHelp({ isGM })),
+    row('Keyboard shortcuts', () => { void import('../keyboard-help.js').then((m) => m.showKeyboardHelp({ isGM })); }),
     h(PresenceBadge, { ui, isGM, onAction: onClose, key: 'presence' }),
     h(GlobalMenu, { ui, onSelect: onClose, key: 'global' }),
   ]);
@@ -44,18 +43,19 @@ function ConnectionButton({ ui }) {
     title: 'Connection status - click for sync details',
     'aria-label': `Connection status: ${label}. Open sync details.`,
     onClick: () => openSettingsModal(ui, undefined, { initialSection: 'about' }),
-  }, ok ? null : label);
+  }, ok ? h('span', { class: 'campaign-plate__sync-label', 'aria-hidden': 'true' }, '✓') : label);
 }
 
 export function CampaignPlate({ ui }) {
   settingsSignal.value; roomMembersSignal.value;
   const [open, setOpen] = useState(false);
+  const plateRef = useRef(/** @type {HTMLElement | null} */ (null));
   const close = useCallback(() => setOpen(false), []);
   const isGM = ui.state.isGM();
   const name = ui.state.settings?.name || 'Campaign';
   const unread = unreadCount(notificationHistorySignal.value, lastSeenTsSignal.value);
 
-  return h('header', { class: 'campaign-plate table-paper', 'data-tour': 'plate' }, [
+  return h('header', { ref: plateRef, class: 'campaign-plate table-paper', 'data-tour': 'plate' }, [
     h('h1', { class: 'campaign-plate__title', key: 'title' }, h('button', {
       type: 'button',
       class: 'campaign-plate__name',
@@ -75,7 +75,8 @@ export function CampaignPlate({ ui }) {
       class: 'room-access', key: 'public', title: 'Anyone can join this room and read everything in it.',
     }, 'Public room'),
     h(ClockList, { key: 'clocks' }),
-    open && h(FloatingPopup, { open, name: 'campaign', title: 'Menu', onClose: close, key: 'menu' },
-      h(CampaignMenu, { ui, isGM, onClose: close })),
+    open && h(FloatingPopup, {
+      open, name: 'campaign', title: 'Menu', onClose: close, anchorRef: plateRef, placement: 'bottom-start', anchorGap: 0, key: 'menu',
+    }, h(CampaignMenu, { ui, isGM, onClose: close })),
   ]);
 }

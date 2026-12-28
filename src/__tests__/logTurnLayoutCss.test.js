@@ -36,11 +36,7 @@ describe('map hint position during combat', () => {
   });
 });
 
-describe('log spotlight clears the log controls', () => {
-  it('reserves right padding for the controls trigger', () => {
-    expect(ruleBody('.log-spotlight')).toMatch(/padding-right:\s*calc\(var\(--log-controls-size\)/);
-  });
-
+describe('log controls', () => {
   it('sizes the controls trigger from the same token', () => {
     const body = ruleBody('.log-controls__trigger');
     expect(body).toContain('width: var(--log-controls-size)');

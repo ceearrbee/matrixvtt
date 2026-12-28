@@ -45,6 +45,8 @@ export function strokeCancel() {
 
 export function strokeIsActive() { return _active; }
 
+export const strokeStart = () => _start;
+
 /**
  * Safely round float coordinates to avoid Matrix strict-JSON
  * (M_BAD_JSON) errors. Matrix rejects Infinity / NaN / non-finite

@@ -7,6 +7,8 @@ import { h, Fragment } from 'preact';
 import { renderMarkdown } from '../../utils/renderMarkdown.js';
 import { resolveGroup } from '../play-actions/sources.js';
 import { LOG_KINDS } from '../../utils/constants.js';
+import { DiceIcon } from '../icons/index.jsx';
+import { tableLookOn } from '../look.js';
 
 /**
  * `play_actions` - unified turn-time action surface. Groups attacks,
@@ -48,6 +50,9 @@ export function PlayActions({ ui, character, config }) {
     ui?._log?.(LOG_KINDS.COMBAT, `${name} uses <b>${label}</b>.`);
   };
 
+  // The Table look prints attacks as rows under two column heads.
+  const asForm = tableLookOn();
+
   const renderButton = (group, item, idx) => {
     switch (group.source) {
       case 'character_actions': {
@@ -63,7 +68,11 @@ export function PlayActions({ ui, character, config }) {
           onClick: () => tid && ui?._showAttackModal?.(tid, item),
         }, [
           h('span', { class: 'action-btn__name' }, item.name),
-          subtitle && h('span', { class: 'action-btn__sub' }, subtitle),
+          ...(asForm ? [
+            h('span', { class: 'form-attacks__hit' }, item.attack_bonus != null && `+${item.attack_bonus}`),
+            h('span', { class: 'form-attacks__damage' }, item.damage),
+            h(DiceIcon, {}),
+          ] : [subtitle && h('span', { class: 'action-btn__sub' }, subtitle)]),
         ]);
       }
       case 'spell_ids': {
@@ -133,8 +142,12 @@ export function PlayActions({ ui, character, config }) {
         ]);
       }
 
-      return h('div', { key: g.config.label, class: 'narrative-group' }, [
-        h('div', { class: 'section-header section-header--sub' }, g.config.label),
+      const isAttacks = asForm && g.config.source === 'character_actions';
+      const hasNumbers = isAttacks && g.items.some((item) => item.damage || item.attack_bonus != null);
+      return h('div', { key: g.config.label, class: `narrative-group${isAttacks ? ' form-attacks' : ''}` }, [
+        h('div', { class: `section-header section-header--sub${hasNumbers ? ' form-attacks__head' : ''}` }, [
+          g.config.label, hasNumbers && h('span', null, 'To hit'), hasNumbers && h('span', null, 'Damage'),
+        ]),
         buttonRow,
       ]);
     }),

@@ -172,7 +172,7 @@ export function ResourcePool({ ui, character, config }) {
       class: 'narrative-pool__value',
       'aria-live': 'polite',
       'aria-atomic': 'true',
-    }, valueLabel),
+    }, [h('span', { class: 'sr-only' }, `${label} `), valueLabel]),
     h('button', {
       type: 'button', class: 'dbt dbt--compact',
       'aria-label': `Decrease ${label}`,

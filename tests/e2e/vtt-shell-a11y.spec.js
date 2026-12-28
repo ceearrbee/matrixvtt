@@ -9,11 +9,11 @@
  */
 import { test, expect, waitForVttShell, openSettings, openGlobalMenu } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
+import { A11Y_TAGS } from './fixtures/a11y-tags.js';
 
 // Contrast is enforced: the token pairs are gated per-theme by
 // contrastTokens.test.js, and axe now runs color-contrast on the
 // rendered surfaces here rather than excluding it.
-const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
 test.describe('VTT shell - accessibility', () => {

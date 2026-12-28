@@ -28,7 +28,7 @@ import { StateManager } from './state/StateManager.js';
 import { createUI } from './ui/ui-methods.js';
 import { ChatIntegrator } from './chat-integrator.js';
 import { clientManagerHasSnapshot } from './utils/room-snapshot-probe.js';
-import { clearStalePendingSetup } from './state/campaign-listing.js';
+import { refreshListing } from './state/campaign-listing.js';
 import { clearMediaSession } from './utils/media-cache.js';
 
 initRemoteLogging();
@@ -106,8 +106,8 @@ export class MatrixVTTClient {
     }
     this.ui.render();
     if (!this.ui._forceWizard) {
-      clearStalePendingSetup(this.state).catch((err) => {
-        logger.warn('MatrixVTT', 'Could not clear pending_setup:', err?.message);
+      refreshListing(this.state).catch((err) => {
+        logger.warn('MatrixVTT', 'Could not refresh the campaign listing:', err?.message);
       });
     }
 

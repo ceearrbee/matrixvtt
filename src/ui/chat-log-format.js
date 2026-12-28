@@ -221,7 +221,7 @@ export function formatChatLogEntry(msg) {
   }
   if (msgtype === 'm.notice') {
     // OOC is the player talking, so it is dimmed and gets no speech bubble.
-    const html = `<span class="log-entry--ooc">((OOC)) <b>${name}</b>: ${renderChatBody(body, fmt)}</span>`;
+    const html = `<span class="log-entry--ooc">Out of character, <b>${name}</b>: ${renderChatBody(body, fmt)}</span>`;
     return { kind: LOG_KINDS.CHAT, html: html + gmOnlyTag(visibility) };
   }
   return { kind: LOG_KINDS.CHAT, html: formatSayLogBody(senderName, body, personaName, fmt, resolveEntity) + gmOnlyTag(visibility) };

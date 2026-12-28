@@ -165,7 +165,7 @@ describe('Item 3B: Show HP to players toggle respected everywhere', () => {
     );
     await announceHeal(chat, 'Goblin', 3, 5, 7, { showHp: false });
     expect(chat._send).toHaveBeenCalledWith(
-      '**Goblin** heals 3 HP.',
+      '**Goblin** regains 3 HP.',
       { vtt_action: expect.not.objectContaining({ hp: expect.anything() }) },
     );
 

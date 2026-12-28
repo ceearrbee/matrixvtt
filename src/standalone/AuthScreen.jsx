@@ -15,7 +15,7 @@ import { ELEMENT_REGISTER_URL } from './register-links.js';
 import { startOidcLogin } from './oidc-login.js';
 import { GuestJoin } from './GuestJoin.jsx';
 
-export function AuthScreen({ app, onLogin, externalError = '', invited = false }) {
+export function AuthScreen({ app, onLogin, externalError = '', invited = false, guests = false }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [ssoVisible, setSsoVisible] = useState(false);
@@ -40,7 +40,6 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
   const passwordRef = useRef(null);
   const accessTokenRef = useRef(null);
   const retryTimerRef = useRef(null);
-  const advancedRef = useRef(null);
   const probedTargetRef = useRef(null);
   const probeSeqRef = useRef(0);
 
@@ -224,7 +223,7 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
   return h('div', { class: 'auth-card' }, [
     invited && h('div', { id: 'invite-banner', class: 'auth-hint auth-hint--invite', role: 'status' }, [
       h('strong', null, 'You have been invited to a MatrixVTT campaign.'),
-      ' Sign in with your Matrix account. The GM may need to approve you first, and once they do you are in. No account? Use Create account below.',
+      ' Sign in, or use Create account below. The GM may need to approve you first, and once they do you are in.',
     ]),
     h('h2', { class: 'auth-heading' }, invited ? 'Sign in to join the campaign' : 'Sign in or create a free account'),
     h('form', { id: 'login-form', onSubmit: handleSubmit, novalidate: true }, [
@@ -233,7 +232,7 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
         h('label', { for: 'username' }, 'Username'),
         h('input', {
           id: 'username', class: 'form-input', type: 'text',
-          placeholder: '@you:matrix.org', required: true,
+          required: true,
           autocomplete: 'username', ref: usernameRef,
           disabled: passwordDisabled,
           onInput: (e) => syncActiveHs(e.target.value),
@@ -243,19 +242,6 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
           },
         }),
       ]),
-      h('div', { id: 'login-server-hint', class: 'settings-hint' }, [
-        `Server: ${activeHost} `,
-        h('button', {
-          type: 'button',
-          class: 'auth-hint__retry',
-          id: 'change-server-btn',
-          onClick: () => {
-            if (advancedRef.current) advancedRef.current.open = true;
-            hsUrlRef.current?.focus();
-          },
-        }, 'Change server'),
-      ]),
-
       h('div', { hidden: ssoOnly }, [
         h('label', { for: 'password' }, 'Password'),
         h('input', {
@@ -266,9 +252,10 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
       ]),
 
       ssoOnly && h('p', { id: 'sso-only-hint', class: 'auth-hint', role: 'status' },
-        oidc
+        [oidc
           ? `You sign in or create your account on ${activeHost}'s own page, then come back here.`
-          : 'This server uses single sign-on. You sign in on its own page.'),
+          : 'This server uses single sign-on. You sign in on its own page.',
+        ' If your account is on another server, change it under Advanced.']),
 
       probeFailed && h('div', { id: 'probe-failed-hint', class: 'auth-hint', role: 'status' }, [
         'Couldn\'t check this server\'s sign-in methods. ',
@@ -303,8 +290,9 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
             },
           }, 'Create account'),
 
-      h('details', { class: 'auth-advanced', ref: advancedRef }, [
+      h('details', { class: 'auth-advanced' }, [
         h('summary', null, 'Advanced'),
+        h('div', { id: 'login-server-hint', class: 'settings-hint' }, `Server: ${activeHost}`),
         h('label', { for: 'hs-url' }, 'Server address'),
         h('input', {
           id: 'hs-url', class: 'form-input', type: 'url',
@@ -324,7 +312,7 @@ export function AuthScreen({ app, onLogin, externalError = '', invited = false }
           loading ? 'Signing in…' : 'Sign in with token'),
       ]),
     ]),
-    invited && h(GuestJoin, { app }),
+    invited && guests && h(GuestJoin, { app }),
     h('p', { class: 'auth-beta-notice' }, [
       'Beta. Bugs and ideas: ',
       h('a', { href: matrixUrl(), target: '_blank', rel: 'noopener noreferrer' }, FEEDBACK_MATRIX),

@@ -63,7 +63,7 @@ describe('LibraryBrowser', () => {
   it('offers guides and clocks in the kind filter', () => {
     const { container } = render(h(LibraryBrowser, { ui: makeUi(), sources: [makePersonalSource()] }));
     const labels = [...container.querySelectorAll('#library-kind option')].map((o) => o.textContent);
-    expect(labels).toEqual(expect.arrayContaining(['Guides', 'Clocks']));
+    expect(labels).toEqual(expect.arrayContaining(['Adventures', 'Clocks']));
   });
 
   it('filters by kind', async () => {

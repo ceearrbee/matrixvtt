@@ -5,7 +5,7 @@ import * as uiConstants from '../utils/ui-constants.js';
 const TABLES = {
   ...Object.fromEntries(['STORAGE_KEYS', 'ENTITY_TYPES', 'INITIATIVE_MODES', 'DISPOSITIONS', 'EVENT_TYPES',
     'YJS_EVENT_TYPES', 'VTT_EVENTS', 'TABS', 'DEFAULTS'].map((k) => [k, constants[k]])),
-  ...Object.fromEntries(['HP_COLORS', 'MODAL_WIDTHS', 'FOG_MODES', 'TOKEN_COLORS', 'MARQUEE_MODES', 'MAP_COLORS']
+  ...Object.fromEntries(['HP_COLORS', 'MODAL_WIDTHS', 'FOG_MODES', 'TOKEN_COLORS', 'MARQUEE_MODES', 'MAP_COLORS', 'DRAW_COLORS']
     .map((k) => [k, uiConstants[k]])),
 };
 

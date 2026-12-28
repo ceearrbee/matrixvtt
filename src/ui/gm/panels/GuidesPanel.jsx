@@ -24,7 +24,7 @@ function statusOf(room) {
 function deleteGuide(ui, guide) {
   confirm(`Delete "${guide.name}" and its progress?`, () => {
     ui.state.removeGuide(guide.id).catch(showErrorNotification);
-  }, { title: 'Delete guide', confirmText: 'Delete guide', confirmClass: 'dbt--danger' });
+  }, { title: 'Delete adventure', confirmText: 'Delete adventure', confirmClass: 'dbt--danger' });
 }
 
 function GuideRow({ ui, guide, room }) {
@@ -41,7 +41,7 @@ function GuideRow({ ui, guide, room }) {
       h(SaveToLibraryButton, { ui, kind: LIBRARY_KIND.GUIDE, entity: guide }),
       h('button', {
         type: 'button', class: 'dbt dbt--compact', style: 'color:var(--color-text-danger)',
-        'aria-label': `Delete ${guide.name}`, title: 'Delete guide', onClick: () => deleteGuide(ui, guide),
+        'aria-label': `Delete ${guide.name}`, title: 'Delete adventure', onClick: () => deleteGuide(ui, guide),
       }, h(TrashIcon, {})),
     ]),
   ]);
@@ -55,9 +55,9 @@ export function GuidesPanel({ ui }) {
     h('button', {
       type: 'button', class: 'dbt dbt--sm btn-primary', style: 'margin-bottom:var(--space-lg);',
       onClick: () => showGuideEditor(ui), key: 'new',
-    }, 'New guide'),
+    }, 'New adventure'),
     guides.length === 0
-      ? h('div', { class: 'muted-small', style: 'text-align:center;margin-top:var(--space-3xl);', key: 'none' }, 'No guides yet')
+      ? h('div', { class: 'muted-small', style: 'text-align:center;margin-top:var(--space-3xl);', key: 'none' }, 'No adventures yet')
       : h('ul', { style: 'list-style:none;margin:0;padding:0;', key: 'list' },
         guides.map((guide) => h(GuideRow, { key: guide.id, ui, guide, room: progress.get(guide.id) }))),
   ]);

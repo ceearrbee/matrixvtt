@@ -8,6 +8,7 @@
 import { EVENT_TYPES } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { loadLatestSnapshot } from './yjsSnapshot.js';
+import { isGM } from './reader.js';
 import { readRoomCreators, withCreators } from './room-creators.js';
 
 // VTT entity state lives in Yjs. The syncer's only remaining job for
@@ -20,7 +21,12 @@ export function handleStateEvent(sm, event) {
   const isTombstone = !content || (typeof content === 'object' && Object.keys(content).length === 0);
   logger.log('MatrixIO', `← STATE ${type}`, { content });
   if (type === EVENT_TYPES.POWER_LEVELS) {
+    const wasGM = isGM(sm);
     sm.powerLevels = isTombstone ? null : withCreators(content, sm.roomCreators ?? []);
+    if (isGM(sm) === wasGM) return;
+    sm.refilterHidden?.();
+    // Everything with GM controls reads the settings, so a new object redraws it.
+    if (sm.settings) sm.settings = { ...sm.settings };
   }
 }
 

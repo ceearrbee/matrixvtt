@@ -45,7 +45,7 @@ const ALLOWED = {
   'ui/Settings.jsx': ['★'],
   'ui/EntityList.jsx': ['★'],
   // Reaction palettes: the emoji IS the reaction being sent.
-  'ui/LogPanel.jsx': ['👍', '👎', '❤', '😂'],
+  'ui/LogMessages.jsx': ['👍', '👎', '❤', '😂'],
   'ui/ThreadView.jsx': ['👍', '👎', '❤', '😂'],
   'ui/EmojiPicker.jsx': ['🎲', '🙂', '🌿', '🍕', '✈', '📚', '❤', '🏁'],
   // Status glyphs inside a message or a log line, never on a control.

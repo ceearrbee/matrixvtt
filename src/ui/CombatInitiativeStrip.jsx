@@ -15,7 +15,7 @@ import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { DndContext, closestCenter, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import {
-  SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy, useSortable,
+  SortableContext, horizontalListSortingStrategy, useSortable,
 } from '@dnd-kit/sortable';
 import { CSS as DndCSS } from '@dnd-kit/utilities';
 import { initiativeSignal, tokensSignal } from '../state/signals.js';
@@ -30,7 +30,6 @@ import { getHPZone } from '../utils/format.js';
 import { TOKEN_COLORS } from '../utils/ui-constants.js';
 import { dropForPlayer } from './handout-readers.js';
 import { bannerOwnsTurnControls } from './combat/your-turn.js';
-import { useIsMobile } from './useIsMobile.js';
 import { harmSummary } from './harm-summary.js';
 
 const REORDER_HINT_ID = 'combat-init-strip-reorder-hint';
@@ -59,7 +58,7 @@ function rowKey(entry, i) {
   return entry.token_id || `${entry.name || 'unknown'}-${entry.initiative ?? i}`;
 }
 
-function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved }) {
+function StripRow({ ui, entry, index, count, isCurrent, isGM, Card, onMoved }) {
   const id = rowKey(entry, index);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !isGM });
@@ -70,6 +69,10 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved 
   const otherHarm = showHp && entry.hp_max == null && token ? harmSummary(ui.state.settings?.systemConfig, token) : null;
 
   const onKeyDown = (e) => {
+    if (Card && e.key === 'Enter' && e.target === e.currentTarget) {
+      e.currentTarget.querySelector('.name-card__open')?.click();
+      return;
+    }
     const target = keyReorderTarget(e.key, index, count);
     if (target === null) return;
     e.preventDefault();
@@ -77,7 +80,7 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved 
     ui.reorderInitiative?.(index, target);
   };
 
-  const canRoll = vertical && canRollInitiative(entry, token, isGM, ui.state.widgetManager?.userId);
+  const canRoll = Card && canRollInitiative(entry, token, isGM, ui.state.widgetManager?.userId);
   const rowRef = useRef(/** @type {HTMLElement | null} */ (null));
   const couldRoll = useRef(canRoll);
   // The Roll button leaves once rolled, and takes the focus with it. A GM's row takes it, a player's row cannot, so the strip does.
@@ -109,7 +112,7 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved 
     ...dropForPlayer(ui, token?.owner_user_id),
     ...gmProps,
   }, [
-    h(Avatar, {
+    Card ? h(Card, { ui, entry, token, large: isCurrent }) : [h(Avatar, {
       imageUrl: token?.image_url,
       name: entry.name,
       color: token?.color || TOKEN_COLORS.BODY_FALLBACK,
@@ -119,7 +122,7 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved 
     showHp && entry.hp_max != null && h('span', { class: 'combat-init-strip__hp' },
       `${entry.hp_current ?? '?'}/${entry.hp_max}`),
     showHp && entry.hp_max != null && h(HpBar, { entry, color }),
-    otherHarm && h('span', { class: 'combat-init-strip__hp' }, otherHarm),
+    otherHarm && h('span', { class: 'combat-init-strip__hp' }, otherHarm)],
     canRoll && h('button', {
       type: 'button',
       class: 'dbt dbt--compact combat-init-strip__roll',
@@ -132,14 +135,12 @@ function StripRow({ ui, entry, index, count, isCurrent, isGM, vertical, onMoved 
   ]);
 }
 
-export function CombatInitiativeStrip({ ui, vertical = false, inFolder = false }) {
+/** @param {{ ui: any, Card?: any, inFolder?: boolean }} props `Card` draws each combatant in Table, where the rows are name cards. */
+export function CombatInitiativeStrip({ ui, Card = null, inFolder = false }) {
   initiativeSignal.value;
   tokensSignal.value;
   const listRef = useRef(null);
   const moved = useRef(null);
-  // phone.css lays the vertical strip's rows out along the foot of the map.
-  const phone = useIsMobile();
-  const horizontal = !vertical || phone;
   // A finger must hold first, so that a swipe along the strip scrolls it.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -158,14 +159,19 @@ export function CombatInitiativeStrip({ ui, vertical = false, inFolder = false }
   });
 
   const init = ui?.state?.initiative;
+  // A long row of cards scrolls, so the card with the turn comes into view.
+  useEffect(() => {
+    if (Card) listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [!!Card, init?.active, init?.current_index]);
+
   if (!init?.active) return null;
 
   const { order = [], current_index, round } = init;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;
   const visible = filterVisibleOrder(ui?.state, order, isGM);
   const myTurn = typeof ui?._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
-  // The vertical strip sits in Table, where the turn marker ends turns.
-  const canEndTurn = !vertical && (isGM || (myTurn && !bannerOwnsTurnControls(ui?.state, init)));
+  // In Table the rows are name cards, and the turn marker ends turns.
+  const canEndTurn = !Card && (isGM || (myTurn && !bannerOwnsTurnControls(ui?.state, init)));
   const onMoved = (id, from) => { moved.current = { id, from }; };
 
   const onDragEnd = ({ active, over }) => {
@@ -192,11 +198,11 @@ export function CombatInitiativeStrip({ ui, vertical = false, inFolder = false }
       h('span', { id: 'turn-timer', class: 'turn-timer combat-init-strip__timer' }, '0:00'),
     ]),
     isGM && h('span', { id: REORDER_HINT_ID, class: 'sr-only' },
-      'To change the order, drag or use the arrow keys.'),
+      `To change the order, drag or use the arrow keys.${Card ? ' Enter opens the sheet.' : ''}`),
     h(DndContext, { sensors, collisionDetection: closestCenter, onDragEnd, accessibility: { announcements } },
       h(/** @type {any} */ (SortableContext), {
         items: visible.map(({ entry, index }) => rowKey(entry, index)),
-        strategy: horizontal ? horizontalListSortingStrategy : verticalListSortingStrategy,
+        strategy: horizontalListSortingStrategy,
       },
         h('ol', { ref: listRef, class: 'combat-init-strip__list', role: 'list' },
           visible.map(({ entry, index }) => h(StripRow, {
@@ -207,7 +213,7 @@ export function CombatInitiativeStrip({ ui, vertical = false, inFolder = false }
             count: visible.length,
             isCurrent: index === current_index,
             isGM,
-            vertical,
+            Card,
             onMoved,
           }))))),
     !inFolder && h('div', { class: 'combat-init-strip__actions', 'data-tour': 'combat-actions' }, [

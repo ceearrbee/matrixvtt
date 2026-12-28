@@ -112,6 +112,15 @@ function resolveSkills(character, ruleset) {
   return skills.map((skill) => ({ ...skill, bonus: calcSkillBonus(ui, character, skill, profBonus) }));
 }
 
+/** The saves tied to an attribute. The sheet's own number wins, since it counts proficiency. */
+function resolveSaves(character, ruleset) {
+  return (ruleset?.saves ?? []).filter((save) => save.attribute).map((save) => ({
+    key: save.key,
+    label: `${save.label} save`,
+    bonus: character?.saving_throws?.[save.key] ?? calcModifier(ruleset, character?.attributes?.[save.attribute] ?? 10),
+  }));
+}
+
 /**
  * Entries of a `tagged_list` sheet section that has a `row_action`, such
  * as aspects to invoke. `available` is false when the points ran out.
@@ -131,6 +140,7 @@ const SOURCES = {
   ruleset_common_actions:  (_config, ctx) => resolveRulesetCommonActions(ctx.ruleset),
   attributes:              (_config, ctx) => attributeReadouts(ctx.ruleset, ctx.character),
   skills:                  (_config, ctx) => resolveSkills(ctx.character, ctx.ruleset),
+  saves:                   (_config, ctx) => resolveSaves(ctx.character, ctx.ruleset),
   tagged_list:             (config, ctx) => resolveTaggedList(ctx.character, ctx.ruleset, config.field),
 };
 

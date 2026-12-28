@@ -1,20 +1,23 @@
-/** The GM's side of the Table look: putting a map away, looking alone, dragging past the screen, fog and axe. */
+/** The GM's side of the Table look: putting a map away, looking alone, dragging onto the map, fog and axe. */
 import { test, expect, seedPage, waitForVttReady } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
+import { A11Y_TAGS } from './fixtures/a11y-tags.js';
 
-const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 const PLAYER = '@playwright-two:fake.matrix.test';
 
-// The standing screen and its edge folder are the desktop layout. table-phone.spec.js covers the phone.
+// The shelf is the desktop layout. table-phone.spec.js covers the phone.
 test.use({ viewport: { width: 1280, height: 800 } });
 
-async function openScreen(page, theme = 'dark') {
+/** Opens an object from the shelf. */
+const take = (page, name) => page.getByRole('navigation', { name: 'Your things' }).getByRole('button', { name, exact: true }).click();
+
+async function openMaps(page, theme = 'dark') {
   await page.addInitScript((t) => {
     localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'table', theme: t }));
   }, theme);
   await page.goto('app.html');
-  await expect(page.locator('.gm-screen')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('navigation', { name: 'Your things' })).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(() => !!window.matrixVTTClient?.state?.npcs?.size, null, { timeout: 15_000 });
   await page.evaluate(async () => {
     const { state } = window.matrixVTTClient;
@@ -25,8 +28,12 @@ async function openScreen(page, theme = 'dark') {
     state.selectedToken = 'tok-orc';
     state.selectedNPCId = 'npc-orc';
   });
+  await take(page, 'Maps & handouts');
   await expect(page.getByText('The drains')).toBeVisible();
 }
+
+// The folder lies over the left of the map, so papers go to its right side.
+const OPEN_MAP = { targetPosition: { x: 660, y: 420 } };
 
 const roomMap = (page) => page.evaluate(() => window.matrixVTTClient.state.settings.active_map_id);
 
@@ -36,13 +43,13 @@ async function blockingViolations(page) {
     .map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`);
 }
 
-test.describe('GM screen', () => {
+test.describe('GM table', () => {
   test('a map put away opens the book, and the keyboard puts it down again', async ({ page }) => {
-    await openScreen(page);
+    await openMaps(page);
     await page.getByRole('button', { name: 'Put away Playwright Map' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.notebook')).toHaveAttribute('data-open', 'true');
-    await expect(page.locator('.edge-folder')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Map tools' })).toHaveCount(0);
     expect(await roomMap(page)).toBeNull();
     await page.getByRole('button', { name: 'Put down Playwright Map' }).focus();
     await page.keyboard.press('Enter');
@@ -51,7 +58,7 @@ test.describe('GM screen', () => {
   });
 
   test('looking at a map leaves the room where it is', async ({ page }) => {
-    await openScreen(page);
+    await openMaps(page);
     await page.getByRole('button', { name: 'Put away Playwright Map' }).click();
     await page.getByRole('button', { name: 'Look at The drains' }).click();
     await expect(page.locator('.map-preview-banner')).toContainText('Looking at The drains. Players see no map.');
@@ -60,23 +67,44 @@ test.describe('GM screen', () => {
     await expect(page.locator('.notebook')).toHaveAttribute('data-open', 'true');
   });
 
-  test('a paper dragged past the screen is shown, and one dropped behind it is not', async ({ page }) => {
-    await openScreen(page);
+  for (const theme of ['light', 'dark', 'high-contrast']) {
+    test(`People and the guide pass axe, and a name opens the sheet, ${theme} theme`, async ({ page }) => {
+      await openMaps(page, theme);
+      await take(page, 'People');
+      const people = page.getByRole('region', { name: 'People' });
+      await expect(people.getByRole('heading', { level: 3 })).toHaveText(['Party', 'NPCs']);
+      expect(await blockingViolations(page)).toEqual([]);
+      await people.getByRole('button', { name: 'Orc War Boss', exact: true }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.full-sheet .npc-sheet')).toContainText('Orc War Boss');
+      await expect(people).toHaveCount(0);
+      await page.locator('.full-sheet').getByText('More', { exact: true }).click();
+      await expect(page.locator('.full-sheet').getByRole('button', { name: 'Act as Orc War Boss' })).toBeVisible();
+      expect(await blockingViolations(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await take(page, 'Guide');
+      await expect(page.getByRole('searchbox', { name: 'Search the guide' })).toBeVisible();
+      expect(await blockingViolations(page)).toEqual([]);
+    });
+  }
+
+  test('a paper dragged onto the map is shown, and one dropped on the folder is not', async ({ page }) => {
+    await openMaps(page);
     const row = (name) => page.locator('.show-row', { hasText: name });
     const shown = () => page.evaluate(() => window.matrixVTTClient.state.handouts.get('h1').visible_to_players);
-    await row('Letter').locator('small').dragTo(page.getByRole('region', { name: 'Notes' }));
+    await row('Letter').locator('small').dragTo(page.locator('.open-thing .gm-paper__title'));
     expect(await shown()).toBe(false);
-    await row('Letter').locator('small').dragTo(page.locator('#map-canvas'));
+    await row('Letter').locator('small').dragTo(page.locator('#map-canvas'), OPEN_MAP);
     await expect(row('Letter')).toContainText('Everyone can read it');
     expect(await shown()).toBe(true);
     await expect(page.locator('.notebook')).toContainText('You show Letter.');
-    await row('The drains').locator('small').dragTo(page.locator('#map-canvas'));
+    await row('The drains').locator('small').dragTo(page.locator('#map-canvas'), OPEN_MAP);
     await expect(row('The drains')).toContainText('Everyone sees it');
     expect(await roomMap(page)).toBe('drains');
   });
 
   test('a letter dropped on a name card reaches that player alone, and lies folded for them', async ({ page }) => {
-    await openScreen(page);
+    await openMaps(page);
     const mara = '@mara:fake.matrix.test';
     await page.evaluate(async (userId) => {
       const { state } = window.matrixVTTClient;
@@ -84,10 +112,10 @@ test.describe('GM screen', () => {
       await state.updateCharacter('chr-aria', { ...state.characters.get('chr-aria'), player_user_id: userId });
     }, mara);
     const row = page.locator('.show-row', { hasText: 'Letter' });
-    await row.locator('small').dragTo(page.locator(`.party-card[data-player-id="${mara}"]`));
+    await row.locator('small').dragTo(page.locator(`[data-player-id="${mara}"]`));
     await expect(row).toContainText('Only Mara can read it');
     await expect(page.locator('.notebook')).toContainText('You give Letter to Mara.');
-    await expect(page.locator('.gm-screen')).not.toHaveAttribute('data-dragging');
+    await expect(page.locator('.open-thing')).not.toHaveAttribute('data-dragging');
     await row.getByRole('button', { name: 'Take back Letter' }).click();
     await row.getByRole('button', { name: 'Give Letter' }).click();
     expect(await blockingViolations(page)).toEqual([]);
@@ -101,6 +129,12 @@ test.describe('GM screen', () => {
       state.powerLevels = { ...state.powerLevels, users: { [me]: 0 } };
       state.settings = { ...state.settings };
     });
+    // The notes on the map wait while the folder lies over them.
+    await expect(page.locator('.room-notice')).toBeHidden();
+    await page.getByRole('button', { name: 'Close Maps & handouts' }).click();
+    // The picker opens for a player without a character, after the privacy notice.
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
+    await page.getByRole('button', { name: 'Close Choose a character' }).click();
     const letter = page.locator('.letter');
     await expect(letter).toContainText('From the GM, for you alone');
     expect(await blockingViolations(page)).toEqual([]);
@@ -110,29 +144,29 @@ test.describe('GM screen', () => {
     expect(await blockingViolations(page)).toEqual([]);
   });
 
-  test('fog leaves the folder sheet for Add when it is turned off', async ({ page }) => {
-    await openScreen(page);
-    await page.getByRole('tab', { name: 'Map' }).click();
-    const fog = page.locator('.map-setup').getByRole('button', { name: 'Fog', exact: true });
+  test('fog stays in the tray when turned off and on', async ({ page }) => {
+    await openMaps(page);
+    await take(page, 'Map tools');
+    const fog = page.locator('.map-tray').getByRole('button', { name: 'Fog', exact: true });
     await fog.click();
     const strip = page.getByRole('group', { name: 'Fog controls' });
+    await expect(strip).toBeVisible();
     await strip.getByRole('button', { name: 'Fog', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Turn fog off' }).click();
     await strip.getByRole('button', { name: 'Close fog controls' }).click();
-    await expect(fog).toHaveCount(0);
-    await page.getByRole('button', { name: 'Add to this map' }).click();
-    await page.getByRole('menuitem', { name: 'Fog' }).click();
-    await expect(fog).toBeVisible();
+    await take(page, 'Map tools');
+    await fog.click();
     await expect(strip).toBeVisible();
   });
 
   for (const theme of ['dark', 'light']) {
     test(`passes axe with the fog controls, a menu and the book open, ${theme} theme`, async ({ page }) => {
-      await openScreen(page, theme);
-      await page.getByRole('tab', { name: 'Map' }).click();
-      await page.locator('.map-setup').getByRole('button', { name: 'Fog', exact: true }).click();
-      await page.getByRole('button', { name: 'Add to this map' }).click();
+      await openMaps(page, theme);
+      await take(page, 'Map tools');
+      await page.locator('.map-tray').getByRole('button', { name: 'Fog', exact: true }).click();
+      await take(page, 'Map tools');
       expect(await blockingViolations(page)).toEqual([]);
-      await page.keyboard.press('Escape');
+      await take(page, 'Maps & handouts');
       await page.getByRole('button', { name: 'Put away Playwright Map' }).click();
       await expect(page.locator('.notebook')).toHaveAttribute('data-open', 'true');
       expect(await blockingViolations(page)).toEqual([]);
@@ -179,7 +213,8 @@ test('a player cannot find or target a monster in fog', async ({ page, context }
   await player.keyboard.press('Escape');
   await expect(player.locator('#command-palette')).toHaveCount(0);
 
-  await player.getByRole('button', { name: /^Quarterstaff/ }).click();
-  await expect(player.locator('#attack-target option')).toHaveText(['Goblin Scout']);
+  await take(player, 'Cards');
+  await player.locator('.hand').getByRole('button', { name: /^Quarterstaff/ }).click();
+  await expect(player.locator('#attack-target option')).toHaveText(['Choose a target', 'Goblin Scout']);
   await player.close();
 });

@@ -63,6 +63,16 @@ export const MAP_COLORS = Object.freeze({
   LOOT_TOKEN: '#a98b5d',
 });
 
+// The pens of the Table look's tray. They match the counters in its picture.
+export const DRAW_COLORS = Object.freeze({
+  RED: MAP_COLORS.DRAW_DEFAULT,
+  BLUE: '#2f74d0',
+  GREEN: '#2f9e63',
+  YELLOW: '#f0bd32',
+  BLACK: '#24262a',
+  WHITE: '#ffffff',
+});
+
 // Whether the map toolbar shows text next to its icons. Auto decides by
 // touch and screen width.
 export const TOOLBAR_LABELS = Object.freeze({

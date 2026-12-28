@@ -44,7 +44,7 @@ describe('<GuidesPanel>', () => {
 
   it('shows an empty state', async () => {
     await mount();
-    expect(host.textContent).toMatch(/no guides yet/i);
+    expect(host.textContent).toMatch(/no adventures yet/i);
   });
 
   it('lists each guide with its pace and whether it is running', async () => {
@@ -86,9 +86,9 @@ describe('<GuidesPanel>', () => {
     expect(ui.state.resetGuideProgress).toHaveBeenCalledWith('a');
   });
 
-  it('opens the editor empty for New guide', async () => {
+  it('opens the editor empty for New adventure', async () => {
     await mount();
-    await act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'New guide').click());
+    await act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'New adventure').click());
     expect(showGuideEditor).toHaveBeenCalledWith(ui);
   });
 

@@ -9,7 +9,7 @@
  * is that an edit made in one page reaches the other and lands in its
  * runtime state.
  */
-import { test, expect, seedPage, waitForVttReady, openMapPane, showMobilePane } from './fixtures/logged-in.js';
+import { test, expect, seedPage, waitForVttReady, openMapPane, openGlobalMenu, showMobilePane } from './fixtures/logged-in.js';
 
 const SECOND_USER = '@playwright-two:fake.matrix.test';
 const THIRD_USER = '@bystander:fake.matrix.test';
@@ -156,5 +156,33 @@ test.describe('two browsers converge', () => {
 
     await bystander.close();
     await other.close();
+  });
+
+  test('a player pauses without a name, a reload keeps it, and the GM resumes', async ({ page, context }) => {
+    const player = await context.newPage();
+    await seedPage(player, { userId: SECOND_USER, displayName: 'Playwright Two' });
+    await waitForVttReady(page);
+    await openGlobalMenu(player);
+    await player.waitForFunction(() => window.matrixVTTClient?.clientManager?._client?.status === 'connected');
+
+    await player.getByRole('menuitem', { name: 'Pause the game' }).click();
+    const strip = page.getByRole('region', { name: 'Pause' });
+    await expect(strip).toContainText('The game is paused');
+    await expect(page.locator('#vtt-sr-critical')).toHaveText('The game is paused.');
+    await expect(player.getByRole('region', { name: 'Pause' }).getByRole('button')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify(window.matrixVTTClient.ui.activityLog))).not.toMatch(/playwright/i);
+
+    const sent = await player.evaluate(() => window.__VTT_E2E_SENT_EVENTS.find((e) => e.type === 'com.vtt.action'));
+    await page.addInitScript((e) => {
+      window.__VTT_E2E_CONFIG = Object.assign(window.__VTT_E2E_CONFIG || {}, { timeline: [e] });
+    }, { ...sent, sender: SECOND_USER, event_id: '$paused', origin_server_ts: 1 });
+    await waitForVttReady(page);
+    await expect(strip).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('Playwright Two');
+
+    await strip.getByRole('button', { name: 'Resume' }).click();
+    await expect(strip).toHaveCount(0);
+    await expect(player.getByRole('region', { name: 'Pause' })).toHaveCount(0);
+    await player.close();
   });
 });

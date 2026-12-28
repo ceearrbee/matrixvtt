@@ -44,6 +44,7 @@ describe('saveSettings preserves fields outside the form', () => {
       state: {
         settings: { name: 'Old', system: 'dnd5e', active_map_id: 'map-7', grid_px: 40 },
         updateSettings,
+        isGM: () => true,
       },
       _syncDisplayName: vi.fn(),
     };

@@ -19,6 +19,8 @@ import { createStage, destroyStage, resizeStage, syncStageTransform, fitToViewpo
 import { setupLayers } from './map/setup-layers.js';
 import { setupTools, buildStroke } from './map/input/tools.js';
 import { cancelBrushStroke } from './map/actions/fog-brush.js';
+import { strokeCancel } from './map/input/strokes.js';
+import { forgetFirstTap } from './map/input/two-taps.js';
 import { tokenCentre } from './map/token-geometry.js';
 import { gridTypeOf } from './utils/grid-coords.js';
 import { playActionFloat } from './map/actions/action-float.js';
@@ -30,6 +32,7 @@ import {
 } from './map/token-selection.js';
 import { attachMapActions } from './map/map-actions-wiring.js';
 import { panToToken } from './map/layers/tokens.js';
+import { frameView } from './map/frame-token.js';
 import { getActiveCombatantRingAlpha } from './map/layers/token-group.js';
 import { prefersReducedMotion } from './utils/reduced-motion.js';
 import { FrameBatcher } from './state/YjsSignalBridge.js';
@@ -39,11 +42,6 @@ import { sendEphemeralEvent } from './utils/ephemeral-events.js';
 import { syncActiveMapTool } from './map/tool-groups.js';
 
 const TURN_PULSE_FRAME_MS = 50;
-
-export const MAP_RENDERER_DEFAULTS = {
-  drawColor: MAP_COLORS.DRAW_DEFAULT,
-  drawWidth: 3,
-};
 
 export class MapRenderer {
   /**
@@ -61,6 +59,8 @@ export class MapRenderer {
     this.panX = 0;
     this.panY = 0;
     this.activeTool = 'pointer';
+    this.drawColor = MAP_COLORS.DRAW_DEFAULT;
+    this.drawWidth = 3;
     this.selectedToken = null;
 
     this.areaSelectionMode = null;
@@ -87,6 +87,8 @@ export class MapRenderer {
     // so resize() preserves their framing instead of clobbering it.
     this._lastFittedMapId = null;
     this._userFramedViewport = false;
+    /** @type {string | null} */
+    this._framedToken = null;
 
     // Populated by setupLayers() - declared here so JSDoc / tsc see
     // them as instance fields rather than dynamic any.
@@ -144,6 +146,8 @@ export class MapRenderer {
 
     this._onThemeChange = () => { this._colors = readThemeColors(this.host); this.render(); };
     window.addEventListener(VTT_EVENTS.THEME_CHANGE, this._onThemeChange);
+    this._systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    this._systemTheme.addEventListener('change', this._onThemeChange);
 
     this._disposeFitEffect = effect(() => {
       const id = activeMapIdSignal.value;
@@ -151,7 +155,7 @@ export class MapRenderer {
       if (id && id !== this._lastFittedMapId && maps.get(id)) {
         this._lastFittedMapId = id;
         this._userFramedViewport = false;
-        fitToViewport(this);
+        frameView(this);
       }
     });
 
@@ -177,6 +181,7 @@ export class MapRenderer {
 
   destroy() {
     window.removeEventListener(VTT_EVENTS.THEME_CHANGE, this._onThemeChange);
+    this._systemTheme.removeEventListener('change', this._onThemeChange);
     window.removeEventListener('resize', this._onResize);
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
@@ -198,17 +203,24 @@ export class MapRenderer {
     destroyStage(this);
   }
 
-  updateThemeColors() { this._colors = readThemeColors(this.host); }
-
   /** Manually re-frame the active map (resets the user-framed flag). */
   fitToViewport() {
+    this._framedToken = null;
     this._userFramedViewport = false;
     fitToViewport(this);
   }
 
+  /** Go close to a token until the user moves the map, or back to the whole map with null. */
+  frameToken(tokenId) {
+    if (!tokenId && !this._framedToken) return;
+    this._framedToken = tokenId;
+    this._userFramedViewport = false;
+    frameView(this);
+  }
+
   resize() {
     resizeStage(this);
-    if (!this._userFramedViewport) fitToViewport(this);
+    if (!this._userFramedViewport) frameView(this);
     this.render();
   }
 
@@ -246,7 +258,12 @@ export class MapRenderer {
   }
 
   setTool(name) {
-    if (this._fogBrush && name !== this.activeTool) cancelBrushStroke(this);
+    if (name !== this.activeTool) {
+      if (this._fogBrush) cancelBrushStroke(this);
+      strokeCancel();
+      forgetFirstTap();
+      this._measureStart = this._measureEnd = null;
+    }
     this.activeTool = name;
     this._connectFrom = null;
     syncActiveMapTool(name);
@@ -302,7 +319,7 @@ export class MapRenderer {
     this.render();
   }
 
-  panToToken(tokenId) { panToToken(this, tokenId); }
+  panToToken(tokenId, options) { panToToken(this, tokenId, options); }
 
   zoomIn()  { this._zoomAroundCentre(ZOOM_STEP); }
   zoomOut() { this._zoomAroundCentre(1 / ZOOM_STEP); }

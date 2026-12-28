@@ -81,7 +81,7 @@ export function ClocksPanel({ ui }) {
         placeholder: 'Clock name', 'aria-label': 'Clock name', autocomplete: 'off',
       }),
       h('select', {
-        id: 'clock-segments-input', name: 'segments', class: 'form-input', 'aria-label': 'Segments', defaultValue: '6',
+        id: 'clock-segments-input', name: 'segments', class: 'form-input', style: 'width:auto;', 'aria-label': 'Segments', defaultValue: '6',
       }, SEGMENT_CHOICES.map((n) => h('option', { key: n, value: String(n) }, `${n} segments`))),
       h('button', { type: 'submit', class: 'dbt dbt--sm btn-primary' }, 'Add clock'),
     ]),

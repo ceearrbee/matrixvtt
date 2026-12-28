@@ -3,6 +3,8 @@ import { esc } from '../../utils/domHelpers.js';
 import { LOG_KINDS } from '../../utils/constants.js';
 import { isAttack } from '../play-actions/sources.js';
 import { invokeEntry } from '../narrative/invoke.js';
+import { typedModifier } from '../dice-helpers.js';
+import { checkResult } from '../../engine/outcomes.js';
 import { changeTotal, openCheck } from './felt.js';
 
 /** Ends the public message of a card that had sunk. */
@@ -17,12 +19,14 @@ function tell(ui, message, note) {
 
 function rollAttack(ui, character, attack, note) {
   const combat = ui.state.settings?.systemConfig?.combat;
-  const bonus = attack.attack_bonus ?? 0;
+  const template = ui._getRollFormula('attack');
+  const typed = typedModifier(template);
+  const bonus = (attack.attack_bonus ?? 0) + typed.value;
   const score = attack.attack_die ?? combat?.attack_die?.default;
-  const formula = ui._expandFormula(ui._getRollFormula('attack'), { bonus, mod: bonus, score });
+  const formula = ui._expandFormula(template, { bonus, mod: bonus, score });
   // With no defense number the bands judge the roll alone. Otherwise the target is not known.
   const unjudged = combat?.defenseKey !== null;
-  ui._fireFormulaRoll(formula, `${attack.name} attack`, { characterId: character.id, note, unjudged });
+  ui._fireFormulaRoll(formula, [`${attack.name} attack`, typed.name].filter(Boolean).join(', '), { characterId: character.id, note, unjudged });
 }
 
 // The bonus goes to the character's roll on the felt, or waits for the next one.
@@ -30,7 +34,10 @@ function invoke(ui, character, { action, name }, note) {
   const roll = action.modifier ? openCheck(character) : null;
   if (!roll) return invokeEntry(ui, character, action, name, { note });
   const newTotal = roll.check.total + action.modifier;
-  invokeEntry(ui, character, action, name, { note, newTotal, secret: roll.visibility !== 'public' });
+  const secret = roll.visibility !== 'public';
+  const { request } = roll.check;
+  const result = request && !secret && checkResult(ui.state.settings?.systemConfig, newTotal, { target: request.target });
+  invokeEntry(ui, character, action, name, { note: [result, note].filter(Boolean).join(', '), newTotal, secret });
   changeTotal(newTotal);
 }
 
@@ -56,12 +63,9 @@ export async function playCard(ui, character, card, { token, inFight, anyway }) 
   else if (source === 'skills') ui.rollSkillCheck(item.label, item.bonus, character, note);
   else if (source === 'tagged_list') invoke(ui, character, item, note);
   else if (source === 'spell_ids') {
-    if (note) await tell(ui, `${character.name} casts ${card.name}`, note);
-    await ui.castSpell(item.id, character.id, { anyway });
-  } else {
-    if (source === 'inventory_consumables') await ui.consumeItem(item.id);
-    if (source !== 'inventory_consumables' || note) await tell(ui, `${character.name} uses ${card.name}`, note);
-  }
+    await ui.castSpell(item.id, character.id, { anyway, note });
+  } else if (source === 'inventory_consumables') await ui.consumeItem(item.id, { note });
+  else await tell(ui, `${character.name} uses ${card.name}`, note);
 
   if (cost) await ui.markCombatActionUsed(token.id, cost, card.uses);
 }

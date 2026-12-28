@@ -4,10 +4,14 @@
  * active phase.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+
+const locked = vi.hoisted(() => ({ journal: false }));
+vi.mock('../ui/guides/guide-view.js', async (original) => ({ ...(await original()), isAreaLocked: () => locked.journal }));
+
 import { h } from 'preact';
 import { render, cleanup, fireEvent } from '@testing-library/preact';
 import { MobileTabBar } from '../ui/MobileTabBar.jsx';
-import { mobilePaneSignal, mobilePaneChosenSignal, tablePhaseSignal } from '../state/ui-signals.js';
+import { mobilePaneSignal, mobilePaneChosenSignal, tablePhaseSignal, openIconRailDrawerSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
 
 function makeUi(isGM = false) {
@@ -19,6 +23,8 @@ afterEach(() => {
   mobilePaneSignal.value = 'chat';
   mobilePaneChosenSignal.value = false;
   tablePhaseSignal.value = UI_MODES.NARRATIVE;
+  openIconRailDrawerSignal.value = null;
+  locked.journal = false;
 });
 
 describe('MobileTabBar', () => {
@@ -34,6 +40,20 @@ describe('MobileTabBar', () => {
     const { getByLabelText } = render(h(MobileTabBar, { ui: makeUi() }));
     fireEvent.click(getByLabelText('Map'));
     expect(mobilePaneSignal.value).toBe('map');
+  });
+
+  it.each([[false, 'journal'], [true, 'scenes']])('Journal opens a page when none is open (journal locked: %s)', (journal, drawer) => {
+    locked.journal = journal;
+    const { getByLabelText } = render(h(MobileTabBar, { ui: makeUi() }));
+    fireEvent.click(getByLabelText('Journal'));
+    expect(openIconRailDrawerSignal.value).toBe(drawer);
+  });
+
+  it('Journal keeps the page that is open', () => {
+    openIconRailDrawerSignal.value = 'menu';
+    const { getByLabelText } = render(h(MobileTabBar, { ui: makeUi() }));
+    fireEvent.click(getByLabelText('Journal'));
+    expect(openIconRailDrawerSignal.value).toBe('menu');
   });
 
   it('records that the user chose a pane', () => {

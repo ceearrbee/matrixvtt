@@ -16,6 +16,8 @@ import { logger } from '../utils/logger.js';
 import { setTurnFlag } from './notify/tab-signal.js';
 import { announceMyTurn } from './notify/announce-turn.js';
 import { watchKnocks } from './notify/knock-notice.js';
+import { watchMoves } from './notify/announce-moves.js';
+import { watchChanges } from './notify/announce-changes.js';
 import { esc } from '../utils/domHelpers.js';
 import {
   settingsSignal, initiativeSignal, charactersSignal, activeMapIdSignal,
@@ -47,6 +49,8 @@ export function registerStateEffects(ui) {
     _initiativeEffect(ui),
     _clearSelectionOnMapChange(),
     watchKnocks(ui),
+    watchMoves(ui),
+    watchChanges(ui),
   ];
   return () => disposers.forEach((d) => d());
 }
@@ -117,10 +121,10 @@ function _initiativeEffect(ui) {
               ui._log(LOG_KINDS.COMBAT, `Round ${init.round} - <b>${esc(cur?.name || '?')}</b>'s turn`, {
                 action: buildVttAction(ACTION_TYPES.TURN, { round: init.round, turn_token_id: cur?.token_id }),
               });
-              ui._announce(`${cur?.name || '?'}'s turn`);
+              ui._announce(`Round ${init.round}. ${cur?.name || '?'}'s turn.`);
             }
             ui._startTurnTimer();
-            if (canSeeCur && cur?.token_id) ui.mapRenderer?.panToToken(cur.token_id);
+            if (canSeeCur && cur?.token_id) ui.mapRenderer?.panToToken(cur.token_id, { onlyIfHidden: true });
             const mine = !!ui._isMyCombatTurn?.();
             setTurnFlag(mine);
             if (mine && !wasMyTurn) announceMyTurn(ui, cur?.name);

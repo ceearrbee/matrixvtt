@@ -15,7 +15,7 @@
 import { h } from 'preact';
 import { useStorageSubscription } from './hooks/use-storage.js';
 import { IconRail } from './IconRail.jsx';
-import { useMediaQuery } from './hooks/use-media-query.js';
+import { useIsMobile } from './useIsMobile.js';
 import { layoutModeSignal, leftRailCollapsedSignal } from '../state/ui-signals.js';
 import { LAYOUT_MODES, ICON_RAIL_DRAWERS, STORAGE_KEYS } from '../utils/constants.js';
 import { ScenesDrawer, JournalDrawer } from './index-sections.js';
@@ -67,12 +67,8 @@ function serializeOpen(value) {
   return JSON.stringify(value ?? DEFAULT_OPEN);
 }
 
-// Matches the ≤768px block in styles.css that used to hide the
-// accordion; a phone has no room for the always-expanded form.
-const COMPACT_QUERY = '(max-width: 768px)';
-
 export function LeftIndex({ ui }) {
-  const compactViewport = useMediaQuery(COMPACT_QUERY);
+  const compactViewport = useIsMobile();
   const iconLayout = layoutModeSignal.value === LAYOUT_MODES.ICON;
   const collapsed = leftRailCollapsedSignal.value;
   const isGM = typeof ui?.state?.isGM === 'function' ? ui.state.isGM() : false;

@@ -131,8 +131,8 @@ describe('MatrixVTTClient', () => {
   });
 
   it('clears a stale pending_setup flag on a room it did not just create', async () => {
-    const clearStalePendingSetup = vi.fn().mockResolvedValue(true);
-    vi.doMock('../state/campaign-listing.js', () => ({ clearStalePendingSetup }));
+    const refreshListing = vi.fn().mockResolvedValue(true);
+    vi.doMock('../state/campaign-listing.js', () => ({ refreshListing }));
     vi.doMock('../client/ClientManager.js', () => ({
       ClientManager: class { setCredentials() {} async init() {} }
     }));
@@ -150,12 +150,12 @@ describe('MatrixVTTClient', () => {
     const client = new MatrixVTTClient();
     await client.initVTT('https://matrix.example.com', 'secret', '@me:s', '!room:s', false);
 
-    expect(clearStalePendingSetup).toHaveBeenCalledWith(client.state);
+    expect(refreshListing).toHaveBeenCalledWith(client.state);
   });
 
   it('leaves pending_setup alone while the setup wizard is about to run', async () => {
-    const clearStalePendingSetup = vi.fn().mockResolvedValue(true);
-    vi.doMock('../state/campaign-listing.js', () => ({ clearStalePendingSetup }));
+    const refreshListing = vi.fn().mockResolvedValue(true);
+    vi.doMock('../state/campaign-listing.js', () => ({ refreshListing }));
     vi.doMock('../client/ClientManager.js', () => ({
       ClientManager: class {
         setCredentials() {}
@@ -177,7 +177,7 @@ describe('MatrixVTTClient', () => {
     const client = new MatrixVTTClient();
     await client.initVTT('https://matrix.example.com', 'secret', '@me:s', '!room:s', true);
 
-    expect(clearStalePendingSetup).not.toHaveBeenCalled();
+    expect(refreshListing).not.toHaveBeenCalled();
   });
 
   it('rethrows initialization errors from the client stack', async () => {

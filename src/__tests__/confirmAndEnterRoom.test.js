@@ -121,6 +121,22 @@ describe('confirmAndEnterRoom', () => {
     expect(enterRoom).toHaveBeenCalledWith(app, '!opaque:hs', 'Private room', false, ['hs']);
   });
 
+  it('names a closed room by its public summary, and still goes straight on', async () => {
+    const app = makeApp({
+      auth: {
+        client: {
+          getRoomName: vi.fn(async (id, via) => (via.includes('hs') ? 'The Keep' : id)),
+          getVttState: vi.fn(async () => null),
+          getRoomState: vi.fn(async () => []),
+          getRoomMembers: vi.fn(async () => []),
+          resolveRoomAlias: vi.fn(),
+        },
+      },
+    });
+    await confirmAndEnterRoom(app, '!opaque:hs', '!opaque:hs', false, ['hs']);
+    expect(enterRoom).toHaveBeenCalledWith(app, '!opaque:hs', 'The Keep', false, ['hs']);
+  });
+
   it('uses a friendly fallback title instead of a raw room ID when previewing', () => {
     showRoomPreview(
       { roomId: '!opaque:hs', name: '!opaque:hs', memberCount: 2, accessible: false, vtt: null, characters: [], npcs: [], joinRule: null },
@@ -160,7 +176,7 @@ describe('room preview copy', () => {
 
   it('says a missing room was not found without server jargon', () => {
     const text = previewText({ joinRule: null, accessible: false, notFound: true, memberCount: 0 });
-    expect(text).toContain('Room not found');
+    expect(text).toMatch(/campaign was not found.*ask your GM/i);
     expect(text).not.toMatch(/homeserver|ID\/alias/i);
   });
 });

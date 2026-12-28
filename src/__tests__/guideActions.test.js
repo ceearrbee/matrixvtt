@@ -135,6 +135,22 @@ describe('actingCharacter', () => {
   });
 });
 
+describe('the line of a check', () => {
+  it('says for which character the dice fell', async () => {
+    const { ui } = makeUi();
+    await rollCheck(ui, check());
+    expect(rolls.at(-1).characterId).toBe(actingCharacter(ui.state).id);
+  });
+
+  it('puts a colon between the name and what happened', async () => {
+    const { ui } = makeUi();
+    ui.chat = { _send: vi.fn() };
+    await rollCheck(ui, check({ label: 'Spot the watchers', bands: [{ text: 'One shape moves.', effects: [] }] }));
+    expect(ui._log).toHaveBeenCalledWith('scene', '<b>Spot the watchers:</b> One shape moves.');
+    expect(ui.chat._send).toHaveBeenCalledWith('**Spot the watchers:** One shape moves.');
+  });
+});
+
 describe('moveGuide', () => {
   const guide = { id: 'g1', pace: 'self', beats: [{ id: 'b1', unlocks: [], choices: [] }, { id: 'b2', unlocks: [], choices: [] }] };
 

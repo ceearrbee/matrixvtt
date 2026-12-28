@@ -339,7 +339,7 @@
 
 .floating-popup__title-text {
   font-weight: 700;
-  font-size: 0.72em;
+  font-size: var(--font-size-xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -457,27 +457,9 @@
  *      a first-class region instead of empty white space           *
  */
 
-/* Header right cluster - group chips with thin vertical dividers
- * so 10 buttons in a row stop looking like an undifferentiated wall. */
-.vtt-header__right > .dbt + .dbt::before {
-  content: '';
-  display: inline-block;
-  width: 1px;
-  height: 14px;
-  margin-right: var(--space-sm);
-  background: var(--color-border-primary);
-  opacity: 0.5;
-  vertical-align: middle;
-}
-
-/* QuickTray inside the legacy shell - make it feel like a banner
- * above the DiceBar rather than another button row. */
-.shell__chat > .quick-tray,
-.shell__chat .quick-tray {
-  padding: var(--space-sm) var(--space-xl);
-  background: color-mix(in oklch, var(--color-background-secondary) 50%, transparent);
-  border-top: var(--chrome-hairline);
-  flex-shrink: 0;
+/* Header right cluster - clean spacing without putting divider pseudo-elements inside buttons. */
+.vtt-header__right {
+  position: relative;
 }
 
 /* Chat log feed - a faint surface-variant tint so the log reads as
@@ -632,19 +614,6 @@
     gap: var(--space-xs);
     min-width: 0;
   }
-  /* The sheet/drawer toggle carries a word label ("Combat" / "Party" /
-     "Sheet") and was the one right-zone item with no overflow strategy,
-     so at ≤402px it ran off the right edge. Cap + ellipsize it so it
-     stays fully on-screen and tappable; the full intent is still on the
-     button's accessible name. */
-  .shell__mobile-toggle--sheet {
-    flex: 0 1 auto;
-    min-width: 44px;
-    max-width: 6.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
   /* B. Hide non-essential header controls
    * Use specific .vtt-header selectors so they win against the
@@ -667,7 +636,6 @@
   .dbt,
   .persona-chip,
   .quick-tray__btn,
-  .shell__mobile-toggle,
   .modal-close,
   .floating-popup__close,
   .floating-popup__pin {
@@ -716,15 +684,6 @@
   .shell__channels .icon-rail__drawer {
     min-width: 0;
     padding: var(--space-md) var(--space-md);
-  }
-  /* Promote .shell above .vtt-header when a drawer is open so the
-   * scrim (which lives inside .shell) actually overlays the
-   * header. Otherwise .shell sits below the header (z-100) and
-   * the scrim can't cover it. */
-  .shell[data-channels-open],
-  .shell[data-sheet-open] {
-    z-index: var(--z-raised-shell);
-    position: relative;
   }
 
   /* G. Composer + textarea constraints
@@ -902,11 +861,6 @@
   .combat-init-strip__row {
     padding: var(--space-2xs) var(--space-sm);
   }
-
-  /* Sheet/drawer toggle in the header is icon-only on mobile (the word
-   * duplicates the ModeSelector pill and overflowed the right edge). */
-  .shell__mobile-toggle--sheet .shell__mobile-toggle__label { display: none; }
-  .shell__mobile-toggle--sheet { max-width: none; }
 
   /* H. FloatingPopup -> bottom sheet */
   .floating-popup {

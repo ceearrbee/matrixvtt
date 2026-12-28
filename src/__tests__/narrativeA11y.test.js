@@ -117,7 +117,7 @@ describe('a11y polish - resource_pool', () => {
       character: { id: 'c1', fate_points: 2, fate_max: 5 },
       config: { kind: 'resource_pool', field: 'fate_points', label: 'Fate', max_field: 'fate_max' },
     }));
-    expect(container.querySelector('.narrative-pool__value').textContent).toBe('2 / 5');
+    expect(container.querySelector('.narrative-pool__value').textContent).toBe('Fate 2 / 5');
   });
 });
 

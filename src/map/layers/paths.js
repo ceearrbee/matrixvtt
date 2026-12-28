@@ -1,6 +1,6 @@
 /**
  * Konva paths layer: a dashed line between the two pins of each path, with
- * its label and cost at the middle. Sits under the pins. A line is rebuilt
+ * its label and cost beside the middle. The names lie above every line. Sits under the pins. A line is rebuilt
  * only when its signature (path, end pin cells, zoom) changes.
  */
 
@@ -9,7 +9,7 @@ import Konva from 'konva';
 import { pinsSignal, pathsSignal, activeMapIdSignal } from '../../state/signals.js';
 import { MAP_COLORS } from '../../utils/ui-constants.js';
 import { drawsGmView } from '../view-as-player.js';
-import { pathSegment, pathLabel, visiblePaths } from '../path-geometry.js';
+import { besideSegment, pathSegment, pathLabel, visiblePaths } from '../path-geometry.js';
 
 const GM_ONLY_OPACITY = 0.5;
 
@@ -17,11 +17,17 @@ export function createPathsLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
   stage.add(layer);
 
+  const lines = new Konva.Group({ listening: false });
+  const names = new Konva.Group({ listening: false });
+  layer.add(lines, names);
   const groups = new Map();
+  const labels = new Map();
   const lastSig = new Map();
 
-  function update(group, path, seg) {
+  function update(group, path, seg, id) {
     group.destroyChildren();
+    labels.get(id)?.destroy();
+    labels.delete(id);
     group.opacity(path.gm_only ? GM_ONLY_OPACITY : 1);
     const zoom = mr.zoom || 1;
     const points = [seg.x1, seg.y1, seg.x2, seg.y2];
@@ -34,12 +40,15 @@ export function createPathsLayer(stage, mr) {
     }));
     const text = pathLabel(path);
     if (!text) return;
-    const width = 160 / zoom;
-    group.add(new Konva.Text({
-      name: 'label', x: seg.mx - width / 2, y: seg.my - 16 / zoom, width, align: 'center', wrap: 'none', ellipsis: true,
-      text, fill: mr._colors?.textInverse || MAP_COLORS.INK, fontSize: 12 / zoom, fontFamily: 'sans-serif',
+    const label = new Konva.Text({
+      name: 'label', wrap: 'none', ellipsis: true, opacity: group.opacity(), text, fill: mr._colors?.textInverse || MAP_COLORS.INK, fontSize: 12 / zoom, fontFamily: 'sans-serif',
       stroke: MAP_COLORS.OUTLINE, strokeWidth: 2 / zoom, fillAfterStrokeEnabled: true, listening: false,
-    }));
+    });
+    label.width(Math.min(label.getTextWidth(), 160 / zoom));
+    const at = besideSegment(seg, label.width(), label.fontSize(), 4 / zoom);
+    label.position({ x: at.x - label.width() / 2, y: at.y - label.fontSize() / 2 });
+    labels.set(id, label);
+    names.add(label);
   }
 
   function sync() {
@@ -58,14 +67,16 @@ export function createPathsLayer(stage, mr) {
       if (!group) {
         group = new Konva.Group({ listening: false });
         groups.set(id, group);
-        layer.add(group);
+        lines.add(group);
       }
-      update(group, path, seg);
+      update(group, path, seg, id);
       lastSig.set(id, sig);
     }
     for (const [id, group] of groups) {
       if (keep.has(id)) continue;
       group.destroy();
+      labels.get(id)?.destroy();
+      labels.delete(id);
       groups.delete(id);
       lastSig.delete(id);
     }
@@ -79,5 +90,5 @@ export function createPathsLayer(stage, mr) {
     sync();
   });
 
-  return { layer, groups, dispose, sync };
+  return { layer, groups, labels, dispose, sync };
 }

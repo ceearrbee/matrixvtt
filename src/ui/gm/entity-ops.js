@@ -5,11 +5,11 @@
  */
 
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
-import { LOG_KINDS, EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
+import { EVENT_TYPES, ENTITY_TYPES } from '../../utils/constants.js';
 import { levelFromXp, nextLevelThreshold } from '../../engine/progression.js';
-import { esc } from '../../utils/domHelpers.js';
 import { syncHPFromSheet } from '../../state/hp-sync.js';
 import { recoveryPatch } from './recovery.js';
+import { tellRoom } from '../log-local-action.js';
 
 /** The ruleset's own recovery step (rest_label), for the sheet's owner or a GM. */
 export async function applyRest(ui) {
@@ -27,13 +27,14 @@ export async function applyRest(ui) {
     return;
   }
 
+  const charId = ui.state.getCurrentCharacterId();
   const { patch, restored } = recoveryPatch(systemConfig, character);
-  if (restored.length === 0) {
+  const changes = (source) => Object.keys(recoveryPatch(systemConfig, source).patch).length > 0;
+  if (![character, ...[...ui.state.tokens.values()].filter((t) => t.sheet_id === charId)].some(changes)) {
     ui._toast(`${character.name} has nothing to restore.`);
     return;
   }
 
-  const charId = ui.state.getCurrentCharacterId();
   const updated = { ...character, ...patch };
   try {
     await ui.state.updateCharacter(charId, updated);
@@ -50,7 +51,7 @@ export async function applyRest(ui) {
     return;
   }
 
-  ui._log(LOG_KINDS.NOTE, `${esc(character.name)}: ${esc(label)}. Restored ${restored.map(esc).join(', ')}.`);
+  await tellRoom(ui, `${character.name}: ${label}.${restored.length > 0 ? ` Restored ${restored.join(', ')}.` : ''}`);
 }
 
 export async function adjustXP(ui, charId, amount) {

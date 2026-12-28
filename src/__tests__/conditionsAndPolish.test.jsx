@@ -55,7 +55,7 @@ if (typeof HTMLCanvasElement !== 'undefined') {
 describe('Conditions section rendering', () => {
   it('renders active conditions as badge pills in a conditions list', () => {
     const character = { conditions: ['stealth', 'hidden', 'poisoned'] };
-    const { container } = render(h(Conditions, { character }));
+    const { container } = render(h(Conditions, { ui: { state: { tokens: new Map() } }, character }));
     const list = container.querySelector('.sheet-conditions-list');
     expect(list).not.toBeNull();
     const pills = container.querySelectorAll('.sheet-condition-pill');
@@ -68,7 +68,7 @@ describe('Conditions section rendering', () => {
 
   it('renders None active subtitle when condition list is empty', () => {
     const character = { conditions: [] };
-    const { container } = render(h(Conditions, { character }));
+    const { container } = render(h(Conditions, { ui: { state: { tokens: new Map() } }, character }));
     expect(container.querySelector('.sheet-conditions-list')).toBeNull();
     const none = container.querySelector('.entity-subtitle--none');
     expect(none).not.toBeNull();

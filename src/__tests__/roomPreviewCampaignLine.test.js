@@ -10,7 +10,7 @@ afterEach(() => {
 function previewText(overrides) {
   showRoomPreview({
     roomId: '!r:hs', name: 'The Tavern', memberCount: 2, accessible: true, characters: [], npcs: [], joinRule: 'invite',
-    vtt: { campaignName: '', system: 'dnd5e', gmIds: ['@gm:hs'] },
+    vtt: { campaignName: '', system: 'dnd5e', gmNames: ['Ana'] },
     ...overrides,
   }, { onConfirm: vi.fn() });
   return document.getElementById('room-preview-modal').textContent;
@@ -18,7 +18,7 @@ function previewText(overrides) {
 
 describe('join preview campaign line', () => {
   it('shows the campaign name when the campaign has one', () => {
-    const text = previewText({ vtt: { campaignName: 'Lost Mines', system: 'dnd5e', gmIds: [] } });
+    const text = previewText({ vtt: { campaignName: 'Lost Mines', system: 'dnd5e', gmNames: [] } });
     expect(text).toContain('Campaign: Lost Mines');
   });
 

@@ -14,7 +14,7 @@
  *   box: { x: number, y: number, w: number, h: number },
  *   labelWidth: number,
  *   labelHeight: number,
- *   apply: (anchor: { id: string, x: number, y: number, w: number }) => void,
+ *   apply: (anchor: { id: string, x: number, y: number, w: number, hidden: boolean }) => void,
  * }} LabelEntry
  *
  * @param {LabelEntry[]} entries

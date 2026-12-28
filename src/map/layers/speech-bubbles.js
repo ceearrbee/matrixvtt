@@ -19,6 +19,8 @@
 import Konva from 'konva';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
 import { MAP_COLORS } from '../../utils/ui-constants.js';
+import { plainText } from '../../ui/table/plain-text.js';
+import { clampLabelX } from '../token-label-layout.js';
 
 const BUBBLE_LIFETIME_MIN_MS = 5000;
 const BUBBLE_MS_PER_CHAR = 90;
@@ -26,6 +28,7 @@ const BUBBLE_FADE_MS = 600;
 const BUBBLE_MAX_CHARS = 80;
 const BUBBLE_PADDING = 8;
 const BUBBLE_FONT_SIZE = 14;
+const BUBBLE_MAX_WIDTH = 220;
 const BUBBLE_OFFSET_Y = 32; // pixels above the token centre
 
 /**
@@ -54,7 +57,7 @@ export function createSpeechBubblesLayer(stage, mr) {
   const activeTweens = new Set();
 
   function addBubble(x, y, body) {
-    const text = truncate(body);
+    const text = truncate(plainText(body));
     if (!text) return;
 
     const colors = mr?._colors || {};
@@ -78,18 +81,21 @@ export function createSpeechBubblesLayer(stage, mr) {
       pointerHeight: 6,
       lineJoin: 'round',
     }));
-    label.add(new Konva.Text({
+    const words = new Konva.Text({
       text,
       fontSize: BUBBLE_FONT_SIZE,
       fontFamily: 'system-ui, -apple-system, sans-serif',
       padding: BUBBLE_PADDING,
       fill: textFill,
-    }));
+    });
+    if (words.width() > BUBBLE_MAX_WIDTH) words.width(BUBBLE_MAX_WIDTH);
+    label.add(words);
 
-    // Centre the label horizontally on the token; the pointer-down
-    // tag handles the visual anchor.
-    const width = label.getWidth();
-    label.offsetX(width / 2);
+    // The pointer of the tag stands on x, so the label is centred already.
+    // Near an edge the whole bubble moves inward, and its pointer with it.
+    const map = mr?.state?.map;
+    const half = words.width() / 2;
+    label.x(clampLabelX(x - half, half * 2, map?.width_cells * map?.cell_px) + half);
     layer.add(label);
 
     const lifetimeMs = computeBubbleLifetime(body);

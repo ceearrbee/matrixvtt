@@ -24,10 +24,10 @@ function makeApp() {
 }
 
 let root;
-function mount(app, invited) {
+function mount(app, invited, guests = invited) {
   root = document.createElement('div');
   document.body.appendChild(root);
-  render(h(AuthScreen, { app, onLogin: vi.fn(), invited }), root);
+  render(h(AuthScreen, { app, onLogin: vi.fn(), invited, guests }), root);
 }
 const flush = async () => {
   await new Promise((r) => setTimeout(r, 20));
@@ -54,6 +54,13 @@ describe('guest join on the invite screen', () => {
     expect(root.querySelector('#guest-join')).toBeTruthy();
     expect(root.querySelector('#guest-join-warning').textContent).toMatch(/lose it/);
     expect(root.querySelector('#guest-join-warning').textContent).toMatch(/cannot upload images/);
+  });
+
+  it('is not offered when the link does not say guests may come', async () => {
+    savePendingInvite({ target: '#game:example.org', via: [] });
+    mount(makeApp(), true, false);
+    await flush();
+    expect(root.querySelector('#guest-join')).toBeNull();
   });
 
   it('is not offered on a plain sign-in screen', async () => {

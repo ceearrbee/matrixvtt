@@ -40,7 +40,7 @@ function schemaProblem(guide) {
 
 /** Why the form's guide cannot be saved yet, or null. */
 export function formProblem(guide) {
-  if (!guide.name.trim()) return 'Give the guide a name.';
+  if (!guide.name.trim()) return 'Give the adventure a name.';
   const untitled = guide.beats.findIndex((b) => !b.title.trim());
   if (untitled >= 0) return `Beat ${untitled + 1} needs a title.`;
   return schemaProblem(guide);

@@ -9,6 +9,7 @@ import { showItemPreview, showCharacterPreview } from '../ui/preview/preview-mod
 
 vi.mock('../ui/dice-helpers.js', () => ({
   fireFormulaRoll: vi.fn(),
+  typedModifier: vi.fn(() => ({ value: 0, name: '' })),
   getRollFormula: vi.fn(() => '1d20+{bonus}'),
   expandFormula: vi.fn((_ui, t, ctx) => t.replace('{bonus}', String(ctx.bonus ?? 0))),
 }));

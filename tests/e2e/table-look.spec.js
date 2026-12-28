@@ -1,17 +1,17 @@
 /**
  * The Table look in a real browser: the book or the map by room state, a
- * half-written message that survives the change, paper dialogs, and axe by
- * evening and by day. `.shell` is Classic's marker, so this spec waits for
+ * half-written message that survives the change, paper dialogs, and axe in
+ * dark and by day. `.shell` is Classic's marker, so this spec waits for
  * the Table root itself.
  */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
+import { A11Y_TAGS } from './fixtures/a11y-tags.js';
 import { readFileSync } from 'node:fs';
 
-const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
-// The edge folder and the book beside the map are the desktop layout. table-phone.spec.js covers the phone.
+// The shelf and the story beside the map are the desktop layout. table-phone.spec.js covers the phone.
 test.use({ viewport: { width: 1280, height: 800 } });
 
 async function openTable(page, theme = 'dark') {
@@ -23,6 +23,9 @@ async function openTable(page, theme = 'dark') {
   await page.waitForFunction(() => !!window.matrixVTTClient?.state, null, { timeout: 15_000 });
   await expect(page.locator('#map-canvas canvas').first()).toBeVisible();
 }
+
+/** Opens an object from the shelf. */
+const take = (page, name) => page.getByRole('navigation', { name: 'Your things' }).getByRole('button', { name, exact: true }).click();
 
 const select = (page, tokenId, sheetKey, sheetId) => page.evaluate(([token, key, sheet]) => {
   const { state } = window.matrixVTTClient;
@@ -66,7 +69,8 @@ async function dealCards(page) {
   }, RULESET);
   await select(page, 'tok-aria', 'selectedCharacterId', 'chr-aria');
   await becomePlayer(page);
-  await expect(page.locator('.hand__piles')).toBeVisible();
+  await take(page, 'Cards');
+  await expect(page.locator('.hand__papers')).toBeVisible();
 }
 
 const putMapAway = (page) => page.evaluate(() => {
@@ -87,21 +91,24 @@ test.describe('Table look', () => {
     await putMapAway(page);
     await expect(page.locator('.notebook')).toHaveAttribute('data-open', 'true');
     await expect(page.locator('#map-canvas')).toHaveCount(0);
-    await expect(page.locator('.edge-folder')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Map tools' })).toHaveCount(0);
     await expect(input).toHaveValue('Rain since noon');
     await expect(input).toBeFocused();
   });
 
-  test('the Add menu opens past the folder tabs, and More lists zoom', async ({ page }) => {
+  test('the tray has every map tool in reach', async ({ page }) => {
     await openTable(page);
-    await page.getByRole('tab', { name: 'Map' }).click();
-    await page.getByRole('button', { name: 'Add to this map' }).click();
-    const menu = await page.locator('#map-add-menu').boundingBox();
-    const tabs = await page.locator('.edge-folder__tabs').boundingBox();
-    expect(menu.x).toBeGreaterThanOrEqual(tabs.x + tabs.width);
-    await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'More' }).click();
-    await page.locator('#zoom-fit').click();
+    await take(page, 'Map tools');
+    const tray = page.locator('.map-tray');
+    await expect(tray.getByRole('button')).toHaveCount(32);
+    for (const button of await tray.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+    await tray.getByRole('button', { name: 'Fit to screen' }).click();
+    await expect(tray.getByRole('button', { name: 'Red line' })).toHaveAttribute('aria-pressed', 'true');
+    await tray.getByRole('button', { name: 'Blue line' }).click();
+    await tray.getByRole('button', { name: 'Pencil' }).click();
+    await expect(tray).toHaveCount(0);
+    await page.locator('.shelf [data-thing="tools"]').click();
+    await expect(tray.getByRole('button', { name: 'Blue line' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('dialogs take the Table surface and go back in Classic', async ({ page }) => {
@@ -109,7 +116,7 @@ test.describe('Table look', () => {
     const background = () => page.evaluate(
       () => getComputedStyle(document.documentElement).getPropertyValue('--color-background-primary').trim(),
     );
-    expect(await background()).toBe('#bfc1bf');
+    expect(await background()).toBe('#3a3c3f');
     await page.locator('.campaign-plate__name').click();
     await page.locator('[data-menu-item="settings"]').click();
     await page.locator('#settings-tab-appearance').click();
@@ -118,25 +125,28 @@ test.describe('Table look', () => {
     expect(await background()).toBe('#16191f');
   });
 
-  test('the felt throws dice that stay, and the story records the roll', async ({ page }) => {
+  test('several dice land together, clear by themselves, and stay in the story', async ({ page }) => {
     await openTable(page);
-    await page.getByRole('button', { name: 'Pick d6' }).click();
-    await page.getByRole('button', { name: 'Pick d6' }).click();
     await page.getByRole('spinbutton', { name: 'Dice modifier' }).fill('3');
-    await page.locator('.felt').click();
-    await expect(page.locator('.felt .die')).toHaveCount(2);
-    const faces = await page.locator('.felt .die text').allTextContents();
-    await expect(page.locator('.felt__total')).toHaveText(String(Number(faces[0]) + Number(faces[1]) + 3));
-    await expect(page.locator('.notebook .log-panel, .notebook .log-container').first()).toContainText('2d6+3');
+    await page.getByRole('button', { name: 'Options' }).click();
+    await page.getByRole('button', { name: 'Add d6' }).click();
+    await page.getByRole('button', { name: 'Add d6' }).click();
+    await page.getByRole('button', { name: 'Roll 2d6', exact: true }).click();
+    await expect(page.locator('.throw-die')).toHaveCount(2);
+    const faces = await page.locator('.throw-die').evaluateAll((dice) => dice.map((d) => d.dataset.shows));
+    await expect(page.locator('.throw-card strong')).toHaveText(String(Number(faces[0]) + Number(faces[1]) + 3));
+    await expect(page.locator('.throw-die')).toHaveCount(0);
+    await expect(page.locator('.notebook')).toContainText('2d6+3');
   });
 
   test('reduced motion stops the tumble', async ({ page }) => {
-    const duration = () => page.locator('.felt .die').first().evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+    const duration = () => page.locator('.throw-die').first().evaluate((el) => Math.max(...[el, ...el.querySelectorAll('*')].map((e) => parseFloat(getComputedStyle(e).animationDuration))));
     await openTable(page);
-    await page.locator('.felt').click();
-    await expect(page.locator('.felt')).toHaveAttribute('data-thrown', 'true');
-    expect(await duration()).toBe(0.5);
+    await page.getByRole('button', { name: 'Roll d20' }).click();
+    expect(await duration()).toBeGreaterThan(0.1);
+    await expect(page.locator('.throw-die')).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Roll d20' }).click();
     expect(await duration()).toBeLessThan(0.001);
   });
 
@@ -150,23 +160,36 @@ test.describe('Table look', () => {
     await expect(marker).toBeFocused();
   });
 
-  test('a token opens its full sheet over the notebook, and Escape closes it', async ({ page }) => {
+  test('the dice row keeps its place when the turn passes to someone with a longer name', async ({ page }) => {
+    await openTable(page);
+    await page.evaluate(() => window.matrixVTTClient.state.updateFog({ mode: 'visible', revealed: [] }));
+    await becomePlayer(page);
+    await startFight(page);
+    const row = page.locator('.dice-row');
+    const before = await row.boundingBox();
+    await page.evaluate(() => {
+      const { state } = window.matrixVTTClient;
+      state.initiative = { ...state.initiative, current_index: 1 };
+    });
+    await expect(page.locator('.turn-marker')).toHaveText('Orc War Boss has it');
+    expect(await row.boundingBox()).toEqual(before);
+  });
+
+  test('the shelf opens the sheet of the selected token, and Escape closes it', async ({ page }) => {
     await openTable(page);
     await select(page, 'tok-orc', 'selectedNPCId', 'npc-orc');
-    const fullSheet = page.getByRole('button', { name: 'Full sheet' });
-    await fullSheet.click();
+    await take(page, 'Sheet');
     await expect(page.locator('.full-sheet .npc-sheet')).toContainText('Orc War Boss');
     await page.keyboard.press('Escape');
     await expect(page.locator('.full-sheet')).toHaveCount(0);
-    await expect(fullSheet).toBeFocused();
+    await expect(page.locator('[data-thing="sheet"]')).toBeFocused();
   });
 
   test('a card sinks when its action is spent, and a second press plays it anyway', async ({ page }) => {
     await openTable(page);
     await dealCards(page);
     await startFight(page);
-    await page.getByRole('button', { name: /^Moves/ }).click();
-    const dodge = page.getByRole('button', { name: /^Dodge/ });
+    const dodge = page.locator('.hand').getByRole('button', { name: /^Dodge/ });
     await dodge.click();
     await expect(dodge).toContainText('Spent this turn');
     await expect(page.getByRole('button', { name: 'Action', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -191,9 +214,9 @@ test.describe('Table look', () => {
       }, ruleset);
       await select(page, 'tok-aria', 'selectedCharacterId', 'chr-aria');
       await becomePlayer(page);
-      await page.getByRole('button', { name: /^Traits/ }).click();
-      await page.getByRole('button', { name: /^Spirit/ }).click();
-      await expect(page.locator('.felt__text')).toContainText('Spirit check, success');
+      await take(page, 'Cards');
+      await page.locator('.hand').getByRole('button', { name: /^Spirit/ }).click();
+      await expect(page.locator('.throw-card')).toContainText('Spirit check, success');
       expect(await blockingViolations(page)).toEqual([]);
       await page.getByRole('button', { name: 'Spend a benny, roll again' }).click();
       await expect(page.getByRole('group', { name: 'Bennies (2)' })).toBeVisible();
@@ -201,7 +224,48 @@ test.describe('Table look', () => {
     });
   }
 
-  for (const theme of ['dark', 'light']) {
+  test('a whole turn goes by keyboard: find the token, move it, attack, end the turn', async ({ page }) => {
+    await openTable(page);
+    await page.evaluate(() => window.matrixVTTClient.state.updateFog({ mode: 'visible', revealed: [] }));
+    await dealCards(page);
+    await startFight(page);
+    await page.locator('#map-canvas').focus();
+    const said = page.locator('#vtt-sr-announcements');
+    await expect(async () => {
+      await page.keyboard.press('n');
+      await expect(said).toHaveText(/^Aria Blackwood.*column \d+, row \d+.* Arrow keys move it\.$/, { timeout: 500 });
+    }).toPass();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#map-live-region')).toHaveText(/^Aria Blackwood, column \d+, row \d+\. Enter keeps it here/);
+    await page.keyboard.press('Enter');
+
+    await page.locator('.hand').getByRole('button', { name: /^Quarterstaff/ }).focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: /Quarterstaff|Attack/ });
+    await dialog.getByRole('combobox').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await dialog.getByRole('button', { name: /^Roll/ }).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.notebook')).toContainText('Aria Blackwood attacks');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.hand')).toBeVisible();
+
+    await page.locator('.turn-marker').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.combat-init-strip__row').nth(1)).toHaveAttribute('data-current', 'true');
+  });
+
+  test('Settings passes axe on the high contrast Table', async ({ page }) => {
+    await openTable(page, 'high-contrast');
+    await page.locator('.campaign-plate__name').click();
+    await page.locator('[data-menu-item="settings"]').click();
+    await page.locator('#settings-tab-appearance').click();
+    await expect(page.locator('#acc-theme')).toHaveValue('high-contrast');
+    expect(await blockingViolations(page)).toEqual([]);
+  });
+
+  for (const theme of ['dark', 'light', 'high-contrast']) {
     test(`cards pass axe in every state, ${theme} theme`, async ({ page }) => {
       await openTable(page, theme);
       await dealCards(page);
@@ -209,23 +273,22 @@ test.describe('Table look', () => {
       // Fog hides the orc from the player.
       await expect(page.locator('.combat-init-strip__row')).toHaveCount(1);
       await page.getByRole('button', { name: 'Keep Quarterstaff in your hand' }).click();
-      await page.getByRole('button', { name: /^Spells/ }).click();
-      await expect(page.locator('.hand-slot[data-state="sunk"]')).toHaveCount(1);
+      await expect(page.locator('.hand-line[data-state="sunk"]')).toHaveCount(1);
       expect(await blockingViolations(page)).toEqual([]);
-      await page.getByRole('button', { name: /^Ward/ }).click();
-      await expect(page.locator('.hand-slot[data-state="asked"]')).toHaveCount(1);
+      await page.locator('.hand').getByRole('button', { name: /^Ward/ }).click();
+      await expect(page.locator('.hand-line[data-state="asked"]')).toHaveCount(1);
       expect(await blockingViolations(page)).toEqual([]);
     });
   }
 
-  for (const theme of ['dark', 'light']) {
+  for (const theme of ['dark', 'light', 'high-contrast']) {
     test(`passes axe with a map, in a fight and with the book open, ${theme} theme`, async ({ page }) => {
       await openTable(page, theme);
       expect(await blockingViolations(page)).toEqual([]);
 
       await startFight(page);
       await select(page, 'tok-aria', 'selectedCharacterId', 'chr-aria');
-      await page.locator('.felt').click();
+      await page.getByRole('button', { name: 'Roll d20' }).click();
       await expect(page.locator('.combat-init-strip__row')).toHaveCount(2);
       // Axe reads a toast that is still fading in as low contrast.
       await expect(page.locator('[data-sonner-toast][data-front="true"]')).toHaveCSS('opacity', '1');

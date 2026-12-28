@@ -79,9 +79,11 @@ function PlayerSettings({ ui, refs }) {
 }
 
 function AppearanceSettings({ ui }) {
+  const inTable = typeof document !== 'undefined' && !!document.querySelector('[data-shell="table"]');
   return h('div', { class: 'settings-section' }, [
     h('h3', { class: 'settings-section__title' }, 'Appearance and accessibility'),
-    h(LayoutModeControl, { ui }),
+    h('p', { class: 'settings-hint' }, 'Appearance changes apply immediately on this device.'),
+    !inTable && h(LayoutModeControl, { ui }),
     h(AccessibilityPanel, { ui }),
   ]);
 }

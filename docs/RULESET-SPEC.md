@@ -215,10 +215,13 @@ The validator accepts all four types. At the table, combat damage and healing ho
 ### Rest
 
 ```jsonc
-"rest_label": "Long rest"
+"rest_label": "Long rest",
+"rest_clears": ["concentration"]
 ```
 
 `rest_label` is optional, a non-empty string. A ruleset that declares it gets a button of that name on the character sheet header, for the character's player and the GM. A ruleset that omits it has no such button and no default label. Heal all is the same for every ruleset and does not read it.
+
+`rest_clears` is optional, a list of condition keys. The rest ends them on the sheet and its tokens. Heal all leaves them.
 
 The button restores what the `harm_model` calls full recovery: `hp_current` to `hp_max`, each `tracks` entry and a `pool` field to its maximum, `stress` boxes cleared (named tracks or one flat array), the `count_field` of `wounds` to 0 with the `out_condition` lifted from the token, and every used spell slot. Declare it only where the system's rules have a rest or recovery step that refills harm.
 
@@ -376,11 +379,12 @@ Defines spell categorization and tracking.
   "group_by": "level",
   "level_labels": { "0": "Cantrips", "1": "1st Level" },
   "slot_levels": [1, 2, 3, 4, 5, 6, 7, 8, 9],
-  "concentration_prompt": "{name} must roll a Constitution save (DC {dc}) to maintain concentration on {spell}."
+  "concentration_prompt": "{name} must roll a Constitution save (DC {dc}) to maintain concentration on {spell}.",
+  "concentration_save": "con"
 }
 ```
 
-`concentration_prompt` is announced when damage lands on a character concentrating on a spell. `{dc}` comes from the `concentration_dc` formula. A ruleset without the prompt or the formula announces nothing.
+`concentration_prompt` is announced when damage lands on a character who has the `concentration` condition and a prepared concentration spell. `{dc}` comes from the `concentration_dc` formula. A ruleset without the prompt or the formula announces nothing. `concentration_save` is optional, a key of `saves`. With it, the character's player gets a button that rolls that save.
 
 ---
 

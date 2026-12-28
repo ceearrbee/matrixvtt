@@ -9,6 +9,11 @@ import { hpZoneForRatio } from '../utils/format.js';
 
 export const TOKEN_LABEL_FONT = "'Work Sans', sans-serif";
 
+/** The address in a CSS `url(...)`, or nothing for `none`. */
+function pictureUrl(value) {
+  return value.match(/^url\(["']?([^"')]+)["']?\)$/)?.[1] ?? '';
+}
+
 /** @param {Element} [el]  the map element, which a shell may give its own palette */
 export function readThemeColors(el = document.documentElement) {
   const style = getComputedStyle(el);
@@ -28,7 +33,16 @@ export function readThemeColors(el = document.documentElement) {
     textInverse: read('--color-text-inverse', MAP_COLORS.INK),
     // Player fog hides what is under it, so a look may only set a solid colour.
     fog: read('--color-map-fog', 'rgba(0, 0, 0, 1)'),
-    edgeShadow: read('--color-map-edge-shadow', ''),
+    edgeBorder: read('--color-map-edge-border', ''),
+    mapBoard: pictureUrl(read('--table-map-board-image', '')),
+    creaseLight: read('--color-map-crease-light', ''),
+    creaseDark: read('--color-map-crease-dark', ''),
+    // Unset in Classic, which keeps flat tokens and the plain measure line.
+    tokenRim: read('--color-map-token-rim', ''),
+    tokenImage: pictureUrl(read('--table-token-image', '')),
+    rulerBg: read('--color-ruler-bg', ''),
+    rulerBorder: read('--color-ruler-border', ''),
+    rulerText: read('--color-ruler-text', ''),
     labelOutline: read('--color-map-label-outline', ''),
     // Speech-bubble palette. Kept distinct from `textInverse` so themes
     // that style chat surfaces differently (e.g. high-contrast) don't

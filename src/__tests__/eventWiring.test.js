@@ -11,6 +11,7 @@ vi.mock('../ui/state-updater.js', () => ({
   handleDiceRollResult: vi.fn(),
   handleDamage: vi.fn(),
   handleHeal: vi.fn(),
+  handleAnnounce: vi.fn(),
   updateDiceResult: vi.fn(),
 }));
 
@@ -46,6 +47,14 @@ describe('attachEventHandlers(ui)', () => {
     const event = { detail: { heal: 3 } };
     ui.handleHeal(event);
     expect(stateUpdater.handleHeal).toHaveBeenCalledWith(ui, event);
+  });
+
+  it('handleAnnounce forwards (ui, event)', () => {
+    const ui = makeUI();
+    attachEventHandlers(ui);
+    const event = { detail: { message: 'Aria must roll' } };
+    ui.handleAnnounce(event);
+    expect(stateUpdater.handleAnnounce).toHaveBeenCalledWith(ui, event);
   });
 
   it('updateDiceResult forwards (ui, rollData)', () => {

@@ -36,7 +36,7 @@ function makeSdk(pages) {
 
 describe('MatrixApiAdapter.getChatMessages', () => {
   it('requests m.room.message only and maps the chunk', async () => {
-    const sdk = makeSdk([{ chunk: [chatEvent('c1'), chatEvent('c2')], end: 'tok-1' }]);
+    const sdk = makeSdk([{ chunk: [chatEvent('c2'), chatEvent('c1')], end: 'tok-1' }]);
     const adapter = new MatrixApiAdapter({ sdk }, '!r:hs');
 
     const { chunk } = await adapter.getChatMessages(50);

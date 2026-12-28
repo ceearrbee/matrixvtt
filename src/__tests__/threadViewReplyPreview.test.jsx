@@ -44,4 +44,10 @@ describe('ThreadView reply preview', () => {
 
     expect(replyContextSignal.value.rootPreview).toBe("Bran's <axe>");
   });
+
+  it('offers the reply form when the root is not in the log and an empty text is given', () => {
+    render(h(ThreadView, { ui: { activityLog: [] }, rootEventId: '$anchor', emptyText: 'No comments yet.' }), host);
+    expect(host.textContent).toContain('No comments yet.');
+    expect(host.querySelector('.thread-view__reply-input input')).not.toBeNull();
+  });
 });

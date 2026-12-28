@@ -11,6 +11,8 @@ import { render } from '@testing-library/preact';
 import { renderSectionList } from '../ui/characterSheetSections.js';
 import { tablePhaseSignal } from '../state/ui-signals.js';
 import { UI_MODES } from '../utils/constants.js';
+import dnd5e from '../content/rulesets/dnd5e.json';
+import ose from '../content/rulesets/ose.json';
 
 // Exploration mode wraps sections in group cards; these tests assert
 // flat dispatcher output, so opt out into Combat.
@@ -54,6 +56,16 @@ describe('stat_grid - formula resolution', () => {
     const { container } = render(tree);
     // 14 base + shield (equipped, +2) = 16
     expect(container.textContent).toMatch(/AC[^\d]*16/);
+  });
+
+  it.each([[dnd5e, 'armor_class', 12], [ose, 'armor_class_ascending', 12]])('adds armour only to a character without a set AC', (systemConfig, formula, bare) => {
+    const ui = mkUi([{ id: 'shield', ac_bonus: 2, equipped: true }]);
+    ui.state.settings.systemConfig = systemConfig;
+    const read = (ac) => render(h('div', null, renderSectionList(ui,
+      { id: 'pc', name: 'x', ac, inventory_ids: ['shield'], attributes: { dex: 10 } },
+      [{ kind: 'stat_grid', stats: [{ label: 'AC', formula }] }]))).container.textContent;
+    expect(read(18)).toMatch(/AC[^\d]*18/);
+    expect(read(undefined)).toMatch(new RegExp(`AC[^\\d]*${bare}`));
   });
 
   it('falls back to raw field when formula is absent', () => {

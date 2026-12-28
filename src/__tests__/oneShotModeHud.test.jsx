@@ -98,7 +98,7 @@ describe('5C: one-shot map modes HUD banner and Escape cancel', () => {
     expect(mr._facingModeTokenId).toBeNull();
 
     act(() => { mr.startAreaSelection('reveal'); });
-    expect(host.querySelector('.map-mode-banner')?.textContent).toContain('Drag on map to reveal fog');
+    expect(host.querySelector('.map-mode-banner')?.textContent).toContain('Drag, or tap two corners, to reveal fog');
     act(() => { fireEvent.click(host.querySelector('.map-mode-banner button')); });
     expect(mr.areaSelectionMode).toBeNull();
   });

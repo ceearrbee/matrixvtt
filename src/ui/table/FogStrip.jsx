@@ -13,11 +13,10 @@ export function FogStrip({ ui, phone = false, onClose }) {
   const close = () => {
     if (isFogTool(activeMapToolSignal.value)) pickMapTool(ui, 'pointer');
     onClose();
-    // The strip goes away with the button that was pressed. On a phone the Fog button
-    // sits in a rail that closes, so the button that opens the rail takes the focus.
-    document.querySelector(phone ? '[data-tour="phone-tools"]' : '.map-setup [aria-label="Fog"]')?.focus();
+    // The strip goes away with the button that was pressed, so the map tools take the focus.
+    document.querySelector(phone ? '[data-tour="things"]' : '[data-tour="map-tools"]')?.focus();
   };
-  return h('div', { class: 'fog-strip table-plastic', role: 'group', 'aria-label': 'Fog controls', onClick: onTool }, [
+  return h('div', { class: 'fog-strip table-tray', role: 'group', 'aria-label': 'Fog controls', onClick: onTool }, [
     h(FogTools, { ui, labels: true, key: 'tools' }),
     h('button', { key: 'close', type: 'button', class: 'dtb-btn fog-strip__close', 'aria-label': 'Close fog controls', title: 'Close fog controls', onClick: close }, '×'),
   ]);

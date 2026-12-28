@@ -9,7 +9,7 @@ import { ErrorBoundary } from '../ui/ErrorBoundary.jsx';
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { getAccessibilitySettings, setAccessibilitySetting } from '../ui/settings-helpers.js';
 import { docsHref } from '../utils/docs-link.js';
-import { consumePendingInvite, loadPendingInvite } from './pending-invite.js';
+import { consumePendingInvite, loadKnockedRoom, loadPendingInvite } from './pending-invite.js';
 import { activateTokenRefresher } from '../client/token-refresh.js';
 import { activateOidcSession, endOidcSession } from './oidc-login.js';
 import { clearLocalSession } from './local-session.js';
@@ -157,7 +157,8 @@ export function StandaloneShell({ app }) {
 
     // An invite link the player just opened outranks whatever room they
     // were last in.
-    if (loadPendingInvite()) {
+    const invite = loadPendingInvite();
+    if (invite && !invite.tried) {
       app.showScreen('discovery');
       consumePendingInvite(app);
       return;
@@ -166,9 +167,10 @@ export function StandaloneShell({ app }) {
     const activeRoom = loadActiveRoom();
     if (activeRoom?.roomId) {
       app.enterRoom(activeRoom.roomId, activeRoom.roomName);
-    } else {
-      app.showScreen('discovery');
+      return;
     }
+    app.knockedRoom = loadKnockedRoom(authObj.userId);
+    app.showScreen(app.knockedRoom ? 'knock-wait' : 'discovery');
   }, []);
 
   const onLogin = (newAuth) => {
@@ -205,10 +207,11 @@ export function StandaloneShell({ app }) {
     ]);
   }
 
+  const invite = loadPendingInvite();
   return h('div', { class: 'standalone-shell' }, [
     h(StandaloneSidebar, { screen, onSignOut, onFactoryReset }),
     h('main', { id: 'standalone-main', class: 'standalone-main', tabindex: -1 }, [
-      screen === 'login' && h(AuthScreen, { app, onLogin, externalError: loginError, invited: !!loadPendingInvite() }),
+      screen === 'login' && h(AuthScreen, { app, onLogin, externalError: loginError, invited: !!invite, guests: !!invite?.guests }),
       screen === 'discovery' && storageNotice && h('div', {
         id: 'storage-notice', class: 'auth-hint', role: 'status',
       }, [

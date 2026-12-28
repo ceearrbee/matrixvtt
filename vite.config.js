@@ -90,11 +90,13 @@ function buildVersionMetaPlugin() {
 /**
  * Dev-only: widen the CSP meta tag so the local design-preview helper at
  * http://localhost:8400 can load its client script and be reached over
- * fetch. `apply: 'serve'` means this never runs for `vite build`, so the
- * committed HTML and the production CSP stay clean.
+ * fetch, and so the page can reach the test Synapse of
+ * scripts/live-synapse.sh. `apply: 'serve'` means this never runs for
+ * `vite build`, so the committed HTML and the production CSP stay clean.
  */
 function liveCspDevPlugin() {
   const ORIGIN = 'http://localhost:8400';
+  const SYNAPSE = 'http://localhost:18008';
   return {
     name: 'matrixvtt-live-csp-dev',
     apply: 'serve',
@@ -106,7 +108,7 @@ function liveCspDevPlugin() {
         )
         .replace(
           "connect-src 'self' https: wss:",
-          `connect-src 'self' https: wss: ${ORIGIN}`,
+          `connect-src 'self' https: wss: ${ORIGIN} ${SYNAPSE}`,
         );
     },
   };

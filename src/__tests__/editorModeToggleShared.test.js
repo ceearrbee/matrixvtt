@@ -28,7 +28,7 @@ describe('EditorModeToggle', () => {
     const vis = host.querySelector('[data-editor-mode="visual"]');
     expect(md.getAttribute('aria-pressed')).toBe('true');
     expect(vis.getAttribute('aria-pressed')).toBe('false');
-    expect(host.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(host.querySelector('[role="group"]')).not.toBeNull();
     render(null, host);
   });
 

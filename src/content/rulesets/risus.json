@@ -2,6 +2,7 @@
   "meta": {
     "name": "Risus: The Anything RPG",
     "summary": "A rules-light comedy game where every character is a few cliches rated in dice.",
+    "guide_icon": "delapouite/jester-hat",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",

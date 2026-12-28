@@ -9,6 +9,7 @@ import { closeAllOpenModals } from '../ui/modal-host.js';
 function makeUi(systemConfig = { spell_schools: ['Evocation'] }) {
   return {
     state: {
+      getCurrentCharacter: () => null,
       settings: { systemConfig },
     },
     showEntityForm: vi.fn(),
@@ -39,6 +40,18 @@ describe('openNewMenu', () => {
     document.querySelector('[data-new="item"]').click();
     expect(ui.showItemForm).toHaveBeenCalledWith(null);
     expect(document.querySelector('#new-entity-modal')).toBeNull();
+  });
+
+  it('says where a spell goes when no character is picked, before the form is filled in', () => {
+    const ui = { ...makeUi(), _toast: vi.fn() };
+    openNewMenu(ui);
+    document.querySelector('[data-new="spell"]').click();
+    expect(ui.showSpellForm).not.toHaveBeenCalled();
+    expect(ui._toast).toHaveBeenCalledWith(expect.stringContaining('Open the sheet'), 'info');
+    ui.state.getCurrentCharacter = () => ({ id: 'c-1' });
+    openNewMenu(ui);
+    document.querySelector('[data-new="spell"]').click();
+    expect(ui.showSpellForm).toHaveBeenCalledWith(null);
   });
 
   it('creates a character via the entity form', () => {

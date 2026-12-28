@@ -49,7 +49,7 @@ beforeEach(() => {
   endTour();
   initiativeSignal.value = /** @type {any} */ ({ active: false, order: [] });
   document.body.innerHTML = '';
-  addAnchors('middle', 'map-tools', 'map-add', 'lower', 'initiative', 'turn-marker', 'cards', 'creature');
+  addAnchors('middle', 'map-tools', 'map-tab', 'lower', 'initiative', 'turn-marker', 'cards', 'creature');
 });
 afterEach(() => { cleanup(); document.body.innerHTML = ''; });
 
@@ -76,11 +76,6 @@ describe('TableHints', () => {
     expect(title()).toBe(first(TABLE_HINT.FIGHT));
   });
 
-  it('shows a GM the creature hint when an NPC is selected', () => {
-    mount({ isGM: true, npc: WOLF });
-    expect(title()).toBe(first(TABLE_HINT.CREATURE));
-  });
-
   it('stays quiet during the tour, which also covers the map hint', () => {
     startTour();
     mount();
@@ -104,4 +99,15 @@ describe('TableHints', () => {
     mount({}, { hasMap: false });
     expect(hintSeen(ME, TABLE_HINT.MAP)).toBe(false);
   });
+});
+
+it('a hint waits while the bar of a token is in use', () => {
+  const bar = document.createElement('div');
+  bar.className = 'token-action-bar';
+  document.body.appendChild(bar);
+  const view = mount();
+  expect(title()).toBeNull();
+  bar.remove();
+  view.rerender(h(TableHints, { ui: makeUi({}), arrival: {}, phone: false, hasMap: true, fogOpen: false }));
+  expect(title()).toBe(first(TABLE_HINT.MAP));
 });

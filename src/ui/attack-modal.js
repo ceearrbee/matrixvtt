@@ -5,12 +5,18 @@
 
 import { esc } from '../utils/domHelpers.js';
 import { LOG_KINDS, ACTION_TYPES, ATTACK_OUTCOMES, VTT_ACTION_FIELD } from '../utils/constants.js';
-import { buildCombatAction } from '../chat/vtt-action.js';
+import { buildCombatAction, rollField } from '../chat/vtt-action.js';
 import { logLocalAction } from './log-local-action.js';
-import { rollVisibilitySignal } from '../state/ui-signals.js';
-import { expandFormula } from './dice-helpers.js';
+import { rollVisibilitySignal, showThrow } from '../state/ui-signals.js';
+import { expandFormula, typedModifier } from './dice-helpers.js';
 import { isCriticalFailure, raisesOver, settleRoll } from '../engine/outcomes.js';
 import { sheetOf, woundsFrom } from '../map/actions/harm-models.js';
+import { applyDamage } from '../map/actions/combat.js';
+
+/** Applies the damage of an attack. It writes through the state, so it lands with no map mounted too. */
+export function landDamage(ui, targetId, damage, action) {
+  return ui.mapRenderer ? ui.mapRenderer.applyDamage(targetId, damage, action) : applyDamage({ state: ui.state }, targetId, damage, action);
+}
 
 function canApplyDamageToTarget(ui, target, targetTokenId) {
   if (typeof ui.state?.isGM === 'function' && ui.state.isGM()) return true;
@@ -22,17 +28,37 @@ function canApplyDamageToTarget(ui, target, targetTokenId) {
   return true;
 }
 
-/** Puts the button that applies or posts the damage into the result. */
+/** Puts the button that applies or posts the damage into the result. The modal turns it on once the attack is sent. */
 function addDamageButton(ui, resultContainer, targetTokenId, damage, actionId) {
   const target = ui.state.tokens.get(targetTokenId);
   const canApply = canApplyDamageToTarget(ui, target, targetTokenId);
   const button = document.createElement('button');
   button.className = 'btn-primary attack-result__action';
   button.id = canApply ? 'apply-damage-btn' : 'post-damage-btn';
+  button.disabled = true;
   button.dataset.damage = String(damage);
   button.dataset.actionId = actionId;
   button.textContent = canApply ? `Apply ${damage} damage to ${target.name}` : `Post ${damage} damage to chat`;
   resultContainer.querySelector('.attack-result__actions').append(button);
+}
+
+function rollDamage(ui, formula) {
+  const { result, rolls } = ui.diceRoller.roll(formula);
+  return { expression: formula, results: rolls, total: Math.max(0, result) };
+}
+
+/**
+ * Lands the attack on the table, with its damage when it does any.
+ * @returns the `roll` field that tells the room
+ */
+function landAttack(attacker, attackData, attack, damage) {
+  const type = attackData.damage_type;
+  const roll = {
+    ...attack, label: attackData.name || 'Attack', visibility: rollVisibilitySignal.value,
+    damage: damage && { ...damage, ...(type && { type }) },
+  };
+  showThrow({ ...roll, who: attacker.name });
+  return rollField(roll);
 }
 
 /** A raise adds a die. Where the ruleset says so, every damage die can explode. */
@@ -61,15 +87,19 @@ export async function resolveAttack(ui, attackerTokenId, targetTokenId, attackDa
   const fumbleThreshold = combatRules.fumbleThreshold ?? 1;
   const defenseKey = combatRules.defenseKey ?? 'ac';
 
-  const attackBonus = attackData.attack_bonus ?? 0;
-  const attackFormula = expandFormula(ui, sysConfig.rolls?.attack ?? '1d20+{bonus}', {
+  const template = sysConfig.rolls?.attack ?? '1d20+{bonus}';
+  const typed = typedModifier(template);
+  const attackBonus = (attackData.attack_bonus ?? 0) + typed.value;
+  const note = [typed.name, attackData.note].filter(Boolean).map((part) => `, ${part}`).join('');
+  const attackFormula = expandFormula(ui, template, {
     bonus: attackBonus, mod: attackBonus, score: attackData.attack_die ?? combatRules.attack_die?.default,
   });
 
   const rollResult = ui.diceRoller.roll(attackFormula);
   const d1    = rollResult.rolls[0];
   const { total, outcome } = settleRoll(sysConfig, { total: rollResult.result, rolls: rollResult.rolls }, attackData.best);
-  if (combatRules.defenseKey === null) return reportAttack(ui, { attackerTokenId, targetTokenId, attackData, total, band: outcome?.label, resultContainer });
+  const attackThrow = { expression: attackFormula, results: rollResult.rolls, total };
+  if (combatRules.defenseKey === null) return reportAttack(ui, { attackerTokenId, targetTokenId, attackData, attackThrow, total, band: outcome?.label, note, resultContainer });
   const targetDefense = target[defenseKey] ?? sheetOf(ui.state, target)?.[defenseKey] ?? 10;
   const defenseLabel  = combatRules.defenseLabel ?? defenseKey.toUpperCase();
 
@@ -84,9 +114,11 @@ export async function resolveAttack(ui, attackerTokenId, targetTokenId, attackDa
 
   const actionId = crypto.randomUUID();
   let damageTotal = 0;
+  let damageThrow = null;
   let wounds = null;
   if (isHit && attackData.damage) {
-    damageTotal = Math.max(0, ui.diceRoller.roll(damageFormula(attackData.damage, combatRules, { isCrit, raises })).result);
+    damageThrow = rollDamage(ui, damageFormula(attackData.damage, combatRules, { isCrit, raises }));
+    damageTotal = damageThrow.total;
     wounds = woundsFrom(ui.state, target, damageTotal);
 
     if (resultContainer) {
@@ -105,9 +137,9 @@ export async function resolveAttack(ui, attackerTokenId, targetTokenId, attackDa
       </div>`;
   }
 
+  const roll = landAttack(attacker, attackData, attackThrow, damageThrow);
   const attackerName = attacker.name;
   const targetName   = target.name;
-  const note = attackData.note ? `, ${attackData.note}` : '';
   const chatMsg = isHit
     ? `**${attackerName}** hits **${targetName}** with ${attackData.name || 'an attack'}${raises > 0 ? ' and a raise' : ''} for **${damageTotal}** damage${wounds ? `: ${wounds.text}` : ''}${note}.`
     : `**${attackerName}** attacks **${targetName}** and misses${note}.`;
@@ -116,7 +148,7 @@ export async function resolveAttack(ui, attackerTokenId, targetTokenId, attackDa
     actor_token_id: attackerTokenId,
     target_token_id: targetTokenId,
     // The target's defense stays out of the room event for everyone.
-    roll: { total },
+    roll,
     outcome: attackOutcome(isHit, isCrit, isFumble),
     delta: damageTotal > 0 ? -damageTotal : undefined,
     effect: wounds?.text,
@@ -147,10 +179,12 @@ export async function tellAttack(ui, chatMsg, action) {
  * An attack in a game with no defense number to compare with. The dialog and
  * the room get both rolls, and the people at the game say whether it hits.
  */
-async function reportAttack(ui, { attackerTokenId, targetTokenId, attackData, total, band, resultContainer }) {
+async function reportAttack(ui, { attackerTokenId, targetTokenId, attackData, attackThrow, total, band, note, resultContainer }) {
   const target = ui.state.tokens.get(targetTokenId);
   const actionId = crypto.randomUUID();
-  const damage = attackData.damage ? Math.max(0, ui.diceRoller.roll(attackData.damage).result) : null;
+  const damageThrow = attackData.damage ? rollDamage(ui, attackData.damage) : null;
+  const damage = damageThrow?.total ?? null;
+  const roll = landAttack(ui.state.tokens.get(attackerTokenId), attackData, attackThrow, damageThrow);
   const type = attackData.damage_type ? ` ${attackData.damage_type}` : '';
   if (resultContainer) {
     resultContainer.innerHTML = `
@@ -162,12 +196,11 @@ async function reportAttack(ui, { attackerTokenId, targetTokenId, attackData, to
     if (damage !== null) addDamageButton(ui, resultContainer, targetTokenId, damage, actionId);
   }
   const onHit = damage === null ? '' : ` Damage on a hit: **${damage}**${type}.`;
-  const note = attackData.note ? `, ${attackData.note}` : '';
   await tellAttack(
     ui,
     `**${ui.state.tokens.get(attackerTokenId).name}** attacks **${target.name}** with ${attackData.name || 'an attack'}, rolls **${total}**${band ? `, ${band.charAt(0).toLowerCase()}${band.slice(1)}` : ''}${note}.${onHit}`,
     buildCombatAction(ui.state, ACTION_TYPES.ATTACK, {
-      action_id: actionId, actor_token_id: attackerTokenId, target_token_id: targetTokenId, roll: { total },
+      action_id: actionId, actor_token_id: attackerTokenId, target_token_id: targetTokenId, roll,
       effect: damage === null ? undefined : `${damage} damage on a hit`,
     }),
   );

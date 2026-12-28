@@ -17,6 +17,7 @@
 
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { useFloatingPanel } from './hooks/use-floating-panel.js';
 import { useFocusInAndBack } from './hooks/use-focus-in-and-back.js';
 import { openDocsSignal } from '../state/ui-signals.js';
 import { handoutsSignal, pagesSignal } from '../state/signals.js';
@@ -36,12 +37,14 @@ function pickInitialPosition(index) {
   };
 }
 
+let _nextDocSeq = 1;
+
+/** The title bar captures the pointer to drag, and the click of a button inside it would then go to the bar. */
+const keepFromDrag = (e) => e.stopPropagation();
+
 function FloatingDoc({ ui, descriptor, index }) {
-  const headerRef = useRef(null);
   const panelRef = useRef(null);
-  const dragState = useRef({ active: false, dx: 0, dy: 0 });
-  const initial = pickInitialPosition(index);
-  const pos = useRef({ x: initial.x, y: initial.y });
+  const { place, dragProps, onHandleKeyDown } = useFloatingPanel(panelRef, { onGrab: () => ui.bringDocToFront(descriptor.key) });
   useFocusInAndBack(panelRef);
 
   useEffect(() => {
@@ -49,61 +52,13 @@ function FloatingDoc({ ui, descriptor, index }) {
     // In the Table look a handout opens over the map, clear of the name cards.
     const map = descriptor.kind === 'handout'
       && panelRef.current.closest('[data-shell="table"]')?.querySelector('.almanac-map')?.getBoundingClientRect();
-    if (map) pos.current.x = Math.max(16, map.left + (map.width - panelRef.current.offsetWidth) / 2 + index * STAGGER_PX);
-    panelRef.current.style.left = `${pos.current.x}px`;
-    panelRef.current.style.top  = `${pos.current.y}px`;
+    const pos = pickInitialPosition(index);
+    if (map) pos.x = Math.max(16, map.left + (map.width - panelRef.current.offsetWidth) / 2 + index * STAGGER_PX);
+    place(pos);
   }, [descriptor.key]);
 
-  const onPointerDown = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (!panelRef.current) return;
-    const rect = panelRef.current.getBoundingClientRect();
-    dragState.current = {
-      active: true,
-      dx: e.clientX - rect.left,
-      dy: e.clientY - rect.top,
-    };
-    headerRef.current?.setPointerCapture?.(e.pointerId);
-    ui.bringDocToFront(descriptor.key);
-  };
-  const onPointerMove = (e) => {
-    if (!dragState.current.active) return;
-    const x = Math.max(0, e.clientX - dragState.current.dx);
-    const y = Math.max(0, e.clientY - dragState.current.dy);
-    pos.current = { x, y };
-    if (panelRef.current) {
-      panelRef.current.style.left = `${x}px`;
-      panelRef.current.style.top  = `${y}px`;
-    }
-  };
-  const onPointerUp = (e) => {
-    dragState.current.active = false;
-    headerRef.current?.releasePointerCapture?.(e.pointerId);
-  };
   const onKeyDown = (e) => {
     if (e.key === 'Escape') ui.closeDoc(descriptor.key);
-  };
-
-  // Keyboard-movable: mouse drag has no keyboard equivalent otherwise.
-  const KEY_MOVE_PX = 16;
-  const moveBy = (dx, dy) => {
-    const x = Math.max(0, pos.current.x + dx);
-    const y = Math.max(0, pos.current.y + dy);
-    pos.current = { x, y };
-    if (panelRef.current) {
-      panelRef.current.style.left = `${x}px`;
-      panelRef.current.style.top  = `${y}px`;
-    }
-  };
-  const onHandleKeyDown = (e) => {
-    const delta = {
-      ArrowLeft: [-KEY_MOVE_PX, 0], ArrowRight: [KEY_MOVE_PX, 0],
-      ArrowUp: [0, -KEY_MOVE_PX], ArrowDown: [0, KEY_MOVE_PX],
-    }[e.key];
-    if (!delta) return;
-    e.preventDefault();
-    e.stopPropagation();
-    moveBy(delta[0], delta[1]);
   };
 
   // Resolve the target doc from state. Re-evaluated on every render so
@@ -115,11 +70,12 @@ function FloatingDoc({ ui, descriptor, index }) {
   const page = storedPage && canReadPage(ui.state, storedPage) ? storedPage : null;
   const doc = handout ?? page;
 
+  const docOrder = descriptor.stackIndex ?? index;
   if (!doc) {
     return h('aside', {
       ref: panelRef,
       class: 'floating-doc',
-      style: `--doc-order:${index}`,
+      style: `--doc-order:${docOrder}`,
       role: 'dialog',
       'aria-label': 'Document not found',
       tabindex: -1,
@@ -127,12 +83,8 @@ function FloatingDoc({ ui, descriptor, index }) {
       onMouseDown: () => ui.bringDocToFront(descriptor.key),
     }, [
       h('header', {
-        ref: headerRef,
         class: 'floating-doc__header',
-        onPointerDown,
-        onPointerMove,
-        onPointerUp,
-        onPointerCancel: onPointerUp,
+        ...dragProps,
       }, [
         h('button', {
         type: 'button',
@@ -147,6 +99,7 @@ function FloatingDoc({ ui, descriptor, index }) {
           class: 'floating-doc__close',
           'aria-label': 'Close',
           title: 'Close',
+          onPointerDown: keepFromDrag,
           onClick: (e) => { e.stopPropagation(); ui.closeDoc(descriptor.key); },
         }, '×'),
       ]),
@@ -160,7 +113,7 @@ function FloatingDoc({ ui, descriptor, index }) {
   return h('aside', {
     ref: panelRef,
     class: `floating-doc${handout ? ' floating-doc--handout' : ''}`,
-    style: `--doc-order:${index}`,
+    style: `--doc-order:${docOrder}`,
     role: 'dialog',
     'aria-labelledby': titleId,
     tabindex: -1,
@@ -168,12 +121,8 @@ function FloatingDoc({ ui, descriptor, index }) {
     onMouseDown: () => ui.bringDocToFront(descriptor.key),
   }, [
     h('header', {
-      ref: headerRef,
       class: 'floating-doc__header',
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      onPointerCancel: onPointerUp,
+      ...dragProps,
     }, [
       h('button', {
         type: 'button',
@@ -188,6 +137,7 @@ function FloatingDoc({ ui, descriptor, index }) {
         class: 'floating-doc__close',
         'aria-label': 'Close',
         title: 'Close',
+        onPointerDown: keepFromDrag,
         onClick: (e) => { e.stopPropagation(); ui.closeDoc(descriptor.key); },
       }, '×'),
     ]),
@@ -226,8 +176,13 @@ export function FloatingDocs({ ui }) {
   // The host stays unstyled on purpose: every panel inside is
   // fixed-positioned, and a positioned host with a z-index would open a
   // stacking context that pins them all under the chrome at --z-panel.
+  // Render in stable insertion order (seq) so bringing a doc to front never
+  // reorders DOM nodes or drops focus/selection; stackIndex drives z-index.
+  const ordered = docs
+    .map((d, stackIndex) => ({ ...d, stackIndex }))
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   return h('div', { class: 'floating-docs' },
-    docs.map((d, i) => h(FloatingDoc, { key: d.key, ui, descriptor: d, index: i })),
+    ordered.map((d, i) => h(FloatingDoc, { key: d.key, ui, descriptor: d, index: i })),
   );
 }
 
@@ -239,7 +194,7 @@ export function openDoc(kind, id) {
     bringDocToFront(key);
     return;
   }
-  openDocsSignal.value = [...list, { key, kind, id }];
+  openDocsSignal.value = [...list, { key, kind, id, seq: _nextDocSeq++ }];
 }
 
 export function closeDoc(key) {

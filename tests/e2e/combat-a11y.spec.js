@@ -1,8 +1,8 @@
 /** axe on the Classic shell with a fight running and the combat panel open. */
 import { test, expect, waitForVttReady, openMapPane, showMobilePane } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
+import { A11Y_TAGS } from './fixtures/a11y-tags.js';
 
-const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
 for (const theme of ['dark', 'light', 'high-contrast', 'nondescript']) {

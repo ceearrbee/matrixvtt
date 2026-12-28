@@ -4,18 +4,17 @@
  * The map renderer feeds in each token's screen-space bounding box and
  * a function that measures the rendered label's width; the helper
  * returns a parallel array of label anchors `{ id, x, y, w }`,
- * positioned above each token and nudged upward in label-height
- * increments whenever two labels' bounding boxes would overlap.
+ * positioned above each token, or one label-height higher when two labels
+ * would overlap. A label with no room there either is `hidden`: further up
+ * it would read as the name of another token.
  *
- * Greedy single-pass in input order. Beyond two consecutive collisions
- * we keep pushing - fine for the dozen-token tactical case the
- * screenshot showed. Not a SAT solver, by design.
+ * Greedy single-pass in input order.
  *
  * Inputs are pure data, so this module is independent of Konva and
  * directly unit-testable.
  *
  * @typedef {{ id: string, name: string, x: number, y: number, w: number, h: number }} TokenBox
- * @typedef {{ id: string, x: number, y: number, w: number }} LabelAnchor
+ * @typedef {{ id: string, x: number, y: number, w: number, hidden: boolean }} LabelAnchor
  */
 
 /**
@@ -49,6 +48,8 @@ export function layoutTokenLabels(tokens, optsOrObstacles = {}, extraObstacles =
 
   /** @type {LabelAnchor[]} */
   const placed = [];
+  /** @type {LabelAnchor[]} */
+  const anchors = [];
 
   for (const t of tokens) {
     const w = labelWidthOf(t);
@@ -78,29 +79,19 @@ export function layoutTokenLabels(tokens, optsOrObstacles = {}, extraObstacles =
       return placed.some((p) => boxesOverlap(box, { x: p.x, y: p.y, w: p.w, h: labelHeight }));
     };
 
-    let y = yAbove;
-    const candidateAbove = { x, y: yAbove, w, h: labelHeight };
+    const isFree = (at) => {
+      const box = { x, y: at, w, h: labelHeight };
+      return !collidesWithPlaced(box) && !collidesWithObstacleOrToken(box);
+    };
 
-    if (collidesWithObstacleOrToken(candidateAbove)) {
-      const yBelow = t.y + t.h + 12 + gap;
-      const candidateBelow = { x, y: yBelow, w, h: labelHeight };
-      if (!collidesWithObstacleOrToken(candidateBelow) && !collidesWithPlaced(candidateBelow)) {
-        y = yBelow;
-      } else {
-        while (collidesWithPlaced({ x, y, w, h: labelHeight }) || collidesWithObstacleOrToken({ x, y, w, h: labelHeight })) {
-          y -= labelHeight + gap;
-        }
-      }
-    } else {
-      while (collidesWithPlaced({ x, y, w, h: labelHeight })) {
-        y -= labelHeight + gap;
-      }
-    }
-
-    placed.push({ id: t.id, x, y, w });
+    const places = [yAbove, yAbove - labelHeight - gap, t.y + t.h + 12 + gap];
+    const y = places.find(isFree);
+    const anchor = { id: t.id, x, y: y ?? yAbove, w, hidden: y === undefined };
+    anchors.push(anchor);
+    if (!anchor.hidden) placed.push(anchor);
   }
 
-  return placed;
+  return anchors;
 }
 
 /** Slide a label of `width` back inside `0..limit`. No limit leaves it where it is. */

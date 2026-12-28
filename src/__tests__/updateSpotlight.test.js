@@ -3,13 +3,14 @@
  *
  * A live card sets the signal, a later entry of the same action merges
  * into it, a turn or combat boundary clears it, and plain chat, rolls
- * and every historical entry leave it alone.
+ * and every historical entry leave it alone while a fight runs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { updateSpotlight } from '../ui/log-spotlight.js';
 import { log, loadMoreHistory } from '../ui/log-panel.js';
 import { logInboundChat } from '../ui/inbound-chat.js';
 import { latestActionSignal } from '../state/ui-signals.js';
+import { initiativeSignal } from '../state/signals.js';
 import { ACTION_TYPES, LOG_KINDS, EVENT_TYPES, VTT_ACTION_FIELD } from '../utils/constants.js';
 
 const ME = '@me:hs';
@@ -42,6 +43,7 @@ function play(actions) {
 
 beforeEach(() => {
   latestActionSignal.value = null;
+  initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [] };
 });
 
 describe('updateSpotlight', () => {

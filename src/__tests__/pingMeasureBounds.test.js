@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest';
 import Konva from 'konva';
 import { handleTimelineEvent } from '../chat/timeline-intake.js';
 import { createPingsLayer, MAX_ACTIVE_PINGS } from '../map/layers/pings.js';
+import { paintDragGhost, paintMeasureLine } from '../map/layers/overlays.js';
 import { showRemoteMeasure, clearRemoteMeasures } from '../map/shared-measure.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 
@@ -123,5 +124,70 @@ describe('Ping and Measure Bounds and Lifecycle', () => {
     clearRemoteMeasures(mr);
     expect(mr._remoteMeasures.size).toBe(0);
     expect(mr._remoteMeasureTimers?.size).toBe(0);
+  });
+
+  it('paintMeasureLine uses theme ruler colors and draws a readout pill', () => {
+    const fills = [];
+    const strokes = [];
+    const texts = [];
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+      setLineDash: vi.fn(), stroke: vi.fn(() => strokes.push(ctx.strokeStyle)),
+      fill: vi.fn(() => fills.push(ctx.fillStyle)), rect: vi.fn(), roundRect: vi.fn(),
+      measureText: () => ({ width: 32 }),
+      fillText: vi.fn((text) => texts.push({ text, fill: ctx.fillStyle, font: ctx.font })),
+      fillStyle: '', strokeStyle: '', lineWidth: 0, font: '', textAlign: '', textBaseline: '',
+    };
+    const mr = {
+      zoom: 1,
+      _colors: { rulerBg: '#f3f4f3', rulerBorder: '#333', rulerText: '#111', labelFont: 'Work Sans' },
+      state: { map: { cell_px: 40, cell_feet: 5 }, settings: {} },
+    };
+    paintMeasureLine(ctx, mr, { x: 0, y: 0 }, { x: 80, y: 0 });
+    expect(fills).toContain('#f3f4f3');
+    expect(strokes).toContain('#333');
+    expect(texts[0]).toMatchObject({ text: '10 ft', fill: '#111' });
+    expect(texts[0].font).toContain('Work Sans');
+    paintMeasureLine(ctx, { ...mr, zoom: 3 }, { x: 0, y: 0 }, { x: 80, y: 0 });
+    expect(texts[1].font).toContain('600 4px');
+  });
+
+  it('paintMeasureLine keeps the plain label when the look sets no ruler', () => {
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+      setLineDash: vi.fn(), stroke: vi.fn(), fill: vi.fn(), fillText: vi.fn(),
+    };
+    const mr = { zoom: 1, _colors: {}, state: { map: { cell_px: 40, cell_feet: 5 }, settings: {} } };
+    paintMeasureLine(ctx, mr, { x: 0, y: 0 }, { x: 80, y: 0 });
+    expect(ctx.fill).not.toHaveBeenCalled();
+    expect(ctx.stroke).toHaveBeenCalledTimes(1);
+    expect(ctx.fillText).toHaveBeenCalledWith('10 ft', 40, -5);
+  });
+
+  it('paintDragGhost draws origin ghost and destination ring during drag', () => {
+    const arcs = [];
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+      setLineDash: vi.fn(), stroke: vi.fn(),
+      arc: vi.fn((x, y, r) => arcs.push({ x, y, r })),
+      strokeStyle: '', globalAlpha: 1, lineWidth: 0,
+    };
+    const mr = {
+      zoom: 1,
+      draggedToken: 't1',
+      _dragOrigin: { col: 1, row: 1, carried: ['t2'] },
+      _dragPreview: new Map([['t1', { col: 3, row: 1 }], ['t2', { col: 3, row: 2 }]]),
+      _colors: { selected: '#0a3a70', tokenRim: 'white' },
+      state: {
+        map: { cell_px: 40, width_cells: 10, height_cells: 10 },
+        tokens: new Map([['t1', { id: 't1', col: 1, row: 1, size: 1 }], ['t2', { id: 't2', col: 1, row: 2, size: 1 }]]),
+        settings: {},
+      },
+    };
+    paintDragGhost(ctx, mr);
+    expect(arcs.map(({ x, y }) => [x, y])).toEqual([[60, 60], [140, 60], [60, 100], [140, 100]]);
+    arcs.length = 0;
+    paintDragGhost(ctx, { ...mr, _colors: { selected: '#0a3a70' } });
+    expect(arcs).toEqual([]);
   });
 });

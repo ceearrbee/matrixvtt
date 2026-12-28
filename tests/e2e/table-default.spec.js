@@ -1,6 +1,6 @@
 /**
  * Table as the look everyone gets: a browser with nothing stored opens it, a
- * middle-width window starts lowered, and two people in different looks play
+ * middle-width window keeps every object in reach, and two people in different looks play
  * one fight.
  */
 import { test, expect, seedPage, waitForVttReady } from './fixtures/logged-in.js';
@@ -27,17 +27,14 @@ test('a browser with nothing stored opens Table, with the page loader gone', asy
   await expect(page.locator('#map-canvas .konvajs-content')).toHaveCount(1);
 });
 
-test('at 900 px the place starts lowered and the token bar stays on the map', async ({ page }) => {
+test('at 900 px every object on the shelf is in reach', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await openDefault(page);
-  await expect(page.locator('.table-surface')).toHaveAttribute('data-low', 'true');
-  await page.evaluate(() => window.matrixVTTClient.ui.mapRenderer.setSelectedToken('tok-orc'));
-  const bar = await page.locator('#token-action-bar').boundingBox();
-  const map = await page.locator('.almanac-map').boundingBox();
-  expect(bar.x).toBeGreaterThanOrEqual(map.x);
-  expect(bar.x + bar.width).toBeLessThanOrEqual(map.x + map.width);
-  await page.getByRole('button', { name: 'Raise screen' }).click();
-  await expect(page.locator('.table-surface')).toHaveAttribute('data-low', 'false');
+  const things = page.getByRole('navigation', { name: 'Your things' }).getByRole('button');
+  await expect(things).toHaveCount(6);
+  for (const thing of await things.all()) await expect(thing).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Map tools' }).click();
+  await expect(page.getByRole('button', { name: 'Fit to screen' })).toBeInViewport({ ratio: 1 });
 });
 
 test('a GM in Classic and a player in Table play one fight', async ({ page, context }) => {
@@ -74,11 +71,13 @@ test('a GM in Classic and a player in Table play one fight', async ({ page, cont
     });
   }, [RULESET, PLAYER]);
 
-  const card = player.getByRole('button', { name: /^Quarterstaff/ });
+  await player.getByRole('button', { name: 'Cards', exact: true }).click();
+  const card = player.locator('.hand').getByRole('button', { name: /^Quarterstaff/ });
   const marker = player.locator('.turn-marker');
   await expect(marker).toHaveText('End turn', { timeout: 15_000 });
   const attack = async () => {
     await card.click();
+    await player.locator('#attack-target').selectOption({ label: 'Orc War Boss' });
     await player.getByRole('button', { name: 'Roll the attack dice' }).click();
     await expect(player.locator('#post-damage-btn')).toBeVisible();
     await player.getByRole('button', { name: 'Close attack modal' }).click();
@@ -97,7 +96,7 @@ test('a GM in Classic and a player in Table play one fight', async ({ page, cont
   await player.close();
 });
 
-test('at 900 px a player picking a character sees whole cards and no Lower button', async ({ context }) => {
+test('at 900 px a player picking a character sees whole cards', async ({ context }) => {
   const player = await context.newPage();
   await seedPage(player, { userId: PLAYER, displayName: 'Playwright Two', powerLevel: 0 });
   await player.addInitScript(() => localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'table' })));
@@ -110,12 +109,10 @@ test('at 900 px a player picking a character sees whole cards and no Lower butto
     { timeout: 15_000 },
   );
 
-  // The map is down, so Lower would otherwise be offered.
   await expect(player.locator('.almanac-map')).toBeVisible();
+  await player.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
   const hand = player.locator('.hand--pick');
   await expect(hand).toBeVisible();
-  await expect(player.locator('.table-surface')).toHaveAttribute('data-low', 'false');
-  await expect(player.getByRole('button', { name: /^(Lower|Raise)\b/ })).toHaveCount(0);
 
   // Cards keep their full height; the row scrolls sideways, as the hand does at any width.
   const cut = await player.evaluate(() => {

@@ -69,7 +69,9 @@ export class MatrixApiAdapter {
     this._handlers.toDevice = (event) => routeToDeviceEvent(this, event);
     sdk.on('toDeviceEvent', this._handlers.toDevice);
 
-    this._handlers.sync = (state) => {
+    this._handlers.sync = (state, _prev, data) => {
+      // The IndexedDB copy of a room can predate its latest snapshot.
+      if (data?.fromCache) return;
       // PREPARED fires once per client lifetime; after an ERROR the sdk
       // resumes with SYNCING/CATCHUP - both mean the loop is healthy.
       if (state === 'PREPARED' || state === 'SYNCING' || state === 'CATCHUP') {

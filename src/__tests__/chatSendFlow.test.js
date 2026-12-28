@@ -59,6 +59,22 @@ describe('sendChatMessage', () => {
     expect(content.whisper_to).toBeUndefined();
   });
 
+  it('goes back to Say after a description, and keeps the mode when the send fails', async () => {
+    const ui = makeUi();
+    ui._installDom();
+    chatModeSignal.value = 'describe';
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    ui.state.sendRoomEvent.mockRejectedValueOnce(new Error('offline'));
+    await sendChatMessage(ui, 'opens the door.');
+    expect(chatModeSignal.value).toBe('describe');
+    quiet.mockRestore();
+    await sendChatMessage(ui, 'opens the door.');
+    expect(chatModeSignal.value).toBe('say');
+    chatModeSignal.value = 'ooc';
+    await sendChatMessage(ui, 'tea.');
+    expect(chatModeSignal.value).toBe('ooc');
+  });
+
   it('parses /w <user> <body> into a whisper', async () => {
     const ui = makeUi();
     ui._installDom();

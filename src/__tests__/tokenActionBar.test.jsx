@@ -10,31 +10,34 @@ import { showTokenContextMenu } from '../map/context-menus.js';
 import { buildTokenBarActions } from '../ui/token-bar-actions.js';
 import { TokenActionBar } from '../ui/TokenActionBar.jsx';
 import {
-  selectedTokenSignal, selectedTokenIdsSignal, companionCollapsedSignal, activeTabSignal, selectedNPCIdSignal,
+  selectedTokenSignal, selectedTokenIdsSignal, companionCollapsedSignal, activeTabSignal, selectedNPCIdSignal, lookSignal,
 } from '../state/ui-signals.js';
 import { tokensSignal } from '../state/signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 
 const TOKEN = { id: 't1', name: 'Goblin', type: 'npc', owner_user_id: null, visible: true };
 
 describe('buildTokenBarActions', () => {
-  it('gives the GM sheet, edit, damage, heal, condition, hide, act as, and remove', () => {
+  it('gives the GM sheet, edit, damage, heal, condition and hide', () => {
     const ids = buildTokenBarActions({ isGM: true, isOwner: false, token: TOKEN }).map((a) => a.id);
-    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal', 'condition', 'hide', 'act-as', 'remove']);
+    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal', 'condition', 'hide']);
   });
 
-  it('keeps remove from owners and from a group selection', () => {
-    expect(buildTokenBarActions({ isGM: false, isOwner: true, token: TOKEN }).map((a) => a.id)).not.toContain('remove');
-    expect(buildTokenBarActions({ isGM: true, isOwner: false, token: TOKEN, selectionSize: 3 }).map((a) => a.id)).not.toContain('remove');
-  });
-
-  it('gives an owner sheet, edit, damage, and heal', () => {
+  it('gives an owner sheet, edit, damage, heal and condition', () => {
     const ids = buildTokenBarActions({ isGM: false, isOwner: true, token: TOKEN }).map((a) => a.id);
-    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal']);
+    expect(ids).toEqual(['sheet', 'edit', 'damage', 'heal', 'condition']);
   });
 
   it('gives everyone else only the sheet', () => {
     const ids = buildTokenBarActions({ isGM: false, isOwner: false, token: TOKEN }).map((a) => a.id);
     expect(ids).toEqual(['sheet']);
+  });
+
+  it('offers Move to whoever may move the token now, and not for a group', () => {
+    const ids = (more) => buildTokenBarActions({ isGM: false, isOwner: true, token: TOKEN, ...more }).map((a) => a.id);
+    expect(ids({ canMove: true })).toContain('move');
+    expect(ids({ canMove: false })).not.toContain('move');
+    expect(buildTokenBarActions({ isGM: true, isOwner: false, token: TOKEN, canMove: true, selectionSize: 2 }).map((a) => a.id)).not.toContain('move');
   });
 
   it('labels the hide action by current visibility', () => {
@@ -69,6 +72,7 @@ describe('TokenActionBar', () => {
     render(null, host);
     host.remove();
     selectedTokenSignal.value = null;
+    lookSignal.value = LOOKS.TABLE;
     tokensSignal.value = new Map();
   });
 
@@ -90,23 +94,6 @@ describe('TokenActionBar', () => {
     expect(ui.mapRenderer.showConditionDialog).toHaveBeenCalledWith(TOKEN.id);
   });
 
-  it('puts a Remove button on the bar for the GM, which asks the renderer to remove it (it confirms)', () => {
-    selectedTokenSignal.value = TOKEN.id;
-    const ui = makeUi();
-    render(h(TokenActionBar, { ui }), host);
-    const remove = host.querySelector('[data-bar-action="remove"]');
-    expect(remove.textContent).toBe('Remove');
-    expect(remove.classList.contains('dbt--danger')).toBe(true);
-    fireEvent.click(remove);
-    expect(ui.mapRenderer.removeToken).toHaveBeenCalledWith(TOKEN.id);
-  });
-
-  it('shows a player no Remove button', () => {
-    selectedTokenSignal.value = TOKEN.id;
-    render(h(TokenActionBar, { ui: makeUi({ isGM: false }) }), host);
-    expect(host.querySelector('[data-bar-action="remove"]')).toBeNull();
-  });
-
   it('clears when the selection clears', () => {
     selectedTokenSignal.value = TOKEN.id;
     render(h(TokenActionBar, { ui: makeUi() }), host);
@@ -117,7 +104,8 @@ describe('TokenActionBar', () => {
     });
   });
 
-  it('suppresses the bar when companion is expanded and inspecting the same entity', () => {
+  it('suppresses the bar in Classic when companion is expanded and inspecting the same entity', () => {
+    lookSignal.value = LOOKS.CLASSIC;
     selectedTokenSignal.value = TOKEN.id;
     companionCollapsedSignal.value = false;
     activeTabSignal.value = 'npc';

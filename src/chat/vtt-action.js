@@ -5,10 +5,13 @@
 
 import { VTT_ACTION_VERSION } from '../utils/constants.js';
 import { currentTurnTokenId } from '../state/reader.js';
+import { diceColorSignal } from '../state/ui-signals.js';
+import { sendableRoll } from '../utils/schemas/vtt-action.js';
 
 const OPTIONAL_FIELDS = [
   'round', 'turn_token_id', 'actor_token_id', 'target_token_id',
   'roll', 'outcome', 'delta', 'effect', 'hp',
+  'character_ids', 'check', 'target', 'stake', 'request_id', 'character_id',
 ];
 
 /**
@@ -27,6 +30,17 @@ export function buildVttAction(type, fields = {}) {
     if (fields[key] != null) action[key] = fields[key];
   }
   return action;
+}
+
+/** The `roll` field. Only a roll for everyone carries its dice, so a quiet one tells no more than its total. */
+export function rollField({ total, expression, results, label, damage, visibility = 'public' }) {
+  if (visibility !== 'public') return { total };
+  const color = diceColorSignal.value;
+  return sendableRoll({
+    total,
+    dice: { expression, results, ...(label && { label }), ...(color && { color }) },
+    ...(damage && { damage }),
+  });
 }
 
 /** The round and acting token, while combat is running. */

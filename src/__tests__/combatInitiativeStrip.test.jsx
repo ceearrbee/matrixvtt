@@ -7,9 +7,10 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
-import { render, fireEvent, cleanup } from '@testing-library/preact';
+import { render, fireEvent, cleanup, act } from '@testing-library/preact';
 import { MouseSensor, TouchSensor, useSensor } from '@dnd-kit/core';
 import { CombatInitiativeStrip } from '../ui/CombatInitiativeStrip.jsx';
+import { NameCard } from '../ui/table/NameCard.jsx';
 
 // dnd-kit is stubbed, as in the other initiative tests; drag needs a
 // real pointer harness, so these tests cover the keyboard path.
@@ -39,7 +40,7 @@ function makeUi({ isGM = true } = {}) {
   ];
   return {
     state: {
-      isGM: () => isGM,
+      isGM: () => isGM, getCurrentCharacter: () => null, characters: new Map(),
       initiative: { active: true, round: 3, current_index: 0, order },
       tokens: new Map([
         ['tok-a', { id: 'tok-a', name: 'Aria', color: '#185FA5' }],
@@ -175,7 +176,7 @@ describe('the Roll button on a Table card', () => {
     const owners = { 'tok-a': '@me:m', 'tok-b': null, 'tok-c': '@other:m', 'tok-d': '@me:m' };
     return {
       state: {
-        isGM: () => isGM,
+        isGM: () => isGM, getCurrentCharacter: () => null, characters: new Map(),
         widgetManager: { userId: '@me:m' },
         initiative: { active: true, round: 1, current_index: 0, order },
         tokens: new Map(order.map((e) => [e.token_id, { id: e.token_id, owner_user_id: owners[e.token_id] }])),
@@ -189,7 +190,7 @@ describe('the Roll button on a Table card', () => {
 
   it('shows on a player\'s own card until they have rolled, and rolls that token', () => {
     const ui = rollUi({ isGM: false });
-    const { container } = render(h(CombatInitiativeStrip, { ui, vertical: true }));
+    const { container } = render(h(CombatInitiativeStrip, { ui, Card: NameCard }));
     const buttons = rollButtons(container);
     expect(buttons.map((b) => b.closest('li').getAttribute('data-row-key'))).toEqual(['tok-a']);
     expect(buttons[0].getAttribute('aria-label')).toBe('Roll initiative for Aria');
@@ -198,7 +199,7 @@ describe('the Roll button on a Table card', () => {
   });
 
   it('keeps a press on Roll from starting a drag of its card by mouse or finger', () => {
-    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: false }), vertical: true }));
+    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: false }), Card: NameCard }));
     const row = /** @type {HTMLElement} */ (container.querySelector('.combat-init-strip__row'));
     const reached = vi.fn();
     row.addEventListener('mousedown', reached);
@@ -210,12 +211,30 @@ describe('the Roll button on a Table card', () => {
   });
 
   it('shows for the GM on every card still waiting, as in the full tracker', () => {
-    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: true }), vertical: true }));
+    const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: true }), Card: NameCard }));
     expect(rollButtons(container)).toHaveLength(3);
   });
 
   it('stays off the horizontal strip, which the full tracker serves', () => {
     const { container } = render(h(CombatInitiativeStrip, { ui: rollUi({ isGM: false }) }));
     expect(rollButtons(container)).toHaveLength(0);
+  });
+});
+
+describe('the name card with the turn', () => {
+  it('is scrolled into view when the turn passes', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const order = [{ token_id: 'a', name: 'Mara' }, { token_id: 'b', name: 'Kess' }];
+    const ui = /** @type {any} */ ({ state: { isGM: () => false, getCurrentCharacter: () => null, characters: new Map(), tokens: new Map(), initiative: { active: true, round: 1, current_index: 0, order } } });
+    initiativeSignal.value = ui.state.initiative;
+    const { container } = render(h(CombatInitiativeStrip, { ui, Card: NameCard }));
+    scroll.mockClear();
+    act(() => {
+      ui.state.initiative = { ...ui.state.initiative, current_index: 1 };
+      initiativeSignal.value = ui.state.initiative;
+    });
+    expect(scroll.mock.contexts).toEqual([container.querySelector('[aria-current="true"]')]);
+    delete Element.prototype.scrollIntoView;
   });
 });

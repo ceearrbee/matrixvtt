@@ -168,11 +168,12 @@ export async function createSpell(ui, modal) {
   const charId  = ui.state.getCurrentCharacterId();
   const updated = { ...character, spell_ids: [...(character.spell_ids ?? []), spellId] };
 
-  await saveChildEntity(ui, {
+  const ok = await saveChildEntity(ui, {
     eventType: EVENT_TYPES.SPELL,
     id: spellId, entity: spell, noun: 'spell', verb: 'create',
     parentUpdate: { charId, updated },
   });
+  if (ok) ui._toast?.(`${character.name} now knows ${spell.name}.`, 'success');
   return true;
 }
 

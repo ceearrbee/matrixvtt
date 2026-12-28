@@ -116,6 +116,12 @@ export function hitPointsLabel(systemConfig) {
   return harmTrack(systemConfig)?.label || 'HP';
 }
 
+/** What this system calls the number an attack must beat, or null where it has none. */
+export function defenceLabel(systemConfig) {
+  const { defenseKey = 'ac', defenseLabel } = systemConfig?.combat ?? {};
+  return defenseKey === null ? null : defenseLabel ?? defenseKey.toUpperCase();
+}
+
 /**
  * The conditions the active system recognises.
  *

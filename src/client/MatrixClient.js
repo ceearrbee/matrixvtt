@@ -268,12 +268,14 @@ export class MatrixClient {
     }
   }
 
-  async getRoomName(roomId) {
+  /** With `via`, a room this person is not in yet is asked for its public summary. Many servers have none. */
+  async getRoomName(roomId, via = null) {
     try {
       const data = await this.sdk.getStateEvent(roomId, EVENT_TYPES.ROOM_NAME, '');
       return data?.name || roomId;
     } catch {
-      return roomId;
+      const summary = via && await this.sdk.getRoomSummary(roomId, via).catch(() => null);
+      return summary?.name || roomId;
     }
   }
 
@@ -296,6 +298,15 @@ export class MatrixClient {
     // the full sync. Routed through the SDK's HTTP layer for consistency.
     const sdkAny = /** @type {any} */ (this.sdk);
     return this.invitesIn(await sdkAny.http.authedRequest('GET', '/sync', { filter, timeout: 0 }));
+  }
+
+  /** This user's membership in a room, or null while the server does not say, as it does not during a join request. */
+  async getOwnMembership(roomId) {
+    try {
+      return (await this.sdk.getStateEvent(roomId, EVENT_TYPES.ROOM_MEMBER, this.userId))?.membership ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** The invites in a /sync reply, named for the campaigns page. */

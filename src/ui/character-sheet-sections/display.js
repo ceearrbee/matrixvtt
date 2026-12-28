@@ -11,6 +11,10 @@ import { getHPColor } from '../../utils/format.js';
 import { renderMarkdown } from '../../utils/renderMarkdown.js';
 import { computeDerived } from '../../engine/computeDerived.js';
 import { buildCharacterFormulaContext } from '../../engine/characterFormulaContext.js';
+import { conditionLabel, defenceLabel } from '../../state/rulesets.js';
+import { tokensSignal } from '../../state/signals.js';
+import { tokenForSheet } from '../act-as.js';
+import { tableLookOn } from '../look.js';
 import { EmptyState } from '../EmptyState.jsx';
 import { ENTITY_TYPES } from '../../utils/constants.js';
 import { DynamicAttributes } from '../DynamicAttributes.jsx';
@@ -27,7 +31,7 @@ function resolveInventory(character, itemsMap) {
   return out;
 }
 
-function resolveStatValue(ui, character, stat) {
+export function resolveStatValue(ui, character, stat) {
   if (stat.formula) {
     const ruleset = ui.state.settings.systemConfig;
     // Rich ctx - attribute mods, derived.pb, cast.mod, proficient.<skill>
@@ -84,7 +88,7 @@ export function ResourceTrack({ ui, character, config }) {
   };
   const adjustBtn = (delta, text) => h('button', {
     class: 'dbt dbt--compact',
-    'aria-label': `${delta > 0 ? 'Increase' : 'Reduce'} ${label} by ${Math.abs(delta)}`,
+    'aria-label': `${delta > 0 ? 'Increase' : 'Reduce'} ${label} by 1`,
     title: `${delta > 0 ? '+' : ''}${delta} ${label}`,
     onClick: () => adjust(delta),
   }, text);
@@ -103,7 +107,7 @@ export function ResourceTrack({ ui, character, config }) {
             }),
             ` / ${max}`,
             h('div', { class: 'row-xs push-right' }, [
-              adjustBtn(-1, '−1'), adjustBtn(1, '+1'), adjustBtn(5, '+5'),
+              adjustBtn(-1, '−'), adjustBtn(1, '+'),
             ]),
           ])
         : h('span', { class: 'hp-bar__value' }, `${cur} / ${max}`),
@@ -117,9 +121,11 @@ export function ResourceTrack({ ui, character, config }) {
 }
 
 export function StatGrid({ ui, character, config }) {
-  const stats = config.stats ?? [];
+  // What a ruleset marks for the Spells tab is drawn there.
+  const stats = (config.stats ?? []).filter((s) => (s.tab ?? null) === (config.tab ?? null));
+  const defence = defenceLabel(ui.state.settings.systemConfig);
   const grid = h('div', { class: 'stats-grid stats-grid--3col' },
-    stats.map((s, i) => h('div', { key: i, class: 'ab', title: s.label }, [
+    stats.map((s, i) => h('div', { key: i, class: 'ab', title: s.label, 'data-defence': s.label === defence ? '' : undefined }, [
       h('div', { class: 'ab__label' }, s.label),
       h('div', { class: 'ab__value' }, resolveStatValue(ui, character, s)),
     ])),
@@ -169,14 +175,21 @@ export function Saves({ ui, character }) {
   ]);
 }
 
-export function Conditions({ character }) {
-  const conds = Array.isArray(character.conditions) ? character.conditions : [];
+/** The dialog writes conditions to the token, so a sheet with one on a map lists the token's. */
+export function Conditions({ ui, character }) {
+  tokensSignal.value;
+  const token = tokenForSheet(ui.state, character.id);
+  const held = (token ?? character).conditions;
+  const conds = Array.isArray(held) ? held : [];
   return h(Fragment, null, [
     h('div', { class: 'section-header' }, 'Conditions'),
     conds.length
       ? h('div', { class: 'sheet-conditions-list' },
-          conds.map((c) => h('span', { key: c, class: 'sheet-condition-pill' }, c)))
+          conds.map((c) => h('span', { key: c, class: 'sheet-condition-pill' }, conditionLabel(ui.state.settings?.systemConfig, c))))
       : h('div', { class: 'entity-subtitle entity-subtitle--none sheet-conditions--none' }, 'None active'),
+    tableLookOn() && token && ui.state.canEditEntity?.(character) && h('button', {
+      type: 'button', class: 'dbt dbt--sm', onClick: () => ui.mapRenderer?.showConditionDialog?.(token.id),
+    }, 'Change conditions'),
   ]);
 }
 

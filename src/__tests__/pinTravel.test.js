@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import {
-  destinationOf, travelPinsOn, partyTokensOn, arrivalCells, travelToPin,
+  destinationOf, destinationMapName, travelPinsOn, partyTokensOn, arrivalCells, travelToPin,
 } from '../map/actions/pin-travel.js';
 import { validatePin } from '../utils/schemas/content.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
@@ -37,6 +37,12 @@ describe('a pin can name its destination', () => {
   it('resolves nothing when the arrival pin has been deleted', () => {
     const orphaned = new Map([['pin-1', door]]);
     expect(destinationOf(orphaned, door)).toBeNull();
+  });
+
+  it('names the map it leads to, since the arrival pin is labelled for the way back', () => {
+    const maps = new Map([['map-2', { ...KEEP, name: 'The Keep' }]]);
+    expect(destinationMapName({ maps, pins: pins() }, door)).toBe('The Keep');
+    expect(destinationMapName({ maps: new Map(), pins: pins() }, door)).toBe('the other map');
   });
 
   it('refuses to point at itself', () => {

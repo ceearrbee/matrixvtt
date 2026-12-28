@@ -53,6 +53,7 @@ export function validateSpell(content) {
 }
 
 export const MAX_STROKE_POINTS = 5000;
+export const STROKE_TYPES = ['pencil', 'line', 'rect', 'circle', 'cone'];
 
 function isFinitePoint(p) {
   if (typeof p === 'number') return Number.isFinite(p);
@@ -71,7 +72,7 @@ export function validateStroke(stroke) {
   if (typeof stroke.map_id !== 'string' || !stroke.map_id) {
     failValidation('Stroke must have map_id string');
   }
-  if (!['pencil', 'line', 'rect', 'circle', 'cone'].includes(stroke.type)) {
+  if (!STROKE_TYPES.includes(stroke.type)) {
     failValidation(`Invalid stroke type: ${stroke.type}`);
   }
   if (stroke.type === 'pencil' && (!Array.isArray(stroke.points) || stroke.points.length === 0)) {
@@ -101,7 +102,7 @@ export function validateDrawing(content) {
   return true;
 }
 
-const TEMPLATE_SHAPES = ['circle', 'cone', 'line', 'square'];
+export const TEMPLATE_SHAPES = ['circle', 'cone', 'line', 'square'];
 
 export function validateTemplate(content) {
   failIfNotObject(content, 'Template');

@@ -59,7 +59,7 @@ describe('State Updater Numeric & HTML Neutralization', () => {
     });
     expect(ui._log).toHaveBeenCalled();
     const html = ui._log.mock.calls[0][1];
-    expect(html).toContain('heals <b>0</b>');
+    expect(html).toContain('regains <b>0</b>');
     expect(html).toContain('15/25 HP');
     expect(ui.state.recordDamage).toHaveBeenCalledWith(expect.objectContaining({ delta: 0 }));
   });

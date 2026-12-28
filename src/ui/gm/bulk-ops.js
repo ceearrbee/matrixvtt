@@ -89,6 +89,7 @@ export async function healAll(ui) {
       if (healedInitiative) {
         await ui.state.updateInitiative(healedInitiative);
       }
+      ui._announce?.(`${tokenCount} ${tokenCount === 1 ? 'token' : 'tokens'} healed.`);
     },
     { title: 'Heal all', confirmText: 'Heal all', busyText: 'Healing…', confirmClass: 'btn-primary' }
   );

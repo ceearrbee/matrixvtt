@@ -5,7 +5,9 @@
 import { h } from 'preact';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
-import { VTT_EVENTS } from '../../utils/constants.js';
+import { buildVttAction } from '../../chat/vtt-action.js';
+import { isUnowned } from '../../ui/entity/ownership.js';
+import { ACTION_TYPES, VTT_EVENTS } from '../../utils/constants.js';
 import { updateTokenSafe } from './tokens.js';
 import { syncHPFromToken } from '../../state/hp-sync.js';
 import { applyModelHarm, broadcastDamageAudit, tellNotApplied } from './harm-models.js';
@@ -49,6 +51,7 @@ export function applyDamage(mr, tokenId, amount, action) {
 function _maybeAnnounceConcentration(mr, token, damage) {
   const character = mr.state.characters?.get?.(token.sheet_id);
   if (!character) return;
+  if (![token, character].some((held) => held.conditions?.includes('concentration'))) return;
   const entry = getConcentratingSpell(character, mr.state.spells);
   if (!entry) return;
   const systemConfig = mr.state.settings?.systemConfig;
@@ -57,7 +60,14 @@ function _maybeAnnounceConcentration(mr, token, damage) {
   const dc = computeDerived(systemConfig, 'concentration_dc', { damage });
   if (dc == null) return;
   const message = substituteTemplate(template, { name: character.name, dc, spell: entry.spell.name });
-  window.dispatchEvent(new CustomEvent(VTT_EVENTS.ANNOUNCE, { detail: { message } }));
+  const save = systemConfig.spellcasting.concentration_save;
+  // Only the GM may ask for a roll, and only a player can answer it.
+  const action = save && mr.state.isGM?.() && !isUnowned(character)
+    ? buildVttAction(ACTION_TYPES.REQUEST, {
+      character_ids: [character.id], check: `saves:${save}`, target: dc, stake: `concentration on ${entry.spell.name}`,
+    })
+    : undefined;
+  window.dispatchEvent(new CustomEvent(VTT_EVENTS.ANNOUNCE, { detail: { message, action } }));
 }
 
 async function damageToken(mr, id, amount, action) {

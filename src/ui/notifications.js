@@ -41,6 +41,8 @@ export function ensureToasterMounted() {
     root = document.createElement('div');
     root.id = 'sonner-root';
     document.body.appendChild(root);
+    // Sonner puts the focus back where it came from each time it leaves a toast, so Tab could not get past one.
+    for (const type of ['focusin', 'focusout']) root.addEventListener(type, (e) => e.stopPropagation(), { capture: true });
   }
   render(
     h(Toaster, {
@@ -48,6 +50,8 @@ export function ensureToasterMounted() {
       // mode. The earlier top-right position covered the actor rows
       // the user needs at the start of a turn.
       position: 'top-center',
+      // High enough to leave the close button of an open tray free.
+      offset: 8,
       closeButton: true,
       duration: 4000,
       // Colors come from the .vtt-sonner rules in styles.css: sonner's
@@ -60,8 +64,8 @@ export function ensureToasterMounted() {
 }
 
 /** Announce a message to screen-reader live region. */
-export function announce(_ui, message) {
-  const el = document.getElementById('vtt-sr-announcements');
+export function announce(_ui, message, regionId = 'vtt-sr-announcements') {
+  const el = document.getElementById(regionId);
   if (!el) return;
   el.textContent = '';
   requestAnimationFrame(() => { el.textContent = message; });
@@ -75,13 +79,14 @@ export function announce(_ui, message) {
  * sticky (no auto-dismiss) so a fast-flapping subscription error
  * doesn't hide before the user sees it. Sonner deduplicates same-(id)
  * toasts automatically - we use the message as a stable id so
- * identical errors collapse into one with a counter.
+ * identical errors collapse into one with a counter. Sonner's own live
+ * region reads each toast to a screen reader.
  *
- * @param {{ _announce?: (msg: string) => void } | null | undefined} ui
+ * @param {any} _ui
  * @param {string} message
  * @param {import('../utils/constants.js').ToastLevel} [type]
  */
-export function toast(ui, message, type = 'error') {
+export function toast(_ui, message, type = 'error') {
   ensureToasterMounted();
   const id = `${type}:${message}`;
   const opts = {
@@ -97,5 +102,4 @@ export function toast(ui, message, type = 'error') {
     default:        sonnerToast(message, opts);
   }
   addNotification({ level: type === 'warning' ? 'warn' : type, message });
-  ui?._announce?.(message);
 }

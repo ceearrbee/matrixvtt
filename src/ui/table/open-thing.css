@@ -1,0 +1,190 @@
+/* An object from the shelf, opened over the map: the folder, the pad of notes, the tray of cards and the tray of tools. People are in people.css. */
+[data-shell="table"] .open-thing {
+  position: absolute;
+  z-index: calc(var(--z-panel) + 2);
+  top: 60px;
+  left: calc(var(--shelf) + 42px);
+  width: clamp(440px, 34vw, 490px);
+  height: min(540px, 60vh);
+  padding: var(--space-lg) var(--space-xl);
+  isolation: isolate;
+}
+[data-shell="table"] .open-thing:focus { outline: none; }
+[data-shell="table"] .open-thing::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -34px -18px -22px;
+  border: solid transparent;
+  border-width: 55px 60px 50px 140px;
+  border-image: var(--table-open-maps) 110 120 100 280 fill stretch;
+  filter: drop-shadow(6px 12px 10px var(--table-edge-dark));
+  pointer-events: none;
+}
+[data-shell="table"] .open-thing[data-thing="notes"]::before {
+  inset: -16px -16px -24px;
+  border-width: 45px 40px;
+  border-image: var(--table-open-notes) 90 80 fill stretch;
+}
+[data-shell="table"] .open-thing__body { height: 100%; }
+[data-shell="table"] .open-thing__body > .gm-paper { height: 100%; }
+/* Written on the object: the campaign on the folder's label, People on the divider's tab. */
+[data-shell="table"] .open-thing__label {
+  position: absolute;
+  top: -17px;
+  left: var(--space-md);
+  width: 112px;
+  overflow: hidden;
+  font: 600 13px/15px var(--font-headline);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A player's cards lie in a tray, with their name on a plate. */
+[data-shell="table"] .open-thing[data-thing="cards"] {
+  box-sizing: border-box;
+  width: min(clamp(580px, 46vw, 860px), 100% - var(--shelf) - var(--story) - 80px);
+  height: auto;
+  max-height: min(600px, 60vh);
+  display: flex;
+  padding: var(--space-lg);
+}
+@media (min-width: 769px) {
+  [data-shell="table"] .open-thing[data-thing="cards"]:has(> .open-thing__label) { padding: 46px 22px var(--space-3xl); }
+  [data-shell="table"] .open-thing[data-thing="cards"] .open-thing__label {
+    top: var(--space-2xl);
+    left: 24px;
+    box-sizing: border-box;
+    padding: 0 9px;
+    border: 1px solid var(--table-edge);
+    border-radius: var(--border-radius-sm);
+    background: var(--table-label);
+    font: 700 14px/26px var(--font-headline);
+  }
+  [data-shell="table"] .open-thing[data-thing="cards"] .open-thing__label + .open-thing__close { top: 14px; right: 22px; }
+}
+[data-shell="table"] .open-thing[data-thing="cards"]::before {
+  inset: -18px -22px -28px;
+  border-width: 32px 34px 36px;
+  border-image: var(--table-open-cards) 64 68 72 fill stretch;
+}
+[data-shell="table"] .open-thing[data-thing="cards"] .open-thing__body { display: flex; flex: 1; flex-direction: column; gap: var(--space-sm); min-width: 0; height: auto; min-height: 0; }
+[data-shell="table"] .open-thing .sheet-card { flex: none; margin-right: 44px; }
+[data-shell="table"] .open-thing .hand { flex: 0 1 auto; }
+/* The paper above says it already. */
+[data-shell="table"] .open-thing .hand--pick .hand__bar { display: none; }
+[data-shell="table"] .open-thing .pick-card { height: 100%; min-height: 176px; }
+[data-shell="table"] .open-thing .hand__cards {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: auto;
+  min-height: 0;
+  padding-bottom: var(--space-2xl);
+  overflow: hidden auto;
+  scrollbar-color: var(--table-on-surface-line) transparent;
+}
+[data-shell="table"] .open-thing .hand-slot { flex-basis: 138px; }
+/* One card under the other, in two columns where the tray is wide enough. */
+[data-shell="table"] .open-thing .hand__papers { columns: 230px 2; column-gap: var(--space-lg); padding: var(--space-xs); }
+[data-shell="table"] .open-thing .hand:not(.hand--pick) {
+  flex: 1;
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--table-on-surface-line) transparent;
+}
+[data-shell="table"] .open-thing .hand-paper { break-inside: avoid; margin-bottom: var(--space-lg); }
+[data-shell="table"] .open-thing :is(.hand-card, .hand-line__play, .hand-pin):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+[data-shell="table"] .open-thing__close {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 12px;
+}
+@media (min-width: 1600px) { [data-shell="table"] .open-thing { top: 70px; } }
+
+/* Papers */
+[data-shell="table"] .gm-paper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg) 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+[data-shell="table"] .gm-paper > * { flex: none; }
+[data-shell="table"] .gm-paper__head { display: flex; align-items: baseline; justify-content: space-between; }
+[data-shell="table"] .gm-paper__title { margin: 0; font: 700 20px/1.2 var(--font-headline); }
+[data-shell="table"] .gm-paper__text { margin: 0; font: 15px/1.4 var(--font-body); white-space: pre-line; }
+[data-shell="table"] .gm-paper__hint { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+[data-shell="table"] .gm-paper__links { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: auto; padding-top: var(--space-xs); }
+[data-shell="table"] .gm-paper .dbt { flex: none; }
+
+[data-shell="table"] .show-list { margin: 0; padding: 0; list-style: none; }
+[data-shell="table"] .show-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 52px;
+  border-bottom: 1px solid var(--table-rule);
+  font-size: 14px;
+  line-height: 1.25;
+}
+[data-shell="table"] .show-row[draggable="true"] { cursor: grab; }
+[data-shell="table"] .show-row__grip {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font: 600 var(--font-size-sm)/1 var(--font-headline);
+  letter-spacing: -1px;
+  user-select: none;
+}
+[data-shell="table"] .show-row__what { flex: 1; min-width: 0; }
+[data-shell="table"] .show-row__name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 16px/1.25 var(--font-headline);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] button.show-row__name { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-shell="table"] .show-row small { color: var(--color-text-secondary); font-size: 14px; }
+/* While a paper is dragged, the place that shows it to everyone is marked. */
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging]) .almanac-map,
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging]) .notebook[data-open="true"] {
+  outline: 3px dashed var(--color-focus);
+  outline-offset: -6px;
+}
+
+/* A handout also goes to one player, so their name cards say whose they are. */
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging="give"]) [data-player-id] {
+  outline: 2px dashed var(--color-focus);
+  outline-offset: -3px;
+}
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging="give"]) [data-player-id] .combat-init-strip__hp { display: none; }
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging="give"]) [data-player-id]::after {
+  content: attr(data-player-name);
+  overflow: hidden;
+  color: var(--color-text-info);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-shell="table"] .table-surface:has(.open-thing[data-dragging="give"]) .almanac-map::after {
+  content: "Let go here to show everyone";
+  position: absolute;
+  z-index: var(--z-panel);
+  top: var(--space-md);
+  left: 50%;
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--table-paper);
+  box-shadow: var(--table-lie);
+  color: var(--color-text-primary);
+  font: 600 13px/1.3 var(--font-headline);
+  translate: -50% 0;
+}

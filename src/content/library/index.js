@@ -5,6 +5,6 @@
  */
 
 export async function loadCommunityLibrary() {
-  const mod = await import('./community.json', { with: { type: 'json' } });
+  const mod = await import('./community.json');
   return mod.default?.entries ?? [];
 }

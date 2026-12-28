@@ -1,0 +1,366 @@
+/* The set "wood": a wooden table with paper, cardboard and tin on it.
+   A set fills the names that tableSet.test.js lists, in day and in dark, and holds nothing else.
+   Every set uses the picture sizes, margins and slices of the shared CSS. */
+:root:has([data-shell="table"]) {
+  color-scheme: light;
+
+  /* Inks */
+  --table-ink: #15171a;
+  --table-ink-2: #3a3f45;
+  --table-value: #1c2740;
+  --table-disabled: #5d6268;
+  --table-danger: #9c1f1a;
+  --table-on-surface: #f5f2eb;
+  --table-on-shelf: #26292e;
+  --table-on-cloth: #e2e0d8;
+  --table-on-main: #ffffff;
+  --table-on-bar: #eceded;
+  --table-main: #3b68a5;
+  --table-main-edge: #3b68a5;
+  --table-strip: #2b2f34;
+  --table-strip-foe: #a5392f;
+  --table-strip-now: #3b68a5;
+  --table-bar: #1b1d20;
+  --table-label: #e4e5e4;
+  --table-chip: #e6e7e7;
+  --table-portrait: var(--color-background-secondary);
+  --table-rule: rgba(59, 104, 165, 0.4);
+  --table-line: rgba(21, 23, 26, 0.32);
+  --table-field: rgba(21, 23, 26, 0.055);
+  --table-hover: rgba(21, 23, 26, 0.09);
+  --table-focus: #3b68a5;
+  --table-backdrop: rgba(12, 8, 6, 0.42);
+  --table-phone-bar: rgba(10, 6, 4, 0.42);
+  --table-ink-blend: multiply;
+  --table-edge: transparent;
+  --table-flat: none;
+
+  /* Drawn parts */
+  --table-surface: #614b3c;
+  --table-on-surface-shadow: 0 1px 2px #000000;
+  --table-on-surface-key: #1c1713;
+  --table-on-surface-line: #cfccc4;
+  --table-foe: #a5301f;
+  --table-health: #0b5a42;
+  --table-health-low: #b3261e;
+  --table-tray: #2c2e30;
+  --table-tray-deep: #17181a;
+  --table-tray-raised: #414447;
+  --table-tray-ink: #e8eaeb;
+  --table-tray-accent: #8fd0f5;
+  --table-tray-danger: #f59a98;
+  --table-edge-light: rgba(255, 255, 255, 0.18);
+  --table-edge-dark: rgba(0, 0, 0, 0.5);
+  --table-lift: 0 1px 0 #cfcfca, 0 2px 0 #a9a9a3, 0 3px 0 #8d8d87, 10px 13px 14px rgba(0, 0, 0, 0.45);
+
+  /* The app's own names */
+  --vendor-icon-filter: none;
+  --color-text-secondary: #2b2f33;
+  --color-text-inverse: #ffffff;
+  --color-text-info: #0f55a8;
+  --color-text-success: #0c5a44;
+  --color-text-warning: #744500;
+  --color-background-primary: #f3f4f3;
+  --color-background-secondary: #e9ebea;
+  --color-background-tertiary: #dcdfde;
+  --color-bg-inset: rgba(0, 0, 0, 0.08);
+  --color-background-info: rgba(24, 95, 165, 0.12);
+  --color-background-success: rgba(29, 158, 117, 0.12);
+  --color-background-warning: rgba(239, 159, 39, 0.12);
+  --color-background-danger: rgba(226, 75, 74, 0.1);
+  --color-border-primary: rgba(0, 0, 0, 0.2);
+  --color-border-secondary: rgba(0, 0, 0, 0.32);
+  --color-border-tertiary: rgba(0, 0, 0, 0.36);
+  --color-border-info: rgba(10, 58, 112, 0.45);
+  --color-border-success: rgba(8, 64, 47, 0.45);
+  --color-border-warning: rgba(85, 50, 0, 0.45);
+  --color-border-danger: rgba(125, 18, 18, 0.45);
+  --color-map-floor: #ecebe7;
+  --color-map-edge-border: rgba(0, 0, 0, 0.28);
+  --color-ruler-bg: rgba(243, 244, 243, 0.95);
+  --color-ruler-border: rgba(0, 0, 0, 0.35);
+  --color-ruler-text: #15171a;
+
+  /* Pictures */
+  --table-surface-image: url("/table/wood/day/surface.webp");
+  --table-card-image: url("/table/wood/day/card.webp");
+  --table-card-up-image: url("/table/wood/day/card-up.webp");
+  --table-control-image: url("/table/wood/day/control.webp");
+  --table-control-down-image: url("/table/wood/day/control-down.webp");
+  --table-main-image: url("/table/wood/day/main.webp");
+  --table-main-down-image: url("/table/wood/day/main-down.webp");
+  --table-marker-image: url("/table/wood/day/marker.webp");
+  --table-marker-used-image: url("/table/wood/day/marker-used.webp");
+  --table-tab-front-image: url("/table/wood/day/tab-front.webp");
+  --table-tab-back-image: url("/table/wood/day/tab-back.webp");
+  --table-tools-image: url("/table/wood/day/tools.webp");
+  --table-tools-hover-image: url("/table/wood/day/tools-hover.webp");
+  --table-tools-down-image: url("/table/wood/day/tools-down.webp");
+  --table-notebook-image: url("/table/wood/day/notebook.webp");
+  --table-notebook-wide-image: url("/table/wood/day/notebook-wide.webp");
+  --table-token-image: url("/table/wood/day/token.webp");
+  --table-map-board-image: url("/table/wood/day/map-board.webp");
+  --table-open-maps: url("/table/wood/day/open-maps.webp");
+  --table-open-notes: url("/table/wood/day/open-notes.webp");
+  --table-open-guide: url("/table/wood/day/open-guide.webp");
+  --table-open-people: url("/table/wood/day/open-people.webp");
+  --table-open-cards: url("/table/wood/day/open-cards.webp");
+  --table-open-sheet: url("/table/wood/day/open-sheet.webp");
+  --table-shelf-maps: url("/table/wood/day/shelf-maps.webp");
+  --table-shelf-maps-shadow: url("/table/wood/day/shelf-maps-shadow.webp");
+  --table-shelf-people: url("/table/wood/day/shelf-people.webp");
+  --table-shelf-people-shadow: url("/table/wood/day/shelf-people-shadow.webp");
+  --table-shelf-notes: url("/table/wood/day/shelf-notes.webp");
+  --table-shelf-notes-shadow: url("/table/wood/day/shelf-notes-shadow.webp");
+  --table-shelf-tools: url("/table/wood/day/shelf-tools.webp");
+  --table-shelf-tools-shadow: url("/table/wood/day/shelf-tools-shadow.webp");
+  --table-shelf-sheet: url("/table/wood/day/shelf-sheet.webp");
+  --table-shelf-sheet-shadow: url("/table/wood/day/shelf-sheet-shadow.webp");
+  --table-shelf-guide: url("/table/wood/day/shelf-guide.webp");
+  --table-shelf-guide-shadow: url("/table/wood/day/shelf-guide-shadow.webp");
+  --table-shelf-cards: url("/table/wood/day/shelf-cards.webp");
+  --table-shelf-cards-shadow: url("/table/wood/day/shelf-cards-shadow.webp");
+  --table-thing-maps: url("/table/wood/day/thing-maps.webp");
+  --table-thing-cards: url("/table/wood/day/thing-cards.webp");
+  --table-thing-people: url("/table/wood/day/thing-people.webp");
+  --table-thing-notes: url("/table/wood/day/thing-notes.webp");
+  --table-thing-tools: url("/table/wood/day/thing-tools.webp");
+  --table-thing-sheet: url("/table/wood/day/thing-sheet.webp");
+  --table-thing-guide: url("/table/wood/day/thing-guide.webp");
+  --table-thing-journal: url("/table/wood/day/thing-journal.webp");
+  --table-view-table: url("/table/wood/day/view-table.webp");
+  --table-view-dice: url("/table/wood/day/view-dice.webp");
+}
+
+/* Dark: the dark theme, and the auto theme on a dark system. Keep both in step.
+   What is not named here stays as in day. */
+:root[data-theme="dark"]:has([data-shell="table"]) {
+  color-scheme: dark;
+
+  /* Inks */
+  --table-ink: #ece9e2;
+  --table-ink-2: #bdbdb9;
+  --table-value: #cfe0f7;
+  --table-disabled: #aeb0b1;
+  --table-danger: #ff9d92;
+  --table-on-shelf: #e4e2dc;
+  --table-on-bar: #ffffff;
+  --table-main: #3f6cab;
+  --table-main-edge: #8fb4e6;
+  --table-strip: #747a81;
+  --table-strip-foe: #cf5145;
+  --table-strip-now: #5b8fd6;
+  --table-bar: #53575d;
+  --table-label: #35383b;
+  --table-chip: #2b2d30;
+  --table-portrait: #b9bdc1;
+  --table-rule: rgba(143, 180, 226, 0.34);
+  --table-line: rgba(236, 233, 226, 0.3);
+  --table-field: rgba(255, 255, 255, 0.075);
+  --table-hover: rgba(255, 255, 255, 0.1);
+  --table-focus: #8fc1ff;
+  --table-backdrop: rgba(0, 0, 0, 0.55);
+  --table-phone-bar: rgba(0, 0, 0, 0.45);
+  --table-ink-blend: normal;
+
+  /* Drawn parts */
+  --table-surface: #2c211b;
+  --table-foe: #b23a2b;
+  --table-health: #2f9e78;
+  --table-health-low: #e5675f;
+  --table-lift: 0 1px 0 #5c6064, 0 2px 0 #474b4f, 0 3px 0 #33363a, 10px 13px 14px rgba(0, 0, 0, 0.55);
+
+  /* The app's own names */
+  --vendor-icon-filter: invert(1);
+  --color-text-secondary: #d2d0ca;
+  --color-text-inverse: #15171a;
+  --color-text-info: #8fc1ff;
+  --color-text-success: #63d3a8;
+  --color-text-warning: #f2b65e;
+  --color-background-primary: #3a3c3f;
+  --color-background-secondary: #313336;
+  --color-background-tertiary: #292b2d;
+  --color-bg-inset: rgba(0, 0, 0, 0.22);
+  --color-background-info: rgba(143, 193, 255, 0.1);
+  --color-background-success: rgba(99, 211, 168, 0.1);
+  --color-background-warning: rgba(242, 182, 94, 0.1);
+  --color-background-danger: rgba(255, 157, 146, 0.1);
+  --color-border-primary: rgba(255, 255, 255, 0.2);
+  --color-border-secondary: rgba(255, 255, 255, 0.32);
+  --color-border-tertiary: rgba(255, 255, 255, 0.36);
+  --color-border-info: rgba(143, 193, 255, 0.5);
+  --color-border-success: rgba(99, 211, 168, 0.5);
+  --color-border-warning: rgba(242, 182, 94, 0.5);
+  --color-border-danger: rgba(255, 157, 146, 0.5);
+  --color-map-floor: #bfbeb9;
+  --color-map-edge-border: rgba(255, 255, 255, 0.18);
+  --color-ruler-bg: rgba(28, 30, 32, 0.92);
+  --color-ruler-border: rgba(255, 255, 255, 0.25);
+  --color-ruler-text: #f3f4f3;
+
+  /* Pictures */
+  --table-surface-image: url("/table/wood/dark/surface.webp");
+  --table-card-image: url("/table/wood/dark/card.webp");
+  --table-card-up-image: url("/table/wood/dark/card-up.webp");
+  --table-control-image: url("/table/wood/dark/control.webp");
+  --table-control-down-image: url("/table/wood/dark/control-down.webp");
+  --table-main-image: url("/table/wood/dark/main.webp");
+  --table-main-down-image: url("/table/wood/dark/main-down.webp");
+  --table-marker-image: url("/table/wood/dark/marker.webp");
+  --table-marker-used-image: url("/table/wood/dark/marker-used.webp");
+  --table-tab-front-image: url("/table/wood/dark/tab-front.webp");
+  --table-tab-back-image: url("/table/wood/dark/tab-back.webp");
+  --table-tools-image: url("/table/wood/dark/tools.webp");
+  --table-tools-hover-image: url("/table/wood/dark/tools-hover.webp");
+  --table-tools-down-image: url("/table/wood/dark/tools-down.webp");
+  --table-notebook-image: url("/table/wood/dark/notebook.webp");
+  --table-notebook-wide-image: url("/table/wood/dark/notebook-wide.webp");
+  --table-token-image: url("/table/wood/dark/token.webp");
+  --table-map-board-image: url("/table/wood/dark/map-board.webp");
+  --table-open-maps: url("/table/wood/dark/open-maps.webp");
+  --table-open-notes: url("/table/wood/dark/open-notes.webp");
+  --table-open-guide: url("/table/wood/dark/open-guide.webp");
+  --table-open-people: url("/table/wood/dark/open-people.webp");
+  --table-open-cards: url("/table/wood/dark/open-cards.webp");
+  --table-open-sheet: url("/table/wood/dark/open-sheet.webp");
+  --table-shelf-maps: url("/table/wood/dark/shelf-maps.webp");
+  --table-shelf-maps-shadow: url("/table/wood/dark/shelf-maps-shadow.webp");
+  --table-shelf-people: url("/table/wood/dark/shelf-people.webp");
+  --table-shelf-people-shadow: url("/table/wood/dark/shelf-people-shadow.webp");
+  --table-shelf-notes: url("/table/wood/dark/shelf-notes.webp");
+  --table-shelf-notes-shadow: url("/table/wood/dark/shelf-notes-shadow.webp");
+  --table-shelf-tools: url("/table/wood/dark/shelf-tools.webp");
+  --table-shelf-tools-shadow: url("/table/wood/dark/shelf-tools-shadow.webp");
+  --table-shelf-sheet: url("/table/wood/dark/shelf-sheet.webp");
+  --table-shelf-sheet-shadow: url("/table/wood/dark/shelf-sheet-shadow.webp");
+  --table-shelf-guide: url("/table/wood/dark/shelf-guide.webp");
+  --table-shelf-guide-shadow: url("/table/wood/dark/shelf-guide-shadow.webp");
+  --table-shelf-cards: url("/table/wood/dark/shelf-cards.webp");
+  --table-shelf-cards-shadow: url("/table/wood/dark/shelf-cards-shadow.webp");
+  --table-thing-maps: url("/table/wood/dark/thing-maps.webp");
+  --table-thing-cards: url("/table/wood/dark/thing-cards.webp");
+  --table-thing-people: url("/table/wood/dark/thing-people.webp");
+  --table-thing-notes: url("/table/wood/dark/thing-notes.webp");
+  --table-thing-tools: url("/table/wood/dark/thing-tools.webp");
+  --table-thing-sheet: url("/table/wood/dark/thing-sheet.webp");
+  --table-thing-guide: url("/table/wood/dark/thing-guide.webp");
+  --table-thing-journal: url("/table/wood/dark/thing-journal.webp");
+  --table-view-table: url("/table/wood/dark/view-table.webp");
+  --table-view-dice: url("/table/wood/dark/view-dice.webp");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]):has([data-shell="table"]) {
+    color-scheme: dark;
+
+    /* Inks */
+    --table-ink: #ece9e2;
+    --table-ink-2: #bdbdb9;
+    --table-value: #cfe0f7;
+    --table-disabled: #aeb0b1;
+    --table-danger: #ff9d92;
+    --table-on-shelf: #e4e2dc;
+    --table-on-bar: #ffffff;
+    --table-main: #3f6cab;
+    --table-main-edge: #8fb4e6;
+    --table-strip: #747a81;
+    --table-strip-foe: #cf5145;
+    --table-strip-now: #5b8fd6;
+    --table-bar: #53575d;
+    --table-label: #35383b;
+    --table-chip: #2b2d30;
+    --table-portrait: #b9bdc1;
+    --table-rule: rgba(143, 180, 226, 0.34);
+    --table-line: rgba(236, 233, 226, 0.3);
+    --table-field: rgba(255, 255, 255, 0.075);
+    --table-hover: rgba(255, 255, 255, 0.1);
+    --table-focus: #8fc1ff;
+    --table-backdrop: rgba(0, 0, 0, 0.55);
+    --table-phone-bar: rgba(0, 0, 0, 0.45);
+    --table-ink-blend: normal;
+
+    /* Drawn parts */
+    --table-surface: #2c211b;
+    --table-foe: #b23a2b;
+    --table-health: #2f9e78;
+    --table-health-low: #e5675f;
+    --table-lift: 0 1px 0 #5c6064, 0 2px 0 #474b4f, 0 3px 0 #33363a, 10px 13px 14px rgba(0, 0, 0, 0.55);
+
+    /* The app's own names */
+    --vendor-icon-filter: invert(1);
+    --color-text-secondary: #d2d0ca;
+    --color-text-inverse: #15171a;
+    --color-text-info: #8fc1ff;
+    --color-text-success: #63d3a8;
+    --color-text-warning: #f2b65e;
+    --color-background-primary: #3a3c3f;
+    --color-background-secondary: #313336;
+    --color-background-tertiary: #292b2d;
+    --color-bg-inset: rgba(0, 0, 0, 0.22);
+    --color-background-info: rgba(143, 193, 255, 0.1);
+    --color-background-success: rgba(99, 211, 168, 0.1);
+    --color-background-warning: rgba(242, 182, 94, 0.1);
+    --color-background-danger: rgba(255, 157, 146, 0.1);
+    --color-border-primary: rgba(255, 255, 255, 0.2);
+    --color-border-secondary: rgba(255, 255, 255, 0.32);
+    --color-border-tertiary: rgba(255, 255, 255, 0.36);
+    --color-border-info: rgba(143, 193, 255, 0.5);
+    --color-border-success: rgba(99, 211, 168, 0.5);
+    --color-border-warning: rgba(242, 182, 94, 0.5);
+    --color-border-danger: rgba(255, 157, 146, 0.5);
+    --color-map-floor: #bfbeb9;
+    --color-map-edge-border: rgba(255, 255, 255, 0.18);
+    --color-ruler-bg: rgba(28, 30, 32, 0.92);
+    --color-ruler-border: rgba(255, 255, 255, 0.25);
+    --color-ruler-text: #f3f4f3;
+
+    /* Pictures */
+    --table-surface-image: url("/table/wood/dark/surface.webp");
+    --table-card-image: url("/table/wood/dark/card.webp");
+    --table-card-up-image: url("/table/wood/dark/card-up.webp");
+    --table-control-image: url("/table/wood/dark/control.webp");
+    --table-control-down-image: url("/table/wood/dark/control-down.webp");
+    --table-main-image: url("/table/wood/dark/main.webp");
+    --table-main-down-image: url("/table/wood/dark/main-down.webp");
+    --table-marker-image: url("/table/wood/dark/marker.webp");
+    --table-marker-used-image: url("/table/wood/dark/marker-used.webp");
+    --table-tab-front-image: url("/table/wood/dark/tab-front.webp");
+    --table-tab-back-image: url("/table/wood/dark/tab-back.webp");
+    --table-tools-image: url("/table/wood/dark/tools.webp");
+    --table-tools-hover-image: url("/table/wood/dark/tools-hover.webp");
+    --table-tools-down-image: url("/table/wood/dark/tools-down.webp");
+    --table-notebook-image: url("/table/wood/dark/notebook.webp");
+    --table-notebook-wide-image: url("/table/wood/dark/notebook-wide.webp");
+    --table-token-image: url("/table/wood/dark/token.webp");
+    --table-map-board-image: url("/table/wood/dark/map-board.webp");
+    --table-open-maps: url("/table/wood/dark/open-maps.webp");
+    --table-open-notes: url("/table/wood/dark/open-notes.webp");
+    --table-open-guide: url("/table/wood/dark/open-guide.webp");
+    --table-open-people: url("/table/wood/dark/open-people.webp");
+    --table-open-cards: url("/table/wood/dark/open-cards.webp");
+    --table-open-sheet: url("/table/wood/dark/open-sheet.webp");
+    --table-shelf-maps: url("/table/wood/dark/shelf-maps.webp");
+    --table-shelf-maps-shadow: url("/table/wood/dark/shelf-maps-shadow.webp");
+    --table-shelf-people: url("/table/wood/dark/shelf-people.webp");
+    --table-shelf-people-shadow: url("/table/wood/dark/shelf-people-shadow.webp");
+    --table-shelf-notes: url("/table/wood/dark/shelf-notes.webp");
+    --table-shelf-notes-shadow: url("/table/wood/dark/shelf-notes-shadow.webp");
+    --table-shelf-tools: url("/table/wood/dark/shelf-tools.webp");
+    --table-shelf-tools-shadow: url("/table/wood/dark/shelf-tools-shadow.webp");
+    --table-shelf-sheet: url("/table/wood/dark/shelf-sheet.webp");
+    --table-shelf-sheet-shadow: url("/table/wood/dark/shelf-sheet-shadow.webp");
+    --table-shelf-guide: url("/table/wood/dark/shelf-guide.webp");
+    --table-shelf-guide-shadow: url("/table/wood/dark/shelf-guide-shadow.webp");
+    --table-shelf-cards: url("/table/wood/dark/shelf-cards.webp");
+    --table-shelf-cards-shadow: url("/table/wood/dark/shelf-cards-shadow.webp");
+    --table-thing-maps: url("/table/wood/dark/thing-maps.webp");
+    --table-thing-cards: url("/table/wood/dark/thing-cards.webp");
+    --table-thing-people: url("/table/wood/dark/thing-people.webp");
+    --table-thing-notes: url("/table/wood/dark/thing-notes.webp");
+    --table-thing-tools: url("/table/wood/dark/thing-tools.webp");
+    --table-thing-sheet: url("/table/wood/dark/thing-sheet.webp");
+    --table-thing-guide: url("/table/wood/dark/thing-guide.webp");
+    --table-thing-journal: url("/table/wood/dark/thing-journal.webp");
+    --table-view-table: url("/table/wood/dark/view-table.webp");
+    --table-view-dice: url("/table/wood/dark/view-dice.webp");
+  }
+}

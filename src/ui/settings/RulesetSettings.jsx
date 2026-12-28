@@ -62,12 +62,12 @@ export function RulesetSettings({ ui, ops, refs }) {
     // The batched Save reads refs.system; the browser drives it.
     h('input', { type: 'hidden', id: 'settings-system', ref: refs.system, value: selected }),
     h('div', { class: 'ruleset-browser' }, [
-      h('ul', { class: 'ruleset-list', role: 'listbox', 'aria-label': 'Game systems' },
+      h('ul', { class: 'ruleset-list', 'aria-label': 'Game systems' },
         Object.entries(presets).map(([key, p]) => h('li', { key },
           h('button', {
-            type: 'button', role: 'option',
+            type: 'button',
             class: `ruleset-list__item${key === selected ? ' ruleset-list__item--on' : ''}`,
-            'aria-selected': String(key === selected),
+            'aria-pressed': String(key === selected),
             'data-ruleset-option': key,
             onClick: () => setSelected(key),
           }, [

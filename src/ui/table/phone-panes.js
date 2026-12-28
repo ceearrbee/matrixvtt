@@ -1,13 +1,14 @@
 /**
- * The three phone panes of the Table look. They share Classic's pane signal,
+ * The two phone panes of the Table look. They share Classic's pane signal,
  * so a look change keeps the pane and the unread count needs no second source.
+ * The sheet, the dice and the things open over them.
  */
-import { mobilePaneSignal, mobilePaneChosenSignal } from '../../state/ui-signals.js';
+import { fullSheetOpenSignal, mobilePaneSignal, mobilePaneChosenSignal } from '../../state/ui-signals.js';
 
-const PANE_OF = /** @type {const} */ ({ map: 'table', chat: 'book', journal: 'book', panel: 'mine' });
-const SIGNAL_OF = /** @type {const} */ ({ table: 'map', book: 'chat', mine: 'panel' });
+const PANE_OF = /** @type {const} */ ({ map: 'table', chat: 'book', journal: 'book', panel: 'table' });
+const SIGNAL_OF = /** @type {const} */ ({ table: 'map', book: 'chat' });
 
-/** @typedef {'table' | 'book' | 'mine'} PhonePane */
+/** @typedef {'table' | 'book'} PhonePane */
 
 /** @returns {PhonePane} */
 export function phonePane() {
@@ -17,6 +18,7 @@ export function phonePane() {
 
 /** @param {PhonePane} pane */
 export function showPane(pane) {
+  fullSheetOpenSignal.value = false;
   mobilePaneChosenSignal.value = true;
   mobilePaneSignal.value = SIGNAL_OF[pane];
 }

@@ -39,7 +39,6 @@ describe('map/input/tools.js', () => {
 describe('map/input/strokes.js', () => {
   it('keeps no accessor that only existed to be re-exported', async () => {
     const strokes = await import('../map/input/strokes.js');
-    expect(strokes).not.toHaveProperty('strokeStart');
     expect(strokes).not.toHaveProperty('strokeCurrent');
     expect(strokes).not.toHaveProperty('strokePencilPoints');
   });

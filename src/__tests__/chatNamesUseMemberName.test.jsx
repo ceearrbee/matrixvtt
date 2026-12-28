@@ -12,7 +12,7 @@ const MEMBERS = [
 function chatUi() {
   return {
     widgetManager: { userId: '@kael:m' },
-    state: { isGM: () => false, tokens: new Map(), roomMembers: MEMBERS },
+    state: { isGM: () => false, widgetManager: { userId: '@kael:m' }, tokens: new Map(), roomMembers: MEMBERS },
     _findTokenForSender: () => null,
     _log: vi.fn(),
   };

@@ -10,6 +10,7 @@ import {
   buildShareMessage,
   roomInviteLinks,
 } from '../ui/invite-link.js';
+import { readInviteFromUrl } from '../standalone/pending-invite.js';
 import { parseRoomTarget } from '../standalone/room-target.js';
 
 const OPTS = { origin: 'https://vtt.example', base: '/matrixvtt/' };
@@ -80,6 +81,16 @@ describe('roomInviteLinks', () => {
       playerLink: 'https://vtt.example/matrixvtt/app.html?join=%23camp%3Ahs.example',
       matrixToLink: buildInviteLink('#camp:hs.example'),
     });
+  });
+
+  it('says in the link that guests may come, when the room lets them', async () => {
+    const guests = [
+      { type: 'm.room.join_rules', content: { join_rule: 'public' } },
+      { type: 'm.room.guest_access', content: { guest_access: 'can_join' } },
+    ];
+    const links = await roomInviteLinks({ roomId: '!room:hs.example', getRoomState: vi.fn().mockResolvedValue(guests) }, OPTS);
+    const { search } = new URL(links.playerLink);
+    expect(readInviteFromUrl({ search }).invite).toEqual({ target: '!room:hs.example', via: ['hs.example'], guests: true });
   });
 
   it('falls back to the room ID with a via hint when state reads fail', async () => {

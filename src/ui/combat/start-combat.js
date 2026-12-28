@@ -20,6 +20,13 @@ import {
 import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHandling.js';
 import { isTokenAnnounceable } from '../../state/reader.js';
 
+/** Tokens without a sheet are props, unless the map has nothing else. */
+function combatants(ui) {
+  const tokens = tokensOnActiveMap(ui);
+  const withSheet = tokens.filter(([, token]) => sheetFor(ui, token));
+  return withSheet.length ? withSheet : tokens;
+}
+
 function sideOf(token) {
   return token?.disposition || DISPOSITIONS.NEUTRAL;
 }
@@ -29,7 +36,7 @@ function sideOf(token) {
  * per-token callback (which may return null so the player rolls later).
  */
 function buildIndividualOrder(ui, rollFn) {
-  return tokensOnActiveMap(ui).map(([tokenId, token]) => {
+  return combatants(ui).map(([tokenId, token]) => {
     const isPC = ui.state.characters.has(token.sheet_id);
     return buildInitiativeEntry(tokenId, token, rollFn({ bonus: initiativeBonus(ui, token), isPC }));
   });
@@ -42,7 +49,7 @@ function buildIndividualOrder(ui, rollFn) {
 function buildSideOrder(ui, rollFor) {
   const sideRolls = {};
   const stat = tieBreakStat(ui);
-  return tokensOnActiveMap(ui).map(([tokenId, token]) => {
+  return combatants(ui).map(([tokenId, token]) => {
     const side = sideOf(token);
     if (sideRolls[side] === undefined) sideRolls[side] = rollFor(0);
     return {
@@ -58,7 +65,7 @@ function buildSideOrder(ui, rollFor) {
  */
 function buildStaticOrder(ui) {
   const stat = tieBreakStat(ui);
-  return tokensOnActiveMap(ui).map(([tokenId, token]) =>
+  return combatants(ui).map(([tokenId, token]) =>
     buildInitiativeEntry(tokenId, token, sheetFor(ui, token)?.attributes?.[stat] ?? 10));
 }
 
@@ -92,13 +99,14 @@ function orderForResolutionMode(ui, resolution, rollFor) {
   return buildIndividualOrder(ui, () => 0);
 }
 
-function promptForResolutionMode(onPick) {
+function promptForResolutionMode(leftOut, onPick) {
   openModal((close) => {
     const pick = (mode) => { close(); onPick(mode); };
     const btn = (mode, cls, text) => h('button', { type: 'button', class: cls, onClick: () => pick(mode) }, text);
     return h(Modal, { id: 'init-mode-modal', title: 'Start combat', maxWidth: MODAL_WIDTHS.SMALL, onClose: close },
       h('div', null, [
         h('div', { style: 'margin-bottom:var(--space-2xl);' }, 'How should initiative be decided?'),
+        leftOut > 0 && h('p', { class: 'form-hint' }, `${leftOut === 1 ? '1 token without a sheet stays' : `${leftOut} tokens without a sheet stay`} out. Add to Initiative in the token's More menu lets one join.`),
         h('div', { class: 'form-actions stack-md' }, [
           btn('randomize', 'dbt btn-primary', 'Randomize all'),
           btn('players', 'dbt', 'Players roll (NPCs auto-roll)'),
@@ -152,7 +160,7 @@ export async function rollInitiative(ui, mode) {
     return run(resolveMode);
   }
 
-  promptForResolutionMode(run);
+  promptForResolutionMode(tokensOnActiveMap(ui).length - combatants(ui).length, run);
 }
 
 /**

@@ -25,9 +25,9 @@ export const KEYED_COLLECTIONS = [
 export function wireYjsBridges(sm) {
   if (typeof sm.subscriptionManager?.subscribe !== 'function') return;
 
-  for (const field of KEYED_COLLECTIONS) {
-    bridgeKeyedCollection(sm, field);
-  }
+  const refilters = KEYED_COLLECTIONS.map((field) => bridgeKeyedCollection(sm, field));
+  // What a viewer may hold depends on being GM, which can be learned after the data.
+  sm.refilterHidden = () => refilters.forEach((refilter) => refilter());
 
   bridgeFogCollection(sm);
   bridgeSingleton(sm, 'initiative', (val) => {
@@ -113,6 +113,8 @@ function bridgeKeyedCollection(sm, field) {
       }
     });
   });
+
+  return () => { for (const id of subscribed) apply(id, bridge.get(id)?.value); };
 }
 
 export function shouldDropForVisibility(sm, field, val) {

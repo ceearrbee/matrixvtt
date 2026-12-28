@@ -1,5 +1,4 @@
 import { confirmTyped } from './confirm-dialogs.jsx';
-import { readPack, planPackImport, packSummary } from '../state/pack-import.js';
 import { describeError } from '../utils/errorHandling.js';
 
 const COLLECTIONS = [
@@ -55,6 +54,7 @@ export function confirmCampaignImport(state) {
 /** Adds the entries of a pack file to the room, then tells the GM what went in and what was skipped. */
 export async function importPackFile(ui, file) {
   try {
+    const { readPack, planPackImport, packSummary } = await import('../state/pack-import.js');
     const { pack, problem } = readPack(await file.text());
     if (problem) {
       ui._toast(`Pack import failed: ${problem}`, 'error');

@@ -5,6 +5,7 @@
   "meta": {
     "name": "OpenD6 (generic)",
     "summary": "Roll a pool of six-sided dice, with one wild die that can explode or backfire.",
+    "guide_icon": "delapouite/rolling-dices",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -84,13 +85,13 @@
         "source": "inventory_consumables"
       },
       {
-        "label": "Skills",
-        "source": "skills",
+        "label": "Checks",
+        "source": "attributes",
         "value": "{n}D"
       },
       {
-        "label": "Attributes",
-        "source": "attributes",
+        "label": "Checks",
+        "source": "skills",
         "value": "{n}D"
       }
     ],

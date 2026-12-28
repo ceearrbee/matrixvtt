@@ -32,6 +32,7 @@ test('a handout for one player stays hidden from the other player', async ({ ope
   await addHandout(gm, title, 'Meet me at the mill.', userId('player1'));
 
   await expect(journal(one).getByText(title)).toBeVisible();
+  await expect.poll(() => handoutId(one, title)).toBeTruthy();
   const id = await handoutId(one, title);
   await one.evaluate((docId) => window.matrixVTTClient.ui.openDoc('handout', docId), id);
   await expect(one.locator('.floating-doc')).toContainText('Meet me at the mill.');

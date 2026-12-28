@@ -91,12 +91,13 @@ export function RightCompanion({ ui, bare = false }) {
   const ruleset = ui.state.settings?.systemConfig;
   const hasSpells = Array.isArray(ruleset?.spell_schools) && ruleset.spell_schools.length > 0;
   const hasSkills = Array.isArray(ruleset?.skills) && ruleset.skills.length > 0;
-  const inSheetFamily = SHEET_FAMILY.has(tab);
+  const effectiveTab = !combatActive && tab === TABS.COMBAT ? TABS.SHEET : tab;
+  const inSheetFamily = SHEET_FAMILY.has(effectiveTab);
   const joinRequests = ui.state.isGM?.() ? pendingKnocksSignal.value.length : 0;
   const showSubTabs = inSheetFamily && (ui?.state?.characters?.size ?? 0) > 0;
   // PARTY has no dedicated body distinct from the roster; default a missing
   // mapping to the roster so an unknown stored tab never blanks the panel.
-  const TabContent = TAB_COMPONENTS[tab] || PartyRoster;
+  const TabContent = TAB_COMPONENTS[effectiveTab] || PartyRoster;
 
   const width = sheetPanelWidthSignal.value ?? DEFAULT_SHEET_WIDTH;
   const collapsed = companionCollapsedSignal.value;
@@ -162,25 +163,23 @@ export function RightCompanion({ ui, bare = false }) {
           id: TABS.COMBAT,
           label: [h(CombatIcon, {}), !iconMode && h('span', { class: 'ctab__txt' }, ' Combat')],
           title: 'Combat tracker',
-          current: tab, onClick: select(TABS.COMBAT),
-          pulse: tab !== TABS.COMBAT,
+          current: effectiveTab, onClick: select(TABS.COMBAT),
+          pulse: effectiveTab !== TABS.COMBAT,
           badge: ui.state.initiative?.order?.length ?? null,
         }),
         h(CompanionTab, {
           id: TABS.SHEET, label: lbl(SheetIcon, 'Sheet'), title: 'Character sheet',
-          // The Sheet tab represents the whole family, so it stays lit
-          // while a family member (Spells / Skills / Items) is active.
-          // The head is a group opener: it lights up and takes focus for the
-          // family, but the concrete selection is always the sub-nav row.
-          current: inSheetFamily ? TABS.SHEET : tab,
-          selected: false,
+          // The Sheet tab represents the whole family, so it stays lit and
+          // marked selected while a family member (Spells / Skills / Items) is active.
+          current: inSheetFamily ? TABS.SHEET : effectiveTab,
+          selected: showSubTabs ? false : inSheetFamily,
           onClick: select(TABS.SHEET),
         }),
         h(CompanionTab, {
           id: TABS.PARTY, label: lbl(CONCEPT_ICONS.party, 'Party'), title: 'Party roster',
-          current: tab, onClick: select(TABS.PARTY), badge: joinRequests || null,
+          current: effectiveTab, onClick: select(TABS.PARTY), badge: joinRequests || null,
         }),
-        h(CompanionTab, { id: TABS.NPC, label: lbl(CONCEPT_ICONS.npc, 'NPCs'), title: 'NPC list', current: tab, onClick: select(TABS.NPC) }),
+        h(CompanionTab, { id: TABS.NPC, label: lbl(CONCEPT_ICONS.npc, 'NPCs'), title: 'NPC list', current: effectiveTab, onClick: select(TABS.NPC) }),
       ]),
       !bare && collapseBtn,
     ]),
@@ -194,6 +193,6 @@ export function RightCompanion({ ui, bare = false }) {
       h(CompanionTab, { id: TABS.ITEMS, label: lbl(BoxIcon, 'Items'), title: 'Item list', current: tab, onClick: select(TABS.ITEMS), sub: true }),
     ]),
     h('div', { class: 'cbody', id: 'companion-content', role: 'tabpanel', tabindex: '0' },
-      TabContent ? h(TabContent, { ui, key: tab }) : null),
+      TabContent ? h(TabContent, { ui, key: effectiveTab }) : null),
   ]);
 }

@@ -1,6 +1,6 @@
 {
   "name": "matrixvtt",
-  "version": "1.6.0",
+  "version": "0.7.0",
   "description": "A browser virtual tabletop that keeps each campaign in a Matrix room",
   "main": "src/app.js",
   "type": "module",
@@ -22,6 +22,8 @@
     "verify:deploy": "node scripts/verify-deploy.mjs",
     "test:e2e": "playwright test",
     "test:live": "playwright test --config playwright.live.config.js",
+    "showcase": "bash scripts/live-synapse.sh start && SHOWCASE_SEED=1 playwright test --config playwright.live.config.js showcase-seed",
+    "playthrough": "bash scripts/playthrough.sh",
     "test:e2e:install": "playwright install --with-deps",
     "test:lhci": "VITE_BASE=/ npm run build && lhci autorun --config=./lighthouserc.json",
     "test:watch": "vitest",

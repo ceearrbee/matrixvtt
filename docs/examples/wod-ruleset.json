@@ -5,6 +5,7 @@
   "meta": {
     "name": "World of Darkness (generic d10 pool)",
     "summary": "Roll a pool of ten-sided dice and count every 8 or higher as a success.",
+    "guide_icon": "lorc/fangs-circle",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",

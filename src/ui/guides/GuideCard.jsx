@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { GUIDE_PACE } from '../../utils/constants.js';
 import { renderMarkdown } from '../../utils/renderMarkdown.js';
 import { advance, checkTarget, currentBeat } from '../../engine/guide-runner.js';
-import { rollCheck, moveGuide, actingCharacter } from './guide-actions.js';
+import { rollCheck, moveGuide, stopGuide, actingCharacter } from './guide-actions.js';
 import './guide-card.css';
 
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
@@ -16,7 +16,8 @@ function CheckRow({ ui, check, canRoll, index }) {
   const [result, setResult] = useState(/** @type {any} */ (null));
   const [mathOpen, setMathOpen] = useState(false);
   const [rolling, setRolling] = useState(false);
-  const found = checkTarget(check, actingCharacter(ui.state));
+  const character = actingCharacter(ui.state);
+  const found = checkTarget(check, character);
   const mathId = `guide-math-${index}`;
   const roll = async () => {
     setRolling(true);
@@ -29,6 +30,7 @@ function CheckRow({ ui, check, canRoll, index }) {
   return h('li', { class: 'guide-check' }, [
     h('div', { class: 'guide-check__head', key: 'head' }, [
       h('span', { class: 'guide-check__label' }, found ? `${check.label} (target ${found.target})` : check.label),
+      canRoll && found && h('span', { class: 'muted-small' }, `${character.name} rolls`),
       canRoll && h('button', {
         type: 'button', class: 'dbt dbt--sm btn-primary', 'aria-label': `Roll ${check.label}`,
         disabled: !found || result !== null || rolling, onClick: roll,
@@ -86,10 +88,10 @@ export function GuideCard({ ui, guide, position }) {
   if (folded) {
     return h('button', {
       type: 'button', class: 'dbt guide-card__open', ref: toggle, onClick: () => setFolded(false),
-    }, `Guide: ${guide.name}`);
+    }, `Adventure: ${guide.name}`);
   }
   return h('aside', {
-    class: 'floating-doc guide-card', role: 'region', 'aria-label': `Guide: ${guide.name}`,
+    class: 'floating-doc guide-card', role: 'region', 'aria-label': `Adventure: ${guide.name}`,
     onKeyDown: (e) => { if (e.key === 'Escape') setFolded(true); },
   }, [
     h('header', { class: 'guide-card__header', key: 'header' }, [
@@ -102,11 +104,13 @@ export function GuideCard({ ui, guide, position }) {
     h('div', { class: 'floating-doc__body', key: 'body' }, h(BeatView, {
       key: beat.id, ui, beat, canAct, picked, onPick: (choice) => setPick({ beatId: beat.id, choice }),
     })),
-    h('footer', { class: 'guide-card__footer', key: 'footer' }, canAct
-      ? h('button', {
+    h('footer', { class: 'guide-card__footer', key: 'footer' }, [
+      ui.state.isGM() && h('button', { type: 'button', class: 'dbt dbt--sm', onClick: () => stopGuide(ui, guide) }, 'Stop'),
+      canAct ? h('button', {
         type: 'button', class: 'dbt dbt--sm btn-primary',
         onClick: async () => { await moveGuide(ui, guide, position, picked?.goto_beat_id); setPick(null); },
       }, finishes ? 'Finish' : 'Continue')
-      : h('p', { class: 'muted-small' }, 'Waiting for the GM to continue.')),
+        : h('p', { class: 'muted-small' }, 'Waiting for the GM to continue.'),
+    ]),
   ]);
 }

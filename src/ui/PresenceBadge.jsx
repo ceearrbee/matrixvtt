@@ -1,10 +1,11 @@
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { confirmKick, confirmBan } from './destructive-actions.js';
+import { confirmKick, confirmBan, confirmMakeGm } from './destructive-actions.js';
 import { MicIcon, KickIcon, BanIcon, StarIcon } from './icons/index.jsx';
-import { getAllGmUserIds } from '../state/reader.js';
+import { canSendStateEventType, getAllGmUserIds } from '../state/reader.js';
+import { EVENT_TYPES } from '../utils/constants.js';
 
-/** @param {{ ui: any, isGM: boolean, onAction?: () => void }} props `onAction` runs when Kick or Ban is pressed. */
+/** @param {{ ui: any, isGM: boolean, onAction?: () => void }} props `onAction` runs when a button of a member is pressed. */
 export function PresenceBadge({ ui, isGM, onAction }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -66,19 +67,25 @@ function MemberRow({ m, isMe, isGM, gmIds, ui, onAction }) {
       memberName,
     ]),
     showActions && h('div', { class: 'presence-member__actions' }, [
+      !gmIds.has(m.userId) && canSendStateEventType(ui.state, EVENT_TYPES.POWER_LEVELS) && h('button', {
+        class: 'dbt dbt--compact',
+        title: `Give ${memberName} the GM tools`,
+        'aria-label': `Make ${memberName} a GM`,
+        onClick: stop(() => confirmMakeGm(ui, m.userId, m.displayname)),
+      }, [h(StarIcon, {}), ' Make GM']),
       h('button', {
         class: 'dbt dbt--compact',
         title: `Kick ${memberName} from room`,
         'aria-label': `Kick ${memberName}`,
         onClick: stop(() => confirmKick(ui, m.userId, m.displayname)),
-      }, h(KickIcon, {})),
+      }, [h(KickIcon, {}), ' Kick']),
       h('button', {
         class: 'dbt dbt--compact',
         title: `Ban ${memberName} from room`,
         'aria-label': `Ban ${memberName}`,
         style: 'color:var(--color-text-danger)',
         onClick: stop(() => confirmBan(ui, m.userId, m.displayname)),
-      }, h(BanIcon, {})),
+      }, [h(BanIcon, {}), ' Ban']),
     ]),
   ]);
 }

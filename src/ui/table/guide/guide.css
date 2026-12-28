@@ -1,60 +1,77 @@
 /* The tour offer sits in the narrow left edge, like the room notice. */
-[data-shell="table"] .tour-offer {
-  border: 0;
-  border-radius: 1px;
-  background: var(--table-paper);
-  box-shadow: var(--table-lie);
-}
 [data-shell="table"] .tour-offer__text { flex-basis: 160px; }
 
-/* Two tones, so the ring shows on wood and on paper. */
+/* Two tones, so the ring shows on the surface and on paper. */
 [data-shell="table"] [data-tour-active] {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--color-background-primary);
 }
 
-/* The guide lies over the notebook, so the map and its tools stay in reach. */
+/* The guide is the book from the shelf, open over the map. The story stays in reach. */
 :root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"] {
-  inset: 10px 10px auto auto;
-  width: 340px;
-  max-height: calc(100dvh - 20px);
+  inset: 60px auto auto 166px;
+  width: min(760px, 56vw);
+  max-width: none;
+  height: min(560px, 68vh);
+  max-height: none;
+  padding: 26px 34px 34px;
+  border: 0;
+  background: var(--table-open-guide) 0 0 / 100% 100%;
+  box-shadow: none;
   transform: none;
   animation: none;
+  filter: drop-shadow(6px 12px 10px var(--table-edge-dark));
 }
-.guide { display: flex; flex-direction: column; gap: var(--space-md); }
-.guide :is(ul, p, h3) { margin: 0; }
-.guide ul { padding: 0; list-style: none; }
-.guide :is(.guide__back, .guide__tour) { align-self: flex-start; }
-.guide__chapter-title { font-size: var(--font-size-lg); }
-.guide li { border-bottom: 0.5px solid var(--color-border-secondary); }
-.guide li > :is(.guide__chapter, .guide-topic__title) {
+@media (min-width: 1600px) {
+  :root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"] { inset: 70px auto auto 210px; }
+}
+/* Pinned, it is one page at the right, so what it explains stays free at the left. */
+@media (min-width: 769px) {
+  :root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"][data-pinned] { inset: 60px var(--space-lg) auto auto; width: min(380px, 40vw); padding: var(--space-lg); background: var(--table-paper); }
+}
+:root:has([data-shell="table"]) .guide { display: flex; flex-direction: column; gap: var(--space-md); }
+:root:has([data-shell="table"]) .guide :is(ul, p, h3) { margin: 0; }
+:root:has([data-shell="table"]) .guide ul { padding: 0; list-style: none; }
+:root:has([data-shell="table"]) .guide :is(.guide__back, .guide__tour) { align-self: flex-start; }
+:root:has([data-shell="table"]) .floating-popup .guide .guide__tour { padding-left: 0; }
+:root:has([data-shell="table"]) .guide__chapter-title { font-size: var(--font-size-lg); }
+:root:has([data-shell="table"]) .guide li { border-bottom: 1px solid var(--table-rule); }
+:root:has([data-shell="table"]) .guide li > :is(.guide__chapter, .guide-topic__title) {
   width: 100%;
   min-height: 40px;
   padding: var(--space-sm) 0;
   border: 0;
   background: none;
   color: inherit;
-  font: 500 14px var(--font-headline);
+  font: 600 15px/20px var(--font-headline);
   text-align: left;
   cursor: pointer;
 }
-.guide li > button:hover { text-decoration: underline; }
-.guide li > button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.guide .guide-topic__title[aria-expanded="true"] { font-weight: 600; }
-.guide-topic__body { padding-bottom: var(--space-lg); line-height: 1.5; }
-.guide-topic__body > button { margin-top: var(--space-md); }
-.guide .guide-topic__waits { margin-top: var(--space-sm); color: var(--color-text-secondary); font-size: 13px; }
+:root:has([data-shell="table"]) .guide li > button:hover { text-decoration: underline; }
+:root:has([data-shell="table"]) .guide li > button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+:root:has([data-shell="table"]) .guide .guide-topic__title[aria-expanded="true"] { font-weight: 700; }
+:root:has([data-shell="table"]) .guide-topic__body { padding-bottom: var(--space-lg); line-height: 1.5; }
+:root:has([data-shell="table"]) .guide-topic__body > button { margin-top: var(--space-md); }
+:root:has([data-shell="table"]) .guide .guide-topic__waits { margin-top: var(--space-sm); color: var(--color-text-secondary); font-size: 13px; }
+
+@media (min-width: 769px) {
+  :root:has([data-shell="table"]) .guide { display: block; column-gap: 64px; }
+  :root:has([data-shell="table"]) .floating-popup:not([data-pinned]) .guide { columns: 2; }
+}
 
 @media (max-width: 768px) {
   :root:has([data-shell="table"]) .floating-popup[data-floating-popup="guide"] {
-    inset: 0;
+    inset: calc(var(--space-lg) + env(safe-area-inset-top, 0px)) 14px calc(var(--space-2xl) + env(safe-area-inset-bottom, 0px)) var(--space-lg);
     width: auto;
-    max-width: none;
-    max-height: none;
-    border-radius: 0;
-    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+    height: auto;
+    padding: 0;
+    border: 1px solid var(--table-edge);
+    background: var(--table-flat);
+    border-image: var(--table-open-sheet) 40 60 90 50 fill / 20px 30px 45px 25px / 9px 14px 18px 12px stretch;
+    filter: none;
   }
-  .guide li > :is(.guide__chapter, .guide-topic__title), .guide .dbt { min-height: 44px; }
-  .guide input { min-height: 44px; font-size: 16px; }
+  :root:has([data-shell="table"]) .guide li > :is(.guide__chapter, .guide-topic__title),
+  :root:has([data-shell="table"]) .guide .dbt { min-height: 44px; }
+  :root:has([data-shell="table"]) .guide input { min-height: 44px; font-size: 16px; }
 }

@@ -166,6 +166,7 @@ export async function sendChatMessage(ui, rawValue) {
   }
 
   if (replyCtx) replyContextSignal.value = null;
+  if (mode === 'describe') chatModeSignal.value = 'say';
 
   // Tag the local-echo entry with the returned event_id so the sync-echo
   // path (and historical replay) dedupe against it via log()'s
@@ -208,7 +209,7 @@ export async function sendChatMessage(ui, rawValue) {
     if (tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, finalBody);
   } else if (mode === 'ooc') {
     const rendered = renderChatBody(finalBody, fmt);
-    ui._log(LOG_KINDS.CHAT, `<span class="log-entry--ooc">((OOC)) <b>${esc(displayName)}</b>: ${rendered}</span>`, { ...logOpts, msgtype: 'm.notice' });
+    ui._log(LOG_KINDS.CHAT, `<span class="log-entry--ooc">Out of character, <b>${esc(displayName)}</b>: ${rendered}</span>`, { ...logOpts, msgtype: 'm.notice' });
   } else {
     ui._log(LOG_KINDS.CHAT, formatSayLogBody(displayName, finalBody, personaName, fmt, resolveEntity), logOpts);
     if (tokenId && ui.mapRenderer?.showSpeechBubble) ui.mapRenderer.showSpeechBubble(tokenId, finalBody);

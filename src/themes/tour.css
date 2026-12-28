@@ -15,6 +15,8 @@
   border-radius: var(--border-radius-lg);
   box-shadow: var(--elev-3);
 }
+/* A dialog opened during a tour lies over it. */
+body:has(.modal-content) .tour-popover { z-index: calc(var(--z-drawer) - 1); }
 .tour-popover__title {
   margin: 0;
   font-size: var(--font-size-md);

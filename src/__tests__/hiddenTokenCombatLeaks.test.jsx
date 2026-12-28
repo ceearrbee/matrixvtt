@@ -232,7 +232,7 @@ describe('Item 3A: hidden tokens excluded from player initiative views, announce
     initiativeSignal.value = { ...ui.state.initiative };
     expect(ui._log).toHaveBeenCalledTimes(1);
     expect(ui._announce).toHaveBeenCalledTimes(1);
-    expect(ui.mapRenderer.panToToken).toHaveBeenCalledWith('t-pc');
+    expect(ui.mapRenderer.panToToken).toHaveBeenCalledWith('t-pc', { onlyIfHidden: true });
     dispose();
   });
 

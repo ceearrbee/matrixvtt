@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { TABLE_HINT, tableHintsTriggered, tableHintSteps } from '../ui/table/guide/table-hints.js';
 import { FIRST_USE_HINT, FIRST_USE_STEPS } from '../ui/first-use-hints.js';
 
-const idle = { isGM: false, mapDown: false, ownToken: false, combatActive: false, npcSelected: false, fogOpen: false };
+const idle = { isGM: false, mapDown: false, ownToken: false, combatActive: false, fogOpen: false };
 const gm = { ...idle, isGM: true };
 const ALL = [...Object.values(TABLE_HINT), FIRST_USE_HINT.FOG];
 
@@ -22,11 +22,11 @@ describe('tableHintsTriggered', () => {
     expect(tableHintsTriggered({ ...gm, mapDown: true })).toEqual([TABLE_HINT.GM_MAP]);
   });
 
-  it('puts the fight first for both roles', () => {
-    const all = { mapDown: true, ownToken: true, combatActive: true, npcSelected: true, fogOpen: true };
-    expect(tableHintsTriggered({ ...all, isGM: false })).toEqual([TABLE_HINT.FIGHT, TABLE_HINT.MAP]);
-    expect(tableHintsTriggered({ ...all, isGM: true }))
-      .toEqual([TABLE_HINT.GM_FIGHT, FIRST_USE_HINT.FOG, TABLE_HINT.CREATURE, TABLE_HINT.GM_MAP]);
+  it('keeps the map for after a fight and the fog controls', () => {
+    const all = { mapDown: true, ownToken: true, combatActive: true };
+    expect(tableHintsTriggered({ ...all, isGM: false, fogOpen: false })).toEqual([TABLE_HINT.FIGHT]);
+    expect(tableHintsTriggered({ ...all, isGM: true, fogOpen: false })).toEqual([TABLE_HINT.GM_FIGHT]);
+    expect(tableHintsTriggered({ ...all, isGM: true, fogOpen: true })).toEqual([FIRST_USE_HINT.FOG]);
   });
 });
 
@@ -53,9 +53,9 @@ describe('tableHintSteps', () => {
     expect(tableHintSteps(TABLE_HINT.GM_FIGHT, { phone: false })[0].body).not.toMatch(/hold/i);
   });
 
-  it('points a phone at the row of turn cards, since the buttons can start off screen', () => {
+  it('shows the turn order, then the turn button with its menu', () => {
     const anchors = (phone) => tableHintSteps(TABLE_HINT.GM_FIGHT, { phone }).map((s) => s.anchor);
-    expect(anchors(false)).toContain('combat-actions');
-    expect(anchors(true)).not.toContain('combat-actions');
+    expect(anchors(false)).toEqual(['initiative', 'turn-marker']);
+    expect(anchors(true)).toEqual(['initiative', 'turn-marker']);
   });
 });

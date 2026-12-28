@@ -62,10 +62,10 @@ afterEach(cleanup);
 
 describe('turn headers', () => {
   it('shows a header per turn with the round and the combatant name', () => {
-    // newest first
+    // The log is newest first, the page reads down.
     const ui = mkUi([turn(2, 'ireena'), turn(1, 'zombie')]);
     const { container } = render(h(LogPanel, { ui }));
-    expect(headers(container)).toEqual(["Round 2 Ireena's turn", "Round 1 Zombie's turn"]);
+    expect(headers(container)).toEqual(["Round 1 Zombie's turn", "Round 2 Ireena's turn"]);
   });
 
   it('puts the header above the entries of its turn', () => {
@@ -164,9 +164,9 @@ describe('result cards', () => {
   });
 
   it('shows a heal card', () => {
-    const heal = echo('Zombie heals 5 HP', act('heal', 'h1', { target_token_id: 'zombie', delta: 5, hp: { after: 19, max: 22 } }));
+    const heal = echo('Zombie regains 5 HP', act('heal', 'h1', { target_token_id: 'zombie', delta: 5, hp: { after: 19, max: 22 } }));
     const { container } = render(h(LogPanel, { ui: mkUi([heal]) }));
-    expect(cards(container)[0].textContent).toContain('Zombie heals 5 HP: 14 to 19 HP');
+    expect(cards(container)[0].textContent).toContain('Zombie regains 5 HP: 14 to 19 HP');
   });
 
   it('keeps the outcome in words, not only in a style', () => {

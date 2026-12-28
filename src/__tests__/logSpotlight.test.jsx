@@ -122,13 +122,13 @@ describe('LogSpotlight', () => {
 });
 
 describe('LogSpotlight in the log panel', () => {
-  it('sits above the feed, outside the scroll area', () => {
+  it('sits under the feed, outside the scroll area', () => {
     latestActionSignal.value = cardOf();
     const { container } = render(h(LogPanel, { ui: mkUi() }));
     const panel = container.querySelector('.log-panel');
     const children = [...panel.children].map((c) => c.className.split(' ')[0]);
     expect(children.indexOf('log-spotlight')).toBeGreaterThan(-1);
-    expect(children.indexOf('log-spotlight')).toBeLessThan(children.indexOf('log-panel__feed'));
+    expect(children.indexOf('log-spotlight')).toBeGreaterThan(children.indexOf('log-panel__feed'));
     expect(container.querySelector('.log-panel__feed .log-spotlight')).toBeNull();
   });
 

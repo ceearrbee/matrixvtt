@@ -16,6 +16,7 @@ export function CharacterSwitcher({ ui }) {
     .filter(([, c]) => c.player_user_id === myUserId || c.claimed_by_user_id === myUserId);
   if (mine.length < 2) return null;
   const currentId = ui.state.getCurrentCharacterId();
+  const chosen = mine.some(([id]) => id === currentId);
 
   return h('div', { class: 'char-switcher' }, [
     h('label', { for: 'char-switcher-select', class: 'sr-only' }, 'Active character'),
@@ -23,8 +24,11 @@ export function CharacterSwitcher({ ui }) {
       id: 'char-switcher-select',
       class: 'char-switcher__select',
       'aria-label': 'Switch active character',
-      value: currentId ?? '',
+      value: chosen ? currentId : '',
       onChange: (e) => ui.selectCharacterById(e.target.value),
-    }, mine.map(([id, c]) => h('option', { value: id, key: id }, c.name))),
+    }, [
+      !chosen && h('option', { value: '', key: '', disabled: true }, 'Choose a character'),
+      ...mine.map(([id, c]) => h('option', { value: id, key: id }, c.name)),
+    ]),
   ]);
 }

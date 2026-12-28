@@ -26,11 +26,10 @@ import { CHANNEL_KEYS } from '../utils/constants.js';
 import { useLogCollapse } from './use-log-collapse.js';
 import { showLog } from './log-collapse.js';
 
-export function LogContainer({ ui, fold = true }) {
+export function LogContainer({ ui, fold = true, move = undefined }) {
   const { collapsed, tool, rootRef, stripRef, contentRef, unread, settledUnread } = useLogCollapse(ui, fold);
   const channel = activeChannelSignal.value || CHANNEL_KEYS.LIVE;
   const isScene = typeof channel === 'string' && channel.startsWith(CHANNEL_KEYS.SCENE_PREFIX);
-  const Content = isScene ? ScenesForum : LogPanel;
   return h('div', {
     class: 'log-container', 'data-channel': channel, ref: rootRef,
     'data-collapsed': collapsed ? 'true' : undefined,
@@ -55,5 +54,5 @@ export function LogContainer({ ui, fold = true }) {
             activeChannelSignal.value = CHANNEL_KEYS.LIVE;
           },
         }, 'Back to the whole story'),
-        h(Content, { ui, key: isScene ? 'scenes' : 'live' })));
+        isScene ? h(ScenesForum, { ui, key: 'scenes' }) : h(LogPanel, { ui, move, key: 'live' })));
 }

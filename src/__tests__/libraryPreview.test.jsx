@@ -47,7 +47,7 @@ describe('LibraryPreview', () => {
   it('labels a guide and counts its beats', () => {
     const data = { id: 'g', name: 'Cellar', pace: 'gm', beats: [{ checks: [] }, { checks: [{}] }] };
     const { container } = render(h(LibraryPreview, { ui: makeUi(), entry: { id: 'lib-g', kind: 'guide', name: 'Cellar', data } }));
-    expect(container.querySelector('.library-preview__badge').textContent).toBe('Guide');
+    expect(container.querySelector('.library-preview__badge').textContent).toBe('Adventure');
     expect(container.textContent).toMatch(/Beats2/);
     expect(container.textContent).toMatch(/Checks1/);
   });

@@ -189,6 +189,6 @@ export function PageBody({ ui, page, pageId }) {
     ]),
     commentsOpen && page.thread_root_event_id && h('div', {
       class: 'floating-doc__comments',
-    }, h(ThreadView, { ui, rootEventId: page.thread_root_event_id })),
+    }, h(ThreadView, { ui, rootEventId: page.thread_root_event_id, emptyText: 'No comments yet.' })),
   ]);
 }

@@ -72,7 +72,7 @@ describe('the piles of every bundled system', () => {
   it.each([
     ['gurps', { Attacks: ['', '2d6+2 cutting. Skill 12. Roll 3d6, hit on 12 or less.'], Checks: ['14', 'Check'] }],
     ['ose', { Attacks: ['+2', '1d8+2 slashing'], Checks: ['+2', 'Check'] }],
-    ['opend6', { Attacks: ['5D', '5d6 slashing'], Skills: ['3D', 'Tumbling, flips, and balance.'], Attributes: ['3D', 'Check'] }],
+    ['opend6', { Attacks: ['5D', '5d6 slashing'], Checks: ['3D', 'Check'] }],
     ['wod', { Attacks: ['8 dice', expect.stringContaining('Pool 8')], Checks: ['4 dice', 'Check'] }],
     ['risus', { Clichés: ['4 dice', 'Check'], Actions: ['4 dice', expect.any(String)], Moves: [undefined, expect.any(String)] }],
   ])('%s', (name, expected) => expect(values(name)).toEqual(expected));

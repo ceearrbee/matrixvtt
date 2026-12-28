@@ -2,6 +2,7 @@
   "meta": {
     "name": "Savage Worlds (generic)",
     "summary": "Fast, pulpy action with trait dice and a wild die on every roll.",
+    "guide_icon": "delapouite/horseshoe",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",

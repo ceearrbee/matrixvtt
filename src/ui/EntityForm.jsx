@@ -99,6 +99,18 @@ function EntityFormModal({ ui, initialType, entityId, onClose }) {
   const entity = isEdit ? (isPC ? ui.state.characters.get(entityId) : ui.state.npcs.get(entityId)) : null;
   const noun = isPC ? 'character' : 'NPC';
 
+  if (isEdit && !entity) {
+    return h(Modal, {
+      id: 'entity-form-modal',
+      title: isPC ? 'Character not found' : 'NPC/Monster not found',
+      maxWidth: '420px',
+      onClose,
+    }, [
+      h('p', null, `This ${noun} is no longer available. It may have been deleted.`),
+      h(FormFooter, { submitLabel: 'Close', submitId: 'entity-submit-btn', onCancel: onClose }),
+    ]);
+  }
+
   const onSubmit = async (e) => {
     e.preventDefault();
     const container = e.currentTarget.closest('.modal-overlay');
@@ -137,7 +149,7 @@ function EntityFormModal({ ui, initialType, entityId, onClose }) {
           (attrs) => h('input', {
             type: 'text', ...attrs,
             placeholder: isPC ? 'e.g., Aria Blackwood' : 'e.g., Orc War Boss',
-            value: isEdit ? entity.name : '',
+            value: isEdit ? (entity?.name ?? '') : '',
           })),
         h(PortraitField, { initial: isEdit ? entity?.image_url : '' }),
         !isPC && h(NPCFields, { ui, entity, isPC, isEdit }),

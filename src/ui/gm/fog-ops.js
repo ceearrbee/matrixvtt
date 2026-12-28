@@ -21,19 +21,28 @@ async function _writeFog(ui, nextFog, errorMsg) {
   }
 }
 
+const REVEAL_QUESTION = 'Reveal the entire map to every player? This shows all cells at once.';
+
+async function _setFogMode(ui, mode) {
+  await _writeFog(ui, { ...ui.state.fog, mode }, 'Failed to toggle fog of war');
+  ui._toast?.(`Fog of war: ${mode === FOG_MODES.HIDDEN ? 'on' : 'off'}`, 'success');
+}
+
 export async function toggleFog(ui) {
   if (denyIfNotGM(ui, 'only GM can toggle fog', 'Fog of war is managed by GMs only. Ask a GM to toggle it.')) return;
-  const prev = ui.state.fog;
-  const newMode = prev.mode === FOG_MODES.HIDDEN ? FOG_MODES.VISIBLE : FOG_MODES.HIDDEN;
-  await _writeFog(ui, { ...prev, mode: newMode }, 'Failed to toggle fog of war');
-  ui._toast?.(`Fog of war: ${newMode === FOG_MODES.HIDDEN ? 'on' : 'off'}`, 'success');
+  if (ui.state.fog.mode !== FOG_MODES.HIDDEN) return _setFogMode(ui, FOG_MODES.HIDDEN);
+  return confirmAsync(
+    `${REVEAL_QUESTION} Turning fog on again covers what was covered before.`,
+    () => _setFogMode(ui, FOG_MODES.VISIBLE),
+    { title: 'Reveal entire map', confirmText: 'Turn fog off', confirmClass: 'dbt--danger' }
+  );
 }
 
 export async function revealAllFog(ui) {
   if (denyIfNotGM(ui, 'only GM can reveal fog', 'Revealing fog is a GM action. Ask a GM in this room.')) return;
   if (!ui.state.map) return;
   return confirmAsync(
-    'Reveal the entire map to every player? This shows all cells at once and is hard to undo without a re-fog.',
+    `${REVEAL_QUESTION} It is hard to undo without covering the map again.`,
     async () => {
       const revealed = [];
       for (let col = 0; col < ui.state.map.width_cells; col++) {

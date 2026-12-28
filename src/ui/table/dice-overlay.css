@@ -1,0 +1,66 @@
+/* Thrown dice lie over everything, dialogs too, and let every press through. */
+[data-shell="table"] .dice-overlay {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 1);
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* A die is a film of a real throw, 6 pictures in a row. One --unit is a hundredth of its model. */
+[data-shell="table"] .throw-die {
+  --unit: 1.08px;
+  position: absolute;
+  animation: throw-appear 120ms backwards;
+}
+[data-shell="table"] .throw-die[data-dropped="true"] { opacity: 0.55; }
+[data-shell="table"] .throw-die :is(.throw-die__shadow, .throw-die__body) {
+  --sheet: var(--picture) var(--spot) / 600% auto no-repeat;
+  position: absolute;
+  width: calc(var(--box) * var(--unit));
+  height: calc(var(--box) * var(--unit));
+  margin: calc(var(--box) * var(--unit) / -2) 0 0 calc(var(--box) * var(--unit) / -2);
+  mask: var(--sheet);
+}
+[data-shell="table"] .throw-die .throw-die__shadow { z-index: -1; background: var(--table-die-shadow); mask-mode: luminance; }
+/* A die is a grey picture, coloured by the light it reflects: bright parts stay bright. */
+[data-shell="table"] .throw-die .throw-die__body { background: var(--sheet), var(--die, var(--table-die-default)); background-blend-mode: hard-light; }
+/* A number is cut into its face: the near wall is dark, the far wall catches the lamp. */
+[data-shell="table"] .throw-die b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  color: var(--paint);
+  font: 600 calc(var(--digits) * var(--unit)) / 0 var(--font-headline);
+  text-shadow: var(--table-die-cut);
+  white-space: nowrap;
+}
+[data-shell="table"] .throw-die b > span { position: absolute; translate: -50% 0; }
+@keyframes throw-appear { from { opacity: 0; } }
+[data-shell="table"] .throw-card[data-falling="true"] { animation: throw-appear 160ms 1s backwards; }
+[data-shell="table"] .dice-overlay[data-still="true"] :is(.throw-die, .throw-card) { animation: none; }
+
+[data-shell="table"] .throw-card {
+  position: absolute;
+  top: 72%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: var(--space-lg) var(--space-xl) var(--space-xl);
+  background: var(--table-paper);
+  box-shadow: var(--table-lift);
+  color: var(--color-text-primary);
+  font: 500 16px/1.35 var(--font-headline);
+  translate: -50% -50%;
+}
+[data-shell="table"] .throw-card strong { font: 700 52px/1 var(--font-headline); }
+[data-shell="table"] .throw-card :is(b, span) { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+[data-shell="table"] .throw-card b { font-weight: 600; font-size: 17px; }
+
+@media (max-width: 768px) {
+  [data-shell="table"] .throw-die { --unit: 0.72px; }
+}

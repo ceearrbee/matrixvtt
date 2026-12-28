@@ -69,7 +69,7 @@ const KIND_LABELS = {
   [LIBRARY_KIND.SPELL]: 'Spell',
   [LIBRARY_KIND.MAP]: 'Map',
   [LIBRARY_KIND.RULESET]: 'Ruleset',
-  [LIBRARY_KIND.GUIDE]: 'Guide',
+  [LIBRARY_KIND.GUIDE]: 'Adventure',
   [LIBRARY_KIND.CLOCK]: 'Clock',
 };
 

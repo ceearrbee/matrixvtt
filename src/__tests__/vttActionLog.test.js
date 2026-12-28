@@ -288,7 +288,7 @@ describe('resolveAttack', () => {
     await resolveAttack(ui, 'atk', 'tgt', attackData, null);
     const action = combatRows(ui)[0][2].action;
     expect(action).toMatchObject({ type: ACTION_TYPES.ATTACK, actor_token_id: 'atk', target_token_id: 'tgt', outcome: 'miss' });
-    expect(action.roll).toEqual({ total: 8 });
+    expect(action.roll).toMatchObject({ total: 8 });
     expect(ui.mapRenderer.showActionFloat).toHaveBeenCalledWith(action);
   });
 
@@ -425,7 +425,8 @@ describe('log entries keep the validated action', () => {
       state: {
         isGM: () => false,
         powerLevels: { users: { '@gm:hs': 100 } },
-        tokens: new Map(), roomMembers: [], characters: new Map(),
+        widgetManager: { userId: ME },
+        tokens: new Map([['t-owned', { id: 't-owned', name: 'Zombie', owner_user_id: ME }]]), roomMembers: [], characters: new Map(),
       },
       mapRenderer: { showSpeechBubble: vi.fn() },
       _findTokenForSender: () => 't-owned',
@@ -554,7 +555,7 @@ describe('no duplicate entry after the echo', () => {
     });
     await settle();
     dispose();
-    expect(ui.activityLog.filter((e) => /heals 4 HP/.test(e.text))).toHaveLength(1);
+    expect(ui.activityLog.filter((e) => /regains 4 HP/.test(e.text))).toHaveLength(1);
     expect(ui.activityLog.filter((e) => e.kind === LOG_KINDS.COMBAT)).toHaveLength(0);
   });
 

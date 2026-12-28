@@ -21,6 +21,9 @@ import { LOG_KINDS, ACTION_TYPES } from '../utils/constants.js';
 
 const GROUP_WINDOW_MIN = 5;
 
+/** What tells one entry from another on the page. */
+export const entryKey = (e) => e.eventId ?? e.localId ?? e.ts;
+
 // Rolls, combat and map events render as standalone "system" rows: they
 // never group with chat and carry no reaction or reply affordances.
 export const SYNTH_KINDS = new Set([LOG_KINDS.DICE, LOG_KINDS.COMBAT, LOG_KINDS.MAP]);
@@ -30,7 +33,7 @@ export const SYNTH_KINDS = new Set([LOG_KINDS.DICE, LOG_KINDS.COMBAT, LOG_KINDS.
 function entryKind(entry) {
   const type = entry.action?.type;
   if (!type) return entry.kind;
-  return type === ACTION_TYPES.ROLL ? LOG_KINDS.DICE : LOG_KINDS.COMBAT;
+  return type === ACTION_TYPES.ROLL || type === ACTION_TYPES.REQUEST ? LOG_KINDS.DICE : LOG_KINDS.COMBAT;
 }
 
 export function entryMatchesFilter(entry, filter) {
@@ -49,6 +52,9 @@ function tsMinutes(ts) {
   if (!m) return NaN;
   return Number(m[1]) * 60 + Number(m[2]);
 }
+
+/** Minutes on one clock: the full time where it is known, else the time of day. */
+const minutesOf = (e) => (Number.isFinite(e.at) ? e.at / 60_000 : tsMinutes(e.ts));
 
 function groupByThread(entries) {
   const top = [];
@@ -108,13 +114,13 @@ function groupByAuthor(entries) {
     // Chat entries always render through the group/msg path so the
     // hover-revealed action bar attaches. A null sender gets its own
     // single-message group (label falls back to "System").
-    const t = tsMinutes(e.ts);
+    const t = minutesOf(e);
     const sameAsCurrent = current
       && current.sender === e.sender
       && current.sender != null
       && Number.isFinite(t)
       && Number.isFinite(current.lastTs)
-      && t - current.lastTs <= GROUP_WINDOW_MIN;
+      && Math.abs(t - current.lastTs) <= GROUP_WINDOW_MIN;
     if (sameAsCurrent) {
       current.entries.push(e);
       current.lastTs = t;

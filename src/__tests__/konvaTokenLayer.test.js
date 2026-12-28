@@ -189,4 +189,34 @@ describe('createTokensLayer', () => {
     activeMapIdSignal.value = 'map-b';
     expect(groups.size).toBe(0);
   });
+
+  it('draws no disc parts and does not lift when the look sets no token colours', () => {
+    dispose();
+    stage.destroy();
+    stage = makeStage();
+    ({ layer, groups, dispose } = createTokensLayer(stage, makeMr({ draggedToken: 't1' })));
+    tokensSignal.value = new Map([['t1', { id: 't1', map_id: 'map-a', col: 1, row: 1, name: 'Aria' }]]);
+    const group = groups.get('t1');
+    expect(group.findOne('.rim').visible()).toBe(false);
+    expect(group.findOne('.rimPicture').visible()).toBe(false);
+    expect(group.scale()).toEqual({ x: 1, y: 1 });
+  });
+
+  it('draws a rim and lifts while dragging', () => {
+    dispose();
+    stage.destroy();
+    stage = makeStage();
+    const mr = makeMr({ draggedToken: 't1', _colors: { tokenRim: 'white' } });
+    ({ layer, groups, dispose } = createTokensLayer(stage, mr));
+    tokensSignal.value = new Map([
+      ['t1', { id: 't1', map_id: 'map-a', col: 1, row: 1, name: 'Aria' }],
+      ['t2', { id: 't2', map_id: 'map-a', col: 2, row: 2, name: 'Bram' }],
+    ]);
+    const gDrag = groups.get('t1');
+    const gRest = groups.get('t2');
+    expect(gDrag.findOne('.rim').visible()).toBe(true);
+    expect(gDrag.findOne('.portraitClip')).toBeTruthy();
+    expect(gDrag.scale()).toEqual({ x: 1.08, y: 1.08 });
+    expect(gRest.scale()).toEqual({ x: 1, y: 1 });
+  });
 });

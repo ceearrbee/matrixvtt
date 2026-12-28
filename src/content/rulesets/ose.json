@@ -2,6 +2,7 @@
   "meta": {
     "name": "Old-School Essentials (OSR)",
     "summary": "Classic dungeon crawling with seven classes and simple, fast rules.",
+    "guide_icon": "delapouite/dungeon-gate",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -378,27 +379,22 @@
       ]
     },
     "armor_class_ascending": {
-      "$": "+",
+      "$": "if",
       "args": [
+        "@character.ac",
+        "@character.ac",
         {
-          "$": "if",
+          "$": "+",
           "args": [
-            "@character.ac",
-            "@character.ac",
+            10,
+            "@dex.mod",
             {
-              "$": "+",
+              "$": "sum_items",
               "args": [
-                10,
-                "@dex.mod"
+                "ac_bonus",
+                "equipped"
               ]
             }
-          ]
-        },
-        {
-          "$": "sum_items",
-          "args": [
-            "ac_bonus",
-            "equipped"
           ]
         }
       ]

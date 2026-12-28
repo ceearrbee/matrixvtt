@@ -39,8 +39,8 @@ export function attachCombatMethods(ui) {
 
   // Dice - high-level check / action rolls
   ui.handleDiceRoll = () => handleDiceRollFn(ui);
-  ui.rollAttributeCheck = (l, v, character, note) => rollAttributeCheckFn(ui, l, v, character, note);
-  ui.rollSkillCheck = (s, b, character, note) => rollSkillCheckFn(ui, s, b, character, note);
+  ui.rollAttributeCheck = (l, v, character, note, asked) => rollAttributeCheckFn(ui, l, v, character, note, asked);
+  ui.rollSkillCheck = (s, b, character, note, asked) => rollSkillCheckFn(ui, s, b, character, note, asked);
   ui.rollNPCAction = (id, idx, field) => rollNPCActionFn(ui, id, idx, field);
 
   // Dice - quick-roll surface on the dice toolbar

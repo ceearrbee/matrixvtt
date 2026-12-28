@@ -64,9 +64,20 @@ describe('DiceBar - chip stack', () => {
     const composer = container.querySelector('#chat-input');
     fireEvent.focus(composer);
     expect(container.querySelector('.scene-start-btn')).not.toBeNull();
-    fireEvent.blur(composer);
+    fireEvent.focusOut(composer);
     // Blur is deferred a tick so in-flight chip clicks can land.
     await new Promise((r) => setTimeout(r, 0));
+    expect(container.querySelector('.scene-start-btn')).toBeNull();
+  });
+
+  it('stays open while focus moves to another button in the bar, so that button keeps its place under the pointer', () => {
+    const { container } = render(h(DiceBar, { ui: mkUi() }));
+    const composer = container.querySelector('#chat-input');
+    const dice = container.querySelector('[data-dice-strip-toggle]');
+    fireEvent.focus(composer);
+    fireEvent.focusOut(composer, { relatedTarget: dice });
+    expect(container.querySelector('.scene-start-btn')).not.toBeNull();
+    fireEvent.focusOut(dice);
     expect(container.querySelector('.scene-start-btn')).toBeNull();
   });
 });

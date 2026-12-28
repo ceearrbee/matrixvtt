@@ -30,7 +30,8 @@ import { syncTokenBadge, pruneTokenBadges } from './hidden-badge.js';
 import { placeAllLabels } from './token-labels.js';
 import { drawsGmView } from '../view-as-player.js';
 
-export function panToToken(mr, tokenId) {
+/** Centres the map on a token. With `onlyIfHidden` it leaves a map alone that already shows it. */
+export function panToToken(mr, tokenId, { onlyIfHidden = false } = {}) {
   const t = mr.state?.tokens?.get?.(tokenId);
   if (!t) return;
   const px = Number.isFinite(mr.state?.map?.cell_px) && mr.state.map.cell_px > 0 ? mr.state.map.cell_px : 40;
@@ -43,6 +44,9 @@ export function panToToken(mr, tokenId) {
   const zoom = Number.isFinite(mr.zoom) && mr.zoom > 0 ? mr.zoom : 1;
   const canvasW = mr.stage?.width() ?? mr.canvas?.clientWidth ?? mr.canvas?.width ?? 800;
   const canvasH = mr.stage?.height() ?? mr.canvas?.clientHeight ?? mr.canvas?.height ?? 600;
+  const x = (mr.panX ?? 0) + tx * zoom;
+  const y = (mr.panY ?? 0) + ty * zoom;
+  if (onlyIfHidden && x >= 0 && x <= canvasW && y >= 0 && y <= canvasH) return;
   mr.panX = canvasW / 2 - tx * zoom;
   mr.panY = canvasH / 2 - ty * zoom;
   mr.render();
@@ -116,7 +120,7 @@ export function createTokensLayer(stage, mr) {
     // Second pass: place name labels above their markers, stacking upward
     // when they would overlap. Pin labels share the same pass.
     const pinGroups = mr._pinsLayer?.groups;
-    const sig = labelSignature(visible.filter((t) => keep.has(t.id)), pinsSignal.value, mr.zoom, activeId);
+    const sig = `${labelSignature(visible.filter((t) => keep.has(t.id)), pinsSignal.value, mr.zoom, activeId)}|${mr.selectedToken}`;
     if (sig !== _lastLabelSig) {
       _lastLabelSig = sig;
       placeAllLabels(groups, pinGroups, mr);

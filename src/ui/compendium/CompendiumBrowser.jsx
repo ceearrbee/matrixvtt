@@ -7,7 +7,7 @@
  */
 
 import { h } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { COMPENDIUM_KINDS } from './kinds.js';
 import { capResults } from './browse-helpers.js';
 import { buildSearchIndex } from '../../content/compendium/search-index.js';
@@ -28,6 +28,10 @@ export function CompendiumBrowser({ ui, kind, load }) {
       .catch((e) => { if (alive) setError(e); });
     return () => { alive = false; };
   }, []);
+
+  // The dialog opens before its list has loaded.
+  const searchRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  useEffect(() => { searchRef.current?.focus(); }, [payload]);
 
   const entries = payload?.[config.dataKey].entries;
   const facetOptions = useMemo(() => (entries ? config.facet.options(entries) : []), [entries]);
@@ -58,6 +62,7 @@ export function CompendiumBrowser({ ui, kind, load }) {
     h('div', { class: 'compendium-browser__controls' }, [
       h('input', {
         id: 'compendium-search',
+        ref: searchRef,
         type: 'search',
         class: 'form-input',
         placeholder: 'Search by name…',

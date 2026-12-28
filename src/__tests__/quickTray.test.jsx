@@ -36,9 +36,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('QuickTray', () => {
-  it('renders the two canonical buttons', () => {
+  it('renders the two canonical buttons for the active player', () => {
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [{}] };
-    const { container } = render(h(QuickTray, { ui: makeUi() }));
+    const { container } = render(h(QuickTray, { ui: makeUi({ isGM: false, myTurn: true }) }));
     for (const k of ['check', 'next-turn']) {
       expect(container.querySelector(`[data-quick="${k}"]`), `missing ${k}`).not.toBeNull();
     }
@@ -55,9 +55,9 @@ describe('QuickTray', () => {
     expect(ui.rollDice).toHaveBeenCalledWith('4dF');
   });
 
-  it('▶ end-turn button calls ui.nextTurn when combat is active', () => {
+  it('▶ end-turn button calls ui.nextTurn when it is the player turn', () => {
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [{}] };
-    const ui = makeUi({ initiative: { active: true } });
+    const ui = makeUi({ isGM: false, myTurn: true, initiative: { active: true } });
     const { container } = render(h(QuickTray, { ui }));
     const btn = container.querySelector('[data-quick="next-turn"]');
     expect(btn.disabled).toBe(false);

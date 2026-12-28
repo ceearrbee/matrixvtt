@@ -44,6 +44,7 @@ export function getItemFormConfig(systemConfig) {
       showCost: true,
       costLabel: 'Cost (gp)',
       showWeaponStats: true,
+      showHealing: true,
     };
   }
   const currency = systemConfig.currency;
@@ -61,7 +62,9 @@ export function getItemFormConfig(systemConfig) {
   const hasAttackSection = sections.some((s) => s.kind === 'attack_line' || s.kind === 'attack_roll');
   const hasWeightStat = sections.some((s) => s.kind === 'stat_row' && s.stats?.some((st) => st.field === 'weight'));
   const hasRarityBadge = sections.some((s) => s.kind === 'badge' && s.field === 'rarity');
+  const hasUseButton = systemConfig.item_kinds?.consumable?.sections?.some((s) => s.kind === 'use_consumable');
   return {
+    showHealing: Boolean(hasUseButton && rulesetTracksHP(systemConfig)),
     showRarity: Boolean(systemConfig.item_rarities?.length || hasRarityBadge),
     showWeight: Boolean(hasWeightStat || currency),
     showCost: Boolean(currency),

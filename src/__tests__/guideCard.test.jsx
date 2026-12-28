@@ -9,10 +9,11 @@ import { guidesSignal, guideProgressSignal } from '../state/signals.js';
 vi.mock('../ui/guides/guide-actions.js', () => ({
   rollCheck: vi.fn(),
   moveGuide: vi.fn(),
+  stopGuide: vi.fn(),
   actingCharacter: (state) => state.character ?? null,
 }));
 
-const { rollCheck, moveGuide } = await import('../ui/guides/guide-actions.js');
+const { rollCheck, moveGuide, stopGuide } = await import('../ui/guides/guide-actions.js');
 const { GuideCard } = await import('../ui/guides/GuideCard.jsx');
 const { ActiveGuide } = await import('../ui/guides/ActiveGuide.jsx');
 
@@ -46,6 +47,16 @@ describe('<GuideCard>', () => {
     expect(host.textContent).toContain('Beat b1');
     expect(host.querySelector('strong')?.textContent).toBe('this');
     expect(host.querySelector('img')).toBeNull();
+  });
+
+  it('lets the GM stop the adventure from the card, and nobody else', async () => {
+    const g = guide();
+    await mount({ ui: makeUi(), guide: g, position: at('b1') });
+    expect(button('Stop')).toBeUndefined();
+    const ui = makeUi({ isGM: true });
+    await mount({ ui, guide: g, position: at('b1') });
+    await click(button('Stop'));
+    expect(stopGuide).toHaveBeenCalledWith(ui, g);
   });
 
   it('shows GM notes to the GM only', async () => {
@@ -156,7 +167,7 @@ describe('<GuideCard>', () => {
     await mount({ ui: makeUi(), guide: guide(), position: at('b1') });
     await act(() => { host.querySelector('.guide-card').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     expect(host.querySelector('.guide-card')).toBeNull();
-    await click(button('Guide: Intro'));
+    await click(button('Adventure: Intro'));
     expect(host.querySelector('.guide-card')).not.toBeNull();
   });
 });

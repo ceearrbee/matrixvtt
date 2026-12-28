@@ -65,7 +65,7 @@ export function ComposerActionsPopover({ ui, selected, onSelectedChange, onClose
       ]),
     ]),
     h(Section, { title: 'More options', advanced: true }, [
-      h('div', { key: 'extras', class: 'composer-popover__row' }, ExtraRolls({ ui, size: ' dbt--sm' })),
+      h('div', { key: 'extras', class: 'composer-popover__row' }, ExtraRolls({ ui, size: ' dbt--sm', onAsk: onClose })),
       h('div', { key: 'mode', class: 'composer-popover__row' }, h(ChatModePills, {})),
       !scene && h('button', {
         key: 'scene',

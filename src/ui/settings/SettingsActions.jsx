@@ -13,9 +13,9 @@ import { VTTError, ErrorType, showErrorNotification } from '../../utils/errorHan
 import { loadSnapshot, restoreSnapshot } from '../../utils/state-snapshot.js';
 
 export function SettingsActions({ onClose }) {
-  return h('div', { class: 'form-actions', style: 'margin-top: var(--space-4xl); display: flex; gap: var(--space-md);' }, [
+  return h('div', { class: 'form-actions settings-actions' }, [
     h('button', { type: 'button', class: 'dbt', onClick: onClose }, 'Cancel'),
-    h('button', { type: 'submit', class: 'dbt btn-primary', style: 'flex: 1;' }, 'Save settings'),
+    h('button', { type: 'submit', class: 'dbt btn-primary' }, 'Save settings'),
   ]);
 }
 

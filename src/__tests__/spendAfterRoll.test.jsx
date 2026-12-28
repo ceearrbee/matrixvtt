@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { h } from 'preact';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
 import { Hand } from '../ui/table/Hand.jsx';
+import { DiceOverlay } from '../ui/table/DiceOverlay.jsx';
 import { DiceTray } from '../ui/table/DiceTray.jsx';
 import { rollAttributeCheck, rollSkillCheck, fireFormulaRoll, expandFormula } from '../ui/dice-helpers.js';
 import { handleDiceRollResult } from '../ui/state-updater.js';
@@ -18,7 +19,7 @@ const hero = () => ({ id: 'c-1', type: 'pc', name: 'Tull', attributes: { spirit:
 function makeUi(system, results) {
   const character = hero();
   const ui = /** @type {any} */ ({
-    state: { isGM: () => false, map: null, tokens: new Map(), items: new Map(), spells: new Map(), settings: { systemConfig: ruleset(system) } },
+    state: { isGM: () => false, map: null, characters: new Map(), npcs: new Map(), getCurrentCharacter: () => null, tokens: new Map(), items: new Map(), spells: new Map(), settings: { systemConfig: ruleset(system) } },
     widgetManager: { userId: '@me:m' }, chat: { announceMessage: vi.fn(async () => true) }, _log: vi.fn(), _toast: vi.fn(), rollDice: vi.fn(),
     diceRoller: { roll: (formula) => { const [result, rolls] = results.shift(); return { formula, rolls, modifier: 0, result }; } },
     _calcModifier: () => 0, patchEntity: vi.fn((_id, patch) => Object.assign(character, patch)),
@@ -35,7 +36,7 @@ const onRoll = (e) => heard.push(e.detail);
 function mount(system, results) {
   window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, onRoll);
   const { ui, character } = makeUi(system, results);
-  const tree = () => h('div', null, [h(Hand, { ui, entity: { ...character } }), h(DiceTray, { ui, entity: character, color: '' })]);
+  const tree = () => h('div', null, [h(Hand, { ui, entity: { ...character } }), h(DiceTray, { ui, entity: character, color: '' }), h(DiceOverlay, { ui })]);
   const view = render(tree());
   return { ui, character, ...view, again: () => view.rerender(tree()) };
 }
@@ -92,7 +93,7 @@ describe('a reroll', () => {
     await pressSpend(view);
     expect(view.character.bennies).toBe(1);
     expect(heard[1]).toMatchObject({ total: 8, label: 'Spirit check, spends a benny, success, 1 raise, the new total is 8' });
-    expect(view.container.querySelector('.felt__total').textContent).toBe('8');
+    expect(view.container.querySelector('.dice-tray__last').textContent).toBe('Last: 8');
   });
 
   it('lets the first roll stand when it rolls lower', async () => {
@@ -100,7 +101,7 @@ describe('a reroll', () => {
     rollSpirit(view);
     await pressSpend(view);
     expect(heard[1]).toMatchObject({ total: 2, label: 'Spirit check, spends a benny, success, the total stays 5' });
-    expect(view.container.querySelector('.felt__total').textContent).toBe('5');
+    expect(view.container.querySelector('.dice-tray__last').textContent).toBe('Last: 5');
   });
 
   it('keeps the audience of the first roll', async () => {
@@ -146,18 +147,16 @@ describe('a reroll', () => {
 
 describe('an aspect', () => {
   const card = (view) => view.getByRole('button', { name: /^Light sleeper/ });
-  const openAspects = (view) => fireEvent.click(view.getByRole('button', { name: /^Aspects \d/ }));
 
   it('adds to the roll on the felt and names the new total', async () => {
     const view = mount('fate', [[3, [1, 0, 0, 0]]]);
-    openAspects(view);
     act(() => view.ui.rollAttributeCheck('Careful', 2, view.character));
     expect(card(view).textContent).toContain('Adds to your roll of 3');
     fireEvent.click(card(view));
     expect(view.character.fate_points).toBe(1);
     expect(view.character.pending_modifiers).toBeUndefined();
     expect(view.ui.chat.announceMessage.mock.calls[0][0]).toMatch(/invokes \[Light sleeper\] for \+2, the new total is 5$/);
-    expect(view.container.querySelector('.felt__total').textContent).toBe('5');
+    expect(view.container.querySelector('.dice-tray__last').textContent).toBe('Last: 5');
     // A card ignores a second press until its first play has finished.
     await act(async () => {});
     view.again();
@@ -168,18 +167,14 @@ describe('an aspect', () => {
   it('keeps the total of a GM-only roll out of the public message', () => {
     rollVisibilitySignal.value = 'hidden';
     const view = mount('fate', [[3, [1, 0, 0, 0]]]);
-    openAspects(view);
     act(() => view.ui.rollAttributeCheck('Careful', 2, view.character));
     fireEvent.click(card(view));
     expect(view.ui.chat.announceMessage.mock.calls[0][0]).not.toContain('total');
     expect(view.ui._log.mock.calls[0][1]).toContain('the new total is 5');
   });
 
-  it('waits for the next roll when the felt is clear', () => {
+  it('waits for the next roll when nothing was rolled yet', () => {
     const view = mount('fate', [[3, [1, 0, 0, 0]]]);
-    openAspects(view);
-    act(() => view.ui.rollAttributeCheck('Careful', 2, view.character));
-    fireEvent.click(view.getByRole('button', { name: 'Pick d6' }));
     fireEvent.click(card(view));
     expect(view.character.pending_modifiers).toEqual([{ value: 2, source: 'Light sleeper' }]);
   });

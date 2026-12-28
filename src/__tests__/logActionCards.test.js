@@ -134,7 +134,7 @@ describe('describeCard', () => {
     const heal = mergeActionCards([item('heal', act('heal', 'h1', {
       target_token_id: 'zombie', delta: 5, hp: { after: 19, max: 22 },
     }))])[0];
-    expect(describeCard(heal, body)).toEqual({ lead: 'Zombie heals 5 Body Points', detail: '14 to 19 Body Points' });
+    expect(describeCard(heal, body)).toEqual({ lead: 'Zombie regains 5 Body Points', detail: '14 to 19 Body Points' });
     const clamped = mergeActionCards([item('dmg', damage({ delta: -20, hp: { after: 0, max: 22 } }))])[0];
     expect(describeCard(clamped, body).detail).toBe('0/22 Body Points');
   });
@@ -170,7 +170,7 @@ describe('describeCard', () => {
     const card = mergeActionCards([item('heal', act('heal', 'h1', {
       target_token_id: 'zombie', delta: 5, hp: { after: 19, max: 22 },
     }))])[0];
-    expect(describeCard(card, names)).toEqual({ lead: 'Zombie heals 5 HP', detail: '14 to 19 HP' });
+    expect(describeCard(card, names)).toEqual({ lead: 'Zombie regains 5 HP', detail: '14 to 19 HP' });
   });
 
   it('describes damage on its own', () => {

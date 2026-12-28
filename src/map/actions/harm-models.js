@@ -9,7 +9,8 @@ import { EVENT_TYPES, TOAST_LEVEL, VTT_EVENTS } from '../../utils/constants.js';
 import { emitVttError as emitError } from '../../utils/errorHandling.js';
 import { logger } from '../../utils/logger.js';
 import { toast } from '../../ui/notifications.js';
-import { conditionLabel, harmTrack, hitPointsLabel } from '../../state/rulesets.js';
+import { conditionLabel, harmTrack, hitPointsLabel, poolFields } from '../../state/rulesets.js';
+import { firstStressTrack, recordHarmBaseline } from '../../state/harm-sync.js';
 import { raisesOver } from '../../engine/outcomes.js';
 import { applyStressToBoxes } from './damage.js';
 
@@ -33,13 +34,14 @@ export function sheetOf(state, token) {
 /**
  * Writes `harm` to the sheet and mirrors it on the token, where the map overlays
  * read it. `sheetHarm` replaces `harm` on the sheet when the two are shaped
- * differently. True when both writes went through. A change that landed
+ * differently, and `before` is the harm the sheet held, for undo. True when both writes went through. A change that landed
  * raises the damage or heal event, which has no hit points to show.
  */
-async function writeHarm(mr, tokenId, harm, { sheetHarm = harm, tokenOnly = {}, landed, heal, action }) {
+async function writeHarm(mr, tokenId, harm, { before, sheetHarm = harm, tokenOnly = {}, landed, heal, action }) {
   const token = mr.state.tokens.get(tokenId);
   const sheet = sheetOf(mr.state, token);
   try {
+    if (sheet) recordHarmBaseline(mr.state, tokenId, before);
     if (sheet && mr.state.characters.has(sheet.id)) await mr.state.updateCharacter(sheet.id, { ...sheet, ...sheetHarm });
     else if (sheet) await mr.state.updateNPC(sheet.id, { ...sheet, ...sheetHarm });
     await mr.state.updateToken(tokenId, { ...token, ...harm, ...tokenOnly });
@@ -56,16 +58,6 @@ async function writeHarm(mr, tokenId, harm, { sheetHarm = harm, tokenOnly = {}, 
     emitError(heal ? 'Failed to apply healing' : 'Failed to apply damage', e);
     return false;
   }
-}
-
-/**
- * The first named track of the ruleset's stress section (Fate Physical, Risus
- * Dice lost), or null when the sheet keeps one flat array of boxes.
- */
-function firstStressTrack(systemConfig) {
-  const sections = systemConfig?.character_sheet?.sections ?? [];
-  const section = sections.find((s) => s.kind === 'box_track' && s.field === 'stress' && s.tracks?.length);
-  return section?.tracks[0] ?? null;
 }
 
 /**
@@ -93,7 +85,7 @@ async function applyStressHarm(mr, tokenId, amount, heal, action) {
   if (landed === 0) return true;
   // The token mirror stays one array, which is what the pip overlay reads.
   const sheetHarm = named ? { stress: { ...(flat ? {} : sheet.stress), [named.name]: boxes } } : undefined;
-  return writeHarm(mr, tokenId, { stress: boxes }, { sheetHarm, landed, heal, action });
+  return writeHarm(mr, tokenId, { stress: boxes }, { before: { stress: current }, sheetHarm, landed, heal, action });
 }
 
 const woundLimit = (harm, source) => Number(source[harm.max_field] ?? harm.max_default ?? 0);
@@ -137,14 +129,15 @@ async function applyWoundHarm(mr, tokenId, amount, heal, action) {
     // Healing back under the limit ends the out condition. The hit condition ends by its own rule.
     const recovered = had - healed <= woundLimit(harm, source) && token.conditions?.includes(harm.out_condition);
     const tokenOnly = recovered ? { conditions: token.conditions.filter((c) => c !== harm.out_condition) } : {};
-    return writeHarm(mr, tokenId, { [field]: had - healed }, { tokenOnly, landed: healed, heal, action });
+    return writeHarm(mr, tokenId, { [field]: had - healed }, { before: { [field]: had }, tokenOnly, landed: healed, heal, action });
   }
   const result = woundsFrom(mr.state, token, amount);
   if (!result) return null;
   toast(null, `${token.name}: ${result.text}.`, TOAST_LEVEL.INFO);
   if (!result.landed) return true;
+  const before = { [field]: result.count - result.wounds };
   const conditions = [...new Set([...(token.conditions ?? []), ...result.conditions])];
-  return writeHarm(mr, tokenId, { [field]: result.count }, { tokenOnly: { conditions }, landed: result.wounds, heal, action });
+  return writeHarm(mr, tokenId, { [field]: result.count }, { before, tokenOnly: { conditions }, landed: result.wounds, heal, action });
 }
 
 /**
@@ -180,7 +173,7 @@ async function applyPoolHarm(mr, tokenId, amount, track, heal, action) {
   if (next === current) return true;
   // The token carries the maximum too, since the bar overlay reads both from the token.
   const harm = Number.isFinite(max) ? { [field]: next, [track.max_field]: max } : { [field]: next };
-  return writeHarm(mr, tokenId, harm, { landed: Math.abs(next - current), heal, action });
+  return writeHarm(mr, tokenId, harm, { before: poolFields(mr.state.settings.systemConfig, sheet), landed: Math.abs(next - current), heal, action });
 }
 
 /**

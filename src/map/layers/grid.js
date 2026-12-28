@@ -14,6 +14,7 @@ import { activeMapIdSignal, mapsSignal, settingsSignal } from '../../state/signa
 import { gridCalibrationSignal } from '../../state/ui-signals.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
 import { boxToGrid } from '../grid-calibration.js';
+import { paintMapEdge } from './map-edge.js';
 import { MARQUEE_MODES, TOKEN_COLORS } from '../../utils/ui-constants.js';
 
 const SQRT3 = Math.sqrt(3);
@@ -24,7 +25,6 @@ const SQRT3 = Math.sqrt(3);
  */
 const DEFAULT_GRID_HALO = 'rgba(0, 0, 0, 0.28)';
 const HALO_WIDTH_PX = 2.5;
-const EDGE_SHADOW_PX = [1, 2, 4, 6, 8];
 
 export function createGridLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -51,25 +51,6 @@ export function createGridLayer(stage, mr) {
   });
 
   return { layer, dispose, sync };
-}
-
-/**
- * The shadow a map lying on a table throws to its right and below. Flat
- * strips, because a blurred shadow would be computed again on every pan.
- */
-export function paintMapEdge(ctx, mr) {
-  const map = mr.state?.map;
-  const color = mr._colors?.edgeShadow;
-  if (!map || !color) return;
-  const zoom = mr.zoom || 1;
-  const w = map.width_cells * map.cell_px;
-  const h = map.height_cells * map.cell_px;
-  ctx.fillStyle = color;
-  for (const px of EDGE_SHADOW_PX) {
-    const reach = px / zoom;
-    ctx.fillRect(w, reach, reach, h);
-    ctx.fillRect(reach, h, w - reach, reach);
-  }
 }
 
 /**

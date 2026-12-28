@@ -77,7 +77,7 @@ export function attachDataMethods(ui) {
   ui.deleteNPC = (id) => deleteNPCFn(ui, id);
   ui.createNPCFromTemplate = (tmpl) => createNPCFromTemplateFn(ui, tmpl);
   ui._createNPCFromTemplate = ui.createNPCFromTemplate; // Backwards compatibility for tests
-  ui.placeSheetOnMap = (id, type) => placeSheetOnMapFn(ui, id, type);
+  ui.placeSheetOnMap = (id, type, cell) => placeSheetOnMapFn(ui, id, type, cell);
 
   ui.createToken = (data) => createTokenFn(ui, data);
   ui.updateToken = (id, data) => updateTokenFn(ui, id, data);

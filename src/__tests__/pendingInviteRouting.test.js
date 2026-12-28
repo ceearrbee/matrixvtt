@@ -5,7 +5,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StandaloneApp } from '../standalone/bootstrap.js';
-import { consumePendingInvite, loadPendingInvite, savePendingInvite } from '../standalone/pending-invite.js';
+import {
+  consumePendingInvite, loadPendingInvite, savePendingInvite, settlePendingInvite,
+} from '../standalone/pending-invite.js';
 import { confirmAndEnterRoom } from '../standalone/discovery/room-preview.js';
 
 vi.mock('../standalone/discovery/room-preview.js', () => ({
@@ -56,14 +58,17 @@ describe('consumePendingInvite', () => {
     vi.mocked(confirmAndEnterRoom).mockClear();
   });
 
-  it('enters the room once and clears the record', async () => {
+  it('enters the room and keeps the record, marked as tried, until a join clears it', async () => {
     savePendingInvite({ target: '!room:hs.example', via: ['hs.example'] });
     const app = /** @type {any} */ ({});
     expect(await consumePendingInvite(app)).toBe(true);
     expect(confirmAndEnterRoom).toHaveBeenCalledWith(
       app, '!room:hs.example', '!room:hs.example', false, ['hs.example'],
     );
-    expect(loadPendingInvite()).toBeNull();
+    expect(loadPendingInvite()).toEqual({ target: '!room:hs.example', via: ['hs.example'], tried: true });
+    settlePendingInvite('!other:hs.example');
+    expect(loadPendingInvite()).not.toBeNull();
+    settlePendingInvite('!room:hs.example');
     expect(await consumePendingInvite(app)).toBe(false);
   });
 

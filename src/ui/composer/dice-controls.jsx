@@ -10,10 +10,10 @@
  */
 
 import { h } from 'preact';
+import { useState } from 'preact/hooks';
 import { rollVisibilitySignal, chatModeSignal, diceMacrosSignal } from '../../state/ui-signals.js';
 import { ROLL_VISIBILITY_MODES } from '../roll-visibility.js';
 import { HelpIcon } from '../HelpIcon.jsx';
-import { StarIcon } from '../icons/index.jsx';
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'];
 
@@ -82,12 +82,39 @@ export function AdvantageButtons({ ui, size = '' }) {
   ];
 }
 
-/** Roll visibility, the save-as-macro star, and rolling or deleting the saved macros. */
-export function ExtraRolls({ ui, size = '' }) {
+/** Choosing does not roll, so the arrow keys can go through the list. */
+function SavedRolls({ ui, macros, size }) {
+  const [picked, setPicked] = useState('');
+  const chosen = macros.includes(picked) ? picked : '';
+  return [
+    h('select', {
+      key: 'list', id: 'dice-macros-select', class: 'dice-bar__macros',
+      'aria-label': 'Saved dice macros', title: 'Saved macros',
+      value: chosen,
+      onChange: (e) => setPicked(e.currentTarget.value),
+    }, [
+      h('option', { key: '', value: '' }, macros.length ? 'Macros…' : 'No macros yet'),
+      ...macros.map((f) => h('option', { key: f, value: f }, f)),
+    ]),
+    h('button', {
+      key: 'roll', type: 'button', class: `dbt${size}`, 'aria-label': 'Roll the chosen macro', title: 'Roll the chosen macro',
+      disabled: !chosen, onClick: () => ui.rollMacro?.(chosen),
+    }, 'Roll'),
+  ];
+}
+
+/**
+ * Asking for a roll, roll visibility, saving the last roll, and rolling or deleting the saved macros.
+ * @param {{ ui: any, size?: string, onAsk?: () => void }} props `onAsk` puts away what would cover the form.
+ */
+export function ExtraRolls({ ui, size = '', onAsk }) {
   const visibility = rollVisibilitySignal.value;
   const macros = diceMacrosSignal.value;
   const canUseGmRoom = ui.widgetManager?.canUseGmRoom?.() === true;
   return [
+    ui.state?.isGM?.() && h('button', {
+      key: 'ask', type: 'button', class: `dbt${size}`, onClick: () => { onAsk?.(); ui.askForRoll(); },
+    }, 'Ask for a roll'),
     h('label', { key: 'vis-l', for: 'roll-visibility-select', class: 'dice-bar__mod-label' }, 'Who sees your rolls'),
     h('select', {
       key: 'vis', id: 'roll-visibility-select', class: 'dice-bar__macros',
@@ -103,18 +130,10 @@ export function ExtraRolls({ ui, size = '' }) {
     }, 'Other chat apps still show it.'),
     h('button', {
       key: 'save', type: 'button', class: `dbt${size}`, id: 'save-formula-btn',
-      title: 'Save your last roll as a macro', 'aria-label': 'Save last roll as macro',
+      title: 'Save your last roll as a macro',
       onClick: () => ui.saveCurrentFormula?.(),
-    }, h(StarIcon, {})),
-    h('select', {
-      key: 'macros', id: 'dice-macros-select', class: 'dice-bar__macros',
-      'aria-label': 'Saved dice macros', title: 'Saved macros',
-      value: '',
-      onChange: (e) => { ui.rollMacro?.(e.target.value); e.target.value = ''; },
-    }, [
-      h('option', { key: '', value: '' }, macros.length ? 'Macros…' : 'No macros yet'),
-      ...macros.map((f) => h('option', { key: f, value: f }, f)),
-    ]),
+    }, 'Save roll'),
+    h(SavedRolls, { key: 'macros', ui, macros, size }),
     macros.length > 0 && h('details', { key: 'delete', class: 'dice-bar__macro-delete' }, [
       h('summary', null, 'Delete macros'),
       ...macros.map((f) => h('button', {

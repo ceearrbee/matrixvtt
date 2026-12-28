@@ -40,6 +40,7 @@ export async function showFirstTimeSetup(ui, { bypassAuthCheck = false } = {}) {
       userId: ui.widgetManager.userId,
       roomId: ui.widgetManager.roomId,
       level,
+      readFailed,
     });
     return;
   }

@@ -7,7 +7,8 @@ import { h } from 'preact';
 import { render, cleanup } from '@testing-library/preact';
 import { RightCompanion } from '../ui/RightCompanion.jsx';
 import { registerStateEffects } from '../ui/state-effects.js';
-import { activeTabSignal } from '../state/ui-signals.js';
+import { activeTabSignal, lookSignal } from '../state/ui-signals.js';
+import { LOOKS } from '../utils/ui-constants.js';
 import { TABS } from '../utils/constants.js';
 
 function makeUi({ isGM = true } = {}) {
@@ -15,7 +16,7 @@ function makeUi({ isGM = true } = {}) {
 }
 
 let dispose = () => {};
-beforeEach(() => { pendingKnocksSignal.value = []; });
+beforeEach(() => { pendingKnocksSignal.value = []; lookSignal.value = LOOKS.CLASSIC; });
 afterEach(() => { dispose(); cleanup(); });
 
 describe('join request notice', () => {
@@ -36,6 +37,14 @@ describe('join request notice', () => {
     expect(ui._toast.mock.calls[0][0]).toMatch(/ana asked to join/);
     pendingKnocksSignal.value = [{ userId: '@ana:hs', displayname: '' }, { userId: '@bo:hs', displayname: 'Bo' }];
     expect(ui._toast).toHaveBeenCalledTimes(2);
+  });
+
+  it('names People in Table, which has no Party tab', () => {
+    lookSignal.value = LOOKS.TABLE;
+    const ui = makeUi();
+    dispose = watchKnocks(ui);
+    pendingKnocksSignal.value = [{ userId: '@ana:hs', displayname: 'Ana' }];
+    expect(ui._toast.mock.calls[0][0]).toBe('Ana asked to join. Let them in from People.');
   });
 
   it('stays quiet for players', () => {

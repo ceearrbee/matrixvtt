@@ -72,10 +72,10 @@ describe('attachModalMethods(ui)', () => {
     expect(entityForm.showEntityForm).toHaveBeenCalledWith(ui, ENTITY_TYPES.NPC);
   });
 
-  it('showTokenForm / showCharacterWizard / showSpellForm / showItemForm / showEditItemForm all forward', () => {
+  it('showTokenForm / showCharacterWizard / showSpellForm / showItemForm / showEditItemForm all forward', async () => {
     const ui = makeUI(); attachModalMethods(ui);
     ui.showTokenForm('tok-1');
-    ui.showCharacterWizard();
+    await ui.showCharacterWizard();
     ui.showSpellForm('spl-1');
     ui.showItemForm('itm-1');
     ui.showEditItemForm('itm-1');
@@ -86,7 +86,7 @@ describe('attachModalMethods(ui)', () => {
     expect(itemsTab.showEditItemForm).toHaveBeenCalledWith(ui, 'itm-1');
   });
 
-  it('handout / table modals forward', () => {
+  it('handout / table modals forward', async () => {
     const ui = makeUI(); attachModalMethods(ui);
     ui.showHandoutForm('h-1');
     ui.showHandoutModal('h-1');
@@ -94,7 +94,7 @@ describe('attachModalMethods(ui)', () => {
     expect(handouts.showHandoutForm).toHaveBeenCalledWith(ui, 'h-1');
     // showHandoutModal now opens the shared floating viewer.
     expect(floatingDoc.openDoc).toHaveBeenCalledWith('handout', 'h-1');
-    expect(tableForm.showTableForm).toHaveBeenCalledWith(ui, 'tbl-1');
+    await vi.waitFor(() => expect(tableForm.showTableForm).toHaveBeenCalledWith(ui, 'tbl-1'));
   });
 
   it('showFirstTimeSetup forwards', () => {

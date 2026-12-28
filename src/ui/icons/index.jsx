@@ -261,10 +261,6 @@ export const SelectIcon = () => h(Svg, {}, [
   h('path', { d: 'M4 2.5 12 9l-4 .6 2.2 4-1.8.9-2.2-4L4 13z' }),
 ]);
 
-export const DrawIcon = () => h(Svg, {}, [
-  h('path', { d: 'M2.5 11C4 3 7 2.5 7.5 7.5S11 13.5 13.5 5' }),
-]);
-
 export const PencilIcon = () => h(Svg, {}, [
   h('path', { d: 'M11.5 2.5 13.5 4.5 5.5 12.5 2.5 13.5 3.5 10.5z' }),
   h('path', { d: 'M10 4 12 6' }),

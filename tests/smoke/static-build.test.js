@@ -9,7 +9,7 @@
  * the existence check, which is the right behaviour.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, readdirSync, existsSync } from 'fs';
 import { resolve } from 'path';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -261,6 +261,14 @@ describe('static build - widget entry stays off the client SDK', () => {
     }
     return [...seen];
   }
+
+  it('every part loaded on demand is in the build', () => {
+    const missing = readdirSync(ASSETS).filter((file) => file.endsWith('.js')).flatMap((file) =>
+      [...readFileSync(resolve(ASSETS, file), 'utf8').matchAll(/\bimport\(\s*[`"'](\.\/[^`"']+)[`"']/g)]
+        .filter(([, part]) => !existsSync(resolve(ASSETS, part)))
+        .map(([, part]) => `${file}: ${part}`));
+    expect(missing).toEqual([]);
+  });
 
   it('the widget page never statically loads matrix-js-sdk', () => {
     const html = readFileSync(resolve(DIST, 'index.html'), 'utf8');

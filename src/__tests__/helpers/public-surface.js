@@ -37,13 +37,13 @@ export const PUBLIC_SURFACE = {
 
   // Event handlers (event-wiring).
   events: [
-    'handleDiceRollResult', 'handleDamage', 'handleHeal',
+    'handleDiceRollResult', 'handleDamage', 'handleHeal', 'handleAnnounce',
     'handleViewSheet', 'updateDiceResult',
   ],
 
   // Modals + panels (modal-wiring).
   modals: [
-    'openSettings', 'openMapsPanel', 'showBringTokens',
+    'openSettings', 'openMapsPanel', 'showBringTokens', 'askForRoll', 'showFeedback', 'openRecap', 'writeRecap',
     'showEntityForm', 'showEditCharacterForm', 'showAddNPCForm',
     'showTokenForm', 'showCharacterWizard',
     'showSpellForm', 'showItemForm', 'showEditItemForm',

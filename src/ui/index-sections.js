@@ -16,7 +16,7 @@ import {
 import {
   handoutsSignal, pagesSignal, npcsSignal, itemsSignal,
 } from '../state/signals.js';
-import { CHANNEL_KEYS, TABS, PAGE_KINDS } from '../utils/constants.js';
+import { CHANNEL_KEYS, TABS, PAGE_KINDS, ENTITY_TYPES } from '../utils/constants.js';
 import { getVisiblePages } from '../state/reader.js';
 import { openDoc } from './FloatingDoc.jsx';
 import { Avatar } from './Avatar.jsx';
@@ -62,7 +62,7 @@ export function ScenesDrawer({ ui }) {
 
 export const JOURNAL_CATEGORIES = [
   { key: 'handouts', label: 'Handouts', match: () => null /* handouts handled separately */ },
-  { key: 'journal', label: 'Notes', match: (p) => p.kind === PAGE_KINDS.JOURNAL },
+  { key: 'journal', label: 'Pages', match: (p) => p.kind === PAGE_KINDS.JOURNAL },
   { key: 'lore', label: 'Lore', match: (p) => p.kind === PAGE_KINDS.LORE },
   { key: 'fiction', label: 'Fiction', match: (p) => p.kind === PAGE_KINDS.FICTION },
   { key: 'prep', label: 'Prep', match: (p) => p.kind === PAGE_KINDS.PREP, gmOnly: true },
@@ -180,7 +180,7 @@ export function NPCsDrawer({ ui }) {
     return h(EmptyState, {
       Icon: CONCEPT_ICONS.npc,
       title: 'No NPCs yet',
-      cta: ui?.createNPC ? { label: 'Create an NPC', onClick: () => ui.createNPC() } : null,
+      cta: ui?.showEntityForm ? { label: 'Create an NPC', onClick: () => ui.showEntityForm(ENTITY_TYPES.NPC) } : null,
     });
   }
   const pick = (id) => () => {
@@ -211,7 +211,7 @@ export function ItemsDrawer({ ui }) {
     return h(EmptyState, {
       Icon: BoxIcon,
       title: 'No items yet',
-      cta: ui?.createItem ? { label: 'Add an item', onClick: () => ui.createItem() } : null,
+      cta: ui?.showItemForm ? { label: 'Add an item', onClick: () => ui.showItemForm(null) } : null,
     });
   }
   const pick = () => ui.switchTab?.(TABS.ITEMS);

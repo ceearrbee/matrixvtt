@@ -60,7 +60,8 @@ export async function getMessages(adapter, limit) {
  *
  * The room timeline is flooded with Yjs update events, so unfiltered
  * scrollback pages yield almost no chat. Asking the homeserver to filter
- * returns a full page of real chat per request. The pagination token
+ * returns a full page of real chat per request. The server answers newest
+ * first; the page goes out oldest first, like getMessages. The pagination token
  * lives on `adapter._chatToken`; `adapter.hasMoreChatHistory` flips
  * false at the room start.
  *
@@ -91,7 +92,7 @@ export async function getChatMessages(adapter, limit) {
     content: e.content,
     sender: e.sender,
     origin_server_ts: e.origin_server_ts,
-  }));
+  })).reverse();
   adapter._chatToken = res?.end ?? null;
   if (!res?.end || chunk.length === 0) adapter.hasMoreChatHistory = false;
   return { chunk, end: adapter._chatToken };

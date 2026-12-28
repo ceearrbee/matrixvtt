@@ -1,0 +1,21 @@
+Objects of the Table look
+
+The pictures in this folder were modelled and rendered in Blender for
+MatrixVTT. All sources below are CC0-1.0.
+
+Surfaces, from ambientCG, retrieved 2026-12-24 to 2026-12-27:
+
+https://ambientcg.com/view?id=Cardboard004
+https://ambientcg.com/view?id=Fabric030
+https://ambientcg.com/view?id=Paper001
+https://ambientcg.com/view?id=Paper002
+https://ambientcg.com/view?id=Plastic010
+https://ambientcg.com/view?id=Wood049
+https://ambientcg.com/view?id=Wood092
+
+Models and the light of the room, from Poly Haven, retrieved 2026-12-27:
+
+https://polyhaven.com/a/clipboard
+https://polyhaven.com/a/office_notepads
+https://polyhaven.com/a/stationery_supplies
+https://polyhaven.com/a/lythwood_lounge

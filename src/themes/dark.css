@@ -13,6 +13,7 @@
   --color-background-warning: rgba(239, 159, 39, 0.15);
   --color-background-danger: rgba(226, 75, 74, 0.15);
 
+  --color-portrait-ground: #d5d9e0;
   --color-text-primary: rgba(255, 255, 255, 0.92);
   --color-text-secondary: rgba(226, 232, 245, 0.88);
   --color-text-tertiary: rgba(215, 223, 240, 0.78);

@@ -8,6 +8,7 @@ import { startTour, tourRunningSignal } from '../../tour/tour-state.js';
 import { settingsSignal } from '../../../state/signals.js';
 import { describeError, emitVttError } from '../../../utils/errorHandling.js';
 import { showPane } from '../phone-panes.js';
+import { notebookPageSignal } from '../../../state/ui-signals.js';
 
 export function GuideHost({ ui, phone }) {
   settingsSignal.value;
@@ -35,7 +36,11 @@ export function GuideHost({ ui, phone }) {
     const { title, text, show } = showing;
     return h(Tour, {
       steps: [{ anchor: (phone && show.phoneAnchor) || show.anchor, pane: show.pane, title, body: text[0] }],
-      prepare: (step) => { if (phone) showPane(step.pane); },
+      prepare: (step) => {
+        if (step.anchor === 'story' || step.anchor === 'composer') notebookPageSignal.value = 'story';
+        else if (step.anchor === 'journal') notebookPageSignal.value = 'journal';
+        if (phone) showPane(step.pane);
+      },
       onEnd: () => { guideShowingSignal.value = null; },
       doneLabel: 'Back to guide',
     });

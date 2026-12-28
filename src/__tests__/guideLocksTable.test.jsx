@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { h } from 'preact';
-import { render, cleanup } from '@testing-library/preact';
+import { render, cleanup, fireEvent } from '@testing-library/preact';
 
 vi.mock('@dnd-kit/core', () => ({
   DndContext: (props) => h('div', null, props.children),
@@ -35,7 +35,7 @@ vi.mock('../ui/sync/SyncProgress.jsx', () => ({ SyncProgress: () => null }));
 vi.mock('../ui/FloatingDoc.jsx', () => ({ FloatingDocs: () => null, openDoc: () => {} }));
 vi.mock('../ui/LegacyChatPopups.jsx', () => ({ LegacyChatPopups: () => null }));
 
-const { Seat } = await import('../ui/table/Seat.jsx');
+const { DiceRow } = await import('../ui/table/DiceRow.jsx');
 const { TableShell } = await import('../ui/table/TableShell.jsx');
 const { initiativeSignal, charactersSignal, tokensSignal, activeMapIdSignal, guidesSignal, guideProgressSignal } = await import('../state/signals.js');
 const { viewAsPlayerSignal, companionCollapsedSignal } = await import('../state/ui-signals.js');
@@ -95,27 +95,21 @@ const q = (c, sel) => c.querySelector(sel);
 describe('Table look locks, at your place', () => {
   beforeEach(reset);
   afterEach(reset);
-  const seat = (opts) => render(h(Seat, { ui: makeUi(opts) })).container;
+  const seat = (opts) => {
+    const ui = makeUi(opts);
+    return render(h(DiceRow, { ui })).container;
+  };
 
-  it('shows the dice tray, sheet, hand and turn marker when nothing is locked', () => {
+  it('shows the dice tray and the turn marker when nothing is locked', () => {
     const c = seat();
-    for (const sel of ['.dice-tray', '.sheet-card', '.hand', '.turn-marker']) expect(q(c, sel)).not.toBeNull();
+    for (const sel of ['.dice-tray', '.turn-marker']) expect(q(c, sel)).not.toBeNull();
   });
 
   it('hides the dice tray while dice are locked, and only that', () => {
     lockExcept(others('dice'));
     const c = seat();
     expect(q(c, '.dice-tray')).toBeNull();
-    expect(q(c, '.sheet-card')).not.toBeNull();
     expect(q(c, '.turn-marker')).not.toBeNull();
-  });
-
-  it('hides the sheet card and the hand while the sheet is locked', () => {
-    lockExcept(others('sheet'));
-    const c = seat();
-    expect(q(c, '.sheet-card')).toBeNull();
-    expect(q(c, '.hand')).toBeNull();
-    expect(q(c, '.dice-tray')).not.toBeNull();
   });
 
   it('hides the turn marker while combat is locked', () => {
@@ -137,10 +131,10 @@ describe('Table look locks, in the shell', () => {
   afterEach(reset);
   const shell = (opts) => render(h(TableShell, { ui: makeUi(opts) })).container;
 
-  it('puts the map and its edge folder down when nothing is locked', () => {
+  it('puts the map and its tools down when nothing is locked', () => {
     const c = shell();
     expect(q(c, '[data-stub="map"]')).not.toBeNull();
-    expect(q(c, '.edge-folder')).not.toBeNull();
+    expect(q(c, '[data-thing="tools"]')).not.toBeNull();
     expect(q(c, '.notebook').dataset.open).toBe('false');
   });
 
@@ -148,7 +142,7 @@ describe('Table look locks, in the shell', () => {
     lockExcept(others('maps'));
     const c = shell();
     expect(q(c, '[data-stub="map"]')).toBeNull();
-    expect(q(c, '.edge-folder')).toBeNull();
+    expect(q(c, '[data-thing="tools"]')).toBeNull();
     expect(q(c, '.notebook').dataset.open).toBe('true');
   });
 
@@ -166,12 +160,17 @@ describe('Table look locks, in the shell', () => {
     expect(q(shell(), '[data-stub="initiative"]')).toBeNull();
   });
 
-  it('takes the Fight tab off the GM folder while combat is locked', () => {
-    const tabs = (c) => [...c.querySelectorAll('.edge-folder [role="tab"]')].map((t) => t.textContent);
-    expect(tabs(shell({ isGM: true }))).toContain('Fight');
+  it('takes Sheet and Dice from the foot of a phone while they are locked', () => {
+    vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('max-width: 768px'), addEventListener() {}, removeEventListener() {} }));
+    const views = (c) => [...c.querySelectorAll('.phone-nav button')].map((b) => b.dataset.view);
+    lockExcept(others('sheet'));
+    const c = shell();
+    expect(views(c)).toEqual(['table', 'story', 'dice', 'things']);
+    expect(q(c, '.phone-turn .name-card__actions')).toBeNull();
     cleanup();
-    lockExcept(others('combat'));
-    expect(tabs(shell({ isGM: true }))).not.toContain('Fight');
+    lockExcept(others('dice'));
+    expect(views(shell())).toEqual(['table', 'story', 'sheet', 'things']);
+    vi.unstubAllGlobals();
   });
 
   it('shows the guide card for the running guide', () => {

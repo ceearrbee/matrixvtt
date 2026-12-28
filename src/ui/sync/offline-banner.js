@@ -8,6 +8,8 @@
  * to Preact when the rest of the sync UI does.
  */
 
+import { announce } from '../notifications.js';
+
 const BANNER_ID = 'offline-banner';
 const MESSAGE = 'You are offline. Changes will be queued and sent when you reconnect.';
 
@@ -40,7 +42,10 @@ function _hideBanner() {
  */
 export function wireOfflineBanner() {
   const onOffline = () => _showBanner();
-  const onOnline = () => _hideBanner();
+  const onOnline = () => {
+    if (_bannerEl) announce(null, 'Back online.');
+    _hideBanner();
+  };
 
   window.addEventListener('offline', onOffline);
   window.addEventListener('online', onOnline);

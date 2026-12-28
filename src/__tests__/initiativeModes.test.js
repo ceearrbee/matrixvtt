@@ -14,13 +14,13 @@ function makeUI(opts = {}) {
   const tokens = new Map([
     ['t1', { id: 't1', name: 'Hero', sheet_id: 'c1', disposition: 'friendly' }],
     ['t2', { id: 't2', name: 'Goblin', sheet_id: 'n1', disposition: 'hostile' }],
-    ['t3', { id: 't3', name: 'Townsfolk', sheet_id: null, disposition: 'neutral' }],
+    ['t3', { id: 't3', name: 'Townsfolk', sheet_id: 'n2', disposition: 'neutral' }],
   ]);
   const state = {
     initiative: { active: false, round: 0, current_index: 0, order: [] },
     tokens,
     characters: new Map([['c1', { attributes: { dex: 14 } }]]),
-    npcs: new Map([['n1', { attributes: { dex: 12 } }]]),
+    npcs: new Map([['n1', { attributes: { dex: 12 } }], ['n2', {}]]),
     sendStateEvent,
     isGM: vi.fn().mockReturnValue(true),
     roomMembers: [],

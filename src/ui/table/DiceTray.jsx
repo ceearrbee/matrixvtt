@@ -1,109 +1,103 @@
-/**
- * The dice tray. Pick a die, press Roll to throw. The dice stay on the
- * faces they landed on until the next throw.
- */
+/** The dice. One press on a die throws it. Options holds everything else, such as a pool of several dice. */
 import { h } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
-import { VTT_EVENTS } from '../../utils/constants.js';
-import { rollVisibilitySignal } from '../../state/ui-signals.js';
+import { useCallback, useRef, useState } from 'preact/hooks';
+import { diceColorSignal, lastThrowSignal, rollVisibilitySignal } from '../../state/ui-signals.js';
 import { ROLL_VISIBILITY_MODES } from '../roll-visibility.js';
 import { FloatingPopup } from '../popups/FloatingPopup.jsx';
 import { ModifierField, AdvantageButtons, ExtraRolls, DiceHelp } from '../composer/dice-controls.jsx';
 import { rerollPool, rerollCheck } from '../narrative/reroll.js';
-import { waitingDice, thrownDice, addDie } from './dice-faces.js';
-import { dieShape } from './die-shape.js';
-import { feltSignal, openCheck } from './felt.js';
+import { setAccessibilitySetting } from '../settings-helpers.js';
+import { TOKEN_COLORS } from '../../utils/ui-constants.js';
+import { dieStyle } from './dice-color.js';
+import { addDie } from './dice-faces.js';
+import { openCheck, shownTotal } from './felt.js';
 
 const FACES = [4, 6, 8, 10, 12, 20];
 
-/** The number the tray shows and reads out: the system's own check total when it has one. */
-const shownTotal = (roll) => roll.check?.total ?? roll.total;
+/** Lies on its highest number. A d10 has a 0 for ten. */
+const Die = ({ sides }) => h('span', { class: 'die', 'data-sides': String(sides), 'aria-hidden': 'true' }, h('b', null, sides === 10 ? '0' : String(sides)));
 
-function Die({ sides, text, dropped = false }) {
-  const { outline, facets } = dieShape(sides);
-  return h('svg', { class: 'die', viewBox: '0 0 32 32', 'aria-hidden': 'true', 'data-dropped': String(dropped) }, [
-    h('polygon', { class: 'die__body', points: outline }),
-    ...facets.map(({ points, light }) => h('polygon', {
-      key: points, points, fill: light > 0 ? 'white' : 'black', 'fill-opacity': Math.abs(light),
-    })),
-    h('text', { x: 16, y: sides === '4' ? 24 : 20 }, text),
+/** Several dice in one throw. Each press adds a die. */
+function DicePool({ ui, color }) {
+  const [pool, setPool] = useState('');
+  return h('div', { class: 'dice-options', role: 'group', 'aria-label': 'Several dice', style: dieStyle(color) }, [
+    h('div', { class: 'dice-tray__set', key: 'set' }, FACES.map((f) => h('button', {
+      key: f, type: 'button', 'aria-label': `Add d${f}`, title: `Add d${f}`, onClick: () => setPool(addDie(pool, f)),
+    }, h(Die, { sides: f })))),
+    h('button', { key: 'roll', type: 'button', class: 'dbt btn-primary', disabled: !pool, onClick: () => ui.rollDice(pool) }, pool ? `Roll ${pool}` : 'Press dice to add them'),
+    pool && h('button', { key: 'clear', type: 'button', class: 'dbt', onClick: () => setPool('') }, 'Clear'),
   ]);
 }
 
-function useLastThrow() {
-  useEffect(() => {
-    const onRoll = (e) => { feltSignal.value = { roll: e.detail, count: (feltSignal.value?.count ?? 0) + 1 }; };
-    window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, onRoll);
-    return () => {
-      window.removeEventListener(VTT_EVENTS.DICE_ROLL_RESULT, onRoll);
-      feltSignal.value = null;
-    };
-  }, []);
-  return /** @type {const} */ ([feltSignal.value, () => { feltSignal.value = null; }]);
-}
-
-function Felt({ notation, thrown, onThrow }) {
-  const { dice, more } = thrown ? thrownDice(thrown.roll) : { dice: waitingDice(notation), more: 0 };
-  return h('button', {
-    type: 'button', class: 'felt', 'data-thrown': String(!!thrown), 'aria-label': `Roll ${notation}`, onClick: onThrow,
-  }, [
-    h('span', { class: 'felt__dice', key: thrown?.count ?? 'waiting' }, [
-      ...dice.map((d, i) => h(Die, { key: i, ...d })),
-      more > 0 && h('span', { class: 'felt__more' }, `and ${more} more`),
-    ]),
-    thrown
-      ? h('span', { class: 'felt__text' }, [
-        h('b', { class: 'felt__total' }, String(shownTotal(thrown.roll))),
-        h('small', null, thrown.roll.label || thrown.roll.expression),
-      ])
-      : h('span', { class: 'felt__text' }, h('b', null, `Roll ${notation}`)),
+/** Everyone sees a public roll in the colour its thrower chose. */
+function DiceColor({ color }) {
+  const choose = (value) => setAccessibilitySetting('dice_color', value);
+  return h('div', { class: 'dice-options' }, [
+    h('label', { key: 'pick' }, ['Colour of my dice ', h('input', { type: 'color', value: color ?? TOKEN_COLORS.PC_DEFAULT, onChange: (e) => choose(e.currentTarget.value) })]),
+    diceColorSignal.value && h('button', { key: 'token', type: 'button', class: 'dbt', onClick: () => choose(null) }, "Use my token's colour"),
   ]);
 }
 
-// `low` is a lowered desktop seat, which hides the row, so its box must not keep a value.
-export function DiceTray({ ui, entity, color, phone = false, low = false }) {
-  const check = ui.state.settings?.systemConfig?.dice?.check ?? '1d20';
-  const [picked, setPicked] = useState(/** @type {string | null} */ (null));
-  const [thrown, clearThrow] = useLastThrow();
+export function DiceTray({ ui, entity, color }) {
+  const { dice, rolls } = ui.state.settings?.systemConfig ?? {};
+  const check = dice?.check ?? '1d20';
+  const last = lastThrowSignal.value?.roll;
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsBtnRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const closeOptions = useCallback(() => setOptionsOpen(false), []);
-  const notation = picked ?? check;
   const audience = ROLL_VISIBILITY_MODES.find((m) => m.id !== 'public' && m.id === rollVisibilitySignal.value)?.label;
   const open = openCheck(entity);
   const pool = open && !open.check.final && rerollPool(ui.state.settings?.systemConfig, entity);
-  const checkIsFace = FACES.some((f) => check === `1d${f}`);
-  const pick = (next) => { setPicked(next); clearThrow(); };
+  const isHidden = rollVisibilitySignal.value === 'hidden';
+  const audienceBeforeSecret = useRef('public');
+  const toggleSecret = () => {
+    if (!isHidden) audienceBeforeSecret.current = rollVisibilitySignal.value;
+    ui.setRollVisibility(isHidden ? audienceBeforeSecret.current : 'hidden');
+  };
 
-  const set = h('div', { class: 'dice-tray__set' }, [
-    !checkIsFace && h('button', {
-      key: 'check', type: 'button', class: 'dice-tray__check', 'aria-label': `Pick ${check}`, onClick: () => pick(check),
-    }, check),
-    ...FACES.map((f) => h('button', {
-      key: f, type: 'button', 'aria-label': `Pick d${f}`, title: `d${f}`, onClick: () => pick(addDie(picked ?? '', f)),
-    }, h(Die, { sides: String(f), text: String(f) }))),
-  ]);
-
-  return h('section', { class: 'dice-tray table-plastic', 'data-tour': 'dice', 'aria-label': 'Dice', style: color ? { '--die': color } : undefined }, [
-    !phone && set,
-    h(Felt, { notation, thrown, onThrow: () => ui.rollDice(notation) }),
-    pool && h('button', {
-      key: 'reroll', type: 'button', class: 'dice-tray__options', onClick: () => rerollCheck(ui, entity, pool, open),
-    }, pool.reroll.label),
-    h('div', { class: 'dice-tray__row' }, [
-      ...(low && !phone ? [] : ModifierField().slice(0, 2)),
+  return h('section', { class: 'dice-tray', 'data-tour': 'dice', 'aria-label': 'Dice', style: dieStyle(color) }, [
+    h('div', { class: 'dice-tray__set', key: 'set' }, [
+      !FACES.some((f) => check === `1d${f}`) && h('button', {
+        key: 'check', type: 'button', class: 'dice-tray__check', 'aria-label': `Roll ${check}`, title: `Roll ${check}`, onClick: () => ui.rollDice(check),
+      }, check),
+      ...FACES.map((f) => h('button', {
+        key: f, type: 'button', 'aria-label': `Roll d${f}`, title: `Roll d${f}`, onClick: () => ui.rollDice(`1d${f}`),
+      }, h(Die, { sides: f }))),
+    ]),
+    h('div', { class: 'dice-tray__row', key: 'row' }, [
+      ...ModifierField().slice(0, 2),
+      // A narrower desk has these three only under Options.
+      rolls?.advantage && h('button', {
+        key: 'adv', type: 'button', class: 'dice-tray__button dice-tray__button--wide', 'aria-label': 'Roll with advantage', title: 'Roll with advantage',
+        onClick: () => ui.rollWithAdvantage(),
+      }, 'Adv'),
+      rolls?.disadvantage && h('button', {
+        key: 'dis', type: 'button', class: 'dice-tray__button dice-tray__button--wide', 'aria-label': 'Roll with disadvantage', title: 'Roll with disadvantage',
+        onClick: () => ui.rollWithDisadvantage(),
+      }, 'Dis'),
+      ui.state.isGM() && h('button', {
+        key: 'secret', type: 'button', class: 'dice-tray__button dice-tray__button--wide', 'aria-pressed': String(isHidden),
+        'aria-label': 'Roll in secret (GM only)', title: 'Roll in secret (GM only)', onClick: toggleSecret,
+      }, 'Secret'),
       h('button', {
-        key: 'options', type: 'button', class: 'dice-tray__options', 'aria-haspopup': 'dialog', 'aria-expanded': String(optionsOpen),
+        key: 'options', ref: optionsBtnRef, type: 'button', class: 'dice-tray__button', 'aria-haspopup': 'dialog', 'aria-expanded': String(optionsOpen),
         onMouseDown: (e) => e.stopPropagation(),
         onClick: () => setOptionsOpen((v) => !v),
       }, 'Options'),
+      last && h('b', { key: 'last', class: 'dice-tray__last', title: last.label || last.expression }, `Last: ${shownTotal(last)}`),
+      pool && h('button', {
+        key: 'reroll', type: 'button', class: 'dice-tray__button', onClick: () => rerollCheck(ui, entity, pool, open),
+      }, pool.reroll.label),
       audience && h('span', { key: 'audience', class: 'dice-tray__audience' }, audience),
     ]),
-    h('div', { class: 'sr-only', 'aria-live': 'polite' },
-      thrown ? `${thrown.roll.label || thrown.roll.expression}: ${shownTotal(thrown.roll)}` : ''),
-    optionsOpen && h(FloatingPopup, { open: true, name: 'dice-options', title: 'Dice options', onClose: closeOptions }, [
-      phone && h('div', { class: 'dice-options' }, set),
-      h('div', { class: 'dice-options' }, [...AdvantageButtons({ ui }), h(DiceHelp, { key: 'help' })]),
-      h('div', { class: 'dice-options' }, ExtraRolls({ ui })),
+    optionsOpen && h(FloatingPopup, {
+      key: 'options', open: true, name: 'dice-options', title: 'Dice options', onClose: closeOptions,
+      anchorRef: optionsBtnRef, placement: 'top-end',
+    }, [
+      h(DicePool, { ui, color, key: 'pool' }),
+      h('div', { class: 'dice-options', key: 'adv' }, [...AdvantageButtons({ ui }), h(DiceHelp, { key: 'help' })]),
+      h('div', { class: 'dice-options', key: 'extra' }, ExtraRolls({ ui, onAsk: closeOptions })),
+      h(DiceColor, { color, key: 'color' }),
     ]),
   ]);
 }

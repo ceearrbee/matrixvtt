@@ -84,3 +84,15 @@ export const syncProgressSignal = signal({ active: false, label: '', done: 0, to
 // GM/player power-level split failed during setup. Holds the intended
 // gm id list so the GM panel can retry; null = healthy.
 export const plSplitFailedSignal = signal(/** @type {string[] | null} */ (null));
+
+/**
+ * Whether the game is paused, by the latest pause or resume in the room. `at`
+ * is its server time, or Infinity once a live one came in: history loaded later is older.
+ */
+const RUNNING = { paused: false, at: -Infinity };
+export const pauseSignal = signal(RUNNING);
+
+/** A pause must not follow a user into another room. */
+export function resetPauseSignal() {
+  pauseSignal.value = RUNNING;
+}

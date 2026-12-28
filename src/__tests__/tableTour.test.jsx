@@ -3,9 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, cleanup, act, fireEvent } from '@testing-library/preact';
 
-vi.mock('../ui/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false), isMobileViewport: () => false }));
+vi.mock('../ui/useIsMobile.js', () => ({ useIsMobile: vi.fn(() => false), isMobileViewport: () => false, useMediaQuery: () => true }));
 vi.mock('../ui/MapStrip.jsx', () => ({ MapStrip: () => null }));
-vi.mock('../ui/table/ToolRail.jsx', () => ({ ToolRail: () => null }));
 vi.mock('../ui/table/TurnCards.jsx', () => ({ TurnCards: () => null }));
 vi.mock('../ui/table/FullSheet.jsx', () => ({ FullSheet: () => null, useFullSheet: () => false }));
 vi.mock('../ui/LogContainer.jsx', () => ({ LogContainer: () => null }));
@@ -69,6 +68,7 @@ async function walk(read) {
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem('vtt:readable-notice-seen:!r:m::@me:m', '1');
   vi.mocked(useIsMobile).mockReturnValue(false);
   resetPhonePaneSignals();
   endTour();
@@ -122,14 +122,6 @@ describe('Table tour where there is no chat box', () => {
   });
 });
 
-describe('Table tour on a phone', () => {
-  it('says where the other dice are, since the set is not on screen', () => {
-    const dice = (phone) => tableTourFor({ isGM: false, phone }).find((s) => s.anchor === 'dice').body;
-    expect(dice(true)).toContain('Options');
-    expect(dice(false)).not.toContain('Options');
-  });
-});
-
 describe('Table tour in the shell', () => {
   it.each([[true], [false]])('walks every step for the role (GM: %s)', async (isGM) => {
     mount({ isGM });
@@ -141,20 +133,9 @@ describe('Table tour in the shell', () => {
     vi.mocked(useIsMobile).mockReturnValue(true);
     mount({ map: MAP });
     act(() => { startTour(); });
-    const steps = tableTourFor({ isGM: false });
+    const steps = tableTourFor({ isGM: false, phone: true });
     expect(await walk(phonePane)).toEqual(steps.map((s) => s.pane));
     expect(phonePane()).toBe('table');
-  });
-
-  it('raises a lowered place while it runs', async () => {
-    const { container } = mount({ map: MAP });
-    const low = () => /** @type {HTMLElement} */ (container.querySelector('.table-surface')).dataset.low;
-    // The test window is 1024 px wide, where a place starts lowered.
-    expect(low()).toBe('true');
-    act(() => { startTour(); });
-    expect(low()).toBe('false');
-    act(() => { endTour(); });
-    expect(low()).toBe('true');
   });
 
   it('is offered to a GM, and to a player once they have a character', () => {

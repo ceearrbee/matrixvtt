@@ -60,9 +60,11 @@ function WaitingForGMModal({ ui, authOk, diag = null, onClose }) {
     diag && h('details', { class: 'welcome-modal__diag' }, [
       h('summary', null, 'Details for the GM'),
       h('p', { 'data-waiting-diag': '' },
-        `Signed in as ${diag.userId}. ${diag.level >= 50
-          ? 'Your account has GM permission in this room.'
-          : 'Your account has player permission here (only a GM can set up a campaign).'}`),
+        `Signed in as ${diag.userId}. ${diag.readFailed
+          ? 'Could not verify your room permissions due to a connection or server error. Try again.'
+          : diag.level >= 50
+            ? 'Your account has GM permission in this room.'
+            : 'Your account has player permission here (only a GM can set up a campaign).'}`),
     ]),
     h('p', { class: 'welcome-modal__body', role: 'status', 'data-waiting-status': '' }, recheck),
     h('div', { class: 'form-actions welcome-modal__actions' }, [

@@ -27,9 +27,11 @@ export async function handleDiceRollResult(ui, event) {
   const labelPart = rollData.label ? ` <span style="color:var(--color-text-tertiary)">${esc(rollData.label)}</span>` : '';
   const textPart = rollData.text ? ` ${esc(rollData.text)}` : '';
   const tag = VISIBILITY_TAGS[rollData.visibility];
+  const request = rollData.check?.request;
   const tagPart = tag ? ` <span style="color:var(--color-text-tertiary)">[${tag}]</span>` : '';
   ui._log(LOG_KINDS.DICE, `${esc(rollData.expression)} → <b>${safeNum(rollData.total)}</b>${labelPart}${textPart}${tagPart}`, {
     sender: signedInUserId(ui),
+    answer: request && { request_id: request.action_id, character_id: rollData.check.characterId },
   });
 
   if (ui.chat && rollData.visibility !== 'self') {
@@ -92,6 +94,13 @@ export async function handleDamage(ui, event) {
   );
 }
 
+/** Chat posts the line. The sender's own message is not echoed into their log, so it gets a row here. A line with an action comes back as a card. */
+export function handleAnnounce(ui, event) {
+  const { message, action } = event.detail;
+  if (action && ui.state.settings?.performance?.enable_chat_announcements !== false) return;
+  ui._log(LOG_KINDS.COMBAT, esc(message));
+}
+
 export async function handleHeal(ui, event) {
   const { tokenId, tokenName, heal, newHp, maxHp, source, action } = event.detail;
   const numHeal = safeNum(heal);
@@ -117,7 +126,7 @@ export async function handleHeal(ui, event) {
       { showHp, action: { ...action, target_token_id: tokenId } },
     ),
     "Couldn't announce heal in chat.",
-    `${esc(tokenName)} heals <b>${numHeal}</b>${hpSuffix(newHp, maxHp)}`,
+    `${esc(tokenName)} regains <b>${numHeal}</b>${hpSuffix(newHp, maxHp)}`,
     () => buildCombatAction(ui.state, ACTION_TYPES.HEAL, {
       ...action, target_token_id: tokenId, delta: numHeal, hp: hitPoints(showHp, numNewHp, numMaxHp),
     }),

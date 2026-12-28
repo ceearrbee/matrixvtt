@@ -12,7 +12,7 @@ export function readTokens(css) {
 function resolve(tokens, name, depth = 0) {
   const value = tokens[name];
   if (!value || depth > 5) return null;
-  const alias = value.match(/^var\((--color-[\w-]+)\)$/);
+  const alias = value.match(/^var\((--[\w-]+)\)$/);
   return alias ? resolve(tokens, alias[1], depth + 1) : value;
 }
 
@@ -71,22 +71,6 @@ export function tokenRatio(tokens, textName, surfaceName) {
   const surface = compositeOver(surfaceRaw, base);
   const text = compositeOver(textRaw, surface);
   return ratio(text, surface);
-}
-
-/**
- * The tokens as they look under a translucent overlay such as the lamp.
- * Blending is linear, so the overlay can go onto each colour and keep its alpha.
- */
-export function underOverlay(tokens, overlay) {
-  const top = parseColor(overlay);
-  const seen = {};
-  for (const name of Object.keys(tokens)) {
-    const color = parseColor(resolve(tokens, name));
-    if (!color) continue;
-    const { r, g, b } = compositeOver(top, { ...color, a: 1 });
-    seen[name] = `rgba(${r}, ${g}, ${b}, ${color.a})`;
-  }
-  return seen;
 }
 
 export const BODY_PAIRS = [

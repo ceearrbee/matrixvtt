@@ -35,6 +35,8 @@ test('a plain room opens as chat and gets no campaign state', async ({ openUser 
 
   await openByAddress(gm, roomId);
   await expect(gm.locator('.shell[data-ui-mode]')).toBeVisible();
+  // The setup card waits until the privacy note is read.
+  await gm.getByRole('button', { name: 'Got it' }).click();
   await expect(gm.locator('.setup-card')).toContainText('You run this room');
   await expect(gm.locator('#setup-wizard')).toHaveCount(0);
   await gm.locator('#chat-input').fill('Just talking here');

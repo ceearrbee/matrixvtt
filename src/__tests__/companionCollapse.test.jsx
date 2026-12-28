@@ -25,6 +25,7 @@ import {
   selectedTokenSignal,
 } from '../state/ui-signals.js';
 import { settingsSignal, initiativeSignal } from '../state/signals.js';
+import { switchTab } from '../ui/tab-navigation.js';
 import { TABS, UI_MODES } from '../utils/constants.js';
 import './helpers/classic-look.js';
 
@@ -152,7 +153,7 @@ describe('Collapsible Right Companion on Desktop', () => {
     expect(shell.getAttribute('data-companion-collapsed')).toBe('true');
 
     act(() => {
-      ui.switchTab(TABS.SHEET);
+      switchTab(ui, TABS.SHEET);
     });
     expect(companionCollapsedSignal.value).toBe(false);
     expect(shell.getAttribute('data-companion-collapsed')).toBeNull();

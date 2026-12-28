@@ -4,17 +4,18 @@
  */
 
 import { h } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import * as v from 'valibot';
 import { intRange } from '../../utils/form-schemas.js';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
 import { confirm } from '../../ui/confirm-dialogs.jsx';
 import { emitVttError as emitError } from '../../utils/errorHandling.js';
-import { ENTITY_TYPES } from '../../utils/constants.js';
+import { DISPOSITIONS, ENTITY_TYPES } from '../../utils/constants.js';
 import { isTokenHpPublic } from '../../utils/token-visibility.js';
 import { allocateEntityId } from '../../utils/stable-id.js';
 import { rulesetTracksHP, rulesetHasFormField } from '../../ui/entity-form/system-fields.js';
+import { SheetField, placeChosenSheet } from '../../ui/token-form/SheetField.jsx';
 import { Field } from '../../ui/form-kit/Field.jsx';
 import { FormFooter } from '../../ui/form-kit/FormFooter.jsx';
 import { useFormSubmit } from '../../ui/form-kit/useFormSubmit.js';
@@ -101,31 +102,35 @@ export function AddTokenForm({ mr, col, row, onClose }) {
   const showHP = rulesetTracksHP(systemConfig);
   const showAC = rulesetHasFormField(systemConfig, 'ac');
   const formRef = useRef(null);
+  const [sheet, setSheet] = useState('');
 
   const save = async (data) => {
+    if (sheet) return placeChosenSheet(mr._ui, sheet, { col, row });
     const tokenId = await allocateEntityId('tok', mr.state.tokens);
     const token = {
       ...data, id: tokenId, map_id: mr.state.activeMapId, col, row,
       ...(showHP ? { hp_current: data.hp_max } : {}),
+      ...(data.type === ENTITY_TYPES.NPC ? { disposition: DISPOSITIONS.HOSTILE } : {}),
       visible: true, size: 1,
       owner_user_id: mr.state.widgetManager.userId,
     };
     return updateTokenSafe(mr, tokenId, token, 'Failed to add token');
   };
   const { onSubmit, busy } = useFormSubmit({
-    formRef, fields: addTokenFields(showHP, showAC), schema: addTokenSchema(showHP, showAC),
+    formRef, fields: sheet ? {} : addTokenFields(showHP, showAC), schema: sheet ? v.object({}) : addTokenSchema(showHP, showAC),
     save, onClose, action: 'add the token',
   });
 
   return h('form', { id: 'add-token-form', ref: formRef, onSubmit, noValidate: true }, [
-    h(Field, { id: 'token-name', label: 'Name', required: true }, (attrs) =>
+    h(SheetField, { state: mr.state, value: sheet, onChange: setSheet }),
+    !sheet && h(Field, { id: 'token-name', label: 'Name', required: true }, (attrs) =>
       h('input', { ...attrs, type: 'text' })),
-    h(Field, { id: 'token-type', label: 'Type' }, (attrs) =>
+    !sheet && h(Field, { id: 'token-type', label: 'Type' }, (attrs) =>
       h('select', { ...attrs, class: 'form-select' }, [
         h('option', { value: ENTITY_TYPES.PC }, 'Player character'),
         h('option', { value: ENTITY_TYPES.NPC }, 'NPC or monster'),
       ])),
-    (showHP || showAC) && h('div', { class: 'form-row' }, [
+    !sheet && (showHP || showAC) && h('div', { class: 'form-row' }, [
       showHP && h(Field, { id: 'token-hp-max', label: 'Max HP' }, (attrs) =>
         h('input', { ...attrs, type: 'number', defaultValue: 10 })),
       showAC && h(Field, { id: 'token-ac', label: 'AC' }, (attrs) =>

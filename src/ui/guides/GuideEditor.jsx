@@ -21,7 +21,7 @@ function FormView({ draft, setDraft }) {
   const set = (patch) => setDraft({ ...draft, ...patch });
   const setBeats = (beats) => set({ beats });
   return h('div', null, [
-    h(Field, { id: 'guide-name-input', label: 'Guide name', required: true }, (attrs) =>
+    h(Field, { id: 'guide-name-input', label: 'Adventure name', required: true }, (attrs) =>
       h('input', { ...attrs, type: 'text', autocomplete: 'off', value: draft.name, onInput: (e) => set({ name: e.currentTarget.value }) })),
     h(Field, {
       id: 'guide-pace-input', label: 'Pace',
@@ -50,7 +50,7 @@ function FormView({ draft, setDraft }) {
 }
 
 function JsonView({ text, setText, problem }) {
-  return h(Field, { id: 'guide-json-input', label: 'Guide as JSON' }, (attrs) =>
+  return h(Field, { id: 'guide-json-input', label: 'Adventure as JSON' }, (attrs) =>
     h('textarea', {
       ...attrs, rows: 18, spellcheck: false, value: text, style: 'font-family:var(--font-mono, monospace);',
       'aria-invalid': problem ? 'true' : undefined,
@@ -91,7 +91,7 @@ export function GuideEditor({ ui, guide, onClose }) {
       : h('button', { type: 'button', class: 'dbt dbt--sm', onClick: () => setText(JSON.stringify(draft, null, 2)) }, 'Edit as JSON')),
     inJson ? h(JsonView, { text, setText, problem }) : h(FormView, { draft, setDraft }),
     h('p', { id: PROBLEM_ID, class: inJson ? 'form-error' : 'form-hint', 'aria-live': 'polite' }, problem ?? ''),
-    h(FormFooter, { submitLabel: 'Save guide', submitId: 'guide-submit', onCancel: onClose, busy: Boolean(problem) || saving }),
+    h(FormFooter, { submitLabel: 'Save adventure', submitId: 'guide-submit', onCancel: onClose, busy: Boolean(problem) || saving }),
   ]);
 }
 
@@ -100,7 +100,7 @@ export async function showGuideEditor(ui, guide = null) {
   const start = guide ?? blankGuide(await allocateEntityId('guide', ui.state.guides));
   return openModal((close) =>
     h(Modal, {
-      id: 'guide-editor-modal', title: guide ? 'Edit guide' : 'New guide', maxWidth: '720px',
+      id: 'guide-editor-modal', title: guide ? 'Edit adventure' : 'New adventure', maxWidth: '720px',
       autoFocusSelector: '#guide-name-input', guardUnsaved: true, onClose: close,
     }, h(GuideEditor, { ui, guide: start, onClose: close })));
 }

@@ -32,8 +32,8 @@ export function startAreaSelection(mr, mode) {
   oneShotMapModeSignal.value = { kind: 'area', mode };
   const c = mr.stage?.container?.() ?? mr.canvas;
   if (c?.style) c.style.cursor = 'crosshair';
-  if (mode === MARQUEE_MODES.REVEAL) mr._toast?.('Drag to reveal area', 'info');
-  else if (mode === MARQUEE_MODES.HIDE) mr._toast?.('Drag to hide area', 'info');
+  if (mode === MARQUEE_MODES.REVEAL) mr._toast?.('Drag, or tap two corners, to reveal an area', 'info');
+  else if (mode === MARQUEE_MODES.HIDE) mr._toast?.('Drag, or tap two corners, to hide an area', 'info');
   mr.render?.();
 }
 

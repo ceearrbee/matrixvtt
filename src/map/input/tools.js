@@ -12,12 +12,15 @@ import { getTokenRadius } from '../token-geometry.js';
 import { pendingPlacementSignal } from '../../state/signals.js';
 import { spawnItemToken } from '../../ui/tables/loot-actions.js';
 import { clampToMap } from './clamp-coords.js';
+import { cellForToken } from '../token-geometry.js';
+import { reportDenied } from './token-drag.js';
+import { awaitsSecondTap, isTap, takeFirstTap } from './two-taps.js';
 import { showErrorNotification } from '../../utils/errorHandling.js';
 import { shareMeasure } from '../shared-measure.js';
 import { clearPingMode } from '../one-shot-mode.js';
 import {
   strokeBegin, strokeUpdate, strokeFinish, strokeCancel,
-  strokeIsActive, buildStroke, buildWall, buildTemplate, buildLight,
+  strokeIsActive, strokeStart, buildStroke, buildWall, buildTemplate, buildLight,
 } from './strokes.js';
 import { setupTouchTools } from './touch-tools.js';
 import { VTT_EVENTS } from '../../utils/constants.js';
@@ -61,7 +64,7 @@ function onMouseDown(mr, e) {
   if (ev.button === 1 || (ev.button === 0 && mr._spaceDown)) return;
   if (mr.areaSelectionMode) {
     const { x, y } = worldCoords(mr, e);
-    mr.areaSelectionStart = { x, y };
+    if (!awaitsSecondTap()) mr.areaSelectionStart = { x, y };
     mr.areaSelectionCurrent = { x, y };
     mr.render();
     return;
@@ -79,7 +82,7 @@ function onMouseDown(mr, e) {
     mr.beginSelectMarquee?.(x, y);
     return;
   }
-  _startToolAction(mr, x, y);
+  if (!awaitsSecondTap()) _startToolAction(mr, x, y);
 }
 
 function onMouseMove(mr, e) {
@@ -105,6 +108,9 @@ function onMouseMove(mr, e) {
 async function onMouseUp(mr, e) {
   if (mr.areaSelectionMode && mr.areaSelectionStart) {
     if (e.evt.button !== 0) return;
+    const second = awaitsSecondTap();
+    if (takeFirstTap(mr, !isTap(mr, mr.areaSelectionStart, worldCoords(mr, e)))) return;
+    if (second) mr._suppressNextClick = true;
     await mr.completeAreaSelection?.();
     const c = mr.stage.container();
     // Calibration stays armed for another drag, so it keeps its crosshair.
@@ -115,7 +121,9 @@ async function onMouseUp(mr, e) {
   if (e.evt.button !== 0) return;
   const { x, y } = worldCoords(mr, e);
   strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
-  await _finalizeToolAction(mr);
+  const second = awaitsSecondTap();
+  if (takeFirstTap(mr, !isTap(mr, strokeStart(), { x, y }))) return;
+  await _finalizeToolAction(mr, second);
 }
 
 /**
@@ -135,6 +143,16 @@ export async function consumePendingPlacement(mr, x, y) {
     try { await spawnItemToken(mr._ui, pending.itemId, { col, row }); }
     catch (err) {
       window.dispatchEvent(new CustomEvent(VTT_EVENTS.ERROR, { detail: { message: 'Failed to drop item', error: err } }));
+    }
+    mr.render();
+    return true;
+  }
+  if (pending.kind === 'move-token') {
+    pendingPlacementSignal.value = null;
+    const token = mr.state.tokens.get(pending.tokenId);
+    if (token) {
+      const cell = cellForToken(token, map, gridTypeOf(mr.state), x, y);
+      await mr.state.updateTokenPosition(pending.tokenId, cell.col, cell.row).catch((err) => reportDenied(mr, err));
     }
     mr.render();
     return true;
@@ -305,7 +323,8 @@ function _toggleDoorAt(mr, x, y) {
   return true;
 }
 
-async function _finalizeToolAction(mr) {
+/** `second`: two taps drew it. A measured line then stays, since no drag showed it on the way. */
+async function _finalizeToolAction(mr, second = false) {
   const { start, current, pencilPoints } = strokeFinish();
   if (mr._fogBrush) {
     await commitFogBrush(mr);
@@ -323,8 +342,9 @@ async function _finalizeToolAction(mr) {
     }
   } else if (mr.activeTool === 'measure') {
     shareMeasure(mr, start, current, { final: true });
-    mr._measureStart = null; mr._measureEnd = null;
-  } else if (mr.state.canDraw()) {
+    if (second) mr._measureEnd = current;
+    else { mr._measureStart = null; mr._measureEnd = null; }
+  } else if (mr.state.canDraw() && (mr.activeTool === 'pencil' || !isTap(mr, start, current))) {
     const s = buildStroke(mr, start, current, pencilPoints);
     if (s) await mr.state.addDrawing(s).catch(showErrorNotification);
   }

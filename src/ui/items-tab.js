@@ -39,7 +39,7 @@ function ItemForm({ ui, itemId, onClose }) {
   const isEdit = itemId !== null;
   const item = isEdit ? ui.state.items.get(itemId) : null;
   const formRef = useRef(null);
-  const { showRarity, showWeight, showCost, costLabel, showWeaponStats } = getItemFormConfig(
+  const { showRarity, showWeight, showCost, costLabel, showWeaponStats, showHealing } = getItemFormConfig(
     ui.state?.settings?.systemConfig,
   );
 
@@ -85,6 +85,7 @@ function ItemForm({ ui, itemId, onClose }) {
       ]),
       h(Field, { id: 'item-description', label: 'Description' }, (attrs) =>
         h('textarea', { ...attrs, class: 'form-textarea', defaultValue: value('description') })),
+      showHealing && h(Field, { id: 'item-healing', label: 'Healing when used', help: 'Dice, e.g. 2d4+2. Use then heals who carries it.' }, textInput(value('healing'))),
       h('div', { class: 'form-group' },
         h('label', { class: 'form-check-row' }, [
           h('input', { type: 'checkbox', id: 'item-equipped', defaultChecked: isEdit && !!item.equipped }),
@@ -142,6 +143,7 @@ export function getItemFormSchema() {
     attack_bonus: { id: 'item-attack', type: 'int' },
     damage:       'item-damage',
     damage_type:  'item-damage-type',
+    healing:      'item-healing',
     properties:   'item-properties',
     equipped:     { id: 'item-equipped', type: 'bool' },
     weight:       { id: 'item-weight', type: 'float' },
@@ -168,6 +170,7 @@ export async function createItem(ui, modal) {
     applyFieldErrors(modal, errors, fields);
     return false;
   }
+  if (item.healing) item.consumable = true;
   const itemId = await allocateEntityId('itm', ui.state.items);
   const parentUpdate = character
     ? {
@@ -176,11 +179,13 @@ export async function createItem(ui, modal) {
       }
     : null;
 
-  return saveChildEntity(ui, {
+  const ok = await saveChildEntity(ui, {
     eventType: EVENT_TYPES.ITEM,
     id: itemId, entity: item, noun: 'item', verb: 'create',
     parentUpdate,
   });
+  if (ok) ui._toast?.(character ? `${character.name} now carries ${item.name}.` : `${item.name} added.`, 'success');
+  return ok;
 }
 
 export async function updateItem(ui, modal, itemId) {
@@ -192,7 +197,7 @@ export async function updateItem(ui, modal, itemId) {
     applyFieldErrors(modal, errors, fields);
     return false;
   }
-  const item = { ...existing, ...values };
+  const item = { ...existing, ...values, ...(values.healing && { consumable: true }) };
   await saveChildEntity(ui, {
     eventType: EVENT_TYPES.ITEM,
     id: itemId, entity: item, noun: 'item', verb: 'update',

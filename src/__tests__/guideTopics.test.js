@@ -26,7 +26,7 @@ describe('guide text for writing guides', () => {
 
   it('names the buttons it points at, for the GM only', () => {
     const text = topic.text.join(' ');
-    for (const label of ['New guide', 'Edit', 'Import pack']) expect(text).toContain(label);
+    for (const label of ['New adventure', 'Edit', 'Import pack']) expect(text).toContain(label);
     expect(topic.for ?? 'gm').toBe('gm');
     expect(idsOf(view(false))).not.toContain('guide-write');
     expect(idsOf(view(true))).toContain('guide-write');

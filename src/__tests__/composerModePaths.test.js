@@ -24,9 +24,9 @@ describe('speaking-mode entry points', () => {
   });
   afterEach(cleanup);
 
-  it('QuickTray keeps the roll and turn actions but not a mode toggle', () => {
+  it('QuickTray keeps the roll and player turn actions but not a mode toggle', () => {
     initiativeSignal.value = { active: true, round: 1, current_index: 0, order: [{}] };
-    const { container } = render(h(QuickTray, { ui: /** @type {any} */ ({ state: { isGM: () => true, settings: { systemConfig: { dice: { check: '1d20' } } } } }) }));
+    const { container } = render(h(QuickTray, { ui: /** @type {any} */ ({ _isMyCombatTurn: () => true, state: { isGM: () => false, settings: { systemConfig: { dice: { check: '1d20' } } } } }) }));
     expect(container.querySelector('[data-quick="check"]')).not.toBeNull();
     expect(container.querySelector('[data-quick="next-turn"]')).not.toBeNull();
     expect(container.querySelector('[data-quick="mode-toggle"]')).toBeNull();

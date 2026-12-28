@@ -1,0 +1,148 @@
+/* Folded name cards before the map: the turn order in a fight, the party outside one. */
+[data-shell="table"] :is(.party-cards, .turn-cards .combat-init-strip__list) {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  list-style: none;
+}
+[data-shell="table"] .turn-cards .combat-init-strip { position: relative; display: flex; align-items: flex-end; padding: 0; border: 0; background: none; }
+[data-shell="table"] .turn-cards .combat-init-strip__row { display: block; flex: 0 1 112px; container-type: inline-size; min-width: 96px; padding: 0; background: none; }
+[data-shell="table"] .turn-cards .combat-init-strip__row:has(> .name-card[data-large="true"]) { flex: none; container-type: normal; }
+/* A player's own card stays in view while a long row scrolls to the turn. */
+[data-shell="table"] .table-surface[data-gm="false"] .turn-cards .combat-init-strip__row:has(> .name-card[data-large="true"]) { position: sticky; z-index: 1; right: 0; left: 0; }
+/* Cards narrow until all fit. Past that the row scrolls. */
+[data-shell="table"] .turn-cards > .combat-init-strip { flex: 1 1 100%; min-width: 0; }
+[data-shell="table"] .turn-cards .combat-init-strip__list { flex: 1; justify-content: safe center; min-width: 0; }
+/* As high as the large card, so the map stays put when a turn has none. */
+@media (min-width: 769px) {
+  [data-shell="table"] .turn-cards .combat-init-strip__list { min-height: 156px; }
+}
+[data-shell="table"] .name-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 142px;
+  padding: 14px 5px var(--space-md);
+  overflow: hidden;
+  isolation: isolate;
+  font: 500 13px/1.25 var(--font-headline);
+}
+/* Its printed edge tells the side, and blue is the turn, on a large card or a small one. */
+[data-shell="table"] .name-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 7px; background: var(--table-strip); }
+[data-shell="table"] .name-card[data-foe="true"]::before { background: var(--table-strip-foe); }
+[data-shell="table"] [aria-current="true"] > .name-card::before { background: var(--table-strip-now); }
+/* Ruled lines, where no button stands. */
+[data-shell="table"] .name-card:not(:has(.name-card__actions))::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 51px 0 56px;
+  background: repeating-linear-gradient(transparent 0 17px, var(--table-rule) 17px 18px);
+}
+/* Dealt by hand: not quite in line. */
+[data-shell="table"] .turn-cards li { will-change: transform; }
+[data-shell="table"] .turn-cards li:nth-child(4n + 1) { rotate: 0.35deg; }
+[data-shell="table"] .turn-cards li:nth-child(4n + 2) { rotate: -0.8deg; translate: 0 2px; }
+[data-shell="table"] .turn-cards li:nth-child(4n + 3) { rotate: 0.6deg; }
+[data-shell="table"] .turn-cards li:nth-child(4n) { rotate: -0.3deg; translate: 0 -2px; }
+/* The side is told by a word too. */
+[data-shell="table"] .name-card__foe { position: absolute; top: 8px; left: 5px; color: var(--table-danger); font: 700 13px/14px var(--font-headline); }
+[data-shell="table"] .name-card[data-foe="true"] { padding-top: 23px; }
+[data-shell="table"] .name-card[data-large="true"] { width: 218px; height: 156px; }
+[data-shell="table"] .name-card__head { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
+[data-shell="table"] .name-card__title { min-width: 0; }
+[data-shell="table"] .name-card__name { display: -webkit-box; overflow: hidden; font-weight: 700; font-size: 14.5px; line-height: 1.15; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-shell="table"] .name-card small { display: block; overflow: hidden; color: var(--color-text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+[data-shell="table"] .name-card small.name-card__waiting { white-space: normal; }
+[data-shell="table"] .name-card:not([data-large="true"]) .avatar { display: none !important; }
+[data-shell="table"] .party-cards > li:not(:has(> .name-card[data-large="true"])) { width: 112px; }
+/* The whole card opens the sheet. Buttons on the card lie above. */
+[data-shell="table"] .name-card__open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+[data-shell="table"] .name-card:has(.name-card__open:hover) .name-card__name { text-decoration: underline; }
+[data-shell="table"] .name-card__conditions { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-warning); font-weight: 600; line-height: 15px; }
+[data-shell="table"] .name-card:not([data-large="true"]) .name-card__conditions { font-size: var(--font-size-sm); }
+[data-shell="table"] .name-card__conditions [aria-hidden] { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); }
+[data-shell="table"] .name-card__conditions b { overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+[data-shell="table"] .name-card__conditions i { flex: none; font-style: normal; }
+[data-shell="table"] .name-card[data-large="true"] .name-card__conditions { flex: none; }
+[data-shell="table"] .name-card__line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-md); margin-top: auto; white-space: nowrap; }
+[data-shell="table"] .name-card__harm { color: inherit; font-weight: 700; font-size: 15px; }
+[data-shell="table"] .name-card__bar { order: 1; flex: 0 0 100%; box-sizing: border-box; height: 8px; margin: 3px 0; overflow: hidden; border: 1.5px solid currentcolor; border-radius: var(--border-radius-sm); }
+[data-shell="table"] .name-card__bar i { display: block; height: 100%; background: var(--table-health); }
+[data-shell="table"] .name-card__bar[data-zone="critical"] i { background: var(--table-health-low); }
+[data-shell="table"] .name-card__actions { position: relative; display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
+[data-shell="table"] :is(.name-card__action, .combat-init-strip__roll) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: var(--space-2xs) 0;
+  overflow: hidden;
+  border: 1.5px solid var(--color-text-primary);
+  border-radius: var(--border-radius-lg);
+  background: none;
+  color: var(--color-text-primary);
+  font: 600 var(--font-size-sm)/1.1 var(--font-headline);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+[data-shell="table"] .name-card__action b { font-weight: inherit; }
+[data-shell="table"] .name-card__action:hover { background: var(--color-background-hover); }
+[data-shell="table"] .name-card__action[data-state="sunk"] { border-style: dashed; color: var(--color-text-secondary); }
+[data-shell="table"] .name-card__more { flex: none; padding-inline: 5px; }
+[data-shell="table"] .combat-init-strip__roll { position: relative; width: 100%; margin-top: var(--space-xs); }
+/* The round is written on the surface above the row. */
+[data-shell="table"] .turn-cards .combat-init-strip__meta { position: absolute; top: -20px; right: 0; padding: 0; background: none; color: var(--table-on-surface); text-shadow: var(--table-on-surface-shadow); }
+[data-shell="table"] .turn-cards .combat-init-strip__meta * { padding: 0; background: none; color: inherit; font-size: 14px; }
+[data-shell="table"] .combat-init-strip__actions { flex-wrap: wrap; }
+[data-shell="table"] .combat-init-strip__actions .dbt { border: 1px solid var(--color-border-tertiary); background: var(--color-background-primary); color: var(--color-text-primary); }
+
+@media (min-width: 1600px) {
+  [data-shell="table"] :is(.party-cards, .turn-cards .combat-init-strip__list) { gap: 14px; }
+  [data-shell="table"] .turn-cards .combat-init-strip__row { flex-basis: 176px; }
+  [data-shell="table"] .name-card:not(:has(.name-card__actions))::after { inset: 58px 0 52px; }
+  [data-shell="table"] .name-card { height: 152px; padding: var(--space-xl) var(--space-xl) var(--space-lg); font-size: 15px; }
+  [data-shell="table"] .name-card[data-large="true"] { width: 400px; height: 184px; }
+  [data-shell="table"] .turn-cards .combat-init-strip__list { min-height: 184px; }
+  [data-shell="table"] .name-card:not([data-large="true"]) .avatar { display: inline-flex !important; }
+  [data-shell="table"] .party-cards > li:not(:has(> .name-card[data-large="true"])) { width: 176px; }
+  [data-shell="table"] .name-card__name { font-size: 17px; }
+  [data-shell="table"] .name-card small { font-size: 15px; }
+  [data-shell="table"] .name-card[data-large="true"] .name-card__name { font-size: 20px; }
+  [data-shell="table"] .name-card[data-large] .name-card__conditions { font-size: 15px; line-height: 19px; }
+  [data-shell="table"] .name-card__harm { font-size: 18px; }
+  [data-shell="table"] .name-card__action { min-height: 40px; font-size: 16px; }
+}
+/* A narrowed card gives the room of its portrait to the name. */
+@container (max-width: 149px) {
+  [data-shell="table"] .name-card:not([data-large="true"]) .avatar { display: none !important; }
+}
+/* The narrowest card fits a long word, such as Unconscious, in smaller letters. */
+@container (max-width: 104px) {
+  [data-shell="table"] .name-card:not([data-large="true"]) { padding-inline: 3px; letter-spacing: -0.3px; }
+  [data-shell="table"] .name-card:not([data-large="true"]) .name-card__name { font-size: 13px; }
+}
+/* On a phone a card is a portrait over its harm. The rest is read out, and stands on the card of the turn. */
+@media (max-width: 768px) {
+  [data-shell="table"] :is(.party-cards > li:not(:has(> .name-card[data-large="true"])), .party-cards > li, .turn-cards .combat-init-strip__row) { flex: 0 0 48px; container-type: normal; width: 48px; min-width: 0; }
+  [data-shell="table"] .turn-cards .combat-init-strip__row:has(> .name-card[data-large="true"]) { flex: 0 0 48px; }
+  [data-shell="table"] .turn-cards .combat-init-strip__list { justify-content: flex-start; }
+  [data-shell="table"] :is(.name-card, .name-card[data-large="true"], [aria-current="true"] > .name-card) { align-items: center; width: 48px; height: 58px; padding: 0; overflow: visible; border: 0; border-image: none; background: none; }
+  [data-shell="table"] .name-card::before,
+  [data-shell="table"] .name-card:not(:has(.name-card__actions))::after { content: none; }
+  [data-shell="table"] .turn-cards li:nth-child(n) { rotate: none; translate: none; }
+  [data-shell="table"] .name-card:not([data-large="true"]) .avatar,
+  [data-shell="table"] .name-card .avatar { display: inline-flex !important; box-sizing: border-box; width: 46px !important; height: 46px !important; border: 2px solid var(--table-tray); outline: 2px solid var(--color-background-primary); outline-offset: -4px; border-radius: 50%; }
+  [data-shell="table"] .name-card[data-foe="true"] .avatar { border-color: var(--table-foe); }
+  [data-shell="table"] .name-card[data-foe="true"] { padding-top: 0; }
+  [data-shell="table"] .name-card__foe { top: 34px; left: 50%; padding: 0 5px 1px; border-radius: var(--border-radius-sm); background: var(--table-foe); color: var(--table-on-surface); translate: -50% 0; }
+  [data-shell="table"] [aria-current="true"] > .name-card .avatar { outline: 4px solid var(--table-main); outline-offset: -4px; }
+  [data-shell="table"] .name-card__line { flex: none; width: 40px; margin: 0; }
+  [data-shell="table"] .name-card .name-card__bar { margin: var(--space-2xs) 0 0; background: var(--color-background-primary); }
+  [data-shell="table"] .name-card :is(.name-card__title, .name-card__conditions, .name-card__number, .name-card__harm) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-shell="table"] .name-card .name-card__actions { display: none; }
+  [data-shell="table"] .combat-init-strip__roll { min-height: 44px; }
+}

@@ -3,7 +3,7 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { logVersionSignal, replyContextSignal } from '../state/ui-signals.js';
 import { reactionsSignal } from '../state/signals.js';
-import { EmojiPicker } from './EmojiPicker.jsx';
+import { LazyEmojiPicker } from './LazyEmojiPicker.jsx';
 import { sendChatMessage } from './chat-send.js';
 import { sendReaction, toggleReaction } from './reactions.js';
 import { SYNTH_KINDS } from './log-grouping.js';
@@ -28,9 +28,12 @@ function authorOf(sender) {
  * all replies (entries with threadOf === rootEventId), reaction badges,
  * quick-react buttons, and a reply input.
  *
- * @param {{ ui: object, rootEventId: string }} props
+ * `emptyText` marks a thread whose root may be missing from the log: the
+ * sender of a page's comment anchor never gets it back as a log row.
+ *
+ * @param {{ ui: object, rootEventId: string, emptyText?: string }} props
  */
-export function ThreadView({ ui, rootEventId }) {
+export function ThreadView({ ui, rootEventId, emptyText }) {
   logVersionSignal.value;
 
   const [pickerOpenForEventId, setPickerOpenForEventId] = useState(null);
@@ -102,7 +105,7 @@ export function ThreadView({ ui, rootEventId }) {
           },
         }, '+'),
       ]),
-      e.eventId && pickerOpenForEventId === e.eventId && h(EmojiPicker, {
+      e.eventId && pickerOpenForEventId === e.eventId && h(LazyEmojiPicker, {
         anchorRect: pickerAnchorRect,
         onPick: (char) => {
           sendReaction(ui, e.eventId, char);
@@ -126,12 +129,13 @@ export function ThreadView({ ui, rootEventId }) {
     setReplyText('');
   };
 
-  if (!root && replies.length === 0) {
+  if (!root && replies.length === 0 && !emptyText) {
     return h('div', { class: 'thread-view thread-view--empty' }, 'Scene not found.');
   }
 
   return h('div', { class: 'thread-view' }, [
     root && h('div', { class: 'thread-view__root' }, renderRow(root)),
+    emptyText && replies.length === 0 && h('p', { class: 'form-hint' }, emptyText),
     replies.length > 0 && h('div', { class: 'thread-view__replies' }, replies.map(renderRow)),
     h('form', { class: 'thread-view__reply-input', onSubmit: onSendReply }, [
       h('label', { for: 'thread-reply-input', class: 'sr-only' }, 'Reply'),

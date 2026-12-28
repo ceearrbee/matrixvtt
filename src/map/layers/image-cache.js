@@ -25,6 +25,10 @@ function reportFailure(mr, url) {
   if (mr.state?.isGM?.()) toast(null, `The image "${fileNameOf(url)}" failed to load.`, 'warn');
 }
 
+export function isLoaded(img) {
+  return Boolean(img?.complete && img.naturalWidth > 0);
+}
+
 export function getOrLoadImage(mr, url, _id) {
   if (!url) return null;
   const cache = mr._tokenImages;

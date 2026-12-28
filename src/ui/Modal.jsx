@@ -16,9 +16,13 @@ import { readFieldValues } from './form-snapshot.js';
 
 const FIELD = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
-function firstFocusTarget(dialog) {
+/** Some of them may be hidden, such as the input of a file, so each is tried until one takes the focus. */
+function focusFirst(dialog) {
   const body = dialog.querySelector('.modal-body');
-  return body.querySelector(FIELD) ?? body.querySelector(FOCUSABLE) ?? dialog.querySelector(FOCUSABLE);
+  for (const el of [...body.querySelectorAll(FIELD), ...body.querySelectorAll(FOCUSABLE), ...dialog.querySelectorAll(FOCUSABLE)]) {
+    el.focus();
+    if (document.activeElement === el) return;
+  }
 }
 
 export function Modal({
@@ -74,14 +78,18 @@ export function Modal({
     // One paint of latency lets the modal lay out before we focus, so the
     // screen reader announces the dialog rather than the trigger.
     const raf = requestAnimationFrame(() => {
-      if (autoFocusSelector) dialog?.querySelector(autoFocusSelector)?.focus();
-      else firstFocusTarget(dialog)?.focus();
+      const wanted = autoFocusSelector && dialog.querySelector(autoFocusSelector);
+      if (wanted) wanted.focus();
+      else focusFirst(dialog);
     });
     let escHandler = null;
     if (closeOnEscape) {
       escHandler = (e) => {
         if (e.key !== 'Escape') return;
         if (!dialog?.isConnected) return;
+        // Each open dialog listens here. Only the top one answers, and what lies behind hears nothing.
+        if ([...document.querySelectorAll('.modal-overlay')].pop() !== dialog.parentElement) return;
+        e.stopPropagation();
         requestClose(true);
       };
       // Capture phase: forms that stopPropagation() on keydown must not

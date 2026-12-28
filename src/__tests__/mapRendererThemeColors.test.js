@@ -1,5 +1,5 @@
 /**
- * MapRenderer.updateThemeColors() - HP palette bridge.
+ * MapRenderer theme colours.
  *
  * The canvas renderer paints HP bars on a raw 2D context. Canvas fillStyle
  * cannot resolve CSS variable references like `var(--color-text-success)`, so
@@ -49,7 +49,7 @@ function makeState() {
   };
 }
 
-describe('MapRenderer.updateThemeColors - HP palette', () => {
+describe('MapRenderer HP palette', () => {
   let originalGCS;
 
   beforeEach(() => {
@@ -104,5 +104,26 @@ describe('MapRenderer colours come from the map element', () => {
     expect(mr._colors.turn).toBe('#f0b45a');
     mr.destroy();
     read.mockRestore();
+  });
+
+  it('are read again when the system changes between light and dark, until the map is gone', () => {
+    const system = new EventTarget();
+    vi.spyOn(window, 'matchMedia').mockReturnValue(/** @type {any} */ (system));
+    const mr = /** @type {any} */ (new MapRenderer(makeCanvas(), makeState()));
+    const render = vi.spyOn(mr, 'render');
+    system.dispatchEvent(new Event('change'));
+    expect(render).toHaveBeenCalledTimes(1);
+    mr.destroy();
+    system.dispatchEvent(new Event('change'));
+    expect(render).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('MapRenderer pen', () => {
+  it('is red and of normal width before anyone picks one', () => {
+    const mr = new MapRenderer(makeCanvas(), /** @type {any} */ (makeState()));
+    expect([mr.drawColor, mr.drawWidth]).toEqual(['#ff4444', 3]);
+    mr.destroy();
   });
 });

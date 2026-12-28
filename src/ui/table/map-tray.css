@@ -1,0 +1,109 @@
+/* The map tools in their tray. A set draws the whole tray three times: at rest, under the pointer, and pressed.
+   Each group shows its slice of the first, and each counter its piece of the other two.
+   The picture has 24, 18, 36 and 44 px of room for its shadow, at the left, top, right and foot. */
+[data-shell="table"] .map-tool {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2xs);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--table-edge);
+  border-radius: var(--border-radius-md);
+  background: var(--table-flat);
+  color: var(--table-ink);
+  font: 600 11.5px/13px var(--font-headline);
+  cursor: pointer;
+}
+[data-shell="table"] .map-tool > * { position: relative; rotate: var(--turn); mix-blend-mode: var(--table-ink-blend); }
+[data-shell="table"] .map-tool__icon { display: grid; place-items: center; }
+[data-shell="table"] .map-tool__icon svg { width: 18px; height: 18px; }
+[data-shell="table"] .map-tool__line { fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+[data-shell="table"] .map-tool__width { width: 20px; height: var(--thick); border-radius: var(--border-radius-md); background: currentcolor; }
+[data-shell="table"] .map-tool[data-pen] { border-radius: 50%; color: var(--table-on-main); }
+[data-shell="table"] .map-tool:is([data-pen="yellow"], [data-pen="white"]) { color: var(--table-on-surface-key); }
+[data-shell="table"] .map-tool[aria-pressed="true"]:not([data-pen]) { color: var(--table-on-main); }
+[data-shell="table"] .map-tool[aria-pressed="true"] > * { mix-blend-mode: normal; }
+[data-shell="table"] .map-tool:focus-visible { z-index: 1; outline: 2px solid var(--table-on-surface); outline-offset: 1px; box-shadow: 0 0 0 5px var(--table-focus); }
+[data-shell="table"] .map-tray .dtb-template { display: contents; }
+[data-shell="table"] .map-tray .dtb-template__picker { z-index: 2; }
+
+/* The tray as it is drawn. */
+@media (min-width: 769px) and (min-height: 541px) {
+  [data-shell="table"] .open-thing[data-thing="tools"] {
+    width: 218px;
+    height: auto;
+    padding: 0;
+    border-radius: 7px;
+    background: var(--table-flat);
+    box-shadow: 0 0 0 1.5px var(--table-edge);
+  }
+  [data-shell="table"] .open-thing[data-thing="tools"]::before { content: none; }
+  [data-shell="table"] .map-tray__group { position: relative; width: 218px; height: calc(var(--tall) * 1px); }
+  [data-shell="table"] .map-tray__group::before {
+    content: "";
+    position: absolute;
+    inset: 0 -36px 0 -24px;
+    background: var(--table-tools-image) 0 calc((var(--top) + 18) * -1px) / 278px 505px no-repeat;
+    pointer-events: none;
+  }
+  [data-shell="table"] .map-tray__group:first-child::before { top: -18px; background-position-y: 0; }
+  [data-shell="table"] .map-tray__group:last-child::before { bottom: -44px; }
+  [data-shell="table"] .map-tool {
+    position: absolute;
+    top: calc((var(--y) - var(--top)) * 1px);
+    left: calc(var(--x) * 1px);
+    width: calc(var(--w) * 1px);
+    height: calc(var(--h) * 1px);
+  }
+  [data-shell="table"] .open-thing[data-thing="tools"] .open-thing__close { --x: 176; --y: 10; top: 10px; right: 14px; border-image: none; filter: none; }
+  [data-shell="table"] .open-thing[data-thing="tools"] :is(.map-tool, .open-thing__close)::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 5px;
+    background: var(--table-tools-hover-image) calc((var(--x) + 21) * -1px) calc((var(--y) + 15) * -1px) / 278px 505px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  [data-shell="table"] .map-tool[data-pen]::before { border-radius: 50%; }
+  [data-shell="table"] .open-thing[data-thing="tools"] :is(.map-tool, .open-thing__close):is(:hover, :active, [aria-pressed="true"])::before { opacity: 1; }
+  [data-shell="table"] .open-thing[data-thing="tools"] :is(.map-tool:active, .map-tool[aria-pressed="true"], .open-thing__close:active)::before { background-image: var(--table-tools-down-image); }
+  [data-shell="table"] .open-thing[data-thing="tools"] .open-thing__label { z-index: 1; top: 11px; left: 23px; width: 126px; font: 700 14px/26px var(--font-headline); }
+  [data-shell="table"] .map-tray .dtb-template__picker { top: 50px; left: 150px; }
+}
+@media (min-width: 1600px) and (min-height: 900px) { [data-shell="table"] .open-thing[data-thing="tools"] { zoom: 1.25; } }
+
+/* A phone, or a low window: the same counters in rows that fit a finger, in the tray of the cards. */
+@media (max-width: 768px), (max-height: 540px) {
+  [data-shell="table"] .open-thing[data-thing="tools"] { max-height: calc(100dvh - 76px); }
+  [data-shell="table"] .open-thing[data-thing="tools"]::before { inset: -18px -22px -28px; border-width: 32px 34px 36px; border-image: var(--table-open-cards) 64 68 72 fill stretch; }
+  [data-shell="table"] .open-thing[data-thing="tools"] .open-thing__label { display: none; }
+  [data-shell="table"] .open-thing[data-thing="tools"] .open-thing__body { overflow-y: auto; }
+  [data-shell="table"] .map-tray { display: grid; gap: var(--space-lg); padding: var(--space-xs); }
+  [data-shell="table"] .map-tray__group { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-sm); }
+  [data-shell="table"] .map-tray__group[data-group="play"] { margin-right: 44px; }
+  [data-shell="table"] .map-tray__group[data-group="view"] { grid-template-columns: repeat(5, 1fr); }
+  [data-shell="table"] .map-tool { grid-column: span 4; min-height: 44px; }
+  [data-shell="table"] .map-tool[data-place="view-as"] { grid-column: span 8; }
+  [data-shell="table"] .map-tool[data-pen] { grid-column: span 2; justify-self: center; width: 44px; }
+  [data-shell="table"] .map-tool:is([data-place="thin"], [data-place="normal"], [data-place="thick"]) { grid-column: span 3; }
+  [data-shell="table"] .map-tool[data-place="clear-drawings"] { grid-column: span 3; }
+  [data-shell="table"] .map-tray__group[data-group="view"] .map-tool { grid-column: auto; }
+  [data-shell="table"] .map-tray .dtb-template__picker { inset: auto 0 0 auto; }
+}
+/* The narrowest trays: six pens in two rows, and five commands in two. */
+@media (max-width: 360px), (max-width: 768px) and (max-height: 480px) {
+  [data-shell="table"] .map-tool[data-pen] { grid-column: span 4; }
+  [data-shell="table"] .map-tray__group[data-group="view"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* A pen shows its colour where no picture does. */
+@media (max-width: 768px), (max-height: 540px) { [data-shell="table"] .map-tool[data-pen] { border: 1.5px solid var(--table-line); background: var(--pen); } }
+:root[data-theme="high-contrast"] [data-shell="table"] .map-tool[data-pen] { background: var(--pen); }
+:root[data-theme="high-contrast"] [data-shell="table"] .map-tool[aria-pressed="true"]:not([data-pen]) { background: var(--table-main); }
+:root[data-theme="high-contrast"] [data-shell="table"] .map-tool[data-pen][aria-pressed="true"] { box-shadow: 0 0 0 3px var(--table-focus); }
+@media (forced-colors: active) {
+  [data-shell="table"] .map-tool[data-pen] { background: var(--pen); forced-color-adjust: none; }
+  [data-shell="table"] .map-tool[aria-pressed="true"]:not([data-pen]) { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}

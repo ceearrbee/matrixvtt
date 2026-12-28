@@ -13,11 +13,25 @@ import { CHAT_MSGTYPES } from '../chat/timeline-intake.js';
 import { logger } from '../utils/logger.js';
 import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
 import { setSyncPhase } from './sync/sync-progress.js';
-import { formatSceneRootBody, formatSayLogBody } from './chat-log-format.js';
+import { formatChatLogEntry, isLongBody } from './chat-log-format.js';
+import { isWhisperVisible } from './chat-helpers.js';
+import { memberDisplayName } from './member-name.js';
 import { canSpeakAsToken } from '../state/reader.js';
+import { isPauseAction, pauseLine } from './pause.js';
 import { wikilinkTargets } from './wikilink-refs.js';
 
+// Names an entry the room gave no event id, for as long as the page is open.
+let localIds = 0;
+
 const MAX_LOG_ENTRIES = 2000;
+
+const clockTime = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// The log is newest first. An entry from the past goes above everything that is not newer.
+function insertByTime(activityLog, entry) {
+  const i = activityLog.findIndex((e) => (e.at ?? 0) <= entry.at);
+  activityLog.splice(i === -1 ? activityLog.length : i, 0, entry);
+}
 
 /**
  * Add an entry to the activity log.
@@ -32,6 +46,7 @@ const MAX_LOG_ENTRIES = 2000;
  * Pass `opts` with `{ eventId, sender }` for Matrix-backed entries so
  * the rendering layer can attribute reactions to the right message.
  * `opts.historical` marks a replayed event, which never moves the spotlight.
+ * `opts.at` is the time of an event from the past, which sets its place.
  * Synthesised entries (dice, combat, etc.) omit opts and get null
  * fields.
  */
@@ -47,10 +62,11 @@ export function log(ui, kind, html, opts = {}) {
   if (eventId && ui._seenLogEventIds?.has(eventId)) return;
   if (eventId && ui._seenLogEventIds) ui._seenLogEventIds.add(eventId);
 
-  const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const at = opts.at ?? Date.now();
   const text = html.replace(/<[^>]+>/g, '');
   const entry = {
-    kind, html, text, ts, eventId,
+    kind, html, text, ts: clockTime(at), at, eventId,
+    localId: eventId ? null : `local-${++localIds}`,
     sender: opts.sender ?? null,
     msgtype: opts.msgtype ?? null,
     threadOf: opts.threadOf ?? null,
@@ -58,8 +74,12 @@ export function log(ui, kind, html, opts = {}) {
     sceneTitle: opts.sceneTitle ?? null,
     long: !!opts.long,
     action: opts.action ?? null,
+    live: !opts.historical,
+    // An own roll has no action, so that it stays a dice row. This says which request it answers.
+    answer: opts.answer,
   };
-  ui.activityLog.unshift(entry);
+  if (opts.at) insertByTime(ui.activityLog, entry);
+  else ui.activityLog.unshift(entry);
   _trimLog(ui);
   if (!opts.historical) updateSpotlight(ui.activityLog, entry);
   bumpLogVersion();
@@ -170,13 +190,25 @@ export async function backfillRecentHistory(ui, { minEntries = 25, maxPages = 12
 
 function _processHistoricalMessages(ui, messages) {
   const resolveEntity = wikilinkTargets(ui.state, { fallback: true });
-  for (const e of messages.reverse()) {
+  for (const e of messages) {
     ui._seenLogEventIds.add(e.event_id);
+    const action = parseVttAction(e.content?.[VTT_ACTION_FIELD]);
     const body = e.content.body ?? '';
     const sender = e.sender?.split(':')[0]?.replace('@', '') ?? e.sender;
-    const ts = e.origin_server_ts
-      ? new Date(e.origin_server_ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : '';
+    const at = e.origin_server_ts ?? 0;
+    const ts = at ? clockTime(at) : '';
+    if (isPauseAction(action)) {
+      const line = pauseLine(ui, e.sender, action, at);
+      if (line) insertByTime(ui.activityLog, { kind: LOG_KINDS.NOTE, html: line, text: line, ts, at, eventId: null, localId: `local-${++localIds}`, sender: null });
+      continue;
+    }
+    const visibility = {
+      sender: e.sender,
+      whisper_to: e.content.whisper_to ?? null,
+      vtt_visibility: e.content.vtt_visibility ?? null,
+      vtt_gm_room: e.content.vtt_gm_room === true,
+    };
+    if (!isWhisperVisible(visibility, ui.widgetManager?.userId, ui.state?.isGM?.())) continue;
     const text = `${sender}: ${body}`;
     const rel = e.content?.['m.relates_to'];
     const threadOf = rel?.rel_type === 'm.thread' && rel.event_id ? rel.event_id : null;
@@ -192,37 +224,34 @@ function _processHistoricalMessages(ui, messages) {
       fallback: true,
       resolveEntity,
     };
-    let html;
-    if (isSceneRoot) {
-      html = formatSceneRootBody(sceneTitle, body, fmt, resolveEntity);
-    } else {
-      const rawSpeakAs = e.content?.['com.vtt.speak_as_token'] ?? null;
-      const speakAsTokenId = rawSpeakAs && canSpeakAsToken(ui.state, e.sender, rawSpeakAs)
-        ? rawSpeakAs
-        : null;
-      let tokenId = speakAsTokenId;
-      if (!tokenId) {
-        try {
-          tokenId = ui._findTokenForSender ? ui._findTokenForSender(e.sender) : findTokenForSender(ui, e.sender);
-        } catch {
-          tokenId = null;
-        }
-      }
-      const token = tokenId ? ui.state?.tokens?.get?.(tokenId) : null;
-      const displayName = token?.name ?? sender;
-      const personaName = speakAsTokenId ? (token?.name ?? null) : null;
-      html = formatSayLogBody(displayName, body, personaName, fmt, resolveEntity);
-    }
-    ui.activityLog.push({
-      kind: LOG_KINDS.CHAT,
+    const msgtype = e.content.msgtype ?? 'm.text';
+    const rawSpeakAs = msgtype === 'm.notice' ? null : e.content['com.vtt.speak_as_token'];
+    const speakAsTokenId = rawSpeakAs && canSpeakAsToken(ui.state, e.sender, rawSpeakAs) ? rawSpeakAs : null;
+    const tokenId = speakAsTokenId ?? findTokenForSender(ui, e.sender);
+    const token = tokenId ? ui.state?.tokens?.get?.(tokenId) : null;
+    const { kind, html } = formatChatLogEntry({
+      body,
+      msgtype,
+      senderName: token?.name ?? memberDisplayName(ui, e.sender) ?? '?',
+      whisperToName: memberDisplayName(ui, visibility.whisper_to),
+      personaName: speakAsTokenId ? (token?.name ?? null) : null,
+      isSceneRoot,
+      sceneTitle,
+      visibility,
+      fmt,
+    });
+    insertByTime(ui.activityLog, {
+      kind,
       html,
-      text, ts,
+      text, ts, at,
       eventId: e.event_id ?? null,
       sender: e.sender ?? null,
+      msgtype,
       threadOf,
       isSceneRoot,
       sceneTitle,
-      action: trustVttAction(ui.state, e.sender, parseVttAction(e.content?.[VTT_ACTION_FIELD])),
+      long: isLongBody(body),
+      action: trustVttAction(ui.state, e.sender, action),
     });
   }
   _trimLog(ui);

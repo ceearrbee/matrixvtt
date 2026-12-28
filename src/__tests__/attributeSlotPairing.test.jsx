@@ -6,6 +6,7 @@
  * unnamed and at the attribute minimum are hidden. Systems without a
  * paired slot_list (d20) are untouched.
  */
+import './helpers/classic-look.js';
 import { describe, it, expect, vi } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent } from '@testing-library/preact';

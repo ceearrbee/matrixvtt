@@ -1,0 +1,221 @@
+/* The character sheet: a printed form on loose paper, with its tabs on the upper edge. On a phone it fills the view (phone.css). */
+[data-shell="table"] .full-sheet {
+  --form-tabs: 28px;
+  --form-row: 30px;
+  --form-button: 28px;
+  --form-line: 1.5px solid var(--table-ink);
+
+  position: fixed;
+  z-index: calc(var(--z-panel) + 3);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: calc(var(--form-tabs) + 26px) 0 var(--space-xl);
+  color: var(--table-ink);
+  isolation: isolate;
+}
+[data-shell="table"] .full-sheet::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--form-tabs) - 9px) -14px -18px -12px;
+  border: solid var(--table-edge);
+  border-width: 20px 30px 45px 25px;
+  background: var(--table-flat) padding-box;
+  border-image: var(--table-open-sheet) 40 60 90 50 fill stretch;
+  pointer-events: none;
+}
+[data-shell="table"] .full-sheet:focus-visible { outline: none; }
+[data-shell="table"] .full-sheet:focus-visible .cbody { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .full-sheet .right-companion { position: static; flex: 1; width: auto; min-height: 0; padding: 0; border: 0; background: none; }
+
+@media (min-width: 769px) {
+  [data-shell="table"] .full-sheet { width: clamp(350px, 24vw, 460px); height: min(72vh, 940px); }
+  /* A row of printed dots to hold the paper by */
+  [data-shell="table"] .full-sheet__move {
+    position: absolute;
+    z-index: 2;
+    top: var(--form-tabs);
+    left: calc(50% - 50px);
+    width: 100px;
+    height: 24px;
+    padding: var(--space-xs) 14px;
+    border: 0;
+    background: radial-gradient(circle, var(--table-ink-2) 1.5px, transparent 1.8px) center / 9px 8px content-box;
+    cursor: grab;
+    touch-action: none;
+  }
+  [data-shell="table"] .full-sheet__move:active { cursor: grabbing; }
+  [data-shell="table"] .full-sheet__move:focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+  [data-shell="table"] .full-sheet__close { position: absolute; z-index: 2; top: calc(var(--form-tabs) + 10px); right: 12px; }
+}
+
+/* Tabs. A sheet shows its own sections, and the row that leads to the lists only without them. */
+[data-shell="table"] .full-sheet .right-companion:has(.sheet-tabs, .npc-sheet) .companion-tabbar { display: none; }
+[data-shell="table"] .full-sheet :is(.companion-tabbar, .sheet-tabs) {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  height: var(--form-tabs);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+[data-shell="table"] .full-sheet .companion-tabs { height: 100%; padding: 0; border: 0; overflow: visible; background: none; }
+
+[data-shell="table"] .full-sheet .cbody { padding: 0 var(--space-3xl) var(--space-xl); scrollbar-width: thin; }
+[data-shell="table"] .full-sheet .cbody:focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .full-sheet :is(.char-sheet, .npc-sheet) { padding: 0; }
+
+/* What was filled in stands on a line, over the word that asks for it. */
+[data-shell="table"] .full-sheet .entity-header { margin: 0 0 var(--space-lg); padding: 0; border: 0; background: none; }
+[data-shell="table"] .full-sheet .entity-header__identity { align-items: flex-start; gap: var(--space-lg); padding: 0; }
+[data-shell="table"] .full-sheet .entity-avatar:not(.entity-avatar--image) { display: none; }
+[data-shell="table"] .full-sheet .form-lines { display: flex; flex: 1; flex-wrap: wrap; gap: var(--space-xs) 14px; min-width: 0; }
+[data-shell="table"] .full-sheet .form-line { flex: 1 1 30%; min-width: 0; }
+[data-shell="table"] .full-sheet .form-line:first-child { flex-basis: 100%; }
+[data-shell="table"] .full-sheet .form-line__value { display: block; overflow-wrap: anywhere; border-bottom: var(--form-line); color: var(--table-value); font: 650 15px/20px var(--font-headline); }
+[data-shell="table"] .full-sheet .form-line__value.entity-name { font: 650 18px/24px var(--font-headline); }
+[data-shell="table"] .full-sheet .form-line__label { display: block; font: 500 12px/15px var(--font-headline); }
+[data-shell="table"] .full-sheet .sheet-header__actions { align-items: flex-start; gap: 0; margin: var(--space-2xs) calc(-1 * var(--space-md)) 0; padding: 0; border: 0; }
+[data-shell="table"] .full-sheet .sheet-header__actions svg { display: none; }
+[data-shell="table"] .full-sheet .sheet-more:not(:has(button)) { display: none; }
+[data-shell="table"] .full-sheet .sheet-more[open] { flex-basis: 100%; }
+[data-shell="table"] .full-sheet .sheet-more > summary { display: grid; align-content: center; width: fit-content; list-style: none; }
+[data-shell="table"] .full-sheet .sheet-more__list { display: flex; flex-wrap: wrap; }
+
+/* Boxes: attributes with the score on the lower edge, then the numbers under them. */
+[data-shell="table"] .full-sheet .section-header:has(+ .stats-grid button.ab) { display: none; }
+[data-shell="table"] .full-sheet .stats-grid { gap: var(--space-sm); margin: 0 0 var(--space-lg); padding: 0; }
+[data-shell="table"] .full-sheet .stats-grid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-shell="table"] .full-sheet .stats-grid[data-columns] { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 14px; margin-bottom: 18px; }
+[data-shell="table"] .full-sheet .stats-grid[data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-shell="table"] .full-sheet .stats-grid[data-columns="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+[data-shell="table"] .full-sheet .stats-grid[data-columns="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+[data-shell="table"] .full-sheet .ab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 46px;
+  padding: var(--space-2xs);
+  border: var(--form-line);
+  border-radius: 0;
+  background: none;
+  color: var(--table-ink);
+}
+[data-shell="table"] .full-sheet .ab__label { order: 1; color: inherit; font: 500 12px/14px var(--font-headline); overflow-wrap: anywhere; }
+[data-shell="table"] .full-sheet .ab__value { color: var(--table-value); font: 650 19px/24px var(--font-headline); }
+[data-shell="table"] .full-sheet .ab[data-defence] { border-radius: 0 0 50% 50% / 0 0 var(--space-2xl) var(--space-2xl); }
+[data-shell="table"] .full-sheet button.ab { min-height: 56px; border-radius: 5px; }
+[data-shell="table"] .full-sheet button.ab:hover { background: var(--table-hover); }
+[data-shell="table"] .full-sheet button.ab:focus-visible { outline: 2px solid var(--table-focus); outline-offset: 2px; }
+[data-shell="table"] .full-sheet button.ab .ab__label { order: 0; font-weight: 600; }
+[data-shell="table"] .full-sheet button.ab .ab__mod { color: var(--table-value); font: 650 18px/20px var(--font-headline); }
+[data-shell="table"] .full-sheet button.ab:has(.ab__mod:not(:empty)) { padding-bottom: var(--space-lg); }
+[data-shell="table"] .full-sheet button.ab:has(.ab__mod:not(:empty)) .ab__value {
+  position: absolute;
+  bottom: -9px;
+  min-width: 28px;
+  border: var(--form-line);
+  border-radius: 50%;
+  background: var(--table-chip);
+  font: 600 12px/16px var(--font-headline);
+}
+[data-shell="table"] .full-sheet button.ab .ab__roll-hint { display: none; }
+
+/* A track or a pool: its name, the number to write over, minus and plus. */
+[data-shell="table"] .full-sheet :is(.hp-bar, .narrative-pool) { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 var(--space-md); padding: var(--space-2xs) var(--space-md); border: var(--form-line); }
+[data-shell="table"] .full-sheet .hp-bar__header { flex: 1; align-items: center; gap: var(--space-xs); margin: 0; color: var(--table-ink); font: 500 14px/24px var(--font-headline); white-space: nowrap; }
+[data-shell="table"] .full-sheet :is(.hp-bar__label, .narrative-pool__label) { margin-right: auto; color: inherit; font: 500 14px/24px var(--font-headline); }
+[data-shell="table"] .full-sheet :is(.hp-bar__value, .narrative-pool__value) { color: var(--table-value); font: 650 19px/24px var(--font-headline); }
+[data-shell="table"] .full-sheet .hp-bar__track { display: none; }
+[data-shell="table"] .full-sheet .hp-bar .push-right { margin-left: var(--space-sm); }
+:root:has([data-shell="table"]) .full-sheet .hp-bar input.hp-edit-input:not([type="checkbox"]) { width: 48px; min-height: var(--form-button); padding: 0; font: 650 22px/26px var(--font-headline); }
+:root:has([data-shell="table"]) .full-sheet :is(.hp-bar, .narrative-pool) .dbt.dbt--compact:not(.global-menu__item) {
+  display: grid;
+  place-items: center;
+  width: var(--form-button);
+  min-width: var(--form-button);
+  height: var(--form-button);
+  min-height: var(--form-button);
+  padding: 0;
+  border: var(--form-line);
+  border-radius: 50%;
+  font-size: 17px;
+  text-decoration: none;
+}
+
+/* Boxes to tick, with their rows in line */
+[data-shell="table"] .full-sheet .narrative-track { gap: 0; margin: 0; padding: 0 var(--space-md); }
+[data-shell="table"] .full-sheet .narrative-track > legend:not(.sr-only) { min-width: 76px; }
+[data-shell="table"] .full-sheet .narrative-track__boxes { gap: var(--space-xs) 14px; }
+[data-shell="table"] .full-sheet .narrative-track__box { gap: var(--space-xs); min-height: 28px; }
+[data-shell="table"] .full-sheet input[type="checkbox"] { border-radius: 0; }
+
+/* A printed bar over each part. What is folded away is a ruled line with its name. */
+[data-shell="table"] .full-sheet .section-header {
+  margin: var(--space-xl) 0 var(--space-sm);
+  padding: 0 var(--space-md);
+  background: var(--table-bar);
+  color: var(--table-on-bar);
+  font: 600 13px/22px var(--font-headline);
+}
+[data-shell="table"] .full-sheet .narrative-section { margin: 0 0 var(--space-lg); }
+[data-shell="table"] .full-sheet .narrative-section:has(> .narrative-group) > .section-header { display: none; }
+[data-shell="table"] .full-sheet .narrative-group { margin: 0; }
+[data-shell="table"] .full-sheet .narrative-group > .section-header { margin-bottom: 0; }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full) { border: 0; }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full) > summary.section-header { margin: 0; padding: var(--space-2xs) var(--space-md); color: var(--table-on-bar); }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full):not([open]) > summary.section-header { border-bottom: 1px solid var(--table-rule); background: none; color: var(--table-ink); }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full):not([open]) > summary.section-header:hover { background: var(--table-hover); }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full) > summary.section-header::before { color: inherit; }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full) > summary.section-header:focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .full-sheet :is(.sheet-section-collapsible, .sheet-full) > summary.section-header + * { padding-block: var(--space-md); }
+[data-shell="table"] .full-sheet .sheet-section-collapsible > * > .section-header:first-child:not(summary) { display: none; }
+
+/* Attacks, spells and things to use: one ruled row each. */
+[data-shell="table"] .full-sheet .form-attacks__head,
+:root:has([data-shell="table"]) .full-sheet .form-attacks .dbt:not(.global-menu__item) { display: grid; grid-template-columns: minmax(0, 1fr) 54px 84px 20px; align-items: center; }
+[data-shell="table"] .full-sheet .narrative-group > .row-sm:not(:has(.dbt--ghost)) { display: block; }
+:root:has([data-shell="table"]) .full-sheet .narrative-group > .row-sm .dbt:not(.dbt--ghost) {
+  width: 100%;
+  min-height: var(--form-row);
+  padding: var(--space-2xs) var(--space-md);
+  border: 0;
+  border-bottom: 1px solid var(--table-rule);
+  border-radius: 0;
+  color: var(--table-value);
+  text-align: left;
+  text-decoration: none;
+}
+:root:has([data-shell="table"]) .full-sheet .narrative-group:not(.form-attacks) > .row-sm .dbt:not(.dbt--ghost) { display: flex; justify-content: space-between; }
+:root:has([data-shell="table"]) .full-sheet .narrative-group > .row-sm .dbt:not(.dbt--ghost):disabled { color: var(--table-disabled); }
+[data-shell="table"] .full-sheet .form-attacks svg { width: 19px; height: 19px; color: var(--table-ink); }
+[data-shell="table"] .full-sheet .action-btn__sub { flex: none; color: inherit; font-size: 14px; }
+[data-shell="table"] .full-sheet .action-card { margin: 0; padding: var(--space-xs) var(--space-md); border: 0; border-bottom: 1px solid var(--table-rule); border-radius: 0; background: none; }
+[data-shell="table"] .full-sheet .action-card:hover { background: var(--table-hover); }
+[data-shell="table"] .full-sheet .action-card:focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .full-sheet .action-card__title { color: var(--table-value); font: 600 14px/20px var(--font-headline); }
+[data-shell="table"] .full-sheet .action-card__body { color: var(--table-ink); font-size: 14px; }
+
+/* A condition is a ticked box. */
+[data-shell="table"] .full-sheet .sheet-conditions-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; padding: 0 var(--space-md); }
+[data-shell="table"] .full-sheet .sheet-condition-pill { position: relative; display: block; padding: 0 0 0 23px; border: 0; background: none; color: var(--table-ink); font: 500 14px/25px var(--font-headline); }
+[data-shell="table"] .full-sheet .sheet-condition-pill::before { content: ""; position: absolute; top: 5px; left: 0; width: 13px; height: 13px; border: var(--form-line); }
+[data-shell="table"] .full-sheet .sheet-condition-pill::after { content: ""; position: absolute; top: 1px; left: 5px; width: 5px; height: 12px; border: solid var(--table-value); border-width: 0 2.5px 2.5px 0; rotate: 38deg; }
+
+/* Rows, lists and small print */
+[data-shell="table"] .full-sheet :is(.narrative-list__row, .skill-row, .skill-full-row) { padding: var(--space-xs) var(--space-md); border: 0; border-bottom: 1px solid var(--table-rule); border-radius: 0; background: none; color: var(--table-ink); font-size: 14px; }
+[data-shell="table"] .full-sheet :is(.narrative-list__row[role="button"], .skill-row--roll, .skill-full-row):hover { background: var(--table-hover); }
+[data-shell="table"] .full-sheet .skill-full-row > * { font-size: 14px; }
+[data-shell="table"] .full-sheet :is(.narrative-list__text, .narrative-list__num, .skill-row__bonus, .skill-full-row__bonus) { color: var(--table-value); font-size: 14px; }
+[data-shell="table"] .full-sheet :is(.narrative-list__attr, .narrative-list__qty, .narrative-slots__label, .narrative-track > legend, .narrative-track__box, .npc-control__label, .entity-subtitle) { color: var(--table-ink); font: 500 13px/20px var(--font-headline); }
+[data-shell="table"] .full-sheet :is(.entity-subtitle--none, .narrative-list__empty) { margin: 0; padding: var(--space-2xs) var(--space-md); color: var(--table-ink-2); font: 500 14px/20px var(--font-headline); }
+[data-shell="table"] .full-sheet :is(.item-card, .spell-card) { border: 0; border-bottom: 1px solid var(--table-rule); border-radius: 0; background: none; }
+[data-shell="table"] .full-sheet .npc-control { margin: 0 0 var(--space-lg); padding: 0; border: 0; background: none; }
+[data-shell="table"] .full-sheet .tab-toolbar { padding: 0 32px var(--space-md) 0; border: 0; background: none; }

@@ -15,7 +15,7 @@ beforeAll(() => {
     const base = {
       canvas: null, fillStyle: '', strokeStyle: '',
       getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-      measureText: () => ({ width: 0 }),
+      measureText: (s) => ({ width: String(s ?? '').length * 7 }),
       createLinearGradient: () => ({ addColorStop: () => {} }),
       createRadialGradient: () => ({ addColorStop: () => {} }),
       createPattern: () => ({}),
@@ -48,6 +48,12 @@ describe('speech-bubbles layer', () => {
     expect(api.layer.getChildren().length).toBe(before + 1);
   });
 
+  it('leaves the centring to the pointer of the tag', () => {
+    const api = createSpeechBubblesLayer(makeStage(), null);
+    api.addBubble(100, 100, 'hello');
+    expect(api.layer.getChildren().at(-1).offsetX()).toBe(0);
+  });
+
   it('addBubble is a no-op when body is blank', () => {
     const stage = makeStage();
     const api = createSpeechBubblesLayer(stage, null);
@@ -55,6 +61,20 @@ describe('speech-bubbles layer', () => {
     api.addBubble(100, 100, '   ');
     api.addBubble(100, 100, null);
     expect(api.layer.getChildren().length).toBe(before);
+  });
+
+  it('shows markdown as the text it reads as', () => {
+    const api = createSpeechBubblesLayer(makeStage(), null);
+    api.addBubble(100, 100, 'Sora casts **Web**');
+    expect(api.layer.getChildren().at(-1).find('Text')[0].text()).toBe('Sora casts Web');
+  });
+
+  it.each([5, 395])('keeps a long bubble inside the map at x %i', (x) => {
+    const api = createSpeechBubblesLayer(makeStage(), { state: { map: { width_cells: 10, cell_px: 40 } } });
+    api.addBubble(x, 100, 'Too quiet, says the thief who made them so. Nobody answers.');
+    const label = api.layer.getChildren().at(-1);
+    expect(label.x() - label.width() / 2).toBeGreaterThanOrEqual(0);
+    expect(label.x() + label.width() / 2).toBeLessThanOrEqual(400);
   });
 
   it('long bodies are truncated', () => {

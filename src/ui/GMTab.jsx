@@ -1,6 +1,6 @@
 /**
  * GMTab - GM-only modal panel. Owns sub-navigation across the GM tools
- * (Tables, Clocks, Guides, Environment, Damage Log). Opened from the header `GM` button
+ * (Tables, Clocks, Adventures, Environment, Damage Log). Opened from the header `GM` button
  * via `openGMPanelModal`. Backup lives in Settings, bulk heal and clear
  * conditions in the command palette.
  */
@@ -18,12 +18,13 @@ import { GuidesPanel } from './gm/panels/GuidesPanel.jsx';
 import { EnvironmentPanel } from './gm/panels/EnvironmentPanel.jsx';
 import { DamageLogPanel } from './gm/panels/DamageLogPanel.jsx';
 import { DiceIcon, ClockIcon, BookIcon, EnvironmentIcon, DamageIcon } from './icons/index.jsx';
+import { onTablistKeyDown } from './hooks/use-roving-tabindex.js';
 
 /** @type {Array<{ id: string, label: string, Icon: any, Component: (props: { ui: any, onClose?: () => void }) => any }>} */
 const SUBNAV = [
   { id: 'tables', label: 'Tables', Icon: DiceIcon, Component: TablesPanel },
   { id: 'clocks', label: 'Clocks', Icon: ClockIcon, Component: ClocksPanel },
-  { id: 'guides', label: 'Guides', Icon: BookIcon, Component: GuidesPanel },
+  { id: 'guides', label: 'Adventures', Icon: BookIcon, Component: GuidesPanel },
   { id: 'env', label: 'Environment', Icon: EnvironmentIcon, Component: EnvironmentPanel },
   { id: 'damage', label: 'Damage log', Icon: DamageIcon, Component: DamageLogPanel },
 ];
@@ -32,9 +33,14 @@ function SubNavButton({ entry, active, onClick }) {
   return h(
     'button',
     {
+      id: `gm-tab-${entry.id}`,
+      type: 'button',
+      role: 'tab',
+      tabindex: active ? '0' : '-1',
       class: `dbt dbt--sm gm-subnav__btn${active ? ' gm-subnav__btn--active' : ''}`,
       'data-gm-subnav-id': entry.id,
-      'aria-pressed': String(active),
+      'aria-selected': String(active),
+      'aria-controls': 'gm-tabpanel',
       'aria-label': `Show ${entry.label}`,
       title: entry.label,
       onClick,
@@ -63,8 +69,11 @@ export function PlSplitWarning({ ui }) {
   ]);
 }
 
+/** The section used last, so the next opening starts there. */
+let lastSection = 'tables';
+
 export function GMTab({ ui, onClose }) {
-  const [active, setActive] = useState('tables');
+  const [active, setActive] = useState(lastSection);
 
   if (!ui.state.isGM()) return null;
 
@@ -80,6 +89,7 @@ export function GMTab({ ui, onClose }) {
         'data-gm-subnav': true,
         role: 'tablist',
         'aria-label': 'GM tool sections',
+        onKeyDown: onTablistKeyDown,
         style:
           'display:flex;flex-wrap:wrap;gap:var(--space-xs);padding:var(--space-md);border-bottom:0.5px solid var(--color-border-primary);',
       },
@@ -88,11 +98,11 @@ export function GMTab({ ui, onClose }) {
           key: e.id,
           entry: e,
           active: e.id === active,
-          onClick: () => setActive(e.id),
+          onClick: () => { lastSection = e.id; setActive(e.id); },
         })
       )
     ),
-    h('div', { class: 'gm-tab__body', role: 'tabpanel' }, h(Panel, { ui, onClose })),
+    h('div', { id: 'gm-tabpanel', class: 'gm-tab__body', role: 'tabpanel', 'aria-labelledby': `gm-tab-${entry.id}` }, h(Panel, { ui, onClose })),
   ]);
 }
 

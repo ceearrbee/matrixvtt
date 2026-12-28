@@ -13,6 +13,8 @@
 import { FOG_MODES } from '../utils/ui-constants.js';
 import { fogSignal } from './signals.js';
 import { writeFog } from './fog-store.js';
+import { applySettings } from './syncer-apply.js';
+import { refreshListing } from './campaign-listing.js';
 import { KEYED_COLLECTIONS } from './stateManager-yjs-bridges.js';
 import { EVENT_TYPES } from '../utils/constants.js';
 import { isValidEntry } from '../utils/schemas.js';
@@ -75,7 +77,7 @@ export function importCampaign(state, data) {
     return m;
   };
 
-  state.settings = { ...state.settings, ...data.settings };
+  if (data.settings) applySettings(state, data.settings);
   let skipped = 0;
   for (const field of KEYED_COLLECTIONS) {
     const { kept, skipped: left } = checkedEntries(field, data[field]);
@@ -118,6 +120,7 @@ export async function syncCampaignToMatrix(state, onProgress) {
   const tick = (label) => { step += 1; onProgress?.(step, label); };
 
   await state.updateSettings(state.settings);
+  await refreshListing(state);
   tick('settings');
   await wait();
 

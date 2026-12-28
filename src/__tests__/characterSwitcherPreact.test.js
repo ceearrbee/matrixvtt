@@ -39,6 +39,13 @@ describe('<CharacterSwitcher>', () => {
     expect(host.innerHTML).toBe('');
   });
 
+  it('asks for a choice while none of the characters is chosen', () => {
+    const characters = [['c-a', { name: 'Aria', player_user_id: '@me:s' }], ['c-b', { name: 'Bran', player_user_id: '@me:s' }]];
+    const sel = mount(mkUi({ characters })).querySelector('#char-switcher-select');
+    expect(sel.selectedOptions[0].textContent).toBe('Choose a character');
+    expect(mount(mkUi({ characters, currentId: 'c-a' })).textContent).not.toContain('Choose');
+  });
+
   it('renders a <select> with one <option> per owned character', () => {
     const host = mount(mkUi({
       characters: [

@@ -12,7 +12,7 @@ import { h } from 'preact';
 
 export function EditorModeToggle({ label = '', for: htmlFor = '', chipClass = 'chip' }) {
   const active = chipClass === 'chip' ? 'chip chip--active' : chipClass;
-  return h('div', { class: 'editor-mode-toggle', role: 'tablist', 'aria-label': 'Editor mode' }, [
+  return h('div', { class: 'editor-mode-toggle', role: 'group', 'aria-label': 'Editor mode' }, [
     label && h('label', { for: htmlFor }, label),
     label && h('span', { style: 'flex:1' }),
     h('button', {

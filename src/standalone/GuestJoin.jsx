@@ -1,6 +1,6 @@
 /**
  * "Join as a guest" on the sign-in screen of an invite link. Offered
- * only when an invite is parked; the display name is the one thing a
+ * only when the invite link says the room lets guests in; the display name is the one thing a
  * guest has to give.
  */
 

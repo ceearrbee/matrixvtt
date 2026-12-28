@@ -41,6 +41,7 @@ test.describe('a room with no campaign', () => {
   test('a GM lands in chat and the room receives nothing', async ({ page }) => {
     await openPlainRoom(page);
     await expect(page.locator('.shell[data-ui-mode]')).toBeVisible({ timeout: 15_000 });
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
     await expect(page.locator('.setup-card')).toContainText('You run this room');
     await expect(page.locator('#setup-wizard')).toHaveCount(0);
     await expect(page.locator('#waiting-gm-modal')).toHaveCount(0);
@@ -52,6 +53,7 @@ test.describe('a room with no campaign', () => {
 
   test('Set up a campaign opens the wizard on request', async ({ page }) => {
     await openPlainRoom(page);
+    await page.locator('.room-notice').getByRole('button', { name: 'Got it' }).click();
     await page.locator('.setup-card').getByRole('button', { name: 'Set up a campaign' }).click();
     await expect(page.locator('#setup-wizard')).toBeVisible({ timeout: 15_000 });
   });

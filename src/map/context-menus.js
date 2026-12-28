@@ -9,10 +9,11 @@
  */
 
 import { esc } from '../utils/domHelpers.js';
-import { destinationOf, runTravel } from './actions/pin-travel.js';
+import { destinationMapName, destinationOf, runTravel } from './actions/pin-travel.js';
 import { selectedTokenSignal } from '../state/ui-signals.js';
 import { VTT_EVENTS, ENTITY_TYPES } from '../utils/constants.js';
 import { isTokenHpPublic } from '../utils/token-visibility.js';
+import { actAs } from '../ui/act-as.js';
 
 function closeAnyOpenMenu() {
   document.querySelectorAll('.context-menu').forEach((m) => m.remove());
@@ -126,10 +127,9 @@ export function showMapContextMenu(mr, screenX, screenY, col, row) {
 
 export function showPinContextMenu(mr, pin, screenX, screenY) {
   if (!mr.state.isGM?.()) return null;
-  const destination = destinationOf(mr.state.pins, pin);
   const items = [
-    ...(destination ? [{
-      label: `Move the party to ${destination.label || 'the other map'}`,
+    ...(destinationOf(mr.state.pins, pin) ? [{
+      label: `Move the party to ${destinationMapName(mr.state, pin)}`,
       action: () => runTravel(mr, pin),
     }] : []),
     { label: 'Edit Pin', action: () => mr.showEditPinForm?.(pin) },
@@ -142,7 +142,7 @@ export function showPinContextMenu(mr, pin, screenX, screenY) {
 }
 
 /**
- * Slim token menu (<=7 items). Damage, heal, and conditions live on
+ * Slim token menu (<=10 items). Damage, heal, and conditions live on
  * the token action bar, which appears because opening this menu also
  * selects the token; the menu keeps the less frequent structure and
  * lifecycle actions.
@@ -210,6 +210,7 @@ export function showTokenContextMenu(mr, token, screenX, screenY, { above = null
   });
 
   if (isGM) {
+    items.push({ label: 'Act as', action: () => actAs(ui, token.id) });
     const inOrder = mr.state.initiative?.order?.some((e) => e.token_id === token.id);
     items.push(inOrder
       ? { label: 'Remove from Initiative', action: () => ui?.removeFromInitiative?.(token.id) }

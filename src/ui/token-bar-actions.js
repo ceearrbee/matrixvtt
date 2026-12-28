@@ -10,10 +10,10 @@
  * answer.
  */
 
-import { actAs } from './act-as.js';
 import { VTT_EVENTS } from '../utils/constants.js';
+import { pendingPlacementSignal } from '../state/signals.js';
 
-export function buildTokenBarActions({ isGM, isOwner, token, selectionSize = 1 }) {
+export function buildTokenBarActions({ isGM, isOwner, token, canMove = false, selectionSize = 1 }) {
   if (selectionSize > 1) return buildGroupActions({ isGM, count: selectionSize });
   const actions = [{
     id: 'sheet',
@@ -23,25 +23,23 @@ export function buildTokenBarActions({ isGM, isOwner, token, selectionSize = 1 }
       void ui;
     },
   }];
+  if (canMove) {
+    actions.push({ id: 'move', label: 'Move', run: () => { pendingPlacementSignal.value = { kind: 'move-token', tokenId: token.id, name: token.name }; } });
+  }
   if (isGM || isOwner) {
     actions.push(
       { id: 'edit', label: 'Edit token', run: (ui) => ui.showTokenForm?.(token.id) },
       { id: 'damage', label: 'Damage', run: (ui) => ui.mapRenderer?.showDamageDialog?.(token.id, 'damage') },
       { id: 'heal', label: 'Heal', run: (ui) => ui.mapRenderer?.showDamageDialog?.(token.id, 'heal') },
+      { id: 'condition', label: 'Condition', run: (ui) => ui.mapRenderer?.showConditionDialog?.(token.id) },
     );
   }
   if (isGM) {
-    actions.push(
-      { id: 'condition', label: 'Condition', run: (ui) => ui.mapRenderer?.showConditionDialog?.(token.id) },
-      {
-        id: 'hide',
-        label: token.visible === false ? 'Show' : 'Hide',
-        run: (ui) => ui.mapRenderer?.toggleTokenVisibility?.(token.id),
-      },
-      { id: 'act-as', label: 'Act as', run: (ui) => actAs(ui, token.id) },
-      // The renderer's remove path asks for confirmation itself.
-      { id: 'remove', label: 'Remove', danger: true, run: (ui) => ui.mapRenderer?.removeToken?.(token.id) },
-    );
+    actions.push({
+      id: 'hide',
+      label: token.visible === false ? 'Show' : 'Hide',
+      run: (ui) => ui.mapRenderer?.toggleTokenVisibility?.(token.id),
+    });
   }
   return actions;
 }

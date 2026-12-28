@@ -28,6 +28,13 @@ describe('placePopover', () => {
     expect(p.left).toBeGreaterThan(0);
   });
 
+  it('takes a tall anchor at its foot, so what lies under it stays free', () => {
+    const p = placePopover(rect(0, 50, 390, 300), size, view);
+    expect(p.placement).toBe('inside');
+    expect(p.top + size.height).toBeLessThan(350);
+    expect(p.top).toBeGreaterThan(150);
+  });
+
   it('keeps the popover inside the viewport horizontally', () => {
     const p = placePopover(rect(900, 20, 90, 40), size, view);
     expect(p.left + size.width).toBeLessThanOrEqual(view.width);

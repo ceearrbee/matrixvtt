@@ -46,10 +46,10 @@ function Ownership({ ui, character, isGM, myUserId }) {
 
   let claimBlock = null;
   if ((mine || isGM) && claimed) {
-    claimBlock = h('div', { class: 'section-header' }, [
-      mine ? 'Your character' : `Claimed by ${claimed}`,
+    claimBlock = h('div', { class: 'section-header section-header--split' }, [
+      h('span', null, mine ? 'Your character' : `Claimed by ${claimed}`),
       h('button', {
-        class: 'dbt dbt--sm', style: 'float:right;font-size:var(--font-size-xs);',
+        class: 'dbt dbt--sm', style: 'font-size:var(--font-size-xs);',
         'aria-label': 'Release character', title: 'Release character ownership',
         onClick: () => ui.unclaimCharacter(character.id),
       }, 'Release'),
@@ -104,15 +104,17 @@ export function CharacterSheet({ ui }) {
     h(SheetHeader, {
       variant: 'pc',
       name: character.name,
-      subtitle: `${character.class_level ?? ''} · ${character.species ?? ''}`,
+      facts: [{ label: 'Class and level', value: character.class_level }, { label: 'Species', value: character.species }],
       imageUrl: character.image_url,
       actions: [
-        h(ActAsButton, { ui, sheetId: character.id }),
         isUnowned(character) && !isGM && h('button', {
           class: 'dbt dbt--sm btn-primary',
           'aria-label': 'Claim this character', title: 'Claim character to take ownership',
           onClick: () => ui.claimCharacter(character.id),
-        }, [h(PersonIcon, {}), ' Claim']),
+        }, [h(PersonIcon, {}), 'Claim']),
+        isGM && !isUnowned(character) && h('button', {
+          class: 'dbt dbt--sm', title: `Ask ${character.name} for a roll`, onClick: () => ui.askForRoll(character.id),
+        }, 'Ask for a roll'),
         canEdit && systemConfig?.rest_label && h('button', {
           class: 'dbt dbt--sm', title: 'Restore what this system refills at rest',
           onClick: () => ui.applyRest(),
@@ -120,11 +122,14 @@ export function CharacterSheet({ ui }) {
         canEdit && h('button', {
           class: 'dbt dbt--sm', 'aria-label': 'Edit character', title: 'Edit character',
           onClick: () => ui.showEditCharacterForm(character.id),
-        }, [h(EditIcon, {}), ' Edit']),
+        }, [h(EditIcon, {}), 'Edit']),
         isGM && !ui.state.hasTokenForSheet(character.id) && h('button', {
           class: 'dbt dbt--sm', 'aria-label': 'Place on map', title: 'Place token on map',
           onClick: () => ui.placeSheetOnMap(character.id, ENTITY_TYPES.PC),
-        }, [h(MapsIcon, {}), ' Place']),
+        }, [h(MapsIcon, {}), 'Place']),
+      ],
+      more: [
+        h(ActAsButton, { ui, sheetId: character.id }),
         canEdit && h(SaveToLibraryButton, {
           ui, kind: LIBRARY_KIND.CHARACTER, entity: character, compact: false, label: 'Library',
         }),

@@ -32,6 +32,7 @@ const {
   activeMapIdSignal, initiativeSignal, tokensSignal, charactersSignal, pendingKnocksSignal, roomAccessSignal, fogSignal,
 } = await import('../state/signals.js');
 const { activeChannelSignal, syncOkSignal, notebookPageSignal } = await import('../state/ui-signals.js');
+const { switchTab } = await import('../ui/tab-navigation.js');
 const { isTokenVisibleToPlayer } = await import('../state/reader.js');
 const { CHANNEL_KEYS } = await import('../utils/constants.js');
 const { FOG_MODES } = await import('../utils/ui-constants.js');
@@ -98,10 +99,12 @@ describe('Table look', () => {
     expect(q(container, '#main-content')).toBe(q(container, '.notebook'));
   });
 
-  it('puts the map in the middle, with its tools in the edge folder and the book at the side', () => {
-    const { container } = mount({ map: MAP });
+  it('puts the map in the middle, with the shelf at the left and the book at the side', () => {
+    const { container } = mount({ map: MAP, isGM: true });
     expect(q(container, '[data-stub="map"]').dataset.bare).toBe('true');
-    expect(q(container, '.edge-folder [role="tabpanel"]')).not.toBeNull();
+    expect(q(container, '.table-tool-tray')).toBeNull();
+    expect(q(container, '.shelf [data-thing="tools"]')).not.toBeNull();
+    expect(q(container, '.map-tray')).toBeNull();
     expect(q(container, '.table-rail')).toBeNull();
     expect(q(container, '.notebook').dataset.open).toBe('false');
   });
@@ -121,13 +124,14 @@ describe('Table look', () => {
     const { container, getAllByRole } = mount({ map: MAP, isGM: true, fighting: true });
     expect(q(container, '[data-stub="composer"]').dataset.dice).toBe('false');
     expect(container.querySelectorAll('.dice-tray')).toHaveLength(1);
-    expect(getAllByRole('button', { name: /^End (the )?turn/ })).toHaveLength(1);
+    expect(getAllByRole('button', { name: 'Next turn' })).toHaveLength(1);
   });
 
   it('opens the full sheet on request, not on arrival', () => {
     const { container, ui } = mount({ map: MAP });
+    ui.state.getCurrentCharacter = () => ({ id: 'c-1' });
     expect(q(container, '[data-stub="companion"]')).toBeNull();
-    act(() => ui.switchTab('sheet'));
+    act(() => switchTab(ui, 'sheet'));
     expect(q(container, '[data-stub="companion"]')).not.toBeNull();
   });
 
@@ -141,18 +145,17 @@ describe('fight controls', () => {
   beforeEach(reset);
   afterEach(reset);
 
-  it('start from the Fight tab of the folder, not from the turn cards', () => {
+  it('start where the turn button lies during a fight', () => {
     const { container, getByRole } = mount({ map: MAP, isGM: true });
     expect(q(container, '.turn-cards #start-combat-btn')).toBeNull();
-    fireEvent.click(getByRole('tab', { name: 'Fight' }));
-    expect(q(container, '.edge-folder #start-combat-btn')).not.toBeNull();
+    expect(getByRole('button', { name: 'Start combat' }).closest('.dice-row')).not.toBeNull();
   });
 
-  it('leave the turn cards to the Fight tab while a fight is on', () => {
+  it('leave Previous turn and End combat to the menu beside Next turn', () => {
     const { container, getByRole } = mount({ map: MAP, isGM: true, fighting: true });
     expect(q(container, '.combat-init-strip__actions')).toBeNull();
-    fireEvent.click(getByRole('tab', { name: 'Fight' }));
-    expect(getByRole('button', { name: 'Previous turn' })).toBeTruthy();
+    fireEvent.click(getByRole('button', { name: 'Fight controls' }));
+    expect(getByRole('menuitem', { name: /^Previous turn/ })).toBeTruthy();
   });
 });
 
@@ -219,8 +222,8 @@ describe('turn cards', () => {
       ['b', { id: 'b', name: 'Kess' }],
     ]);
     const { container } = mount();
-    const cards = [...container.querySelectorAll('.party-card')].map((c) => c.textContent);
-    expect(cards[0]).toContain('9 / 12');
+    const cards = [...container.querySelectorAll('.party-cards .name-card')].map((c) => c.textContent);
+    expect(cards[0]).toContain('9/12');
     expect(cards[1]).toMatch(/Kess$/);
   });
 

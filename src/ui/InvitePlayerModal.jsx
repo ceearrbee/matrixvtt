@@ -12,7 +12,7 @@ import { MODAL_WIDTHS } from '../utils/ui-constants.js';
 import { JOIN_RULE } from '../utils/join-rules.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
 import { describeNetworkError } from '../utils/errorHandling.js';
-import { buildShareMessage, roomInviteLinks } from './invite-link.js';
+import { appJoinLink, buildShareMessage, roomInviteLinks } from './invite-link.js';
 import { setupInviteOpenSignal } from './arrival-queue.js';
 import { describeInviteError, guestAccessFrom, isValidMatrixUserId, joinRuleFrom } from './invite-player.js';
 import { Field } from './form-kit/Field.jsx';
@@ -97,7 +97,7 @@ function InviteBody({ ui, close }) {
     setSending(true);
     try {
       await retryOnRateLimit(() => ui.widgetManager.inviteUser(userId));
-      ui._toast?.(`Invited ${userId}. They will see the invite in their client.`, 'success');
+      ui._toast?.(`Invited ${userId}. They will see the invite in Matrix or here.`, 'success');
       close();
     } catch (err) {
       setError(describeInviteError(err));
@@ -133,6 +133,7 @@ function InviteBody({ ui, close }) {
     try {
       await retryOnRateLimit(() => ui.widgetManager.setGuestAccess(enabled));
       setGuestsOn(enabled);
+      setLinks((l) => l && { ...l, playerLink: appJoinLink(l.target, l.via, { guests: enabled }) });
       setJoinRule(enabled ? JOIN_RULE.PUBLIC : JOIN_RULE.KNOCK);
       ui._toast?.(enabled ? 'Guests can now join with just a name.' : 'Guests can no longer join.', 'success');
     } catch (err) {

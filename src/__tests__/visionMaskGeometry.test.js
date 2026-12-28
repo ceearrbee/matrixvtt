@@ -98,6 +98,23 @@ describe('vision mask geometry', () => {
     expect(painted.get(farAway)).toBe(DARK);
   });
 
+  it('keeps the cell of the own token out of the dark, and only that cell', () => {
+    const mine = { id: 't2', map_id: 'm1', col: 15, row: 15, owner_user_id: '@me:x' };
+    const theirs = { id: 't3', map_id: 'm1', col: 15, row: 10, owner_user_id: '@gm:x' };
+    const own = [620, 620];
+    const beside = [580, 620];
+    const other = [620, 420];
+    const { ctx, painted } = samplingCtx([own, beside, other]);
+    const mr = mrWith({ tokens: [{ ...token, map_id: 'm1' }, mine, theirs] });
+    mr.state.activeMapId = 'm1';
+
+    paintVision(ctx, mr);
+
+    expect(painted.get(own)).toBeNull();
+    expect(painted.get(beside)).toBe(DARK);
+    expect(painted.get(other)).toBe(DARK);
+  });
+
   it('lights the overlap of two vision circles', () => {
     const overlap = [260, 220];
     const second = { id: 't2', x: 300, y: 220, vision_radius: 10 };

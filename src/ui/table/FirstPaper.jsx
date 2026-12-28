@@ -1,8 +1,8 @@
-/** The GM's first paper while nothing is selected: begin in the book, invite, then play. */
+/** What a GM without players does first: begin in the book, then invite. */
 import { h } from 'preact';
 import { roomMembersSignal } from '../../state/signals.js';
 import { logVersionSignal } from '../../state/ui-signals.js';
-import { LOG_KINDS, TABS } from '../../utils/constants.js';
+import { LOG_KINDS } from '../../utils/constants.js';
 import { STARTER_SCENE } from '../../content/starter-scene.js';
 import { sendPlainChatMessage } from '../chat-send.js';
 import { showInvitePlayerModal } from '../InvitePlayerModal.jsx';
@@ -15,21 +15,21 @@ export function FirstPaper({ ui }) {
     wrote: (ui.activityLog ?? []).some((e) => e.kind === LOG_KINDS.CHAT && e.sender === me),
     memberCount: ui.state.roomMembers?.length ?? 0,
   });
-  const paper = (title, text, label, run, primary = true) => h('section', { class: 'sheet-card table-paper', 'aria-label': title ?? 'Sheet' }, [
-    title && h('h2', { class: 'gm-paper__title' }, title),
+  const invite = ['Invite players', () => showInvitePlayerModal(ui)];
+  const paper = (title, text, ...buttons) => h('section', { class: 'first-paper', 'aria-label': title }, [
+    h('h2', { class: 'gm-paper__title' }, title),
     h('p', { class: 'sheet-card__empty' }, text),
-    h('button', { type: 'button', class: `dbt${primary ? ' btn-primary' : ''}`, onClick: run }, label),
+    h('div', { class: 'row-md row--wrap' }, buttons.map(([label, run], i) => h('button', {
+      key: label, type: 'button', class: i === 0 ? 'dbt btn-primary' : 'dbt', onClick: run,
+    }, label))),
   ]);
 
   if (step === 'begin') {
-    return paper('Begin in the book', 'Write how it starts. A map can wait until you need one.', 'Use a sample opening',
-      () => sendPlainChatMessage(ui, STARTER_SCENE.handout.content));
+    return paper('Begin in the book', 'Write how it starts. A map can wait until you need one.',
+      ['Use a sample opening', () => sendPlainChatMessage(ui, STARTER_SCENE.handout.content)], invite);
   }
   if (step === 'invite') {
-    return paper('Invite your players', 'They read the story so far when they join.', 'Invite players', () => showInvitePlayerModal(ui));
+    return paper('Invite your players', 'They read the story so far when they join.', invite);
   }
-  const next = ui.state.map
-    ? 'Select a token to read its sheet here.'
-    : 'When you need a map, put one down from the next paper.';
-  return paper(null, next, 'Party and NPCs', () => ui.switchTab(TABS.PARTY), false);
+  return null;
 }

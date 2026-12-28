@@ -15,6 +15,7 @@ import { clearRecentSessionsForUser, loadRecentSessions } from './sessionStore.j
 import { confirmed } from '../ui/confirm-dialogs.jsx';
 import { parseRoomTarget } from './room-target.js';
 import { getGameSystemPresets, DEFAULT_RULESET_SLUG } from '../state/rulesets.js';
+import { consumePendingInvite, loadPendingInvite } from './pending-invite.js';
 import { RulesetCards } from '../ui/RulesetCards.jsx';
 import { Field } from '../ui/form-kit/Field.jsx';
 import { StarterSceneCheckbox } from '../ui/StarterSceneCheckbox.jsx';
@@ -56,6 +57,8 @@ export function DiscoveryScreen({ app }) {
     await confirmAndEnterRoom(app, parsed.target, parsed.target, false, parsed.via);
   };
 
+  const [invite] = useState(loadPendingInvite);
+  const { opening: continuing, run: onContinue } = useOpening(() => consumePendingInvite(app), (err) => reportOpenError(app, err));
   const { opening, run: onNewSession } = useOpening(openNewSession, (err) => reportOpenError(app, err));
 
   const onCreateRoom = () => {
@@ -80,6 +83,11 @@ export function DiscoveryScreen({ app }) {
 
     h('div', { id: 'discovery-error', class: 'auth-error', role: 'alert' }),
     h('div', { id: 'discovery-notice', class: 'auth-notice', role: 'status' }),
+
+    invite && h('div', { id: 'continue-invite', class: 'auth-notice visible' }, [
+      h('span', null, 'You opened an invite link and have not joined yet. '),
+      h('button', { type: 'button', class: 'dbt dbt--sm', disabled: continuing, onClick: onContinue }, 'Continue to the campaign'),
+    ]),
 
     h('div', { class: 'section-heading', id: 'invites-heading', style: 'display:none' }, 'Pending invites'),
     h('div', { id: 'invites-list' }),

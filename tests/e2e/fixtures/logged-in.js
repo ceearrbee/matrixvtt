@@ -51,7 +51,7 @@ const COLLECTION_BY_EVENT_TYPE = {
  * keeps the existing `SEED_INITIAL_STATE` shape as the fixture API
  * while routing through the production load path.
  */
-function buildYjsSnapshotBase64(initialState) {
+export function buildYjsSnapshotBase64(initialState) {
   const doc = new Y.Doc();
   for (const evt of initialState) {
     const route = COLLECTION_BY_EVENT_TYPE[evt.type];
@@ -80,7 +80,7 @@ const SEED_ACTIVE_ROOM = {
 // open. The render-policy opens the wizard when `noMap` is true or
 // when `_forceWizard && residual === 0`. Seeding a map + settings event
 // with the test user as a GM gives us a "live campaign" room.
-const SEED_INITIAL_STATE = [
+export const SEED_INITIAL_STATE = [
   // isGM reads m.room.power_levels, not gm_user_ids; the test user is
   // the room creator (PL 100), as createRoom would set up.
   {

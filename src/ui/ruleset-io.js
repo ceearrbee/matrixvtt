@@ -4,6 +4,7 @@
 
 import { validateRuleset } from '../engine/validateRuleset.js';
 import { describeError } from '../utils/errorHandling.js';
+import { refreshListing } from '../state/campaign-listing.js';
 
 export function exportRuleset(ui) {
   const systemConfig = ui.state.settings.systemConfig;
@@ -41,6 +42,7 @@ export async function applyRulesetConfig(ui, system, systemConfig) {
 
   const settings = { ...ui.state.settings, system, systemConfig };
   await ui.state.updateSettings(settings);
+  await refreshListing(ui.state);
   ui._toast(`Ruleset "${systemConfig.name || system}" applied`, 'success');
   return true;
 }

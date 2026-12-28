@@ -16,6 +16,9 @@ import { ConnectionLost } from '../ui/ConnectionLost.jsx';
 import { MatrixClient } from '../client/MatrixClient.js';
 import { confirmed, confirmTyped } from '../ui/confirm-dialogs.jsx';
 import { promptKnock } from './KnockDialog.jsx';
+import {
+  clearKnockedRoom, loadKnockedRoom, saveKnockedRoom, settlePendingInvite,
+} from './pending-invite.js';
 import { DEFAULT_RULESET_SLUG } from '../state/rulesets.js';
 import { DEFAULTS, EVENT_TYPES } from '../utils/constants.js';
 import { retryOnRateLimit } from '../utils/matrixRetry.js';
@@ -62,7 +65,7 @@ export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = fals
     // Permanent failure path: clear activeRoom so reload doesn't loop
     // on a dead room, then route to discovery.
     saveActiveRoom(null);
-    const knock = code === 'M_FORBIDDEN' ? await _tryKnock(app, roomIdOrAlias, roomName) : null;
+    const knock = code === 'M_FORBIDDEN' ? await _tryKnock(app, roomIdOrAlias, roomName, via) : null;
     if (knock === 'sent') {
       app.showScreen('knock-wait');
       return;
@@ -71,12 +74,13 @@ export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = fals
       app.showScreen('discovery');
       return;
     }
-    const msg = _describeJoinError(err, roomIdOrAlias);
     app.appLog.add('error', `✗ join failed: ${err.message}`);
     app.showScreen('discovery');
-    app.setError('discovery-error', msg);
+    app.setError('discovery-error', describeAuthError(err, { context: 'join' }), err.message);
     return;
   }
+  settlePendingInvite(roomIdOrAlias, roomId);
+  if (loadKnockedRoom(app.auth.userId)?.roomId === roomId) clearKnockedRoom();
 
   const access = await roomAccessFor(app.auth.client, roomId);
   if (access.encrypted) {
@@ -111,14 +115,16 @@ export async function enterRoom(app, roomIdOrAlias, roomName, forceWizard = fals
  *
  * @returns {Promise<'sent' | 'failed' | null>}
  */
-async function _tryKnock(app, idOrAlias, roomName) {
+async function _tryKnock(app, idOrAlias, roomName, via) {
   const { ok, reason } = await promptKnock();
   if (!ok) return null;
   try {
     const roomId = await app.auth.client.knockRoom(idOrAlias, reason);
     app.appLog.add('info', `✓ knock sent to ${idOrAlias}`);
     app.setError('discovery-error', '');
-    app.knockedRoom = { roomId: roomId || idOrAlias, name: roomName, target: idOrAlias };
+    app.knockedRoom = { roomId: roomId || idOrAlias, name: roomName, target: idOrAlias, via };
+    saveKnockedRoom({ ...app.knockedRoom, userId: app.auth.userId });
+    settlePendingInvite(idOrAlias);
     return 'sent';
   } catch (err) {
     const code = err?.errcode || err?.data?.errcode;
@@ -134,10 +140,6 @@ async function _tryKnock(app, idOrAlias, roomName) {
 function _forgetRoomAndReload(app) {
   saveActiveRoom(null);
   app.win.location.reload();
-}
-
-function _describeJoinError(err, idOrAlias) {
-  return describeAuthError(err, { context: 'join', target: idOrAlias });
 }
 
 export async function startVTT(app, session, forceWizard = false) {

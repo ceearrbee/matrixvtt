@@ -360,6 +360,15 @@ describe('room methods', () => {
     await expect(client.getRoomName('!r:s')).resolves.toBe('Cool Room');
   });
 
+  it('getRoomName asks for the public summary of a closed room when it gets servers', async () => {
+    const { client, sdk } = makeClient();
+    sdk.getStateEvent.mockRejectedValue(new Error('forbidden'));
+    sdk.getRoomSummary = vi.fn().mockResolvedValueOnce({ name: 'The Keep' }).mockRejectedValueOnce(new Error('unknown'));
+    await expect(client.getRoomName('!r:s', ['s'])).resolves.toBe('The Keep');
+    expect(sdk.getRoomSummary).toHaveBeenCalledWith('!r:s', ['s']);
+    await expect(client.getRoomName('!r:s', ['s'])).resolves.toBe('!r:s');
+  });
+
   it('getRoomName falls back to roomId when the SDK throws', async () => {
     const { client, sdk } = makeClient();
     sdk.getStateEvent.mockRejectedValueOnce(new Error('forbidden'));

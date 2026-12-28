@@ -1,8 +1,10 @@
 import { TABS, ENTITY_TYPES } from '../utils/constants.js';
-import { activeTabSignal, tabManuallyChosenSignal } from '../state/ui-signals.js';
+import { activeTabSignal, tabManuallyChosenSignal, companionCollapsedSignal, fullSheetOpenSignal } from '../state/ui-signals.js';
 
 export function switchTab(ui, tabName) {
   tabManuallyChosenSignal.value = true;
+  companionCollapsedSignal.value = false;
+  fullSheetOpenSignal.value = true;
   // Read from the signal (the source of truth) rather than the
   // _currentTab cache so a desync can't silently drop the write.
   if (activeTabSignal.value === tabName) return;

@@ -107,17 +107,7 @@ describe('Header structure', () => {
     expect(document.getElementById('new-entity-btn')).toBeNull();
   });
 
-  it('renders the mobile drawer toggles when callbacks are provided', () => {
-    const { container } = render(h(Header, {
-      ui: makeUi(),
-      onToggleChannels: () => {},
-      onToggleSheet: () => {},
-    }));
-    expect(container.querySelector('.shell__mobile-toggle--channels')).not.toBeNull();
-    expect(container.querySelector('.shell__mobile-toggle--sheet')).not.toBeNull();
-  });
-
-  it('omits the mobile toggles when no callbacks are provided', () => {
+  it('does not render removed legacy mobile drawer toggles', () => {
     const { container } = render(h(Header, { ui: makeUi() }));
     expect(container.querySelector('.shell__mobile-toggle')).toBeNull();
   });

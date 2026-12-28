@@ -8,7 +8,7 @@ import { esc } from '../utils/domHelpers.js';
 import { LOG_KINDS, VTT_EVENTS } from '../utils/constants.js';
 import { logger } from '../utils/logger.js';
 import { rollVisibilitySignal } from '../state/ui-signals.js';
-import { settleRoll } from '../engine/outcomes.js';
+import { checkResult, settleRoll } from '../engine/outcomes.js';
 
 /**
  * The composer's `mod` field, as a number. The single reader of that
@@ -23,6 +23,15 @@ export function currentDiceModifier() {
 }
 
 /**
+ * The typed modifier for a check or attack rolled with `template`, and its
+ * name for the result. Zero when the template has no place for a bonus.
+ */
+export function typedModifier(template) {
+  const value = /\{(bonus|mod)\}/.test(template) ? currentDiceModifier() : 0;
+  return { value, name: value ? `mod ${value > 0 ? '+' : ''}${value}` : '' };
+}
+
+/**
  * Roll `dice` with the composer's modifier: a face ("d20") or notation
  * ("4dF"). Without it, the face the strip shows as active.
  */
@@ -34,20 +43,32 @@ export function handleDiceRoll(ui, dice = '') {
   fireFormulaRoll(ui, expandFormula(ui, `${diceType}+{mod}`, { mod }), '');
 }
 
-export function rollAttributeCheck(ui, label, value, character = ui?.state?.getCurrentCharacter?.(), note = '') {
+/** `asked` holds the GM's request this check answers, as `fireFormulaRoll` takes it. */
+export function rollAttributeCheck(ui, label, value, character = ui?.state?.getCurrentCharacter?.(), note = '', asked = {}) {
   const baseMod = ui._calcModifier(value) ?? 0;
-  const { extra, sources } = consumePendingModifiers(ui, character);
+  const template = getRollFormula(ui, 'attribute');
+  const { extra, sources } = extraModifiers(ui, character, template);
   const mod = baseMod + extra;
-  const formula = expandFormula(ui, getRollFormula(ui, 'attribute'), { bonus: mod, mod, score: value });
-  fireFormulaRoll(ui, formula, formatRollLabel(`${label} check`, sources), { characterId: character?.id, note });
+  const formula = expandFormula(ui, template, { bonus: mod, mod, score: value });
+  fireFormulaRoll(ui, formula, formatRollLabel(`${label} check`, sources), { characterId: character?.id, note, ...asked });
 }
 
-export function rollSkillCheck(ui, skill, bonus, character = ui?.state?.getCurrentCharacter?.(), note = '') {
-  const { extra, sources } = consumePendingModifiers(ui, character);
+export function rollSkillCheck(ui, skill, bonus, character = ui?.state?.getCurrentCharacter?.(), note = '', asked = {}) {
+  const template = getRollFormula(ui, 'skill');
+  const { extra, sources } = extraModifiers(ui, character, template);
   const total = bonus + extra;
-  const formula = expandFormula(ui, getRollFormula(ui, 'skill'), { bonus: total, mod: total, score: total });
+  const formula = expandFormula(ui, template, { bonus: total, mod: total, score: total });
   const texts = ui.state?.settings?.systemConfig?.skills?.find((s) => s.label === skill)?.results;
-  fireFormulaRoll(ui, formula, formatRollLabel(skill.replace(/_/g, ' ') + ' check', sources), { characterId: character?.id, note, texts });
+  fireFormulaRoll(ui, formula, formatRollLabel(skill.replace(/_/g, ' ') + ' check', sources), { characterId: character?.id, note, texts, ...asked });
+}
+
+/** `label` names the save, as in "Dexterity save". */
+export function rollSave(ui, label, value, character, note = '', asked = {}) {
+  const template = getRollFormula(ui, 'save');
+  const { extra, sources } = extraModifiers(ui, character, template);
+  const bonus = value + extra;
+  const formula = expandFormula(ui, template, { bonus, mod: bonus, score: bonus });
+  fireFormulaRoll(ui, formula, formatRollLabel(label, sources), { characterId: character?.id, note, ...asked });
 }
 
 /**
@@ -64,6 +85,13 @@ function consumePendingModifiers(ui, character) {
   const sources = stack.map((m) => m?.source).filter(Boolean);
   ui?.patchEntity?.(character.id, { pending_modifiers: [] });
   return { extra, sources };
+}
+
+/** What a check adds to its own bonus: the waiting modifiers and the typed one. */
+function extraModifiers(ui, character, template) {
+  const { extra, sources } = consumePendingModifiers(ui, character);
+  const typed = typedModifier(template);
+  return { extra: extra + typed.value, sources: [...sources, typed.name].filter(Boolean) };
 }
 
 function formatRollLabel(base, sources) {
@@ -137,14 +165,18 @@ export function expandFormula(ui, template, ctx) {
  * A check's result under the ruleset. `total` is the one that counts, which
  * a reroll or a point spent later can change.
  */
-function judgeCheck(ui, check, label, result) {
-  const { best, texts, note, spent } = check;
-  const { total, stands, outcome } = settleRoll(ui.state?.settings?.systemConfig, { total: result.result, rolls: result.rolls }, best);
+function judgeCheck(ui, check, label, result, visibility) {
+  const { best, texts, note, spent, request } = check;
+  const ruleset = ui.state?.settings?.systemConfig;
+  const { total, stands, outcome } = settleRoll(ruleset, { total: result.result, rolls: result.rolls }, best);
   const shown = check.unjudged && !outcome?.final ? null : outcome;
+  // A quiet roll does not tell the others how it went.
+  const asked = request && visibility === 'public' ? checkResult(ruleset, total, { target: request.target, outcome }) : '';
+  const stake = asked === 'failure' && request.stake && `At stake: ${request.stake}.`;
   const change = best !== undefined && (stands ? `the total stays ${total}` : `the new total is ${total}`);
   return {
-    label: [label, spent, shown && shown.label.charAt(0).toLowerCase() + shown.label.slice(1), change, note].filter(Boolean).join(', '),
-    text: shown ? texts?.[shown.key] : undefined,
+    label: [label, spent, shown ? shown.label.charAt(0).toLowerCase() + shown.label.slice(1) : asked, change, note].filter(Boolean).join(', '),
+    text: [shown && texts?.[shown.key], stake].filter(Boolean).join(' '),
     check: { ...check, label, total, final: outcome?.final === true },
   };
 }
@@ -155,10 +187,12 @@ function judgeCheck(ui, check, label, result) {
  * @param {string} formula
  * @param {string} label
  * @param {{ characterId?: string, note?: string, texts?: Record<string, string>, unjudged?: boolean,
- *   best?: number, spent?: string, visibility?: string }} [check] set for a character's check.
+ *   best?: number, spent?: string, visibility?: string, request?: Record<string, any> }} [check] set for a character's check.
  *   `unjudged` means the target is not known; `best` and `spent` belong to a reroll.
+ *   `request` is the GM's request that this roll answers.
+ * @param {string} [characterId] who the roll is for, when that is not the selected character
  */
-export function fireFormulaRoll(ui, formula, label, check = undefined) {
+export function fireFormulaRoll(ui, formula, label, check = undefined, characterId = undefined) {
   let result;
   try {
     result = ui.diceRoller.roll(formula);
@@ -168,17 +202,29 @@ export function fireFormulaRoll(ui, formula, label, check = undefined) {
     return false;
   }
   ui._lastRolledFormula = formula;
+  const visibility = check?.visibility ?? rollVisibilitySignal.value;
   window.dispatchEvent(new CustomEvent(VTT_EVENTS.DICE_ROLL_RESULT, {
     detail: {
       expression: `${result.formula}`,
       results: result.rolls,
       modifiers: result.modifier,
       total: result.result,
-      visibility: check?.visibility ?? rollVisibilitySignal.value,
-      ...(check ? judgeCheck(ui, check, label, result) : { label }),
+      visibility,
+      characterId,
+      ...(check ? judgeCheck(ui, check, label, result, visibility) : { label }),
     }
   }));
   return true;
+}
+
+/** Rolls for a character through the normal dice path (log, chat, tray) and gives the total, or null when the formula is no good. */
+export function rollTotal(ui, formula, label, characterId) {
+  let total = null;
+  const grab = (e) => { total = e.detail.total; };
+  window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, grab);
+  fireFormulaRoll(ui, formula, label, undefined, characterId);
+  window.removeEventListener(VTT_EVENTS.DICE_ROLL_RESULT, grab);
+  return total;
 }
 
 /**

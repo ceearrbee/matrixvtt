@@ -4,17 +4,18 @@
 
 import { useEffect } from 'preact/hooks';
 import { tinykeys } from 'tinykeys';
-import { showKeyboardHelp } from './keyboard-help.js';
 import { showCommandPalette } from './command-palette.js';
-import { cycleTokenId, announceTokenSelection } from '../map/token-cycle.js';
+import { cycleTokenId, describeToken } from '../map/token-cycle.js';
 import { setFocusMode } from './ui-mode.js';
-import { focusModeSignal } from '../state/ui-signals.js';
+import { activeMapToolSignal, focusModeSignal } from '../state/ui-signals.js';
 import { tableLookOn } from './look.js';
 import { closeOpenDrawer } from './close-drawer.js';
 import { isTypingTarget } from './is-typing-target.js';
 import { getAccessibilitySettings } from './settings-helpers.js';
+import { announce } from './notifications.js';
 import { cancelOneShotMapMode } from '../map/one-shot-mode.js';
 import { syncActiveMapTool } from '../map/tool-groups.js';
+import { isAreaLocked } from './guides/guide-view.js';
 
 const TOOL_MAP = {
   v: 'pointer', p: 'pencil', l: 'line', r: 'rect', c: 'circle',
@@ -63,6 +64,7 @@ export function useKeyboardShortcuts(ui) {
     });
 
     const toolBinding = (letter) => singleKey(() => {
+      if (isAreaLocked(ui, 'maps')) return;
       const tool = TOOL_MAP[letter];
       if (GM_ONLY_TOOLS.has(tool) && !ui.state?.isGM?.()) return;
       if (DRAW_TOOLS.has(tool) && ui.state?.canDraw?.() === false) return;
@@ -75,10 +77,14 @@ export function useKeyboardShortcuts(ui) {
       Object.keys(TOOL_MAP).map((k) => [`Key${k.toUpperCase()}`, toolBinding(k)]),
     );
 
-    toolShortcuts.KeyG = singleKey(() => ui.pingLocation?.());
+    toolShortcuts.KeyG = singleKey(() => {
+      if (isAreaLocked(ui, 'maps')) return;
+      ui.pingLocation?.();
+    });
     // N / Shift+N: cycle token selection on the active map so keyboard
-    // users can acquire a token without the pointer (then M to move).
+    // users can acquire a token without the pointer (then arrows to move).
     const cycleSelection = (dir) => singleKey(() => {
+      if (isAreaLocked(ui, 'maps')) return;
       const mr = ui.mapRenderer;
       if (!mr) return;
       const isGM = ui.state?.isGM?.() === true;
@@ -91,7 +97,9 @@ export function useKeyboardShortcuts(ui) {
       });
       if (!nextId) return;
       mr.setSelectedToken(nextId);
-      announceTokenSelection(ui.state?.tokens?.get?.(nextId));
+      // The arrow keys move a token only while the map has the focus.
+      mr.stage?.container?.()?.focus({ preventScroll: true });
+      announce(ui, describeToken(ui.state, ui.state.tokens.get(nextId)));
     });
     toolShortcuts.KeyN = cycleSelection(1);
     toolShortcuts['Shift+KeyN'] = cycleSelection(-1);
@@ -104,9 +112,12 @@ export function useKeyboardShortcuts(ui) {
     });
     toolShortcuts.Escape = guarded(() => {
       if (cancelOneShotMapMode(ui)) return;
-      closeOpenDrawer();
+      if (closeOpenDrawer() || activeMapToolSignal.value === 'pointer') return;
+      syncActiveMapTool('pointer');
+      ui.mapRenderer?.setTool?.('pointer');
     });
     toolShortcuts.BracketRight = singleKey((e) => {
+      if (isAreaLocked(ui, 'combat')) return;
       if (!ui.state?.initiative?.active) return;
       const isGM = ui.state?.isGM?.() === true;
       const myTurn = typeof ui._isMyCombatTurn === 'function' ? ui._isMyCombatTurn() : false;
@@ -115,15 +126,19 @@ export function useKeyboardShortcuts(ui) {
       ui.nextTurn?.();
     });
     toolShortcuts.BracketLeft = singleKey((e) => {
+      if (isAreaLocked(ui, 'combat')) return;
       if (!ui.state?.initiative?.active) return;
       if (ui.state?.isGM?.() !== true) return;
       e.preventDefault();
       ui.prevTurn?.();
     });
+    toolShortcuts['Shift+Slash'] = singleKey((e) => {
+      e.preventDefault();
+      void import('./keyboard-help.js').then((m) => m.showKeyboardHelp({ isGM: ui.state?.isGM?.() === true }));
+    });
     toolShortcuts.Slash = singleKey((e) => {
       e.preventDefault();
-      if (e.shiftKey) showKeyboardHelp({ isGM: ui.state?.isGM?.() === true });
-      else showCommandPalette(ui);
+      showCommandPalette(ui);
     });
 
     const unbind = tinykeys(window, { ...alwaysActive, ...toolShortcuts });

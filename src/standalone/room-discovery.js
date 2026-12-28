@@ -46,7 +46,8 @@ export async function loadDiscovery(app) {
 
   // An error raised while switching here (an encrypted room, a failed
   // join) belongs to this visit; anything older is cleared.
-  app.setError('discovery-error', app.takeHeldError('discovery-error'));
+  const held = app.takeHeldError('discovery-error');
+  app.setError('discovery-error', held.msg, held.detail);
 
   const recentSessions = loadRecentSessions().filter((s) => s.userId === app.auth.userId);
   renderRecentSessions(app, recentSessions);

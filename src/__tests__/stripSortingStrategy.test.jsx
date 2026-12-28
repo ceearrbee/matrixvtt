@@ -1,4 +1,4 @@
-/** The turn strip sorts along the way its rows lie: down the edge on a wide screen, along the foot of the map on a phone. */
+/** The turn strip sorts sideways, because its rows lie side by side in both looks. */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { h } from 'preact';
@@ -11,14 +11,14 @@ vi.mock('@dnd-kit/core', () => ({
 vi.mock('@dnd-kit/sortable', () => ({
   useSortable: () => ({ attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: null, transition: undefined, isDragging: false }),
   SortableContext: (props) => { strategies.push(props.strategy); return h('div', null, props.children); },
-  verticalListSortingStrategy: 'vertical', horizontalListSortingStrategy: 'horizontal',
+  horizontalListSortingStrategy: 'horizontal',
 }));
 
 const { CombatInitiativeStrip } = await import('../ui/CombatInitiativeStrip.jsx');
+const { NameCard } = await import('../ui/table/NameCard.jsx');
 const { initiativeSignal, tokensSignal } = await import('../state/signals.js');
 
-function mount({ vertical, phone }) {
-  vi.stubGlobal('matchMedia', (query) => ({ matches: phone && query.includes('max-width: 768px'), addEventListener() {}, removeEventListener() {} }));
+function mount(Card) {
   const order = [{ token_id: 't1', name: 'Mara' }];
   const ui = /** @type {any} */ ({
     state: { isGM: () => true, initiative: { active: true, round: 1, current_index: 0, order }, tokens: new Map([['t1', { id: 't1', name: 'Mara' }]]) },
@@ -26,28 +26,17 @@ function mount({ vertical, phone }) {
   });
   initiativeSignal.value = ui.state.initiative;
   tokensSignal.value = ui.state.tokens;
-  render(h(CombatInitiativeStrip, { ui, vertical }));
+  render(h(CombatInitiativeStrip, { ui, Card }));
 }
 
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
   strategies.length = 0;
 });
 
 describe('strip sorting strategy', () => {
-  it('is vertical for the turn cards on a wide screen', () => {
-    mount({ vertical: true, phone: false });
-    expect(strategies.at(-1)).toBe('vertical');
-  });
-
-  it('is horizontal for the turn cards on a phone, where the rows lie along the foot', () => {
-    mount({ vertical: true, phone: true });
-    expect(strategies.at(-1)).toBe('horizontal');
-  });
-
-  it('is horizontal for Classic strip', () => {
-    mount({ vertical: false, phone: false });
+  it.each([['name cards', NameCard], ['plain rows', null]])('is horizontal with %s', (_, Card) => {
+    mount(Card);
     expect(strategies.at(-1)).toBe('horizontal');
   });
 });

@@ -99,6 +99,21 @@ export function cardPiles(state, entity) {
   return [...piles].map(([label, cards]) => ({ label, cards }));
 }
 
+/**
+ * The lines of one card. Where it holds abilities and the skills that use them, each skill lies under its ability.
+ * @returns {{ card: any, level?: 'head' | 'under' }[]}
+ */
+export function grouped(cards) {
+  const heads = new Set(cards.filter((c) => c.source === 'attributes').map((c) => c.item.key));
+  const isUnder = (c) => c.source === 'skills' && heads.has(c.item.attribute);
+  if (!cards.some(isUnder)) return cards.map((card) => ({ card }));
+  return cards.filter((c) => !isUnder(c)).flatMap((card) => {
+    if (card.source !== 'attributes') return [{ card }];
+    const under = cards.filter((c) => isUnder(c) && c.item.attribute === card.item.key);
+    return [{ card, level: 'head' }, ...under.map((c) => ({ card: c, level: 'under' }))];
+  });
+}
+
 /** @returns {{ mine: boolean, entry: any } | null} null outside a fight, or when the token is not in it */
 export function cardTurn(initiative, token) {
   const entry = initiative?.active && token ? initiative.order?.find((e) => e.token_id === token.id) : null;

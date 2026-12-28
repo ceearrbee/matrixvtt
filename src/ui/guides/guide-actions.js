@@ -1,11 +1,11 @@
 /** What a person does in a guide: roll a check, move on, and the GM's start and stop. */
-import { VTT_EVENTS, LOG_KINDS } from '../../utils/constants.js';
+import { LOG_KINDS } from '../../utils/constants.js';
 import { esc } from '../../utils/domHelpers.js';
 import { checkMargin } from '../../engine/outcomes.js';
 import { advance, checkTarget, fieldPatch, progressKey, resolveBand } from '../../engine/guide-runner.js';
 import { guidesSignal, guideProgressSignal } from '../../state/signals.js';
 import { showErrorNotification } from '../../utils/errorHandling.js';
-import { fireFormulaRoll } from '../dice-helpers.js';
+import { rollTotal } from '../dice-helpers.js';
 import { tickClockAndLog } from '../clocks/clock-actions.js';
 import { signedInUserId } from '../member-name.js';
 import { validGuides } from './guide-view.js';
@@ -15,16 +15,6 @@ export function actingCharacter(state) {
   const selected = state.getCurrentCharacter();
   if (selected && state.canEditEntity(selected)) return selected;
   return [...state.characters.values()].find((c) => state.canEditEntity(c)) ?? null;
-}
-
-// The roll goes out through the normal dice path (log, chat, tray); its total comes back on that event.
-function rollTotal(ui, formula, label) {
-  let total = null;
-  const grab = (e) => { total = e.detail.total; };
-  window.addEventListener(VTT_EVENTS.DICE_ROLL_RESULT, grab);
-  const rolled = fireFormulaRoll(ui, formula, label);
-  window.removeEventListener(VTT_EVENTS.DICE_ROLL_RESULT, grab);
-  return rolled ? total : null;
 }
 
 async function applyEffects(ui, character, effects) {
@@ -48,13 +38,13 @@ export async function rollCheck(ui, check) {
     return null;
   }
   const ruleset = ui.state.settings?.systemConfig;
-  const total = rollTotal(ui, ruleset?.dice?.check ?? '1d20', `${check.label}, target ${found.target}`);
+  const total = rollTotal(ui, ruleset?.dice?.check ?? '1d20', `${check.label}, target ${found.target}`, character?.id);
   if (total === null) return null;
   const margin = checkMargin(ruleset, total, found.target);
   const band = resolveBand(check.bands, margin);
   if (band) {
-    ui._log(LOG_KINDS.SCENE, `<b>${esc(check.label)}</b> ${esc(band.text)}`);
-    ui.chat?._send(`**${check.label}** - ${band.text}`);
+    ui._log(LOG_KINDS.SCENE, `<b>${esc(check.label)}:</b> ${esc(band.text)}`);
+    ui.chat?._send(`**${check.label}:** ${band.text}`);
     try {
       await applyEffects(ui, character, band.effects);
     } catch (err) {

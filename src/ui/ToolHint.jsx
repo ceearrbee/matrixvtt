@@ -1,6 +1,8 @@
 import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { activeMapToolSignal } from '../state/ui-signals.js';
+import { tourRunningSignal } from './tour/tour-state.js';
+import { guideOpenSignal } from './guide-state.js';
 import { TOOL_HINTS, hintForTool, hintSeen, markHintSeen } from './tool-hints.js';
 
 /**
@@ -23,7 +25,7 @@ export function ToolHint({ ui }) {
     }
   }, [wanted, shown, userId]);
 
-  if (!shown || shown !== wanted) return null;
+  if (!shown || shown !== wanted || tourRunningSignal.value || guideOpenSignal.value) return null;
   return h('div', { class: 'map-hint tool-hint', role: 'status' }, [
     h('p', { class: 'tool-hint__text' }, TOOL_HINTS[shown]),
     h('button', {

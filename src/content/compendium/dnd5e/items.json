@@ -3660,6 +3660,8 @@
    "type": "Potion",
    "rarity": "uncommon",
    "quantity": 1,
+   "consumable": true,
+   "healing": "4d4+4",
    "description": "Potion, uncommon\n\nYou regain 4d4 + 4 hit points when you drink this potion. The potion's red liquid glimmers when agitated.",
    "source": "SRD 5.1"
   },
@@ -3678,6 +3680,8 @@
    "type": "Potion",
    "rarity": "common",
    "quantity": 1,
+   "consumable": true,
+   "healing": "2d4+2",
    "description": "Potion, common\n\nYou regain 2d4 + 2 hit points when you drink this potion. The potion's red liquid glimmers when agitated.",
    "source": "SRD 5.1"
   },
@@ -3804,6 +3808,8 @@
    "type": "Potion",
    "rarity": "rare",
    "quantity": 1,
+   "consumable": true,
+   "healing": "8d4+8",
    "description": "Potion, rare\n\nYou regain 8d4 + 8 hit points when you drink this potion. The potion's red liquid glimmers when agitated.",
    "source": "SRD 5.1"
   },
@@ -3813,6 +3819,8 @@
    "type": "Potion",
    "rarity": "very rare",
    "quantity": 1,
+   "consumable": true,
+   "healing": "10d4+20",
    "description": "Potion, very rare\n\nYou regain 10d4 + 20 hit points when you drink this potion. The potion's red liquid glimmers when agitated.",
    "source": "SRD 5.1"
   },

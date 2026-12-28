@@ -24,6 +24,6 @@ export function runningFor(ui) {
 export function isAreaLocked(ui, area) {
   const running = runningFor(ui);
   if (!running) return false;
-  const viewer = { isGM: ui.state.isGM(), viewAsPlayer: viewAsPlayerSignal.value };
+  const viewer = { isGM: ui?.state?.isGM?.() === true, viewAsPlayer: viewAsPlayerSignal.value };
   return lockedAreas(running.guide, running.position, viewer).includes(area);
 }

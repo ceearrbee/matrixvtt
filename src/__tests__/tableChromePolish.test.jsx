@@ -18,6 +18,7 @@ vi.mock('../ui/KnockRequests.jsx', () => ({ KnockRequests: () => null }));
 
 const { TurnCards } = await import('../ui/table/TurnCards.jsx');
 const { InitiativeBar } = await import('../ui/InitiativeBar.jsx');
+const { NameCard } = await import('../ui/table/NameCard.jsx');
 const { ViewAsPlayerToggle } = await import('../ui/ViewAsPlayerToggle.jsx');
 const { showKeyboardHelp } = await import('../ui/keyboard-help.js');
 const { DiceBar } = await import('../ui/DiceBar.jsx');
@@ -69,8 +70,8 @@ describe('Start combat in the edge folder', () => {
       state: { isGM: () => true, initiative: { active: true, order: [], current_index: 0 }, map: {}, tokens: new Map() },
     });
     initiativeSignal.value = ui.state.initiative;
-    expect(render(h(InitiativeBar, { ui, vertical: true, inFolder: true })).container.querySelector('.combat-init-strip__actions')).toBeNull();
-    expect(render(h(InitiativeBar, { ui, vertical: true })).container.querySelector('.combat-init-strip__actions')).not.toBeNull();
+    expect(render(h(InitiativeBar, { ui, Card: NameCard, inFolder: true })).container.querySelector('.combat-init-strip__actions')).toBeNull();
+    expect(render(h(InitiativeBar, { ui, Card: NameCard })).container.querySelector('.combat-init-strip__actions')).not.toBeNull();
   });
 });
 

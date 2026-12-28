@@ -10,6 +10,7 @@
  * This file focuses on the sheet-detail path: HP meter, claim/release,
  * missing fields, rendered attribute rows.
  */
+import './helpers/classic-look.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/preact';
 import { h } from 'preact';

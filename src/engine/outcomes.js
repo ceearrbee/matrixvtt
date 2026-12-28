@@ -11,6 +11,20 @@ export function checkMargin(ruleset, total, target) {
   return ruleset?.dice?.target === 'at_or_under' ? target - total : total - target;
 }
 
+/**
+ * 'success' or 'failure' of a check: by the band it reached, else against `target`. '' when neither tells.
+ * @param {any} ruleset @param {number} total
+ * @param {{ target?: number, outcome?: { key: string, final: boolean } | null }} by
+ */
+export function checkResult(ruleset, total, { target, outcome }) {
+  if (outcome) {
+    const lowest = outcome.final || ruleset.dice.outcomes.find((b) => b.key === outcome.key).min === undefined;
+    return lowest ? 'failure' : 'success';
+  }
+  if (target === undefined) return '';
+  return checkMargin(ruleset, total, target) >= 0 ? 'success' : 'failure';
+}
+
 const raiseText = (raises) => (raises === 1 ? '1 raise' : `${raises} raises`);
 
 /** Every die shows 1, and the ruleset has a name for that. */

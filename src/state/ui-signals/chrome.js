@@ -57,6 +57,9 @@ export const themeSignal = signal('auto');
  */
 export const lookSignal = signal(/** @type {string} */ (LOOKS.TABLE));
 
+/** Where the user put the notebook of the Table look: 'side', 'bottom', or null to go by the width. */
+export const storyPositionSignal = signal(/** @type {'side' | 'bottom' | null} */ (null));
+
 /**
  * Open floating doc panels (handouts + pages). Each entry:
  *   { key: '<kind>:<id>', kind: 'handout' | 'page', id }
@@ -66,7 +69,7 @@ export const lookSignal = signal(/** @type {string} */ (LOOKS.TABLE));
  * `ui.openDoc(kind, id)` / `ui.closeDoc(key)` / `ui.bringDocToFront(key)`
  * write; `App.jsx` reads to render the FloatingDocs host.
  */
-export const openDocsSignal = signal(/** @type {Array<{key: string, kind: 'handout'|'page', id: string}>} */ ([]));
+export const openDocsSignal = signal(/** @type {Array<{key: string, kind: 'handout'|'page', id: string, seq?: number}>} */ ([]));
 
 /**
  * Active mobile pane (≤768px only). Drives the bottom tab bar: exactly one
@@ -145,6 +148,11 @@ export const drawerManuallyChosenSignal = signal(false);
  * Desktop right companion panel collapse state.
  */
 export const companionCollapsedSignal = signal(false);
+
+/**
+ * Table look FullSheet overlay open state.
+ */
+export const fullSheetOpenSignal = signal(false);
 
 /**
  * Desktop left navigation rail collapse state.

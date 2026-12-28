@@ -48,6 +48,17 @@ describe('panToToken', () => {
     expect(mr.panY).toBe(75);
   });
 
+  it('leaves a visible token where it is when asked, and fetches one outside the view', () => {
+    const near = makeMr({ token: { x: 100, y: 100 } });
+    near.panX = 10;
+    panToToken(near, 'tok-1', { onlyIfHidden: true });
+    expect(near.panX).toBe(10);
+
+    const far = makeMr({ token: { x: 2000, y: 100 } });
+    panToToken(far, 'tok-1', { onlyIfHidden: true });
+    expect(far.panX).toBe(-1600);
+  });
+
   it('calls mr.render() after updating pan', () => {
     let rendered = false;
     const mr = makeMr({ token: { x: 100, y: 100 } });

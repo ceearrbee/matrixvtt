@@ -42,6 +42,16 @@ describe('combat on the active map', () => {
     expect(ids.sort()).toEqual(['here-a', 'here-b']);
   });
 
+  it('leaves tokens without a sheet out, and says how many before the roll', async () => {
+    const ui = makeUi();
+    ui.state.characters.set('c1', { name: 'Aria' });
+    ui.state.tokens.get('here-a').sheet_id = 'c1';
+    await rollInitiative(ui);
+    await vi.waitFor(() => expect(document.querySelector('#init-mode-modal').textContent).toContain('1 token without a sheet stays out'));
+    await rollInitiative(ui, 'randomize');
+    expect(ui.state.updateInitiative.mock.calls[0][0].order.map((e) => e.token_id)).toEqual(['here-a']);
+  });
+
   it('tells the GM to place tokens when the active map has none', async () => {
     const ui = makeUi();
     ui.state.roomMapId = 'empty';

@@ -20,6 +20,7 @@ import { measureDistanceCells } from '../../utils/hexGrid.js';
 import { activeMapIdSignal, mapsSignal } from '../../state/signals.js';
 import { MAP_COLORS, MARQUEE_MODES } from '../../utils/ui-constants.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
+import { tokenCentre, tokenRadius } from './token-group.js';
 
 const CELL_FEET = 5;
 
@@ -33,6 +34,7 @@ export function createOverlaysLayer(stage, mr) {
       const ctx = context._context;
       paintAoEHighlight(ctx, mr);
       paintAreaSelection(ctx, mr);
+      paintDragGhost(ctx, mr);
       paintFogBrush(ctx, mr);
       paintMeasure(ctx, mr);
     },
@@ -130,28 +132,120 @@ export function paintFogBrush(ctx, mr) {
   ctx.stroke();
 }
 
+/** While a token is dragged: a dashed ring where it stood, and a ring where it will land. */
+export function paintDragGhost(ctx, mr) {
+  const origin = mr._dragOrigin;
+  const map = mr.state?.map;
+  if (!mr._colors?.tokenRim || !mr.draggedToken || !origin || !map) return;
+  const zoom = mr.zoom || 1;
+  const gridType = gridTypeOf(mr.state);
+  ctx.save();
+  ctx.strokeStyle = mr._colors.selected;
+  ctx.lineWidth = 1.5 / zoom;
+  for (const id of [mr.draggedToken, ...origin.carried]) {
+    const token = mr.state.tokens.get(id);
+    if (!token) continue;
+    const start = id === mr.draggedToken ? origin : token;
+    const from = tokenCentre({ ...token, col: start.col, row: start.row }, map, gridType);
+    const radius = tokenRadius(from.size, from.cellPx);
+    ctx.setLineDash([4 / zoom, 3 / zoom]);
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.arc(from.x, from.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    const end = mr._dragPreview?.get(id);
+    if (!end || (end.col === start.col && end.row === start.row)) continue;
+    const to = tokenCentre({ ...token, ...end }, map, gridType);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.arc(to.x, to.y, radius + 2 / zoom, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function paintMeasure(ctx, mr) {
   if (mr._measureStart && mr._measureEnd) paintMeasureLine(ctx, mr, mr._measureStart, mr._measureEnd);
   for (const { start, end } of mr._remoteMeasures.values()) paintMeasureLine(ctx, mr, start, end);
 }
 
-function paintMeasureLine(ctx, mr, start, end) {
-  const { x: x1, y: y1 } = start;
-  const { x: x2, y: y2 } = end;
+export function paintMeasureLine(ctx, mr, start, end) {
+  const map = mr.state?.map;
+  const cellPx = map?.cell_px || 40;
+  const cells = measureDistanceCells(start, end, { gridType: gridTypeOf(mr.state), cellPx });
+  const label = `${Math.round(cells * (map?.cell_feet || CELL_FEET))} ft`;
+  if (mr._colors?.rulerBg) paintRuler(ctx, mr, { start, end, label, cellPx });
+  else paintPlainMeasure(ctx, { start, end, label });
+}
+
+function paintPlainMeasure(ctx, { start, end, label }) {
   ctx.strokeStyle = MAP_COLORS.MEASURE_LINE;
   ctx.setLineDash([6, 3]);
   ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  ctx.moveTo(start.x, start.y);
+  ctx.lineTo(end.x, end.y);
   ctx.stroke();
   ctx.setLineDash([]);
-  const cellPx = mr.state?.map?.cell_px || 40;
-  const cellFeet = mr.state?.map?.cell_feet || CELL_FEET;
-  const gridType = gridTypeOf(mr.state);
-  const cells = measureDistanceCells({ x: x1, y: y1 }, { x: x2, y: y2 }, { gridType, cellPx });
-  const feet = Math.round(cells * cellFeet);
   ctx.fillStyle = 'white';
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${feet} ft`, (x1 + x2) / 2, (y1 + y2) / 2 - 5);
+  ctx.fillText(label, (start.x + end.x) / 2, (start.y + end.y) / 2 - 5);
+}
+
+/** A line with a tick at every cell and the distance on a small plate. Sizes are screen pixels. */
+function paintRuler(ctx, mr, { start, end, label, cellPx }) {
+  const { rulerBg, rulerBorder, rulerText, labelFont } = mr._colors;
+  const zoom = mr.zoom || 1;
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = Math.hypot(dx, dy);
+  const crossMark = (at, halfWidth) => {
+    const x = start.x + (dx * at) / length;
+    const y = start.y + (dy * at) / length;
+    const nx = (-dy / length) * (halfWidth / zoom);
+    const ny = (dx / length) * (halfWidth / zoom);
+    ctx.moveTo(x - nx, y - ny);
+    ctx.lineTo(x + nx, y + ny);
+  };
+
+  ctx.save();
+  ctx.strokeStyle = MAP_COLORS.MEASURE_LINE;
+  ctx.lineWidth = 2 / zoom;
+  ctx.setLineDash([6 / zoom, 3 / zoom]);
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y);
+  ctx.lineTo(end.x, end.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (length > 0) {
+    ctx.beginPath();
+    crossMark(0, 6);
+    for (let at = cellPx; at < length; at += cellPx) crossMark(at, 4);
+    crossMark(length, 6);
+    ctx.stroke();
+  }
+
+  const fontSize = 12 / zoom;
+  ctx.font = `600 ${fontSize}px ${labelFont}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const x = (start.x + end.x) / 2;
+  const y = (start.y + end.y) / 2 - 14 / zoom;
+  const width = ctx.measureText(label).width + 12 / zoom;
+  const height = fontSize + 6 / zoom;
+  ctx.fillStyle = rulerBg;
+  ctx.strokeStyle = rulerBorder;
+  ctx.lineWidth = 1 / zoom;
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y - height / 2, width, height, 4 / zoom);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = rulerText;
+  ctx.fillText(label, x, y);
+  ctx.restore();
 }

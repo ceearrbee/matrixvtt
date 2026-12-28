@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pathSegment, pathLabel, visiblePaths, pathAt } from '../map/path-geometry.js';
+import { besideSegment, pathSegment, pathLabel, visiblePaths, pathAt } from '../map/path-geometry.js';
 import { pinVisible } from '../map/view-as-player.js';
 
 const pins = new Map([
@@ -68,5 +68,20 @@ describe('pathAt', () => {
 
   it('ignores paths on another map', () => {
     expect(pathAt({ paths, pins, mapId: 'b', cellPx: 40, x: 80, y: 40 })).toBeNull();
+  });
+});
+
+describe('besideSegment', () => {
+  const seg = (x1, y1, x2, y2) => ({ x1, y1, x2, y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 });
+
+  it('puts a name above a level line, whichever way it was drawn', () => {
+    expect(besideSegment(seg(0, 50, 100, 50), 40, 12, 4)).toEqual({ x: 50, y: 40 });
+    expect(besideSegment(seg(100, 50, 0, 50), 40, 12, 4)).toEqual({ x: 50, y: 40 });
+  });
+
+  it('puts a name clear to the side of an upright line', () => {
+    const at = besideSegment(seg(50, 0, 50, 100), 40, 12, 4);
+    expect(Math.abs(at.x - 50)).toBe(24);
+    expect(at.y).toBe(50);
   });
 });

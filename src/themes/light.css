@@ -14,6 +14,7 @@
   --color-background-warning: rgba(239, 159, 39, 0.08);
   --color-background-danger: rgba(226, 75, 74, 0.08);
 
+  --color-portrait-ground: var(--color-background-secondary);
   --color-text-primary: rgba(0, 0, 0, 0.87);
   --color-text-secondary: rgba(0, 0, 0, 0.76);
   --color-text-tertiary: rgba(0, 0, 0, 0.68);
@@ -53,12 +54,14 @@
     --color-background-secondary: #f5f7fa;
     --color-background-tertiary: #e8ecf1;
     --color-background-hover: rgba(0, 0, 0, 0.04);
-  --vendor-icon-filter: none;
+    --color-bg-inset: rgba(0, 0, 0, 0.06);
+    --vendor-icon-filter: none;
     --color-background-info: rgba(24, 95, 165, 0.08);
     --color-background-success: rgba(29, 158, 117, 0.08);
     --color-background-warning: rgba(239, 159, 39, 0.08);
     --color-background-danger: rgba(226, 75, 74, 0.08);
 
+    --color-portrait-ground: var(--color-background-secondary);
     --color-text-primary: rgba(0, 0, 0, 0.87);
     --color-text-secondary: rgba(0, 0, 0, 0.76);
     --color-text-tertiary: rgba(0, 0, 0, 0.68);
@@ -75,8 +78,8 @@
     --color-border-warning: rgba(199, 119, 0, 0.3);
     --color-border-danger: rgba(198, 40, 40, 0.3);
 
-    --color-map-bg: #f0f2f5;
-    --color-map-floor: #dce1ea;
+    --color-map-bg: #e5e8ec;
+    --color-map-floor: #d0d6e0;
     --color-focus: #1565C0;
 
     --color-grid-line: rgba(0, 0, 0, 0.24);

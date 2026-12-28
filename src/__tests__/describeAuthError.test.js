@@ -49,7 +49,7 @@ describe('describeAuthError', () => {
 
   it('gives the join context reachability copy too', () => {
     const e = new TypeError('Failed to fetch');
-    expect(describeAuthError(e, { context: 'join', target: '!r:hs' })).toMatch(/could not reach/i);
+    expect(describeAuthError(e, { context: 'join' })).toMatch(/could not reach/i);
   });
 
   it('falls back to a generic message when err is undefined / null', () => {
@@ -63,7 +63,7 @@ describe('describeAuthError', () => {
   });
 
   it('contextualises join errors when {context: "join"} is given', () => {
-    expect(describeAuthError(err('M_FORBIDDEN'), { context: 'join', target: '!r:hs' }))
+    expect(describeAuthError(err('M_FORBIDDEN'), { context: 'join' }))
       .toMatch(/private and you have no invite/i);
   });
 
@@ -75,7 +75,7 @@ describe('describeAuthError', () => {
     ];
     const messages = [];
     for (const context of ['login', 'register', 'join']) {
-      for (const code of codes) messages.push(describeAuthError(err(code), { context, target: '!r:hs' }));
+      for (const code of codes) messages.push(describeAuthError(err(code), { context }));
     }
     messages.push(describeAuthError(new TypeError('fetch failed')));
     for (const message of messages) {
@@ -83,9 +83,13 @@ describe('describeAuthError', () => {
     }
   });
 
-  it('says a missing room was not found and points to the link', () => {
-    expect(describeAuthError(err('M_NOT_FOUND'), { context: 'join', target: '!r:hs' }))
-      .toMatch(/not found.*check the link/i);
+  it('sends a player with a dead link back to the GM', () => {
+    expect(describeAuthError(err('M_NOT_FOUND'), { context: 'join' })).toMatch(/not found.*ask your GM for a new link/i);
+  });
+
+  it('keeps the server text out of a join message', () => {
+    expect(describeAuthError(err('M_GIBBERISH', 'No known servers for !r:hs'), { context: 'join' }))
+      .toBe('Could not join this campaign. Try again, or ask your GM for a new link.');
   });
 });
 

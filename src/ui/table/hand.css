@@ -1,5 +1,4 @@
-/* Your cards: a row of piles, and the cards of the open pile. A sunk card is
-   shorter by what it sinks, so focus never scrolls the row up and down. */
+/* Your cards: one card for each kind of thing, a line for each thing. */
 
 [data-shell="table"] .hand {
   display: flex;
@@ -8,7 +7,6 @@
   min-height: 0;
 }
 [data-shell="table"] .hand__bar { display: flex; flex: none; align-self: flex-start; max-width: 100%; }
-[data-shell="table"] .hand__lower { margin-left: auto; }
 [data-shell="table"] .hand__piles {
   display: flex;
   min-width: 0;
@@ -28,28 +26,53 @@
 }
 [data-shell="table"] .hand__bar button:hover { background: var(--color-background-hover); }
 [data-shell="table"] .hand__piles button[aria-pressed="true"] {
-  background: var(--color-background-info);
-  color: var(--color-text-info);
+  background: var(--table-main);
+  color: var(--table-on-main);
 }
-[data-shell="table"] .hand__piles small { font-size: 12px; font-weight: 500; }
+[data-shell="table"] .hand__piles small { font-size: var(--font-size-sm); font-weight: 500; }
 [data-shell="table"] .hand__cards {
   display: flex;
   flex: none;
   gap: var(--space-lg);
-  height: 216px;
-  padding: 14px var(--space-xs) 0;
+  height: 232px;
+  padding: 14px var(--space-xs) var(--space-md);
   overflow: auto hidden;
   scrollbar-width: thin;
   scroll-snap-type: x proximity;
 }
-[data-shell="table"] .hand__empty {
-  align-self: flex-start;
-  margin: 0;
-  padding: var(--space-lg) var(--space-2xl);
-  background: var(--table-paper);
-  font-size: 14px;
-  line-height: 1.4;
+[data-shell="table"] .hand__empty { margin: 0; padding: var(--space-md) 0; font-size: 14px; line-height: 1.4; }
+
+[data-shell="table"] .hand-paper { position: relative; padding: 14px var(--space-lg) var(--space-md); color: var(--color-text-primary); font: 13px/18px var(--font-headline); }
+/* The printed edge of the turn cards. The first card has the blue one. */
+[data-shell="table"] .hand-paper::before { content: ""; position: absolute; inset: 0 0 auto; height: 7px; background: var(--table-strip); }
+[data-shell="table"] .hand-paper:first-child::before { background: var(--table-strip-now); }
+[data-shell="table"] .hand-paper__title { margin: 0; font: 700 15px/22px var(--font-headline); }
+[data-shell="table"] .hand-paper__lines { margin: 0; padding: 0; list-style: none; }
+[data-shell="table"] .hand-line { display: flex; align-items: flex-start; border-bottom: 1px solid var(--table-rule); }
+[data-shell="table"] .hand-line:last-child { border-bottom: 0; }
+[data-shell="table"] .hand-line[data-level="under"] { padding-left: var(--space-xl); }
+[data-shell="table"] .hand-line__play {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: var(--space-xs) var(--space-2xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+[data-shell="table"] .hand-line:hover { background: var(--color-background-hover); }
+[data-shell="table"] .hand-line__top { display: flex; align-items: baseline; gap: var(--space-md); }
+[data-shell="table"] .hand-line__name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+[data-shell="table"] .hand-line__value { flex: none; font-size: 15px; font-weight: 700; }
+[data-shell="table"] .hand-line[data-level="under"] .hand-line__name { font-weight: 450; }
+[data-shell="table"] .hand-line[data-level="under"] .hand-line__value { font-size: 14px; font-weight: 600; }
+[data-shell="table"] .hand-line__cost { flex: none; color: var(--color-text-secondary); }
+[data-shell="table"] :is(.hand-line__asked, .hand-line__text) { display: block; }
+[data-shell="table"] .hand-line[data-state="sunk"] { color: var(--color-text-secondary); }
+[data-shell="table"] .hand-line[data-state="asked"] { box-shadow: inset 0 0 0 2px var(--color-text-primary); }
 
 [data-shell="table"] .hand-slot {
   position: relative;
@@ -60,8 +83,6 @@
 }
 [data-shell="table"] .hand-slot:hover,
 [data-shell="table"] .hand-slot:focus-within { transform: translateY(-6px); }
-[data-shell="table"] .hand-slot[data-state="sunk"] { transform: translateY(46px); }
-[data-shell="table"] .hand-slot[data-state="asked"] { transform: translateY(14px); }
 [data-shell="table"] .hand-card {
   display: flex;
   flex-direction: column;
@@ -77,34 +98,16 @@
   text-align: left;
   cursor: pointer;
 }
-/* An index card: a red line under the name, blue lines below it. */
-[data-shell="table"] .hand-card:not(.pick-card) {
-  --card-rule: color-mix(in srgb, var(--table-rule) 60%, transparent);
-  background:
-    linear-gradient(var(--table-margin), var(--table-margin)) 0 33px / 100% 1px no-repeat,
-    repeating-linear-gradient(transparent 0 17px, var(--card-rule) 17px 18px) 0 34px no-repeat,
-    var(--table-paper);
-}
-/* Laid down by hand: not quite in line. Turned text would look ragged. */
+/* Characters to pick, laid down by hand: not quite in line. Turned text would look ragged. */
 [data-shell="table"] .hand-slot:nth-child(3n + 1) { translate: 0 3px; }
 [data-shell="table"] .hand-slot:nth-child(3n + 2) { translate: 0 -2px; }
 [data-shell="table"] .hand-slot:hover .hand-card { box-shadow: var(--table-lift); }
-[data-shell="table"] .hand-slot[data-state="sunk"] .hand-card { height: 156px; box-shadow: 0 1px 1px var(--table-edge-dark); filter: brightness(0.8); }
-[data-shell="table"] .hand-slot[data-state="asked"] .hand-card { box-shadow: var(--table-lift), inset 0 0 0 2px var(--color-text-primary); }
 [data-shell="table"] .hand-card > * { flex: none; }
-[data-shell="table"] .hand-card__name { padding-right: var(--space-2xl); font-size: 14px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
-[data-shell="table"] .hand-card__reason { font-weight: 600; }
-[data-shell="table"] .hand-card__reason b { display: block; }
-[data-shell="table"] .hand-slot[data-state="asked"] .hand-card__reason { font-weight: 500; }
-[data-shell="table"] .hand-slot[data-state="asked"] .hand-card__reason b { font-weight: 600; }
-[data-shell="table"] .hand-card__value { font-size: 21px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
-[data-shell="table"] .hand-card .hand-card__text { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+[data-shell="table"] .hand-card__name { font-size: 14px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 [data-shell="table"] .hand-card__cost { margin-top: auto; }
 [data-shell="table"] .hand-pin {
-  position: absolute;
-  top: 4px;
-  right: 3px;
   display: grid;
+  flex: none;
   place-items: center;
   width: 28px;
   height: 28px;
@@ -122,3 +125,5 @@
 [data-shell="table"] .hand--pick .hand__cards { scroll-snap-type: none; }
 [data-shell="table"] .hand--pick .hand__bar { align-items: center; min-height: 32px; padding: 0 var(--space-lg); font-size: 14px; }
 [data-shell="table"] .pick-card > svg { width: 32px; height: 32px; margin: var(--space-xs) 0; }
+[data-shell="table"] .sheet-card { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; padding: var(--space-lg) var(--space-xl); }
+[data-shell="table"] .sheet-card__empty { margin: 0; font-size: 14px; line-height: 1.4; }

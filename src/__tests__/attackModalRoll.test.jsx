@@ -91,6 +91,23 @@ describe('AttackModal resolve mode', () => {
     expect(ui.markCombatActionUsed).toHaveBeenCalledWith(ATTACKER, 'action_used');
   });
 
+  it('keeps the damage button off until the attack is sent, so no press is lost', async () => {
+    const ui = makeUi();
+    let sent;
+    ui.chat._send = vi.fn(() => new Promise((resolve) => { sent = resolve; }));
+    await openAttackResolveModal(ui, ATTACKER, {
+      name: 'Shortsword', attack_bonus: 5, damage: '1d6+3', damage_type: 'piercing',
+    }, TARGET);
+    fireEvent.click([...document.querySelectorAll('button')]
+      .find((b) => b.textContent.includes('Roll Attack')));
+    await flush();
+    const apply = /** @type {HTMLButtonElement} */ (document.querySelector('#apply-damage-btn'));
+    expect(apply.disabled).toBe(true);
+    sent(true);
+    await flush();
+    expect(apply.disabled).toBe(false);
+  });
+
   it('does not say Applied when the damage did not land', async () => {
     const ui = makeUi();
     ui.mapRenderer.applyDamage.mockResolvedValue(false);

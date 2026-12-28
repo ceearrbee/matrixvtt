@@ -1,5 +1,5 @@
 import {
-  companionCollapsedSignal, leftRailCollapsedSignal,
+  companionCollapsedSignal, fullSheetOpenSignal, leftRailCollapsedSignal,
   mobilePaneChosenSignal, phoneDockExpandedSignal, notebookPageSignal, openDocsSignal,
 } from './chrome.js';
 import {
@@ -31,6 +31,7 @@ export function resetOpenDocsSignal() {
  */
 export function resetUiSignals() {
   companionCollapsedSignal.value = false;
+  fullSheetOpenSignal.value = false;
   leftRailCollapsedSignal.value = false;
   resetPhonePaneSignals();
   resetOpenDocsSignal();

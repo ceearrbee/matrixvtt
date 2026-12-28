@@ -3,13 +3,12 @@ import { useState, useEffect } from 'preact/hooks';
 import { TOOL_GROUPS } from '../utils/constants.js';
 import { activeToolGroupSignal, activeMapToolSignal } from '../state/ui-signals.js';
 import { ViewAsPlayerToggle } from './ViewAsPlayerToggle.jsx';
-import { pickMapTool } from '../map/tool-groups.js';
-import { PanelIcon, DrawIcon } from './icons/index.jsx';
+import { PanelIcon } from './icons/index.jsx';
 import { GmSceneActions, DrawingControls } from './DrawToolbarActions.jsx';
-import { ToolButton } from './toolbar/ToolButton.jsx';
 import { MoreMenu } from './toolbar/MoreMenu.jsx';
 import { useToolbarLabels } from './toolbar-labels.js';
 import { toolsIn, mapToolButton, PingButton, pickClickedTool } from './toolbar/map-tool-buttons.jsx';
+import { onTablistKeyDown } from './hooks/use-roving-tabindex.js';
 
 export { TOOLS, GM_TOOLS } from './toolbar/map-tool-buttons.jsx';
 
@@ -21,8 +20,7 @@ const GROUP_LABELS = Object.freeze({
   [TOOL_GROUPS.GM]:         'Map setup',
 });
 
-/** `setup` false is one list without tabs or Map setup, for a shell that places the setup tools itself. */
-export function DrawToolbar({ ui, setup = true }) {
+export function DrawToolbar({ ui }) {
   const activeTool = activeMapToolSignal.value;
   const labels = useToolbarLabels();
   const [collapsed, setCollapsed] = useState(false);
@@ -35,17 +33,13 @@ export function DrawToolbar({ ui, setup = true }) {
   const groupTabs = [
     TOOL_GROUPS.NAVIGATION,
     ...(canDraw ? [TOOL_GROUPS.DRAWING] : []),
-    ...(isGM && setup ? [TOOL_GROUPS.GM] : []),
+    ...(isGM ? [TOOL_GROUPS.GM] : []),
   ];
   const groupOffered = groupTabs.some((g) => g === userGroup);
   const activeGroup = !groupOffered ? TOOL_GROUPS.NAVIGATION : userGroup;
   const drawing = activeGroup === TOOL_GROUPS.DRAWING;
   const switchGroup = (g) => {
     activeToolGroupSignal.value = g;
-  };
-  const toggleDrawing = () => {
-    if (drawing) pickMapTool(ui, 'pointer');
-    else switchGroup(TOOL_GROUPS.DRAWING);
   };
   const toolButton = (t, i) => mapToolButton(t, i, { ui, activeTool, labels });
 
@@ -54,12 +48,13 @@ export function DrawToolbar({ ui, setup = true }) {
     role: 'toolbar', 'aria-label': 'Drawing tools',
   }, [
     // A tablist may hold only tabs, so the toggle sits beside it.
-    setup && h('div', { class: 'draw-toolbar__groups' }, [
-      h('div', { class: 'draw-toolbar__group-tabs', role: 'tablist', 'aria-label': 'Tool group' },
+    h('div', { class: 'draw-toolbar__groups' }, [
+      h('div', { class: 'draw-toolbar__group-tabs', role: 'tablist', 'aria-label': 'Tool group', onKeyDown: onTablistKeyDown },
         groupTabs.map((g) => h('button', {
           key: g,
           type: 'button',
           role: 'tab',
+          tabindex: g === activeGroup ? '0' : '-1',
           class: `dtb-group${g === activeGroup ? ' dtb-group--active' : ''}`,
           'data-tool-group': g,
           ...(g === TOOL_GROUPS.GM ? { 'data-tour': 'map-setup' } : {}),
@@ -68,10 +63,12 @@ export function DrawToolbar({ ui, setup = true }) {
           onClick: () => switchGroup(g),
         }, GROUP_LABELS[g]))),
       h('button', {
+        type: 'button',
         class: 'dtb-btn dtb-btn--toggle',
         id: 'toggle-toolbar',
         'data-tooltip': 'Toggle toolbar',
         'aria-label': 'Toggle toolbar',
+        'aria-expanded': String(!collapsed),
         title: 'Toggle toolbar',
         onClick: onToggle,
       }, [
@@ -80,14 +77,9 @@ export function DrawToolbar({ ui, setup = true }) {
       ]),
     ]),
     h('div', { class: 'draw-toolbar__content', 'data-tour': 'map-tools', onClick: pickClickedTool(ui) }, [
-      ...toolsIn(setup ? activeGroup : TOOL_GROUPS.NAVIGATION, isGM).map(toolButton),
+      ...toolsIn(activeGroup, isGM).map(toolButton),
       h(PingButton, { key: 'ping', ui, labels }),
       isGM && h(ViewAsPlayerToggle, { labels }),
-      !setup && canDraw && h(ToolButton, {
-        key: 'draw', labels, label: 'Draw', icon: h(DrawIcon, {}), 'data-tool-group': TOOL_GROUPS.DRAWING,
-        'aria-pressed': String(drawing), 'aria-label': 'Draw', title: 'Drawing tools', onClick: toggleDrawing,
-      }),
-      ...(!setup && drawing ? toolsIn(TOOL_GROUPS.DRAWING, isGM).map(toolButton) : []),
       ...(activeGroup === TOOL_GROUPS.GM ? GmSceneActions({ ui, labels }) : []),
       ...(drawing ? DrawingControls({ ui, activeTool, labels }) : []),
       h('div', { class: 'dtb-sep', role: 'separator' }),

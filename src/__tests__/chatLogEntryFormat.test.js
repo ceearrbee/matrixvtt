@@ -34,7 +34,7 @@ describe('formatChatLogEntry', () => {
   it('a notice is an out-of-character line', () => {
     const { kind, html } = entry({ msgtype: 'm.notice', body: 'brb' });
     expect(kind).toBe('chat');
-    expect(html).toBe('<span class="log-entry--ooc">((OOC)) <b>Aria</b>: brb</span>');
+    expect(html).toBe('<span class="log-entry--ooc">Out of character, <b>Aria</b>: brb</span>');
   });
 
   it('a scene root is a chapter break carrying its title', () => {

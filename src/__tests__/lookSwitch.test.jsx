@@ -28,7 +28,7 @@ vi.mock('../ui/sync/SyncProgress.jsx', () => ({ SyncProgress: () => null }));
 vi.mock('../ui/FloatingDoc.jsx', () => ({ FloatingDocs: () => null }));
 vi.mock('../ui/LegacyChatPopups.jsx', () => ({ LegacyChatPopups: () => null }));
 vi.mock('../ui/ArrivalSurfaces.jsx', () => ({ ArrivalSurfaces: () => null }));
-vi.mock('../ui/table/Seat.jsx', () => ({ Seat: () => null }));
+vi.mock('../ui/table/DiceRow.jsx', () => ({ DiceRow: () => null }));
 vi.mock('../ui/FirstUseHints.jsx', () => ({ FirstUseHints: () => null }));
 vi.mock('../ui/table/guide/TableHints.jsx', () => ({ TableHints: () => null }));
 
@@ -89,7 +89,7 @@ describe('look switch', () => {
     const { container } = render(h(App, { ui: makeUi() }));
     expect(classicRoot(container)).toBeNull();
     await waitFor(() => expect(tableRoot(container)).not.toBeNull());
-    expect(live.size).toBe(1);
+    await waitFor(() => expect(live.size).toBe(1));
   });
 
   it('clears the page’s own loader once Table is up', async () => {
@@ -123,11 +123,11 @@ describe('look switch', () => {
     expect(ui.openSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('opens Classic while the high contrast theme is on', async () => {
+  it('opens Classic while the Nondescript theme is on', async () => {
     const { container } = render(h(App, { ui: makeUi() }));
     setLook(LOOKS.TABLE);
     await waitFor(() => expect(tableRoot(container)).not.toBeNull());
-    act(() => { themeSignal.value = 'high-contrast'; });
+    act(() => { themeSignal.value = 'nondescript'; });
     expect(classicRoot(container)).not.toBeNull();
     expect(tableRoot(container)).toBeNull();
   });

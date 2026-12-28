@@ -69,6 +69,17 @@ function MapForm({ ui, mapConfig, isNewMode, selectedId, onSaved, onCancel, onCa
         h(Field, { id: 'map-width', label: 'Width (squares)' }, numberInput(def.w, 5)),
         h(Field, { id: 'map-height', label: 'Height (squares)' }, numberInput(def.h, 5)),
       ]),
+      !isNewMode && h('div', { class: 'form-group' }, [
+        h('button', {
+          type: 'button', class: 'dbt dbt--sm', id: 'calibrate-grid-btn',
+          'aria-describedby': 'calibrate-grid-help',
+          onClick: () => onCalibrate?.(selectedId),
+        }, 'Calibrate grid'),
+        h('p', { id: 'calibrate-grid-help', class: 'form-hint' },
+          'Drag a box over one grid square on the map to set the square size and offset.'),
+      ]),
+    ]),
+    h(Section, { title: 'Advanced', advanced: true }, [
       h(Field, {
         id: 'map-cell-px', label: 'Grid cell size (pixels)',
         help: 'Pixels per grid square in the image. Auto-fit uses the width and height of the image.',
@@ -88,15 +99,6 @@ function MapForm({ ui, mapConfig, isNewMode, selectedId, onSaved, onCancel, onCa
           id: 'map-grid-offset-y', label: 'Grid offset Y (pixels)',
           help: 'How far the image\'s own grid starts from the top edge.',
         }, numberInput(def.offsetY, 0)),
-      ]),
-      !isNewMode && h('div', { class: 'form-group' }, [
-        h('button', {
-          type: 'button', class: 'dbt dbt--sm', id: 'calibrate-grid-btn',
-          'aria-describedby': 'calibrate-grid-help',
-          onClick: () => onCalibrate?.(selectedId),
-        }, 'Calibrate grid'),
-        h('p', { id: 'calibrate-grid-help', class: 'form-hint' },
-          'Drag a box over one grid square on the map to set the square size and offset.'),
       ]),
     ]),
     h(Section, { title: 'Layers', advanced: true }, [

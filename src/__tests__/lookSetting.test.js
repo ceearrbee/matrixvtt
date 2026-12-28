@@ -22,7 +22,7 @@ describe('activeLook', () => {
     [LOOKS.TABLE, 'auto', LOOKS.TABLE],
     [LOOKS.TABLE, 'dark', LOOKS.TABLE],
     [LOOKS.TABLE, 'light', LOOKS.TABLE],
-    [LOOKS.TABLE, 'high-contrast', LOOKS.CLASSIC],
+    [LOOKS.TABLE, 'high-contrast', LOOKS.TABLE],
     [LOOKS.TABLE, 'nondescript', LOOKS.CLASSIC],
     ['unknown', 'auto', LOOKS.TABLE],
     [undefined, 'auto', LOOKS.TABLE],
@@ -61,7 +61,7 @@ describe('look setting', () => {
     const look = container.querySelector('#acc-look');
     expect(look.hasAttribute('aria-describedby')).toBe(false);
 
-    fireEvent.change(container.querySelector('#acc-theme'), { target: { value: 'high-contrast' } });
+    fireEvent.change(container.querySelector('#acc-theme'), { target: { value: 'nondescript' } });
     const hint = container.querySelector(`#${look.getAttribute('aria-describedby')}`);
     expect(hint.textContent).toBe('This theme opens Classic.');
   });

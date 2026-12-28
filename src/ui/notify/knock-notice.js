@@ -1,10 +1,11 @@
 /**
  * Tells the GM when someone asks to join, once per request. Requests are
- * approved in the Party tab, which a GM may not have open.
+ * approved in the Party tab (People, in Table), which a GM may not have open.
  */
 
 import { effect } from '@preact/signals';
 import { pendingKnocksSignal } from '../../state/signals.js';
+import { tableLookOn } from '../look.js';
 
 function nameOf(knock) {
   if (knock.displayname) return knock.displayname;
@@ -20,7 +21,7 @@ export function watchKnocks(ui) {
     for (const knock of knocks) {
       if (announced.has(knock.userId)) continue;
       announced.add(knock.userId);
-      ui._toast(`${nameOf(knock)} asked to join. Let them in from the Party tab.`, 'info');
+      ui._toast(`${nameOf(knock)} asked to join. Let them in from ${tableLookOn() ? 'People' : 'the Party tab'}.`, 'info');
     }
   });
 }

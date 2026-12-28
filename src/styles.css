@@ -345,6 +345,8 @@ input {
   background: var(--color-background-secondary);
   color: var(--color-text-secondary);
   border: 0.5px solid var(--color-border-primary);
+  width: 24px;
+  height: 24px;
 }
 .vtt-sonner[data-sonner-toast][data-styled='true'] [data-close-button]:hover {
   background: var(--color-background-hover);
@@ -558,8 +560,7 @@ input {
   z-index: var(--z-hud);
   border-top: 0;
   border-bottom: 0.5px solid var(--color-border-tertiary);
-  background: color-mix(in srgb, var(--color-background-secondary) 88%, transparent);
-  backdrop-filter: blur(4px);
+  background: var(--color-background-secondary);
 }
 .chronicle {
   flex: 0 0 auto;
@@ -773,7 +774,7 @@ input {
 }
 .almanac-map:has(.initiative-panel) .map-strip__collapse,
 .almanac-map:has(.combat-init-strip) .map-strip__collapse {
-  top: 40px;
+  top: calc(var(--combat-strip-height, 52px) + var(--space-xs));
 }
 .map-strip__collapse:hover,
 .map-strip__collapse:focus-visible {
@@ -800,8 +801,15 @@ input {
  * below flips them visible and turns the rails into drawers. The
  * `.shell__mobile-toggle` rule covers the individual buttons (now
  * rendered directly inside Header, not a wrapper). */
-.shell__mobile-toggle { display: none; }
-.shell__scrim { display: none; }
+.section-header--split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.shell[data-sheet-locked="true"] {
+  --sheet-panel-width: 0px !important;
+}
 
 /* Per-mode layout - `data-ui-mode` is mirrored from uiModeSignal onto
    the .shell root by App.jsx. Each block below is the single source of
@@ -895,6 +903,12 @@ input {
   gap: var(--space-2xs);
 }
 .global-menu__item { justify-content: flex-start; }
+.global-menu__note {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-md) var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
 .menu-badge {
   display: inline-flex;
   align-items: center;
@@ -1009,9 +1023,9 @@ input {
 .sheet-tabs .ctab {
   font-size: var(--font-size-xs);
   padding: var(--space-2xs) var(--space-sm);
-  border: none !important;
-  border-bottom: none !important;
-  border-bottom-color: transparent !important;
+  border: none;
+  border-bottom: none;
+  border-bottom-color: transparent;
   border-radius: var(--border-radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
@@ -1042,11 +1056,11 @@ input {
 }
 .ctabs--sub .ctab.on,
 .sheet-tabs .ctab.on {
-  background: var(--color-background-tertiary) !important;
+  background: var(--color-background-tertiary);
   color: var(--color-text-primary);
-  border: none !important;
-  border-bottom: none !important;
-  border-bottom-color: transparent !important;
+  border: none;
+  border-bottom: none;
+  border-bottom-color: transparent;
 }
 .ctab__badge {
   display: inline-block;
@@ -1262,6 +1276,7 @@ input {
 }
 .dbt--sm,
 .dbt--compact {
+  min-width: 24px;
   min-height: 26px;
   font-size: var(--font-size-xs);
   line-height: 1.2;
@@ -1616,6 +1631,7 @@ input {
    touch-targets). */
 .dtb-btn[data-tool-kind='gm'].dtb-btn--active {
   background: var(--color-text-warning);
+  color: var(--color-text-inverse);
 }
 
 .dtb-color {
@@ -1741,7 +1757,8 @@ input {
 .dtb-more__menu {
   position: absolute;
   top: calc(100% + var(--space-xs));
-  right: 0;
+  left: 0;
+  right: auto;
   z-index: var(--z-panel);
   display: flex;
   flex-direction: column;
@@ -2040,9 +2057,12 @@ input {
   position: relative;
 }
 .log-panel__feed {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  /* use-follow-feed.js keeps the place, in every browser alike. */
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -2053,8 +2073,8 @@ input {
   outline-offset: -2px;
 }
 
-/* Spotlight: the latest combat result, pinned above the scrolling feed
-   at a larger size. Flat, with a hairline below; no accent, since the
+/* Spotlight: the latest combat result, pinned under the scrolling feed
+   at a larger size. Flat, with a hairline above; no accent, since the
    outcome is in the words. */
 .log-spotlight {
   display: flex;
@@ -2062,8 +2082,7 @@ input {
   gap: var(--space-sm);
   align-items: center;
   padding: var(--space-sm) var(--space-lg);
-  padding-right: calc(var(--log-controls-size) + var(--space-sm) + var(--space-lg));
-  border-bottom: 0.5px solid var(--color-border-primary);
+  border-top: 0.5px solid var(--color-border-primary);
 }
 .log-spotlight .log-result-card {
   flex: 1;
@@ -2159,6 +2178,11 @@ input {
 }
 .log-synth-row .log-icon { font-size: 13px; flex-shrink: 0; }
 .log-synth-row .log-body { flex: 1; line-height: 1.4; }
+/* After a roller's name and the time, a note has no room beside them. */
+.log-synth-row:has(.log-synth-row__roller) { flex-wrap: wrap; }
+.log-synth-row__roller ~ .log-body { order: 1; flex-basis: 100%; }
+.log-synth-row__roller ~ .log-body__more { order: 1; }
+.log-synth-row__roller ~ .log-ts { margin-left: auto; }
 .log-synth-row__roller {
   flex-shrink: 0;
   font-weight: 600;
@@ -2189,6 +2213,7 @@ input {
   display: flex;
   gap: var(--space-sm);
   align-items: baseline;
+  flex-wrap: wrap;
   padding: var(--space-xs) var(--space-sm);
   border: 0.5px solid var(--color-border-tertiary);
   border-radius: var(--border-radius-md);
@@ -2235,9 +2260,6 @@ input {
 .log-scene-card .log-entry__scene-title { display: none; }
 .log-scene-card .log-entry__scene-opening { max-width: 75ch; }
 .log-scene-card__ts {
-  position: absolute;
-  top: var(--space-md);
-  right: var(--space-lg);
   font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
 }
@@ -2260,6 +2282,8 @@ input {
   pointer-events: auto;
 }
 .log-actions button {
+  min-width: 24px;
+  min-height: 24px;
   background: transparent;
   border: 0;
   padding: 0 var(--space-2xs);
@@ -2276,6 +2300,24 @@ input {
   margin: var(--space-sm) 0;
 }
 
+/* The line where a new day starts, and the way back to the newest message. */
+.log-day {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+  color: var(--color-text-secondary);
+  font: 600 var(--font-size-sm) var(--font-headline);
+}
+.log-day::before,
+.log-day::after { content: ""; flex: 1; border-top: 0.5px solid var(--color-border-primary); }
+.log-new {
+  flex: none;
+  align-self: center;
+  margin: var(--space-xs) 0;
+}
+
 /* Reactions stay visible - they're a permanent record of who reacted. */
 .log-reactions {
   display: flex;
@@ -2284,6 +2326,8 @@ input {
   margin-top: var(--space-2xs);
 }
 .reaction-badge {
+  min-width: 24px;
+  min-height: 24px;
   padding: 1px var(--space-sm);
   border-radius: var(--border-radius-pill);
   background: var(--color-background-tertiary);
@@ -2314,7 +2358,7 @@ input {
 }
 
 /* New-entry fade-in. Applied via CSS only - no JS class flip needed
-   because new entries are inserted at the top and the transition
+   because the transition
    fires when the .log-msg enters the DOM. Respect reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .log-msg, .log-scene-card, .log-synth-row, .log-result-card {
@@ -2436,6 +2480,8 @@ input {
 }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); padding: var(--space-4xl); text-align: center; color: var(--color-text-tertiary); }
 .empty-state__msg { margin: 0; color: var(--color-text-tertiary); }
+:where(input[type="checkbox"], input[type="radio"]) { width: 18px; height: 18px; }
+:where(label:has(> :is(input[type="checkbox"], input[type="radio"]))) { min-height: 24px; }
 .form-check-row { display: flex; align-items: center; gap: var(--space-md); font-size: var(--font-size-sm); cursor: pointer; }
 
 /* Progress card - corner-docked, non-blocking bulk-operation indicator. */
@@ -2460,6 +2506,18 @@ input {
 
 /* Unified sync-progress bar - slim strip under the header reflecting whatever
    sync phase is in flight (connect / history / writes / live save). */
+.pause-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs) var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-background-secondary);
+  border-bottom: 0.5px solid var(--color-border-primary);
+  color: var(--color-text-primary);
+}
 .sync-progress {
   display: flex;
   align-items: center;
@@ -2712,6 +2770,8 @@ input {
 }
 .scene-banner__leave {
   flex-shrink: 0;
+  min-width: 24px;
+  min-height: 24px;
   background: transparent;
   border: none;
   color: var(--color-text-secondary);
@@ -3186,8 +3246,8 @@ input {
   margin: 0.5em 0;
 }
 .markdown pre code { background: transparent; padding: 0; }
-.markdown a { color: var(--color-text-info); text-decoration: underline; }
-.markdown a:hover { color: var(--color-text-primary); }
+:is(.markdown, .log-body) a { color: var(--color-text-info); text-decoration: underline; }
+:is(.markdown, .log-body) a:hover { color: var(--color-text-primary); }
 .markdown blockquote {
   margin: 0.5em 0;
   padding: 0.2em 0.8em;
@@ -3348,6 +3408,10 @@ input {
 .stats-grid--3col {
   grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
 }
+/* Attribute names are written out, and Constitution needs this much. */
+.stats-grid--3col[data-columns] {
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
 
 /* Settings Dialog */
 .modal-content.settings-modal {
@@ -3423,6 +3487,7 @@ input {
   font-size: var(--font-size-sm);
   cursor: pointer;
 }
+.settings-actions .btn-primary { flex: 1; }
 .settings-btn-row {
   display: flex;
   gap: var(--space-sm);
@@ -4265,10 +4330,10 @@ input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  margin-left: var(--space-xs);
+  margin-left: var(--space-2xs);
   border: none;
   background: transparent;
   color: var(--color-text-tertiary);
@@ -4506,6 +4571,22 @@ input {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
 }
+/* What happened last time, for one read. */
+.recap {
+  display: grid;
+  flex: 0 0 auto;
+  gap: var(--space-md);
+  justify-items: start;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  background: var(--color-background-secondary);
+}
+.recap__title { margin: 0; font-size: var(--font-size-md); }
+.recap__text { margin: 0; font-family: var(--font-body); white-space: pre-line; overflow-wrap: anywhere; }
+.recap > .recap__text { max-height: 30vh; overflow-y: auto; }
+@media (max-width: 768px) {
+  .recap > .recap__text { max-height: 18vh; }
+}
 /* A handout for one player, docked like the notice above it. The Table look
    draws its own folded letter in table/handout.css. */
 [data-shell="conversation"] .letters { flex: 0 0 auto; }
@@ -4579,7 +4660,7 @@ input {
 .initiative-idle {
   position: absolute;
   top: var(--space-sm);
-  right: var(--space-sm);
+  right: calc(24px + var(--space-md));
   z-index: var(--z-hud);
 }
 
@@ -4904,6 +4985,8 @@ button:focus-visible,
   flex: 1;
   min-width: 0;
 }
+.award-xp { flex-wrap: wrap; }
+.award-xp .npc-control__select { min-width: 72px; }
 
 .entity-avatar {
   width: 30px;
@@ -5560,11 +5643,13 @@ button.item-card__tag--holder:hover {
   flex-wrap: nowrap;
 }
 
+/* WCAG 2.2: a target is at least 24 by 24 px. */
+:is(.ie__remove, .ie__expand-toggle, .ie__set-turn, .ie__init-input, .tb-btn, .narrative-pool button) { min-width: 24px; min-height: 24px; }
 .ie__action-pip {
   appearance: none;
   -webkit-appearance: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 1.5px solid var(--color-border-secondary);
   background: transparent;
@@ -5823,6 +5908,8 @@ button.item-card__tag--holder:hover {
   background: var(--color-background-secondary);
   line-height: 1;
 }
+/* The icon library is black print, so a dark theme gives it a light ground. */
+:is(.avatar:has(> .avatar__img), .entity-avatar--image, .spell-card__icon, .item-card__icon, .icon-field__preview, .library-preview__thumb, .library-preview__avatar) { background: var(--color-portrait-ground); }
 .avatar__img {
   width: 100%;
   height: 100%;
@@ -5839,6 +5926,8 @@ button.item-card__tag--holder:hover {
   font-weight: 600;
   letter-spacing: 0.02em;
   font-size: calc(var(--font-size-xs) * 0.9);
+  /* White initials reach 4.5:1 on every colour the avatar makes from a name. */
+  background-image: linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)) !important;
 }
 .avatar[data-size="40"] .avatar__monogram,
 .avatar[data-size="48"] .avatar__monogram { font-size: var(--font-size-sm); }
@@ -6270,7 +6359,9 @@ button.item-card__tag--holder:hover {
 
 .attack-result__action {
   width: 100%;
+  min-height: 32px;
 }
+.log-result-card__apply { flex: 0 0 100%; }
 
 /* Round counter in initiative panel */
 .initiative-round {
@@ -6995,16 +7086,16 @@ button.item-card__tag--holder:hover {
   box-sizing: border-box;
   background-clip: content-box;
   border-radius: 50%;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--color-text-tertiary);
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
   transition: border-color 0.1s;
 }
 .spell-slot-pip--used {
-  background: var(--color-background-info);
+  background: var(--color-text-info);
   background-clip: content-box;
-  border-color: var(--color-border-info);
+  border-color: var(--color-text-info);
 }
 .spell-slot-pip:disabled {
   cursor: default;
@@ -7048,8 +7139,6 @@ button.item-card__tag--holder:hover {
 .skill-full-row__attr {
   font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
-  width: 28px;
-  text-align: center;
 }
 .skill-full-row__bonus {
   font-size: var(--font-size-xs);
@@ -7075,37 +7164,37 @@ button.item-card__tag--holder:hover {
   box-sizing: border-box;
   background-clip: content-box;
   border-radius: 50%;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--color-text-tertiary);
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.1s, border-color 0.1s;
 }
 .skill-full-row__prof-btn--proficient {
-  background: var(--color-background-info);
+  background: var(--color-text-info);
   background-clip: content-box;
-  border-color: var(--color-border-info);
+  border-color: var(--color-text-info);
 }
 .skill-full-row__prof-btn--expertise {
-  background: var(--color-background-info);
+  background: var(--color-text-info);
   background-clip: content-box;
-  border-color: var(--color-border-info);
-  box-shadow: 0 0 0 2px var(--color-background-primary), 0 0 0 3px var(--color-border-info);
+  border-color: var(--color-text-info);
+  box-shadow: 0 0 0 2px var(--color-background-primary), 0 0 0 3px var(--color-text-info);
 }
 .skill-full-row__prof-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   display: inline-block;
-  border: 1px solid var(--color-border-secondary);
+  border: 1px solid var(--color-text-tertiary);
   flex-shrink: 0;
 }
 .skill-full-row__prof-dot--proficient {
-  background: var(--color-background-info);
+  background: var(--color-text-info);
 }
 .skill-full-row__prof-dot--expertise {
-  background: var(--color-background-info);
-  box-shadow: 0 0 0 1px var(--color-background-primary), 0 0 0 2px var(--color-border-info);
+  background: var(--color-text-info);
+  box-shadow: 0 0 0 1px var(--color-background-primary), 0 0 0 2px var(--color-text-info);
 }
 
 /* Floating Docs (pop-up handouts + pages) */
@@ -7136,9 +7225,13 @@ button.item-card__tag--holder:hover {
 }
 .floating-doc__header:active { cursor: grabbing; }
 .floating-doc__handle {
+  background: transparent;
+  border: 0;
+  padding: var(--space-2xs) var(--space-xs);
   font-family: ui-monospace, Menlo, Consolas, monospace;
   color: var(--color-text-tertiary);
   flex-shrink: 0;
+  cursor: grab;
 }
 .floating-doc__title {
   flex: 1;
@@ -7232,6 +7325,8 @@ button.item-card__tag--holder:hover {
     left: 8px !important;
     top: max(8px, env(safe-area-inset-top)) !important;
   }
+  .floating-doc__handle { display: none; }
+  .floating-doc__close { width: 44px; height: 44px; }
 }
 
 /* Visual Editor (Toast UI Editor) */
@@ -7790,7 +7885,9 @@ button.item-card__tag--holder:hover {
 }
 .compendium-browser__controls .form-input {
   flex: 1;
+  min-width: 0;
 }
+.compendium-browser__controls .form-select { width: auto; }
 .compendium-browser__results {
   max-height: 50vh;
   overflow-y: auto;
@@ -8066,6 +8163,7 @@ button.item-card__tag--holder:hover {
   align-items: center;
   gap: var(--space-sm);
 }
+.map-mode-banner .dbt { flex: none; }
 
 .map-preview-banner {
   position: absolute;
@@ -8108,6 +8206,10 @@ button.item-card__tag--holder:hover {
   font-size: var(--font-size-sm);
   font-weight: 600;
   z-index: var(--z-hud);
+}
+/* On a phone the tools fill the top of the map; the token bar has the bottom edge. */
+@media (max-width: 768px) {
+  .map-turn-banner { top: auto; bottom: 64px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .map-turn-banner {
@@ -8228,3 +8330,6 @@ button.item-card__tag--holder:hover {
   gap: var(--space-xs);
   flex-shrink: 0;
 }
+
+/* A dark portrait on a black ground has no edge of its own. */
+:root[data-theme="high-contrast"] .avatar { box-shadow: 0 0 0 1.5px var(--color-text-primary); }

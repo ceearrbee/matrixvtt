@@ -28,10 +28,10 @@ async function submit() {
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('token form on the kit', () => {
-  it('groups fields into Basics, Stats, Position and a collapsed Advanced', () => {
+  it('groups fields into Basics, Stats and a collapsed Advanced', () => {
     showTokenFormModal(makeUi(null));
     const legends = [...document.querySelectorAll('#token-form legend')].map((l) => l.textContent);
-    expect(legends).toEqual(['Basics', 'Stats', 'Position']);
+    expect(legends).toEqual(['Basics', 'Stats']);
     const advanced = document.querySelector('#token-form details.form-section--advanced');
     expect(advanced.querySelector('summary').textContent).toBe('Advanced');
     expect(advanced.open).toBe(false);

@@ -23,7 +23,7 @@ describe('previewRoom', () => {
   it('returns full preview for an accessible VTT room', async () => {
     const state = [
       { type: 'm.room.join_rules', state_key: '', content: { join_rule: 'public' } },
-      { type: 'm.room.member', state_key: '@a:hs', content: { membership: 'join' } },
+      { type: 'm.room.member', state_key: '@a:hs', content: { membership: 'join', displayname: 'Ana' } },
       { type: 'm.room.member', state_key: '@b:hs', content: { membership: 'join' } },
       { type: EVENT_TYPES.CHARACTER, state_key: 'c1', content: { name: 'Aragorn' } },
       { type: EVENT_TYPES.NPC, state_key: 'n1', content: { name: 'Orc' } },
@@ -31,7 +31,7 @@ describe('previewRoom', () => {
     const client = makeClient({
       getRoomName: vi.fn(async () => 'The Tavern'),
       getVttState: vi.fn(async () => ({
-        name: 'Lost Mines', system: 'dnd5e', gm_user_ids: ['@gm:hs'],
+        name: 'Lost Mines', system: 'dnd5e', gm_user_ids: ['@gm:hs', '@a:hs'],
       })),
       getRoomState: vi.fn(async () => state),
       getRoomMembers: vi.fn(async () => [{}, {}, {}]),
@@ -43,7 +43,7 @@ describe('previewRoom', () => {
     expect(p.name).toBe('The Tavern');
     expect(p.memberCount).toBe(3);
     expect(p.vtt).toEqual({
-      campaignName: 'Lost Mines', system: 'dnd5e', gmIds: ['@gm:hs'],
+      campaignName: 'Lost Mines', system: 'dnd5e', gmNames: ['gm', 'Ana'],
     });
     expect(p.characters).toEqual([{ id: 'c1', name: 'Aragorn' }]);
     expect(p.npcs).toEqual([{ id: 'n1', name: 'Orc' }]);
@@ -71,7 +71,7 @@ describe('previewRoom', () => {
 
   it('falls back to counting m.room.member when getRoomMembers is empty', async () => {
     const state = [
-      { type: 'm.room.member', state_key: '@a:hs', content: { membership: 'join' } },
+      { type: 'm.room.member', state_key: '@a:hs', content: { membership: 'join', displayname: 'Ana' } },
       { type: 'm.room.member', state_key: '@b:hs', content: { membership: 'join' } },
       { type: 'm.room.member', state_key: '@c:hs', content: { membership: 'leave' } },
     ];
@@ -94,7 +94,7 @@ describe('previewRoom', () => {
     const client = makeClient();
     await previewRoom(client, '#room:hs');
     expect(client.resolveRoomAlias).toHaveBeenCalledWith('#room:hs');
-    expect(client.getRoomName).toHaveBeenCalledWith('!room_room:hs');
+    expect(client.getRoomName).toHaveBeenCalledWith('!room_room:hs', []);
   });
 
   it('returns notFound when alias resolution fails', async () => {

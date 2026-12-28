@@ -64,7 +64,7 @@ describe('Item 6F: plain copy and diagnostics formatting', () => {
         accessible: true,
         encrypted: false,
         joinRule: 'invite',
-        vtt: { campaignName: 'Lost Mines', system: 'dnd5e', gmIds: [] },
+        vtt: { campaignName: 'Lost Mines', system: 'dnd5e', gmNames: [] },
         characters: [],
         npcs: [],
       });

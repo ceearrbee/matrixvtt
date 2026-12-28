@@ -95,11 +95,11 @@ describe('the pin form can name a destination', () => {
 });
 
 describe('the door offers the trip', () => {
-  it('the pin menu leads with moving the party, named for where they land', () => {
+  it('the pin menu leads with moving the party, named for the map they land on', () => {
     const menu = showPinContextMenu(makeMr(), door, 0, 0);
     const labels = [...menu.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent);
     expect(labels[0]).toMatch(/party/i);
-    expect(labels[0]).toMatch(/Gatehouse/);
+    expect(labels[0]).toMatch(/The Keep/);
   });
 
   it('a plain pin offers only edit and remove', () => {
@@ -115,7 +115,7 @@ describe('the door offers the trip', () => {
     const cmds = buildPaletteCommands(ui, { isGM: true, combatActive: false });
     const travel = cmds.filter((c) => c.id.startsWith('travel-'));
     expect(travel).toHaveLength(1);
-    expect(travel[0].label).toMatch(/Gatehouse/);
+    expect(travel[0].label).toMatch(/The Keep/);
   });
 
   it('keeps the trip away from a player', () => {

@@ -9,15 +9,30 @@
  */
 import { h } from 'preact';
 import { initialsOf } from '../utils/format.js';
+import { tableLookOn } from './look.js';
+
+/** In the Table look, what was filled in stands on a line, and the word printed under it says what it is. */
+function FormLines({ name, facts }) {
+  const line = (value, label, cls = '') => h('div', { key: label, class: 'form-line' }, [
+    h('span', { class: `form-line__value${cls}` }, value), h('span', { class: 'form-line__label' }, label),
+  ]);
+  return h('div', { class: 'entity-meta form-lines' }, [
+    line(name, 'Name', ' entity-name'), ...facts.map((f) => line(f.value, f.label)),
+  ]);
+}
 
 export function SheetHeader({
   variant,
   name,
-  subtitle = null,
+  facts = [],
   imageUrl = null,
   onBack = null,
   actions = null,
+  more = [],
 }) {
+  const form = tableLookOn();
+  const filled = facts.filter((f) => f.value);
+  const rare = more.filter(Boolean);
   const avatar = imageUrl
     ? h(
         'div',
@@ -28,7 +43,7 @@ export function SheetHeader({
 
   return h('div', { class: 'entity-header' }, [
     h('div', { class: 'entity-header__identity' }, [
-      onBack &&
+      onBack && !form &&
         h(
           'button',
           {
@@ -40,11 +55,18 @@ export function SheetHeader({
           '←'
         ),
       avatar,
-      h('div', { class: 'entity-meta' }, [
+      form ? h(FormLines, { name, facts: filled }) : h('div', { class: 'entity-meta' }, [
         h('div', { class: 'entity-name' }, name),
-        subtitle && h('div', { class: 'entity-subtitle' }, subtitle),
+        filled.length > 0 && h('div', { class: 'entity-subtitle' }, filled.map((f) => f.value).join(' · ')),
       ]),
     ]),
-    actions && h('div', { class: 'sheet-header__actions' }, actions),
+    h('div', { class: 'sheet-header__actions' }, [
+      form && onBack && h('button', { type: 'button', class: 'dbt dbt--sm', onClick: onBack }, 'Back to list'),
+      actions,
+      !form && rare,
+      form && rare.length > 0 && h('details', { key: 'more', class: 'sheet-more' }, [
+        h('summary', { class: 'dbt dbt--sm' }, 'More'), h('div', { class: 'sheet-more__list' }, rare),
+      ]),
+    ]),
   ]);
 }

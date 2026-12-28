@@ -8,8 +8,9 @@
  */
 
 import { h } from 'preact';
-import { useRef, useState, useEffect } from 'preact/hooks';
+import { useRef, useState, useEffect, useLayoutEffect } from 'preact/hooks';
 import { HelpIcon } from '../HelpIcon.jsx';
+import { memberDisplayName } from '../member-name.js';
 import {
   speakAsSignal, replyContextSignal, chatModeSignal, chatToneSignal, activeSceneSignal,
 } from '../../state/ui-signals.js';
@@ -72,6 +73,8 @@ function _personaOptions(ui, isGM) {
 
 export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
   const chatRef = useRef(null);
+  const clusterRef = useRef(null);
+  const speakAsRef = useRef(null);
   // Subscribe so the persona dropdown, mode pills, tone pill, and reply
   // chip refresh reactively.
   tokensSignal.value;
@@ -127,11 +130,22 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
   // Persona chip - a compact chip shows the current speak-as identity;
   // clicking expands the picker, which auto-collapses on a new choice.
   const [personaPickerOpen, setPersonaPickerOpen] = useState(false);
+  useLayoutEffect(() => {
+    if (personaPickerOpen) speakAsRef.current?.focus();
+  }, [personaPickerOpen]);
   const currentPersona = personas.find(([id]) => id === speakAsSignal.value);
   const personaLabel = currentPersona ? shortName(currentPersona[1].name) : null;
   const hasMeta = !!(scene || replyCtx || showChipStack);
 
-  return h('div', { class: 'dice-bar__chat-cluster' }, [
+  // Shrinking on the way to a button in the same bar would move it from under the pointer.
+  useEffect(() => {
+    const bar = clusterRef.current.closest('.dice-bar');
+    const onFocusOut = (e) => { if (!bar.contains(e.relatedTarget)) setComposerFocused(false); };
+    bar?.addEventListener('focusout', onFocusOut);
+    return () => bar?.removeEventListener('focusout', onFocusOut);
+  }, []);
+
+  return h('div', { class: 'dice-bar__chat-cluster', ref: clusterRef }, [
     hasMeta && h('div', { class: 'dice-bar__composer-meta' }, [
       scene && h('div', { class: 'scene-banner', role: 'status', 'aria-live': 'polite' }, [
         h('span', { class: 'scene-banner__icon', 'aria-hidden': 'true' }, h(SceneIcon, {})),
@@ -145,7 +159,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         }, '×'),
       ]),
       replyCtx && h('div', { class: 'reply-context-chip' }, [
-        h('span', null, `Replying to ${replyCtx.rootSender}: ${replyCtx.rootPreview}…`),
+        h('span', null, `Replying to ${memberDisplayName(ui, replyCtx.rootSender) ?? 'a message'}: ${replyCtx.rootPreview}…`),
         h('button', {
           type: 'button',
           onClick: () => { replyContextSignal.value = null; },
@@ -170,6 +184,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         class: `dbt dbt--sm persona-chip${currentPersona ? ' dbt--active' : ''}`,
         'data-persona-chip': true,
         'aria-expanded': String(personaPickerOpen),
+        'aria-controls': 'speak-as-select',
         'aria-haspopup': 'listbox',
         'aria-label': currentPersona ? `Speaking as ${personaLabel}, change` : 'Speak as a character',
         title: currentPersona
@@ -190,6 +205,7 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
       mode !== 'ooc' && personas.length > 0 && h(PersonaHelp, { key: 'persona-help', isGM }),
       mode !== 'ooc' && personas.length > 0 && h('select', {
         id: 'speak-as-select',
+        ref: speakAsRef,
         class: `dice-bar__speak-as${personaPickerOpen ? '' : ' dice-bar__speak-as--collapsed'}`,
         'aria-label': 'Speak as character',
         title: 'Speak as…',
@@ -218,10 +234,6 @@ export function ChatCluster({ ui, isGM, extras = null, isMobile = false }) {
         onKeyDown: onChatKey,
         onInput: onChatInput,
         onFocus: () => setComposerFocused(true),
-        // Defer blur a tick so any in-flight click on a chip pill (Say /
-        // Describe / Out of character / Tone / persona) lands before showChipStack
-        // re-evaluates to false and unmounts those buttons.
-        onBlur: () => setTimeout(() => setComposerFocused(false), 0),
       }),
       h('button', {
         type: 'button',

@@ -53,6 +53,27 @@ describe('<LogPanel> reaction badges', () => {
     reactionsSignal.value = new Map();
   });
 
+  it('a tap opens the message actions, although it enters and focuses the row first', () => {
+    act(() => { render(h(LogPanel, { ui: makeUi([{ kind: 'chat', html: 'hi', ts: 1, eventId: '$msg1' }]) }), host); });
+    const row = host.querySelector('[data-event-id="$msg1"]');
+    act(() => { row.dispatchEvent(new Event('pointerenter')); });
+    openRow(host);
+    expect(row.querySelectorAll('.log-actions button').length).toBeGreaterThan(1);
+  });
+
+  it('a press on a message button leaves the focus in the message box', () => {
+    act(() => { render(h(LogPanel, { ui: makeUi([{ kind: 'chat', html: 'hi', ts: 1, eventId: '$msg1' }]) }), host); });
+    openRow(host);
+    const press = (selector) => {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      host.querySelector(selector).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press('.log-actions__react')).toBe(true);
+    // Text can still be selected.
+    expect(press('.log-body')).toBe(false);
+  });
+
   it('renders one badge per aggregated reaction when eventId is present', () => {
     reactionsSignal.value = new Map([
       [
@@ -202,7 +223,7 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
     openRow(host);
     const plusBtn = host.querySelector('.log-actions__more');
     await act(async () => { plusBtn.click(); });
-    expect(host.querySelector('.emoji-picker')).toBeTruthy();
+    await vi.waitFor(() => expect(host.querySelector('.emoji-picker')).toBeTruthy());
   });
 
   it('picking an emoji from picker sends m.reaction and closes picker', async () => {
@@ -217,8 +238,11 @@ describe('<LogPanel> quick-react bar (C3-C4)', () => {
     const plusBtn = host.querySelector('.log-actions__more');
     await act(async () => { plusBtn.click(); });
 
-    const firstEmoji = host.querySelector('.emoji-cell');
-    expect(firstEmoji).toBeTruthy();
+    const firstEmoji = await vi.waitFor(() => {
+      const cell = host.querySelector('.emoji-cell');
+      expect(cell).toBeTruthy();
+      return cell;
+    });
     await act(async () => { firstEmoji.click(); });
 
     expect(wm.sendRoomEvent).toHaveBeenCalledWith('m.reaction', expect.objectContaining({

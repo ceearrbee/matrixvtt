@@ -27,8 +27,12 @@ export const STORAGE_KEYS = Object.freeze({
   // Ids of the handouts for one player that this user has opened.
   // Per-room: `${LETTERS_OPENED}:${roomId}`, then user-scoped.
   LETTERS_OPENED: 'vtt:letters-opened',
+  // When the last read recap was written. Per-room and user-scoped too.
+  RECAP_SEEN: 'vtt:recap-seen',
   ACTIVE_ROOM: 'vtt:active-room',
   PENDING_INVITE: 'vtt:pending-invite',
+  // The join request a player waits on. The record names its user.
+  KNOCKED_ROOM: 'vtt:knocked-room',
   // Active UI mode (combat | narrative). Base key; per-room
   // storage builds `${UI_MODE}:${roomId}` and then user-scopes via
   // readUserScoped, so final key is `vtt:ui-mode:${roomId}::${userId}`.
@@ -258,6 +262,9 @@ export const ACTION_TYPES = Object.freeze({
   ROUND:        'round',
   COMBAT_START: 'combat_start',
   COMBAT_END:   'combat_end',
+  PAUSE:        'pause',
+  RESUME:       'resume',
+  REQUEST:      'request',
 });
 
 export const ATTACK_OUTCOMES = Object.freeze({

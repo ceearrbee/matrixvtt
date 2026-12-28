@@ -12,17 +12,17 @@ export const TABLE_CHAPTERS = [
     id: 'cards', title: 'Cards', topics: [
       {
         id: 'cards', title: 'Play a card', words: 'attack check skill spell item', for: 'player',
-        text: ['Each card is something your character can do.', 'Press it to play it.', 'The buttons above the cards switch between piles.'],
+        text: ['Each card lists one kind of thing your character can do.', 'Open your cards and press a line to play it. Two also lie on your name card.', 'On a phone, the buttons above switch between the cards.'],
         show: AT.CARDS, waits: NO_CARDS,
       },
       {
-        id: 'sunk-cards', title: 'A card that lies lower', words: 'cannot grey spent played anyway', for: 'player',
+        id: 'sunk-cards', title: 'A line in grey', words: 'cannot card spent played anyway', for: 'player',
         text: ['It costs something you have spent, or waits for your turn.', 'Press it once, then again to play it anyway.', 'The story then tells everyone it was played anyway.'],
         show: AT.CARDS, waits: NO_CARDS,
       },
       {
         id: 'hand', title: 'Keep cards in your hand', words: 'pin favourite bookmark', for: 'player',
-        text: ['Press the bookmark on a card.', 'It then lies in the Hand pile too, which opens first.', 'Only you see this choice.'],
+        text: ['Press the bookmark on a line.', 'It then stands on the Hand card too, which comes first.', 'Only you see this choice.'],
         show: AT.CARDS, waits: NO_CARDS,
       },
       {
@@ -35,8 +35,18 @@ export const TABLE_CHAPTERS = [
   {
     id: 'dice', title: 'Dice', topics: [
       {
-        id: 'throw', title: 'Throw dice', words: 'roll d20 felt',
-        text: ['Pick a die, then press Roll.', 'Press the same die again to add one more, up to six.', 'On a phone the other dice are under Options.'],
+        id: 'throw', title: 'Throw dice', words: 'roll d20 felt colour color',
+        text: ['Press a die to throw it.', 'For several dice at once, press Options and add each one, then press Roll.', 'Options also has the colour of your dice.'],
+        show: AT.DICE,
+      },
+      {
+        id: 'ask-roll', title: 'Ask for a roll', words: 'request check difficulty dc target stake risk', for: 'gm',
+        text: ['Press Options, then Ask for a roll. A character sheet has it too.', 'Pick who rolls, which check and what is at stake.', 'The story says how it went, and repeats the stake after a failure.'],
+        show: AT.DICE,
+      },
+      {
+        id: 'answer-roll', title: 'When the GM asks for a roll', words: 'request check target stake', for: 'player',
+        text: ['A card appears by your dice and in the story.', 'It names the check and what is at stake.', 'Press Roll to answer. There is no timer.'],
         show: AT.DICE,
       },
       {
@@ -75,7 +85,7 @@ export const TABLE_CHAPTERS = [
       },
       {
         id: 'speak-as', title: 'Speak as a character', words: 'persona npc voice /as /asd',
-        text: ['Press You by the chat box and pick who speaks.', 'The list has the tokens on the map. Players see only their own.', 'You can also write /as and a name.'],
+        text: ['Press the chat box, then Speak as, and pick who speaks.', 'The list has the tokens on the map. Players see only their own.', 'You can also write /as and a name.'],
         show: AT.COMPOSER, waits: NO_CHAT_BOX,
       },
       {
@@ -147,7 +157,7 @@ export const TABLE_CHAPTERS = [
       },
       {
         id: 'concentration', title: 'Concentration', words: 'spell save', needs: remindsConcentration,
-        text: ['The app counts your first prepared concentration spell as the one you hold.', 'When you take damage, the story says what to roll to keep it.'],
+        text: ['Give your token the Concentrating condition when you cast the spell.', 'The app counts your first prepared concentration spell as the one you hold.', 'When you take damage, the story says what to roll to keep it.'],
       },
     ],
   },

@@ -7,6 +7,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { h } from 'preact';
 import { render, fireEvent, cleanup } from '@testing-library/preact';
 
+import './helpers/classic-look.js';
 import { SheetHeader } from '../ui/SheetHeader.jsx';
 
 afterEach(() => cleanup());
@@ -14,7 +15,7 @@ afterEach(() => cleanup());
 describe('SheetHeader', () => {
   it('renders a shared .entity-header with a variant avatar, name, and subtitle', () => {
     const { container } = render(
-      h(SheetHeader, { variant: 'npc', name: 'Goblin Scout', subtitle: 'CR 1/4 · Small' })
+      h(SheetHeader, { variant: 'npc', name: 'Goblin Scout', facts: [{ label: 'Challenge', value: 'CR 1/4' }, { label: 'Size', value: 'Small' }] })
     );
     expect(container.querySelector('.entity-header')).not.toBeNull();
     expect(container.querySelector('.entity-avatar--npc')).not.toBeNull();

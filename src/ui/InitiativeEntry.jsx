@@ -60,7 +60,7 @@ export function InitiativeEntry({
 }) {
   tokensSignal.value; charactersSignal.value; npcsSignal.value;
   const token = ui.state.tokens.get(entry.token_id);
-  const showHp = token ? isTokenHpVisible(ui?.state, token, isGM) : isGM;
+  const showHp = Number.isFinite(entry.hp_max) && (token ? isTokenHpVisible(ui?.state, token, isGM) : isGM);
   const color = token?.color || TOKEN_COLORS.BODY_FALLBACK;
   const disposition = token?.disposition || entry.side || DISPOSITIONS.NEUTRAL;
   const DispIcon = disposition === DISPOSITIONS.FRIENDLY ? ShieldIcon : disposition === DISPOSITIONS.HOSTILE ? CombatIcon : null;
@@ -233,7 +233,7 @@ export function InitiativeEntry({
         onClick: (e) => { e.stopPropagation(); ui.toggleCombatAction(ae.key); },
         onPointerDown: (e) => e.stopPropagation(),
       }, ae.label)),
-      !bannerOwns && h('button', { class: 'ie__end-turn', 'aria-label': 'End turn', onClick: (e) => { e.stopPropagation(); ui.nextTurn(); }, onPointerDown: (e) => e.stopPropagation() }, [h(PlayIcon, {}), ' End turn']),
+      !bannerOwns && !isGM && h('button', { class: 'ie__end-turn', 'aria-label': 'End turn', onClick: (e) => { e.stopPropagation(); ui.nextTurn(); }, onPointerDown: (e) => e.stopPropagation() }, [h(PlayIcon, {}), ' End turn']),
     ]),
   ]);
 }

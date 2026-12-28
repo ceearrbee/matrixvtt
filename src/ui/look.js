@@ -1,12 +1,12 @@
 import { LOOKS } from '../utils/ui-constants.js';
 import { lookSignal, themeSignal } from '../state/ui-signals.js';
 
-// Table has no version of these themes yet, so they open Classic.
-const CLASSIC_ONLY_THEMES = ['high-contrast', 'nondescript'];
+// Nondescript hides that this is a game, which the objects of the Table would show.
+const CLASSIC_ONLY_THEME = 'nondescript';
 
 /** The look to show, given the stored setting and the active theme. */
 export function activeLook(setting, theme) {
-  if (CLASSIC_ONLY_THEMES.includes(theme)) return LOOKS.CLASSIC;
+  if (theme === CLASSIC_ONLY_THEME) return LOOKS.CLASSIC;
   return setting === LOOKS.CLASSIC ? LOOKS.CLASSIC : LOOKS.TABLE;
 }
 

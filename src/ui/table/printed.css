@@ -1,0 +1,158 @@
+/* What is printed on paper: menu rows, words to press, one main button, lines to write on, tick boxes and section bars.
+   Dialogs and menus mount outside the shell, so every selector starts at the root. */
+
+/* Titles */
+:root:has([data-shell="table"]) .floating-popup__title { min-height: 0; padding: var(--space-lg) var(--space-xl) var(--space-xs) 14px; border: 0; background: none; }
+:root:has([data-shell="table"]) :is(.floating-popup__title-text, .modal-header h2) { color: var(--table-ink); font: 700 17px/24px var(--font-headline); letter-spacing: 0; text-transform: none; }
+:root:has([data-shell="table"]) :is(.global-menu__group-label, .log-controls__label) { color: var(--table-ink); font: 700 13px/20px var(--font-headline); letter-spacing: 0; text-transform: none; }
+
+/* Menus: one ruled line for each command */
+:root:has([data-shell="table"]) :is(.context-menu, .dtb-more__menu) { gap: 0; padding: var(--space-md) var(--space-sm); }
+:root:has([data-shell="table"]) .context-menu-separator { display: none; }
+:root:has([data-shell="table"]) :is(.global-menu__item, .context-menu-item, .dtb-more__item) {
+  min-height: 28px;
+  padding: var(--space-2xs) var(--space-md);
+  border: 0;
+  border-bottom: 1px solid var(--table-rule);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--table-ink);
+  font: 500 14px/21px var(--font-headline);
+}
+:root:has([data-shell="table"]) :is(.context-menu-item, .dtb-more__item):last-child { border-bottom: 0; }
+:root:has([data-shell="table"]) :is(.global-menu__item, .context-menu-item, .dtb-more__item):is(:hover, :focus) { background: var(--table-hover); }
+:root:has([data-shell="table"]) :is(.global-menu__item, .context-menu-item, .dtb-more__item):focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+:root:has([data-shell="table"]) :is(.dbt--danger, .context-menu-item--danger):is(.global-menu__item, .context-menu-item, .dtb-more__item) { color: var(--table-danger); }
+:root:has([data-shell="table"]) .dtb-more__item .dtb-btn__key { border: 0; background: none; color: var(--table-ink-2); }
+
+/* A word to press */
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt:not(.global-menu__item, .dtb-more__item) {
+  min-height: 30px;
+  padding: var(--space-xs) var(--space-md);
+  border: 1.5px solid transparent;
+  border-radius: var(--border-radius-md);
+  background: none;
+  box-shadow: none;
+  color: var(--table-ink);
+  font: 600 14px/18px var(--font-headline);
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt.dbt--danger:not(.global-menu__item, .dtb-more__item) { color: var(--table-danger); }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt:not(.global-menu__item, .dtb-more__item):hover { background: var(--table-hover); }
+/* The main button, or the choice that is on */
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt:is(.btn-primary, .dbt--active, .is-active, .icon-rail__section-cta, [aria-pressed="true"], [aria-selected="true"], [type="submit"]):not(.global-menu__item, .dtb-more__item) {
+  padding-inline: 14px;
+  border-color: var(--table-main-edge);
+  background: var(--table-main);
+  color: var(--table-on-main);
+  text-decoration: none;
+}
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup) .dbt[aria-pressed="true"] > * { color: inherit; }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt:is(:disabled, [aria-disabled="true"]):not(.global-menu__item, .dtb-more__item) {
+  border: 1.5px dashed var(--table-disabled);
+  background: none;
+  color: var(--table-disabled);
+  opacity: 1;
+  text-decoration: none;
+}
+:root:has([data-shell="table"]) .token-action-bar .dbt { color: var(--table-ink); font: 600 14px/20px var(--font-headline); }
+:root:has([data-shell="table"]) .token-action-bar .dbt.dbt--danger { color: var(--table-danger); }
+
+/* A line to write on */
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .full-sheet) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  min-height: 32px;
+  border: 0;
+  border-bottom: 1.5px solid var(--table-ink);
+  border-radius: 0;
+  background-color: var(--table-field);
+  box-shadow: none;
+  color: var(--table-value);
+  font: 500 15px/20px var(--font-headline);
+}
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .full-sheet) :is(input, select, textarea):focus-visible { outline: 2px solid var(--table-focus); outline-offset: 1px; }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .full-sheet) ::placeholder { color: var(--table-ink-2); opacity: 1; }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .full-sheet) option { background: var(--color-background-primary); }
+
+/* A box to tick. The tick is two edges of a turned box, so it takes the colour of the ink. */
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .full-sheet) :is(input[type="checkbox"], input[type="radio"]) {
+  position: relative;
+  flex: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--table-ink);
+  background: none;
+  vertical-align: -3px;
+}
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup) input[type="radio"] { border-radius: 50%; }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .full-sheet) input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 4px;
+  width: 6px;
+  height: 13px;
+  border: solid var(--table-value);
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 38deg;
+}
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup) input[type="radio"]:checked { background: radial-gradient(var(--table-value) 0 3.5px, transparent 4px); }
+:root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .full-sheet) :is(input[type="checkbox"], input[type="radio"]):disabled { border-color: var(--table-disabled); }
+
+/* Labels, and the notes under a field */
+:root:has([data-shell="table"]) :is(.form-label, .settings-toggle) { color: var(--table-ink); font: 600 14px/19px var(--font-headline); }
+:root:has([data-shell="table"]) :is(.form-hint, .settings-hint, .form-group small) { color: var(--table-ink-2); font: 500 13px/18px var(--font-headline); }
+
+/* A dialog scrolls under its title, so its tabs and shadow stay outside the scroll box. */
+:root:has([data-shell="table"]) .modal-overlay { background: var(--table-backdrop); }
+:root:has([data-shell="table"]) .modal-content { position: relative; display: flex; flex-direction: column; overflow: visible; }
+:root:has([data-shell="table"]) .modal-header { flex: none; padding: var(--space-xl) 14px var(--space-sm) var(--space-3xl); border: 0; background: none; }
+:root:has([data-shell="table"]) .modal-body { flex: 0 1 auto; min-height: 0; margin-bottom: var(--space-md); padding: var(--space-md) var(--space-3xl) var(--space-xl); overflow: hidden auto; scrollbar-width: thin; }
+:root:has([data-shell="table"]) .modal-content .form-actions { border: 0; background: none; }
+/* A phone keeps them in view while the form scrolls under them. */
+@media (max-width: 768px) { :root:has([data-shell="table"]) .modal-content .form-actions { bottom: calc(-1 * var(--space-xl)); border-top: 1px solid var(--table-line); background: var(--color-background-primary); } }
+:root:has([data-shell="table"]) .settings-actions .btn-primary { flex: none; }
+
+/* A printed bar over each part of a form */
+:root:has([data-shell="table"]) .modal-content .form-section { margin: 0 0 14px; padding: 0; border: 0; }
+:root:has([data-shell="table"]) .modal-content .form-section__title {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 var(--space-lg);
+  padding: 0 var(--space-md);
+  background: var(--table-bar);
+  color: var(--table-on-bar);
+  font: 600 13px/22px var(--font-headline);
+}
+
+/* Settings: its sections are tabs on the upper edge. A phone has no room above the sheet, so they stay in it. */
+:root:has([data-shell="table"]) .settings-layout { display: block; min-height: 0; }
+:root:has([data-shell="table"]) .settings-panel { padding: 3px; }
+:root:has([data-shell="table"]) .settings-panel > [role="tabpanel"] > .settings-section > .settings-section__title:not(:has(button)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 769px) {
+  :root:has([data-shell="table"]) .settings-modal { margin-top: 28px; }
+  :root:has([data-shell="table"]) .settings-rail { position: absolute; bottom: 100%; left: 18px; flex-direction: row; padding: 0; border: 0; }
+}
+@media (max-width: 768px) {
+  :root:has([data-shell="table"]) .settings-rail { flex-flow: row wrap; margin-bottom: var(--space-xl); padding: 0; border: 0; }
+  :root:has([data-shell="table"]) :is(.settings-rail__item, .settings-rail__item--on) { height: 44px; border: 0; border-image: none; text-decoration: underline 1px; text-underline-offset: 4px; }
+  :root:has([data-shell="table"]) .settings-rail__item--on { border-radius: var(--border-radius-md); background: var(--table-main); color: var(--table-on-main); text-decoration: none; }
+  :root:has([data-shell="table"]) :is(.global-menu__item, .context-menu-item, .dtb-more__item) { min-height: 44px; }
+  :root:has([data-shell="table"]) :is(.modal-content, .floating-popup, .log-controls__popover, .notebook__page--journal, .gm-paper, .tour-offer, .room-notice, .full-sheet) .dbt:not(.global-menu__item, .dtb-more__item) { min-height: 44px; }
+}
+
+/* Words under the message line */
+[data-shell="table"] .notebook .dice-bar .dbt:not([id="chat-send"]) { border: 0; border-radius: var(--border-radius-md); background: none; color: var(--table-ink); font-weight: 600; font-size: 14px; text-decoration: underline 1px; text-underline-offset: 4px; }
+[data-shell="table"] .notebook .dice-bar .dbt:not([id="chat-send"]):hover { background: var(--table-hover); }
+[data-shell="table"] .notebook .dice-bar .dbt.dbt--active:not([id="chat-send"]) { background: var(--table-main); color: var(--table-on-main); text-decoration: none; }
+
+/* The journal: ruled lines under its headings */
+[data-shell="table"] .notebook :is(.icon-rail__section-head, .icon-rail__row, .icon-rail__section-count) { border: 0; background: none; box-shadow: none; color: var(--table-ink); }
+[data-shell="table"] .notebook .icon-rail__section-label { color: var(--table-ink); font: 700 15px/22px var(--font-headline); letter-spacing: 0; text-transform: none; }
+[data-shell="table"] .notebook .icon-rail__section-count { font: 600 14px/20px var(--font-headline); }
+[data-shell="table"] .notebook .icon-rail__list li { border-bottom: 1px solid var(--table-rule); }
+[data-shell="table"] .notebook .icon-rail__row-title { font: 500 15px/21px var(--font-headline); }
+[data-shell="table"] .notebook .icon-rail__row-meta { color: var(--table-ink-2); font: 500 13px/16px var(--font-headline); }
+[data-shell="table"] .notebook .icon-rail__section-cta { align-self: flex-start; margin-top: var(--space-xl); }

@@ -6,15 +6,15 @@
 import { h } from 'preact';
 import { CombatIcon, DiceIcon } from './icons/index.jsx';
 import { useRef, useState } from 'preact/hooks';
-import { resolveAttack, tellAttack } from './attack-modal.js';
+import { landDamage, resolveAttack, tellAttack } from './attack-modal.js';
 import { tokensSignal, charactersSignal, npcsSignal } from '../state/signals.js';
+import { selectedTokenSignal } from '../state/ui-signals.js';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
 import { tokensOnActiveMap } from './combat/initiative-entry.js';
 import { buildCombatAction } from '../chat/vtt-action.js';
-import { ACTION_TYPES } from '../utils/constants.js';
+import { ACTION_TYPES, DISPOSITIONS } from '../utils/constants.js';
 import { sheetOf } from '../map/actions/harm-models.js';
-import { applyDamage } from '../map/actions/combat.js';
 import { rerollPool, spendPoint } from './narrative/reroll.js';
 import { resolveCharacterActions } from './play-actions/sources.js';
 
@@ -52,16 +52,25 @@ function SelectMode({ ui, attackerTokenId, targetTokenId, onConfirm, onClose }) 
   ]);
 }
 
+const isHostile = (token) => token?.disposition === DISPOSITIONS.HOSTILE;
+
+/** The selected token when it is on the other side from the attacker, otherwise nobody. */
+function selectedFoe(ui, attackerToken) {
+  const id = selectedTokenSignal.value;
+  const token = ui.state.tokens.get(id);
+  return token && isHostile(token) !== isHostile(attackerToken) ? id : null;
+}
+
 function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }) {
   // Subscribe so the target dropdown picks up tokens added/removed
   // while the modal is open.
   tokensSignal.value; charactersSignal.value; npcsSignal.value;
-  const targetRef = useRef(null);
   const resultRef = useRef(null);
   const rollingRef = useRef(false);
   const [rolled, setRolled] = useState(/** @type {{ total: number, final: boolean } | null} */ (null));
   const attackerToken = ui.state.tokens.get(attackerTokenId);
   const isGM = ui.state.isGM();
+  const [pickedId, setPickedId] = useState(() => targetTokenId ?? selectedFoe(ui, attackerToken));
 
   const targets = [];
   for (const [tid, t] of tokensOnActiveMap(ui)) {
@@ -69,6 +78,7 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
     if (!isGM && ui.state.isTokenVisibleToPlayer?.(t) === false) continue;
     targets.push([tid, t]);
   }
+  const targetId = targets.some(([tid]) => tid === pickedId) ? pickedId : null;
 
   const bonusStr = attackData.attack_bonus != null
     ? (attackData.attack_bonus >= 0 ? `+${attackData.attack_bonus}` : `${attackData.attack_bonus}`)
@@ -92,20 +102,16 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
     if (rollingRef.current) return;
     rollingRef.current = true;
     try {
-      const targetId = targetRef.current?.value;
       const result = await resolveAttack(ui, attackerTokenId, targetId, attack, resultRef.current);
       if (!result) return;
       setRolled(result);
       const applyBtn = /** @type {HTMLButtonElement | null} */ (resultRef.current?.querySelector('#apply-damage-btn'));
       if (applyBtn) {
+        applyBtn.disabled = false;
         applyBtn.addEventListener('click', async () => {
           const damageTotal = parseInt(applyBtn.dataset.damage, 10);
           const action = { action_id: applyBtn.dataset.actionId, actor_token_id: attackerTokenId };
-          // The damage writes through the state, so it lands with no map mounted too.
-          const landed = ui.mapRenderer
-            ? await ui.mapRenderer.applyDamage(targetId, damageTotal, action)
-            : await applyDamage({ state: ui.state }, targetId, damageTotal, action);
-          if (!landed) return;
+          if (!(await landDamage(ui, targetId, damageTotal, action))) return;
           await ui.markCombatActionUsed?.(attackerTokenId, attackData.cost ?? 'action_used');
           applyBtn.disabled = true;
           setRolled({ ...result, final: true });
@@ -114,6 +120,7 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
       }
       const postBtn = /** @type {HTMLButtonElement | null} */ (resultRef.current?.querySelector('#post-damage-btn'));
       if (postBtn) {
+        postBtn.disabled = false;
         postBtn.addEventListener('click', async () => {
           const damageTotal = parseInt(postBtn.dataset.damage, 10);
           const target = ui.state.tokens.get(targetId);
@@ -157,18 +164,22 @@ function ResolveMode({ ui, attackerTokenId, attackData, targetTokenId, onClose }
           h('div', { class: 'form-group' }, [
             h('label', { class: 'form-label', for: 'attack-target' }, 'Target'),
             h('select', {
-              class: 'form-select', id: 'attack-target', ref: targetRef,
+              class: 'form-select', id: 'attack-target', value: targetId ?? '',
               title: 'Select the creature you are targeting',
-              onChange: () => {
+              onChange: (e) => {
+                setPickedId(e.currentTarget.value);
                 setRolled(null);
                 if (resultRef.current) resultRef.current.innerHTML = '';
               },
-            }, targets.map(([tid, t]) => h('option', { value: tid, selected: tid === targetTokenId }, t.name))),
+            }, [
+              !targetId && h('option', { key: 'none', value: '', disabled: true }, 'Choose a target'),
+              ...targets.map(([tid, t]) => h('option', { key: tid, value: tid, selected: tid === targetId }, t.name)),
+            ]),
           ]),
         ]),
         h('div', { id: 'attack-result-area', ref: resultRef }),
         h('div', { class: 'form-actions' }, [
-          h('button', { class: 'btn-primary', onClick: () => roll(attackData), disabled: !!rolled, 'aria-label': 'Roll the attack dice', title: 'Roll the attack with its modifiers' }, [h(DiceIcon, {}), ' Roll Attack']),
+          h('button', { class: 'btn-primary', onClick: () => roll(attackData), disabled: !!rolled || !targetId, 'aria-label': 'Roll the attack dice', title: 'Roll the attack with its modifiers' }, [h(DiceIcon, {}), ' Roll Attack']),
           pool && h('button', { class: 'btn-secondary', id: 'attack-reroll-btn', onClick: onReroll }, pool.reroll.label),
       h('button', { class: 'btn-secondary', onClick: onClose, 'aria-label': 'Close attack modal', title: 'Finish and close' }, 'Close'),
     ]),

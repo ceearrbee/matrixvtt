@@ -2,6 +2,7 @@
   "meta": {
     "name": "5e SRD",
     "summary": "Fantasy adventure with classes, spells and a d20 roll against a target number.",
+    "guide_icon": "delapouite/dice-twenty-faces-twenty",
     "version": "1.0.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -385,21 +386,21 @@
       ]
     },
     "armor_class": {
-      "$": "+",
+      "$": "if",
       "args": [
+        "@character.ac",
+        "@character.ac",
         {
-          "$": "if",
+          "$": "+",
           "args": [
-            "@character.ac",
-            "@character.ac",
-            10
-          ]
-        },
-        {
-          "$": "sum_items",
-          "args": [
-            "ac_bonus",
-            "equipped"
+            10,
+            {
+              "$": "sum_items",
+              "args": [
+                "ac_bonus",
+                "equipped"
+              ]
+            }
           ]
         }
       ]
@@ -432,6 +433,7 @@
     "track_key": "hp"
   },
   "rest_label": "Long rest",
+  "rest_clears": ["concentration"],
   "progression": {
     "type": "levels_xp",
     "level_field": "level",
@@ -592,7 +594,8 @@
           },
           {
             "label": "Prof",
-            "formula": "proficiency_bonus"
+            "formula": "proficiency_bonus",
+            "tab": "spells"
           },
           {
             "label": "Passive",
@@ -600,11 +603,13 @@
           },
           {
             "label": "Spell DC",
-            "formula": "spell_save_dc"
+            "formula": "spell_save_dc",
+            "tab": "spells"
           },
           {
             "label": "Spell Atk",
-            "formula": "spell_attack_bonus"
+            "formula": "spell_attack_bonus",
+            "tab": "spells"
           }
         ]
       },
@@ -656,6 +661,7 @@
   "npc": {
     "has_cr": true,
     "has_alignment": true,
+    "default_size": "Medium",
     "size_categories": [
       "Tiny",
       "Small",
@@ -1930,6 +1936,7 @@
   ],
   "spellcasting": {
     "concentration_prompt": "{name} must roll a Constitution save (DC {dc}) to maintain concentration on {spell}.",
+    "concentration_save": "con",
     "group_by": "level",
     "level_labels": {
       "0": "Cantrips",

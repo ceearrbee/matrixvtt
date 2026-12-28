@@ -12,7 +12,6 @@
  */
 
 import { showInvitePlayerModal } from './InvitePlayerModal.jsx';
-import { showKeyboardHelp } from './keyboard-help.js';
 import { setFocusMode } from './ui-mode.js';
 import { focusModeSignal } from '../state/ui-signals.js';
 import { docsHref } from '../utils/docs-link.js';
@@ -21,8 +20,9 @@ import { openGuide } from './guide-state.js';
 import { tableLookOn } from './look.js';
 import { startTour } from './tour/tour-state.js';
 import { prefillComposer } from './chat-composer-helpers.js';
-import { destinationOf, travelPinsOn, runTravel } from '../map/actions/pin-travel.js';
+import { destinationMapName, travelPinsOn, runTravel } from '../map/actions/pin-travel.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
+import { isAreaLocked } from './guides/guide-view.js';
 
 const COMMAND_GROUPS = Object.freeze({
   PLAY: 'Play',
@@ -64,9 +64,13 @@ function addTokenCommands(ui, add, token) {
 export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = null, selectionSize = 0 }) {
   const commands = [];
   const add = (id, group, label, run) => commands.push({ id, group, label, run });
+  const mapsLocked = isAreaLocked(ui, 'maps');
+  const combatLocked = isAreaLocked(ui, 'combat');
+  const diceLocked = isAreaLocked(ui, 'dice');
+  const sheetLocked = isAreaLocked(ui, 'sheet');
 
-  if (isGM && selectedToken) addTokenCommands(ui, add, selectedToken);
-  if (isGM && selectionSize > 1) {
+  if (isGM && !mapsLocked && selectedToken) addTokenCommands(ui, add, selectedToken);
+  if (isGM && !mapsLocked && selectionSize > 1) {
     add('group-damage', TOKEN_GROUP, `Damage the ${selectionSize} selected tokens`,
       () => ui.mapRenderer?.showGroupDamageDialog?.('damage'));
     add('group-heal', TOKEN_GROUP, `Heal the ${selectionSize} selected tokens`,
@@ -76,30 +80,33 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
   }
 
   if (isGM) {
-    if (combatActive) add('end-combat', COMMAND_GROUPS.PLAY, 'End combat', () => ui.endCombat?.());
-    else add('roll-initiative', COMMAND_GROUPS.PLAY, 'Start combat and roll initiative', () => ui.rollInitiative?.());
+    if (!combatLocked) {
+      if (combatActive) add('end-combat', COMMAND_GROUPS.PLAY, 'End combat', () => ui.endCombat?.());
+      else add('roll-initiative', COMMAND_GROUPS.PLAY, 'Start combat and roll initiative', () => ui.rollInitiative?.());
+    }
 
-    add('fog-toggle', COMMAND_GROUPS.SCENE, 'Turn fog of war on or off', () => ui.toggleFog?.());
-    add('reveal-all', COMMAND_GROUPS.SCENE, 'Reveal the whole map', () => ui.revealAllFog?.());
-    add('hide-all', COMMAND_GROUPS.SCENE, 'Hide the whole map', () => ui.hideAllFog?.());
-    add('add-token', COMMAND_GROUPS.SCENE, 'Add a token to the map', () => ui.beginTokenPlacement?.());
-    add('maps', COMMAND_GROUPS.SCENE, 'Open the maps manager', () => ui.openMapsPanel?.());
-    add('bring-tokens', COMMAND_GROUPS.SCENE, 'Place tokens from another map on this one', () => ui.showBringTokens?.());
-    add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full health', () => ui.healAll?.());
-    add('clear-conditions', COMMAND_GROUPS.SCENE, 'Clear conditions from every token', () => ui.clearAllConditions?.());
-    // One per door on the map you are looking at: the trip is the
-    // point of a travel pin, and right-click was its only path.
-    for (const door of travelPinsOn(ui.state?.pins, ui.state?.activeMapId)) {
-      const destination = destinationOf(ui.state.pins, door);
-      add(`travel-${door.id}`, COMMAND_GROUPS.SCENE,
-        `Move the party to ${destination.label || 'the other map'}`,
-        () => runTravel(ui.mapRenderer, door));
+    if (!mapsLocked) {
+      add('fog-toggle', COMMAND_GROUPS.SCENE, 'Turn fog of war on or off', () => ui.toggleFog?.());
+      add('reveal-all', COMMAND_GROUPS.SCENE, 'Reveal the whole map', () => ui.revealAllFog?.());
+      add('hide-all', COMMAND_GROUPS.SCENE, 'Hide the whole map', () => ui.hideAllFog?.());
+      add('add-token', COMMAND_GROUPS.SCENE, 'Add a token to the map', () => ui.beginTokenPlacement?.());
+      add('maps', COMMAND_GROUPS.SCENE, 'Open the maps manager', () => ui.openMapsPanel?.());
+      add('bring-tokens', COMMAND_GROUPS.SCENE, 'Place tokens from another map on this one', () => ui.showBringTokens?.());
+      add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full health', () => ui.healAll?.());
+      add('clear-conditions', COMMAND_GROUPS.SCENE, 'Clear conditions from every token', () => ui.clearAllConditions?.());
+      // One per door on the map you are looking at: the trip is the
+      // point of a travel pin, and right-click was its only path.
+      for (const door of travelPinsOn(ui.state?.pins, ui.state?.activeMapId)) {
+        add(`travel-${door.id}`, COMMAND_GROUPS.SCENE,
+          `Move the party to ${destinationMapName(ui.state, door)}${door.label ? ` (${door.label})` : ''}`,
+          () => runTravel(ui.mapRenderer, door));
+      }
     }
     add('invite', COMMAND_GROUPS.CAMPAIGN, 'Invite players', () => showInvitePlayerModal(ui));
   }
 
   // The chat box only exists in the standalone client (DiceBar renders ChatCluster there).
-  if (ui.widgetManager?.isAppClient) {
+  if (ui.widgetManager?.isAppClient && !diceLocked) {
     add('roll-dice', COMMAND_GROUPS.PLAY, 'Roll dice', () => prefillComposer('/roll 1d20', '1d20'));
   }
   // Only Classic has side rails to hide.
@@ -108,9 +115,9 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
       focusModeSignal.value ? 'Show the side rails again' : 'Focus mode: hide the side rails',
       () => setFocusMode(ui.widgetManager?.userId, ui.widgetManager?.roomId, !focusModeSignal.value));
   }
-  add('new-character', COMMAND_GROUPS.PLAY, 'Make a character', () => ui.showCharacterWizard?.());
+  if (!sheetLocked) add('new-character', COMMAND_GROUPS.PLAY, 'Make a character', () => ui.showCharacterWizard?.());
   add('settings', COMMAND_GROUPS.CAMPAIGN, 'Open settings', () => ui.openSettings?.());
-  add('shortcuts', COMMAND_GROUPS.HELP, 'Keyboard shortcuts', () => showKeyboardHelp({ isGM }));
+  add('shortcuts', COMMAND_GROUPS.HELP, 'Keyboard shortcuts', () => { void import('./keyboard-help.js').then((m) => m.showKeyboardHelp({ isGM })); });
   if (isGM) {
     add('gm-quickstart', COMMAND_GROUPS.HELP, 'Read the GM quickstart',
       () => (ui.win ?? window).open(docsHref('guide/gm-quickstart'), '_blank', 'noopener'));

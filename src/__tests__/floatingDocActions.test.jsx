@@ -60,6 +60,18 @@ describe('5B: Handouts & Pages edit, hide, and delete controls in FloatingDoc', 
     lookSignal.value = LOOKS.TABLE;
   });
 
+  it('leaves a press on Close to the button, which a captured pointer would never reach', () => {
+    const ui = /** @type {any} */ (makeUi({ handouts: new Map([['ho-1', { title: 'Letter', content: 'Dear all' }]]) }));
+    act(() => { render(h(FloatingDocs, { ui }), host); });
+    act(() => { openDoc('handout', 'ho-1'); });
+    const header = host.querySelector('.floating-doc__header');
+    header.setPointerCapture = vi.fn();
+    fireEvent.pointerDown(host.querySelector('.floating-doc__title'), { button: 0 });
+    expect(header.setPointerCapture).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(host.querySelector('.floating-doc__close'), { button: 0 });
+    expect(header.setPointerCapture).toHaveBeenCalledOnce();
+  });
+
   it('shows and takes back a handout in the Table look, as the GM screen does', async () => {
     const handouts = new Map([['ho-1', { title: 'Letter', content: 'Dear all' }]]);
     const gmUi = /** @type {any} */ (makeUi({ isGM: true, handouts }));

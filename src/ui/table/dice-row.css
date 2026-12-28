@@ -1,0 +1,147 @@
+/* The front of the desk: dice, pegs and the turn's button lie on the bare surface. */
+[data-shell="table"] .dice-row {
+  display: flex;
+  grid-area: dice;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  min-width: 0;
+  color: var(--table-on-surface);
+}
+[data-shell="table"] .dice-tray { display: flex; align-items: center; gap: var(--space-lg); min-width: 0; }
+:is([data-shell="table"], .dice-options) .dice-tray__set { display: flex; gap: var(--space-xs); }
+:is([data-shell="table"], .dice-options) .dice-tray__set button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 15px var(--font-headline);
+  cursor: pointer;
+  /* The mask would cut a shadow off the die itself, so its holder casts it. */
+  filter: drop-shadow(2px 5px 3px var(--table-edge-dark));
+}
+[data-shell="table"] .dice-tray__set button:hover { translate: 0 -3px; }
+[data-shell="table"] .dice-tray__set button:active { translate: 0 1px; }
+/* A die is a grey picture, coloured by the light it reflects: bright parts stay bright. */
+:is([data-shell="table"], .dice-options) .die {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--die-picture) center / contain no-repeat, var(--die, var(--table-die-default));
+  background-blend-mode: hard-light;
+  mask: var(--die-picture) center / contain no-repeat;
+  color: var(--die-ink, var(--table-die-light));
+  font: 600 13px/1 var(--font-headline);
+  --die-picture: var(--table-die-20-image);
+}
+/* The number stands where the face on top lies, turned as the die is. */
+:is([data-shell="table"], .dice-options) .die b { font-weight: inherit; rotate: 6deg; }
+:is([data-shell="table"], .dice-options) .die[data-sides="10"] b { translate: -1% 45%; }
+:is([data-shell="table"], .dice-options) .die[data-sides="4"] b { translate: 0 35%; }
+:is([data-shell="table"], .dice-options) .die[data-sides="4"] { --die-picture: var(--table-die-4-image); }
+:is([data-shell="table"], .dice-options) .die[data-sides="6"] { --die-picture: var(--table-die-6-image); }
+:is([data-shell="table"], .dice-options) .die[data-sides="8"] { --die-picture: var(--table-die-8-image); }
+:is([data-shell="table"], .dice-options) .die[data-sides="10"] { --die-picture: var(--table-die-10-image); }
+:is([data-shell="table"], .dice-options) .die[data-sides="12"] { --die-picture: var(--table-die-12-image); }
+
+[data-shell="table"] .dice-tray__row { display: flex; align-items: center; gap: var(--space-sm); font-size: 14px; white-space: nowrap; }
+[data-shell="table"] :is(.dice-tray__button, .dice-tray__check, .dice-tray__row .dice-bar__mod-input) {
+  min-height: 36px;
+  font: 600 14.5px var(--font-headline);
+}
+[data-shell="table"] .dice-tray__button { padding: 0 var(--space-lg); cursor: pointer; }
+[data-shell="table"] .dice-tray__row .dice-bar__mod-label { color: inherit; font-size: 14px; }
+[data-shell="table"] .dice-tray__row .dice-bar__mod-input { width: 42px; padding: 0 var(--space-xs); font-size: 16px; text-align: center; }
+[data-shell="table"] .dice-tray__audience { font-weight: 600; }
+:root:has([data-shell="table"]) .floating-popup[data-floating-popup="dice-options"] { width: 340px; }
+.dice-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); padding: var(--space-sm) 0; }
+
+/* The turn: a peg for each action left, then the button. */
+[data-shell="table"] .turn-area { display: flex; flex: none; align-items: center; gap: var(--space-xl); }
+[data-shell="table"] .turn-area__beads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+[data-shell="table"] .turn-beads { display: flex; gap: 0 14px; }
+[data-shell="table"] .turn-bead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 15px var(--font-headline);
+  white-space: nowrap;
+}
+[data-shell="table"] button.turn-bead { cursor: pointer; }
+[data-shell="table"] .pool-beads { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+[data-shell="table"] .turn-pool { display: flex; align-items: center; gap: var(--space-md); }
+[data-shell="table"] .turn-pool .narrative-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-2xs) var(--space-md);
+  border: 0;
+  border-radius: var(--border-radius-lg);
+  background: var(--color-background-primary);
+  color: var(--color-text-primary);
+}
+[data-shell="table"] .turn-pool :is(.narrative-pool__label, .narrative-pool__value) { color: inherit; font-size: 14px; }
+[data-shell="table"] .turn-marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: var(--space-sm) var(--space-2xl);
+  overflow: hidden;
+  font: 600 16px/1.2 var(--font-headline);
+  white-space: pre;
+}
+[data-shell="table"] .turn-marker b { overflow: hidden; text-overflow: ellipsis; }
+[data-shell="table"] .turn-area .turn-menu { justify-content: center; width: 32px; min-width: 0; min-height: 40px; padding: 0; font-size: 20px; }
+[data-shell="table"] .turn-area .dtb-more__menu { inset: auto 0 calc(100% + var(--space-xs)) auto; }
+[data-shell="table"] :is(.turn-marker[data-can-end="true"], .turn-marker--start) { cursor: pointer; }
+
+/* One width for every holder of the turn, so the row never wraps when the turn passes. */
+@media (min-width: 769px) {
+  [data-shell="table"] .turn-marker { width: 118px; height: 40px; padding: 0 var(--space-sm); }
+  [data-shell="table"] .turn-marker[data-can-end="false"] { flex-direction: column; font-size: 14px; line-height: 1.1; }
+  [data-shell="table"] .turn-marker b { max-width: 100%; }
+}
+@media (max-width: 1599px) {
+  [data-shell="table"] .dice-tray__button--wide { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1599px) {
+  /* No room beside the turn: the row would wrap and push the map up. The story has the roll. */
+  [data-shell="table"] .dice-tray__last { display: none; }
+  [data-shell="table"] :is(.dice-row, .dice-tray) { gap: var(--space-md); }
+  [data-shell="table"] .dice-tray__set { gap: 0; }
+  [data-shell="table"] .dice-tray__set button { min-width: 40px; }
+  [data-shell="table"] .dice-tray__set .die { width: 40px; height: 40px; }
+  [data-shell="table"] .dice-tray__button { padding-inline: var(--space-md); }
+  [data-shell="table"] :is(.turn-area__beads, .turn-beads) { gap: 0 var(--space-md); }
+  [data-shell="table"] .turn-area { gap: var(--space-sm); }
+  [data-shell="table"] .turn-marker { width: 104px; font-size: 15px; }
+  [data-shell="table"] .turn-bead { gap: var(--space-xs); font-size: 14px; }
+}
+/* Beside a story at the bottom: the dice above, the turn below. */
+[data-shell="table"] .table-surface[data-story="bottom"] .dice-row { flex-flow: column nowrap; align-items: stretch; }
+[data-shell="table"] .table-surface[data-story="bottom"] .dice-tray { flex-direction: column; align-items: stretch; gap: var(--space-md); }
+[data-shell="table"] .table-surface[data-story="bottom"] .dice-tray__set { justify-content: space-between; }
+[data-shell="table"] .table-surface[data-story="bottom"] .turn-area { flex-wrap: wrap; gap: var(--space-xs); }
+[data-shell="table"] .table-surface[data-story="bottom"] .turn-area__beads { flex: 0 0 100%; order: 1; }
+[data-shell="table"] .table-surface[data-story="bottom"] .turn-area .turn-marker { flex: 1; }
+@media (min-width: 1600px) {
+  [data-shell="table"] .turn-marker { width: 132px; }
+  [data-shell="table"] .dice-tray__set { gap: 14px; }
+  [data-shell="table"] .dice-tray__set .die { width: 56px; height: 56px; font-size: 16px; }
+  [data-shell="table"] .turn-bead { font-size: 17px; }
+}

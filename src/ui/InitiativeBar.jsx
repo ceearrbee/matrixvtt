@@ -13,8 +13,8 @@ export function StartCombatButton({ ui, class: className = 'dbt dbt--sm' }) {
   }, 'Start combat');
 }
 
-/** `inFolder` leaves the controls to the edge folder's Fight tab, so only the order is shown. */
-export function InitiativeBar({ ui, vertical = false, inFolder = false }) {
+/** @param {{ ui: any, Card?: any, inFolder?: boolean }} props `inFolder` leaves the controls to the table around it. */
+export function InitiativeBar({ ui, Card = null, inFolder = false }) {
   initiativeSignal.value; activeMapIdSignal.value;
 
   const { active } = ui.state.initiative;
@@ -22,7 +22,7 @@ export function InitiativeBar({ ui, vertical = false, inFolder = false }) {
   // Active combat always uses the slim map-edge strip; when combat is
   // inactive, the GM keeps a single Start combat affordance while a map
   // or tokens are present.
-  if (active) return h(CombatInitiativeStrip, { ui, vertical, inFolder });
+  if (active) return h(CombatInitiativeStrip, { ui, Card, inFolder });
 
   const isGM = ui.state.isGM();
   if (!isGM || inFolder) return null;

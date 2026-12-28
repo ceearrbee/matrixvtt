@@ -17,8 +17,10 @@ const SHAPES = [
 /**
  * The template button shows the current shape and opens a small picker
  * of the four, so reaching the square is one choice, not three clicks.
+ * `Button` draws it: the toolbar's button, or a counter of the tray.
+ * @param {{ ui: any, activeTool: string, labels?: boolean, Button?: any }} props
  */
-export function TemplateTool({ ui, activeTool, labels }) {
+export function TemplateTool({ ui, activeTool, labels = false, Button = ToolButton }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const active = SHAPES.find(([id]) => id === activeTool);
@@ -53,7 +55,7 @@ export function TemplateTool({ ui, activeTool, labels }) {
   const tip = `${visible} (${key}). Choose a shape`;
 
   return h('div', { class: 'dtb-template', ref: wrap, onKeyDown, onFocusOut }, [
-    h(ToolButton, {
+    h(Button, {
       labels, active: !!active, icon: h(TemplateIcon, {}), srName: `Template tool, ${name.toLowerCase()}`,
       label: visible, keyHint: key,
       'data-tool': shapeId, 'aria-haspopup': 'true', 'aria-expanded': String(open),

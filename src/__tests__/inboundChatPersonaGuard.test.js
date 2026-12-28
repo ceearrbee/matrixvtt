@@ -40,6 +40,7 @@ describe('Persona Spoofing Prevention', () => {
       state: {
         isGM: () => false,
         powerLevels: { users_default: 0 },
+        widgetManager: { userId: '@gm:hs' },
         tokens: new Map([
           ['t-hero', { id: 't-hero', name: 'Heroic Knight', owner_user_id: '@alice:hs' }],
         ]),
@@ -61,6 +62,26 @@ describe('Persona Spoofing Prevention', () => {
     const logHtml = ui._log.mock.calls[0][1];
     expect(logHtml).toContain('<b>Heroic Knight</b>');
     expect(ui.mapRenderer.showSpeechBubble).toHaveBeenCalledWith('t-hero', 'Stand fast!');
+  });
+
+  it.each([[false, 0], [true, 1]])('opens a bubble over a monster in fog for the GM alone (GM: %s)', (isGM, times) => {
+    const ui = {
+      widgetManager: { userId: isGM ? '@gm:hs' : '@alice:hs' },
+      state: {
+        isGM: () => isGM,
+        powerLevels: { users: { '@gm:hs': 100, ...(isGM ? {} : { '@alice:hs': 0 }) } },
+        widgetManager: { userId: isGM ? '@gm:hs' : '@alice:hs' },
+        tokens: new Map([['t-boss', { id: 't-boss', name: 'War Boss', owner_user_id: '@gm:hs', map_id: 'm-fog', col: 3, row: 3 }]]),
+        characters: new Map(),
+        roomMembers: [],
+      },
+      _findTokenForSender: () => null,
+      _log: vi.fn(),
+      mapRenderer: { showSpeechBubble: vi.fn() },
+    };
+    logInboundChat(ui, { sender: '@gm:hs', body: 'Halt!', speakAsTokenId: 't-boss', historical: false });
+    expect(ui._log).toHaveBeenCalled();
+    expect(ui.mapRenderer.showSpeechBubble).toHaveBeenCalledTimes(times);
   });
 
   it('rejects unowned speakAsTokenId in historical log replay', async () => {

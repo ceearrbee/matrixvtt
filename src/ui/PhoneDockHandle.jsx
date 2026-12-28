@@ -7,7 +7,7 @@ function setExpanded(handle, next) {
   phoneDockExpandedSignal.value = next;
   if (next) return;
   const feed = handle?.parentElement?.querySelector('.log-panel__feed');
-  if (feed) feed.scrollTop = 0;
+  if (feed) feed.scrollTop = feed.scrollHeight;
 }
 
 const FEED = '.log-panel__feed';

@@ -29,9 +29,9 @@ function hpBefore(delta, hp) {
   return hp.after - delta;
 }
 
-function buildCard(actionId, entries) {
+function buildCard(actionId, entries, applied) {
   /** @type {Record<string, any>} */
-  const card = { kind: 'card', actionId, type: ACTION_TYPES.DAMAGE, entries, entry: entries[0] };
+  const card = { kind: 'card', actionId, type: ACTION_TYPES.DAMAGE, entries, entry: entries[0], applied };
   let hp;
   for (const { action } of entries) {
     if (action.type === ACTION_TYPES.ATTACK) card.type = ACTION_TYPES.ATTACK;
@@ -63,11 +63,20 @@ function buildCard(actionId, entries) {
 export function mergeActionCards(items) {
   const cards = new Map();
   const outsiders = new Set();
+  // The damage of an attack counts as applied whoever applied it, also by
+  // hand: a later hit on the same target for the same amount.
+  const applied = new Set();
+  const hits = [];
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (!isCardItem(item)) continue;
-    const id = item.entry.action.action_id;
+    const { action_id: id, type, target_token_id: target, delta } = item.entry.action;
     const card = cards.get(id);
+    if (type === ACTION_TYPES.ATTACK && delta < 0) hits.push({ id, target, delta });
+    if (type === ACTION_TYPES.DAMAGE && delta != null) {
+      const byHand = !card && hits.find((hit) => !applied.has(hit.id) && hit.target === target && hit.delta === delta);
+      applied.add(byHand ? byHand.id : id);
+    }
     if (!card) cards.set(id, { sender: item.entry.sender, entries: [item.entry], at: i });
     else if (card.sender === item.entry.sender) card.entries.push(item.entry);
     else outsiders.add(item);
@@ -81,7 +90,7 @@ export function mergeActionCards(items) {
     }
     const id = item.entry.action.action_id;
     const card = cards.get(id);
-    if (card.at === i) out.push(buildCard(id, card.entries));
+    if (card.at === i) out.push(buildCard(id, card.entries, applied.has(id)));
   });
   return out;
 }
@@ -132,7 +141,7 @@ export function describeCard(card, { actorName, targetName, hpLabel }) {
   }
   if (card.delta == null) return null;
   const lead = card.type === ACTION_TYPES.HEAL
-    ? `${targetName} heals ${card.delta} ${hpLabel}`
+    ? `${targetName} regains ${card.delta} ${hpLabel}`
     : `${targetName} takes ${-card.delta} damage`;
   return { lead, detail: hitPointsPart(card, hpLabel).join(', ') };
 }

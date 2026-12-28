@@ -19,6 +19,8 @@
 import { toast } from '../../ui/notifications.js';
 import { showErrorNotification, ErrorType } from '../../utils/errorHandling.js';
 import { moveSelectionBy } from '../actions/move-selection.js';
+import { cellForToken } from '../token-geometry.js';
+import { gridTypeOf } from '../../utils/grid-coords.js';
 
 const NS = '.tokenDrag';
 
@@ -64,7 +66,7 @@ export function enableTokenDrag(group, mr, tokenId) {
     const origin = mr._dragOrigin;
     const t = mr.state.tokens.get(tokenId);
     if (!map || !origin || !t) return;
-    const cell = cellUnderGroup(group, t, map);
+    const cell = cellForToken(t, map, gridTypeOf(mr.state), group.x(), group.y());
     const shown = mr._dragPreview.get(tokenId) ?? origin;
     if (cell.col === shown.col && cell.row === shown.row) return;
     mr._dragPreview.set(tokenId, cell);
@@ -96,15 +98,6 @@ export function enableTokenDrag(group, mr, tokenId) {
   });
 }
 
-function cellUnderGroup(group, token, map) {
-  const px = map.cell_px;
-  const size = token.size || 1;
-  return {
-    col: clamp(Math.floor(group.x() / px - size / 2 + 0.5), 0, Math.max(0, map.width_cells - size)),
-    row: clamp(Math.floor(group.y() / px - size / 2 + 0.5), 0, Math.max(0, map.height_cells - size)),
-  };
-}
-
 function previewCarried(mr, origin, cell, map) {
   const dCol = cell.col - origin.col;
   const dRow = cell.row - origin.row;
@@ -119,7 +112,7 @@ function previewCarried(mr, origin, cell, map) {
   }
 }
 
-function reportDenied(mr, err) {
+export function reportDenied(mr, err) {
   if (err?.type === ErrorType.WALL_BLOCKED) {
     toast(null, 'A wall is in the way.', 'info');
     return;

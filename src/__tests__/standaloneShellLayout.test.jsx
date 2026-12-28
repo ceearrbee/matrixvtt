@@ -137,7 +137,7 @@ describe('StandaloneShell - sidebar + main layout', () => {
     const root = document.createElement('div');
     const app = makeApp();
     render(h(StandaloneShell, { app }), root);
-    await flush();
+    await settle(root);
     const main = root.querySelector('.standalone-main');
     expect(main.querySelector('.auth-card')).toBeTruthy();
   });
@@ -170,7 +170,7 @@ describe('StandaloneShell - sidebar + main layout', () => {
     const app = makeApp();
     render(h(StandaloneShell, { app }), root);
     await settle(root);
-    app.auth = { client: { getInvitedRooms: async () => [], sync: () => new Promise(() => {}) } };
+    app.auth = { client: { getInvitedRooms: async () => [], getOwnMembership: async () => null, sync: () => new Promise(() => {}) } };
     app.knockedRoom = { roomId: '!r:hs', name: 'Lich Campaign', target: '!r:hs' };
     app.showScreen('knock-wait');
     await flush();

@@ -7,8 +7,9 @@
 
 const dice = (phone) => ({
   anchor: 'dice', pane: 'table', title: 'Dice',
-  body: phone ? 'Press Roll to throw. The other dice are under Options.' : 'Pick a die, then press Roll to throw it.',
+  body: `${phone ? 'Open them here and press one' : 'Press a die'} to throw it. Options has the rest, such as several dice at once.`,
 });
+const LOWER = 'A grey line cannot be played now and says why.';
 const story = (hasComposer) => ({
   anchor: 'story', pane: 'book', title: 'The story',
   body: hasComposer ? 'Talk and rolls land here. Write in the box below it.' : 'Talk and rolls land here. Write in your chat app.',
@@ -30,15 +31,17 @@ const middle = (mapClause) => ({
 export function tableTourFor({ isGM, harm, phone = false, hasComposer = true }) {
   const own = isGM ? [
     middle('you put'),
-    { anchor: 'screen', pane: 'mine', title: 'Your screen', body: 'Players do not see these papers. Select a token to read its sheet here.' },
-    { anchor: 'show-paper', pane: 'mine', title: 'Maps and handouts', body: 'Look opens a map for you alone. Put down and Show give it to everyone.' },
+    !phone && { anchor: 'shelf', pane: 'table', title: 'Your things', body: 'Press one to open it. Players do not see your maps and notes.' },
+    phone
+      ? { anchor: 'things', pane: 'table', title: 'Your things', body: 'Maps, handouts, people, notes and map tools lie in here. Players do not see your maps and notes.' }
+      : { anchor: 'show-paper', pane: 'table', title: 'Maps & handouts', body: 'Look opens a map for you alone. Put down and Show give it to everyone.' },
   ] : [
     middle('the GM puts'),
     {
-      anchor: 'sheet', pane: 'mine', title: 'Your sheet',
-      body: harm ? `Change your ${harm} here. Full sheet opens the rest.` : 'The parts you use most are here. Full sheet opens the rest.',
+      anchor: 'sheet', pane: 'table', title: 'Your sheet',
+      body: harm ? `Press it to change your ${harm} and see the rest.` : 'Press it to see your whole character.',
     },
-    { anchor: 'cards', pane: 'table', title: 'Your cards', body: 'Press a card to play it. A card that lies lower cannot be played now and says why.' },
+    { anchor: phone ? 'things' : 'cards', pane: 'table', title: 'Your cards', body: `${phone ? 'They lie in here.' : 'Open them to see what you can do.'} ${LOWER}` },
   ];
-  return /** @type {TableTourStep[]} */ ([...own, dice(phone), story(hasComposer), MENU]);
+  return /** @type {TableTourStep[]} */ ([...own, dice(phone), story(hasComposer), MENU].filter(Boolean));
 }

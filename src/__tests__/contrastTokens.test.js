@@ -41,10 +41,20 @@ const nondescriptDark = {
   ...readTokens(nondescriptCss),
   ...readTokens(nondescriptCss.slice(nondescriptCss.indexOf('@media (prefers-color-scheme: dark)'))),
 };
-describe.each([
+const LOOKS = [
   ...THEMES.map((theme) => /** @type {const} */ ([theme, parseTokens(theme)])),
-  ['nondescript at night', nondescriptDark],
-])('%s danger button on the secondary surface', (_name, tokens) => {
+  /** @type {const} */ (['nondescript at night', nondescriptDark]),
+];
+
+it.each(LOOKS)('%s keeps the black icon library and the round marks of the sheet visible', (_name, tokens) => {
+  const ratio = (mark, ground) => tokenRatio({ ...tokens, '--color-black': '#000000' }, mark, ground);
+  expect(ratio('--color-black', '--color-portrait-ground')).toBeGreaterThanOrEqual(3);
+  for (const mark of ['--color-text-tertiary', '--color-text-info']) {
+    expect(ratio(mark, '--color-background-primary')).toBeGreaterThanOrEqual(3);
+  }
+});
+
+describe.each(LOOKS)('%s danger button on the secondary surface', (_name, tokens) => {
   it('reaches 4.5:1', () => {
     const onSecondary = { ...tokens, '--color-background-primary': tokens['--color-background-secondary'] };
     expect(tokenRatio(onSecondary, '--color-text-danger', '--color-background-danger')).toBeGreaterThanOrEqual(4.5);

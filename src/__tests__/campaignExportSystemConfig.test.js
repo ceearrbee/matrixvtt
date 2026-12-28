@@ -75,6 +75,16 @@ describe('exportCampaign - systemConfig bundling', () => {
     expect(dest.settings.system).toBe('roundtrip');
   });
 
+  it('an archive that names a built-in system without its rules gets that system, not the room\'s old one', () => {
+    const dest = blankState();
+    dest.settings.system = 'dnd5e';
+    dest.settings.systemConfig = { meta: { name: '5e SRD' }, dice: { check: '1d20' } };
+
+    importCampaign(dest, { settings: { name: 'Fate night', system: 'fate' } });
+
+    expect(dest.settings.systemConfig.dice.check).toBe('4dF');
+  });
+
   it('retired-slug archive still carries the inline ruleset', () => {
     // Simulates a room saved years ago when `pathfinder` was a shipped
     // preset. The engine no longer registers that slug, but the archive

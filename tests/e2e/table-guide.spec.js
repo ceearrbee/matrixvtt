@@ -1,15 +1,19 @@
 /** The tour, the first-use hints and the guide of the Table look, for a GM and a player, on a desktop and a phone. */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
+import { A11Y_TAGS } from './fixtures/a11y-tags.js';
 import { readFileSync } from 'node:fs';
 
 const RULESET = JSON.parse(readFileSync('src/content/rulesets/dnd5e.json', 'utf8'));
 const ME = '@playwright:fake.matrix.test';
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 const TITLES = {
-  GM: ['The middle', 'Your screen', 'Maps and handouts', 'Dice', 'The story', 'Menu and guide'],
+  GM: ['The middle', 'Your things', 'Maps & handouts', 'Dice', 'The story', 'Menu and guide'],
   player: ['The middle', 'Your sheet', 'Your cards', 'Dice', 'The story', 'Menu and guide'],
 };
+
+/** A phone has no shelf, so one step covers both. */
+const titlesFor = (role, size) => (role === 'GM' && size === 'phone' ? TITLES.GM.filter((t) => t !== 'Maps & handouts') : TITLES[role]);
 
 async function openTable(page, { role, theme = 'dark' }) {
   await page.addInitScript(([t, me]) => {
@@ -28,16 +32,16 @@ async function openTable(page, { role, theme = 'dark' }) {
       actions: [{ name: 'Quarterstaff', attack_bonus: 4, damage: '1d6+2' }],
     });
     if (player) {
-      await window.matrixVTTClient.ui.toggleFog();
+      await state.updateFog({ ...state.fog, mode: 'visible' });
       state.powerLevels = { ...state.powerLevels, users: { [me]: 0 } };
       state.roomMembers = [{ userId: me }, { userId: '@gm:fake.matrix.test' }];
     }
     state.settings = { ...state.settings };
   }, [role === 'player', ME, RULESET]);
-  await expect(page.locator(role === 'player' ? '.seat' : '.gm-screen')).toBeVisible();
+  await expect(page.locator('.shelf, .phone-nav')).toBeVisible();
 }
 
-const violations = async (page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze())
+const violations = async (page) => (await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze())
   .violations.filter((v) => BLOCKING.has(v.impact)).map((v) => `${v.id}: ${v.nodes[0].target.join(' ')}`);
 
 const popover = (page) => page.locator('.tour-popover');
@@ -61,7 +65,7 @@ for (const [size, viewport] of /** @type {const} */ ([['desktop', { width: 1280,
       await page.setViewportSize(viewport);
       await openTable(page, { role });
       await page.getByRole('region', { name: 'Tour offer' }).getByRole('button', { name: 'Start tour' }).click();
-      await walk(page, TITLES[role], async (title) => {
+      await walk(page, titlesFor(role, size), async (title) => {
         const shots = process.env.TOUR_SHOTS;
         if (!shots) return;
         await page.waitForTimeout(250);
@@ -139,27 +143,18 @@ for (const [size, viewport] of /** @type {const} */ ([['desktop', { width: 1280,
     await expect(popover(page)).toHaveCount(0);
   });
 
-  test(`a GM gets a hint for the map, a creature, the fog and a fight on a ${size}`, async ({ page }) => {
+  test(`a GM gets a hint for the map, the fog and a fight on a ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await openTable(page, { role: 'GM' });
     await page.getByRole('button', { name: 'Not now' }).click();
-    expect(await readHint(page, `GM-map-${size}`)).toEqual(phone ? ['Map tools'] : ['Add to this map', 'Room for the map']);
-    await page.evaluate(async () => {
-      const { state } = window.matrixVTTClient;
-      await state.updateNPC('npc-orc', { ...state.npcs.get('npc-orc'), actions: [{ name: 'Greataxe', attack_bonus: 5, damage: '1d12+3' }] });
-      state.selectedNPCId = 'npc-orc';
-    });
-    expect(await readHint(page, `GM-creature-${size}`)).toEqual(['What it can do']);
-    if (phone) {
-      await page.getByRole('button', { name: 'Map tools' }).click();
-    } else {
-      await page.getByRole('tab', { name: 'Map' }).click();
-    }
+    expect(await readHint(page, `GM-map-${size}`)).toEqual(['Set up the map']);
+    if (phone) await page.getByRole('button', { name: 'Things' }).click();
+    await page.getByRole('button', { name: 'Map tools' }).click();
     await page.getByRole('button', { name: 'Fog', exact: true }).click();
     expect(await readHint(page, `GM-fog-${size}`)).toEqual(['Fog on or off', 'Reveal or hide a box', 'Brush size']);
     await page.getByRole('button', { name: 'Close fog controls' }).click();
     await startFight(page);
-    expect(await readHint(page, `GM-fight-${size}`)).toEqual(['Turn order', 'Turn controls', 'End turn']);
+    expect(await readHint(page, `GM-fight-${size}`)).toEqual(['Turn order', 'Next turn']);
   });
 }
 
@@ -232,8 +227,8 @@ test('a pinned guide stays open while someone tries a step', async ({ page }) =>
   await openTable(page, { role: 'GM' });
   await openGuide(page);
   await guide(page).getByRole('button', { name: 'Pin open' }).click();
-  await page.getByRole('tab', { name: 'Play' }).click();
-  await page.getByRole('button', { name: 'Measure tool (M)' }).click();
+  await page.getByRole('button', { name: 'Map tools' }).click();
+  await page.getByRole('button', { name: 'Measure', exact: true }).click();
   await expect(guide(page)).toBeVisible();
   await guide(page).getByRole('button', { name: 'Close' }).click();
   await expect(guide(page)).toHaveCount(0);
@@ -245,7 +240,7 @@ test('a phone offers the speaking modes, the tone, a scene and the long post', a
   await openTable(page, { role: 'GM' });
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(popover(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Book', exact: true }).click();
+  await page.getByRole('button', { name: 'Story', exact: true }).click();
   await expect(popover(page)).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Chat message input' }).click();
   for (const name of ['Say', 'Out of character']) await expect(page.getByRole('radio', { name, exact: true })).toBeInViewport({ ratio: 1 });

@@ -97,6 +97,7 @@ test.describe('character sheet content', () => {
 
     await list.getByRole('button', { name: 'Edit Athletics' }).click();
     await expect(page.locator('#skill-override-modal')).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('#skill-bonus')).toBeFocused();
     await page.fill('#skill-bonus', '3');
     await page.locator('#skill-override-form button[type="submit"]').click();
     await expect(page.locator('#skill-override-modal')).toHaveCount(0);

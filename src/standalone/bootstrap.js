@@ -133,24 +133,32 @@ export class StandaloneApp {
     // Overridden by StandaloneShell at mount time.
   }
 
-  setError(elId, msg) {
+  /** `detail` is the server's own text, folded away under the message. */
+  setError(elId, msg, detail = '') {
     const el = this.doc.getElementById(elId);
     if (!el) {
       // Callers often switch screens and set the error in the same
       // breath, before the Preact screen (and its error element) has
       // mounted. loadDiscovery shows the held message.
-      this.heldErrors.set(elId, msg);
+      this.heldErrors.set(elId, { msg, detail });
       return;
     }
     el.textContent = msg;
+    if (detail) {
+      const summary = this.doc.createElement('summary');
+      summary.textContent = 'Details';
+      const details = this.doc.createElement('details');
+      details.append(summary, detail);
+      el.append(details);
+    }
     el.classList.toggle('visible', !!msg);
     if (msg) el.scrollIntoView?.({ block: 'nearest' });
   }
 
   takeHeldError(elId) {
-    const msg = this.heldErrors.get(elId) ?? '';
+    const held = this.heldErrors.get(elId) ?? { msg: '', detail: '' };
     this.heldErrors.delete(elId);
-    return msg;
+    return held;
   }
 
   bindUI() {

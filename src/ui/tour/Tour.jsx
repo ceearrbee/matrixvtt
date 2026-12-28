@@ -8,11 +8,12 @@
  * at: focus moves to it on each step but is never trapped.
  */
 import { h } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { findTourAnchor, placePopover } from './tour-position.js';
 import { focusTourEnd } from './tour-focus.js';
 import { tourRunningSignal, endTour } from './tour-state.js';
 
+const IN_FRONT = '.modal-overlay, .floating-popup, .open-thing, .fog-strip, .full-sheet';
 const FALLBACK_SIZE = { width: 320, height: 160 };
 
 const inDocument = (id) => document.querySelector(`[data-tour="${id}"]`);
@@ -22,17 +23,25 @@ const inDocument = (id) => document.querySelector(`[data-tour="${id}"]`);
  *   skipLabel?: string, doneLabel?: string }} props `steps` is read once, when the tour starts
  */
 export function Tour({ steps, onEnd, prepare, skipLabel = 'Skip tour', doneLabel = 'Done' }) {
-  const shown = useMemo(() => steps.filter(
-    (s) => (prepare ? inDocument(s.anchor) : findTourAnchor(document, s.anchor)),
-  ), []);
+  // Resolve shown steps post-commit so siblings that swap in the same tick
+  // (e.g. TourOffer -> NextSteps) are present in the DOM before filtering.
+  const [shown, setShown] = useState(() => (prepare ? steps.filter((s) => inDocument(s.anchor)) : steps));
+  const [ready, setReady] = useState(!!prepare);
   const [index, setIndex] = useState(0);
   const [place, setPlace] = useState(null);
   const direction = useRef(1);
   const popoverRef = useRef(null);
   const anchorRef = useRef(null);
   const finishRef = useRef(null);
-  const step = shown[index];
+  const step = ready ? shown[index] : undefined;
   const isLast = index === shown.length - 1;
+
+  useLayoutEffect(() => {
+    if (ready) return;
+    const filtered = steps.filter((s) => findTourAnchor(document, s.anchor));
+    setShown(filtered);
+    setReady(true);
+  }, []);
 
   // Every way out of a running tour hands focus to the last step's element.
   const finish = () => {
@@ -42,14 +51,14 @@ export function Tour({ steps, onEnd, prepare, skipLabel = 'Skip tour', doneLabel
   finishRef.current = finish;
 
   useEffect(() => {
-    if (shown.length === 0) onEnd();
-  }, [shown]);
+    if (ready && shown.length === 0) onEnd();
+  }, [ready, shown]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape' || !popoverRef.current) return;
-      // A modal opened over the tour owns its own Escape.
-      if (e.target instanceof Element && e.target.closest('.modal-overlay')) return;
+      // A dialog or paper with the focus closes first.
+      if (e.target instanceof Element && e.target.closest(IN_FRONT)) return;
       e.preventDefault();
       e.stopPropagation();
       finishRef.current();

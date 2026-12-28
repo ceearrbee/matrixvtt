@@ -7,6 +7,8 @@ import { h } from 'preact';
 import { calcModifier } from './character-calculations.js';
 import { pairedSlotField } from './attribute-pairing.js';
 import { DiceIcon } from './icons/index.jsx';
+import { tableLookOn } from './look.js';
+import { attributeColumns, printedName } from './sheet-form.js';
 
 /** The attributes a sheet shows: name, value and signed modifier ('' where the system has none). */
 export function attributeReadouts(systemConfig, character, attributes = character?.attributes) {
@@ -27,8 +29,11 @@ export function DynamicAttributes({ ui, attributes, character = null, onRoll = n
   const systemConfig = ui.state.settings.systemConfig;
   const roll = onRoll ?? ((label, value) => ui.rollAttributeCheck?.(label, value, character ?? undefined));
 
-  return h('div', { class: 'stats-grid stats-grid--3col' },
-    attributeReadouts(systemConfig, character, attributes).map(({ key, label, value, mod }) => {
+  const readouts = attributeReadouts(systemConfig, character, attributes);
+  const names = readouts.map(({ key, label }) => (tableLookOn() ? printedName(key, label) : label));
+
+  return h('div', { class: 'stats-grid stats-grid--3col', 'data-columns': attributeColumns(names) },
+    readouts.map(({ key, label, value, mod }, i) => {
       return h('button', {
         key,
         type: 'button',
@@ -39,7 +44,7 @@ export function DynamicAttributes({ ui, attributes, character = null, onRoll = n
         'data-roll-attribute-value': value,
         onClick: () => roll(label, value),
       }, [
-        h('span', { class: 'ab__label' }, label),
+        h('span', { class: 'ab__label' }, names[i]),
         h('span', { class: 'ab__value' }, value ?? '-'),
         h('span', { class: 'ab__mod' }, mod),
         h('span', { class: 'ab__roll-hint', 'aria-hidden': 'true' }, [

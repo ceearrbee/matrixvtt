@@ -292,6 +292,12 @@ export function canEditPage(sm, page) {
   return false;
 }
 
+/** Is `userId` the player of the character? GM status does not count. */
+export function userOwnsCharacter(sm, userId, characterId) {
+  const ch = sm?.characters?.get?.(characterId);
+  return !!ch && !!userId && (ch.player_user_id === userId || ch.claimed_by_user_id === userId);
+}
+
 /**
  * Is `userId` the owner, controller or claimant of the token? GM status does
  * not count, so a client can test what a remote sender may do.
@@ -300,12 +306,7 @@ export function userOwnsToken(sm, userId, tokenId) {
   const token = sm?.tokens?.get?.(tokenId);
   if (!token || !userId) return false;
   if (token.owner_user_id === userId || token.controlled_by === userId) return true;
-  const charId = token.character_id || token.sheet_id;
-  if (charId) {
-    const ch = sm.characters?.get?.(charId);
-    if (ch && (ch.player_user_id === userId || ch.claimed_by_user_id === userId)) return true;
-  }
-  return false;
+  return userOwnsCharacter(sm, userId, token.character_id || token.sheet_id);
 }
 
 /** May `userId` speak as the token? Depends on the sender, never on who is viewing. */

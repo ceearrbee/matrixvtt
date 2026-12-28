@@ -18,6 +18,7 @@ beforeEach(() => { tablePhaseSignal.value = UI_MODES.COMBAT; });
 function mkUi(overrides = {}) {
   return {
     state: {
+      tokens: new Map(),
       settings: { systemConfig: overrides.ruleset ?? {} },
       canEditEntity: () => false,
       items: new Map(),
@@ -103,6 +104,16 @@ describe('section kinds - DOM output', () => {
     expect(container.textContent).toContain('Honour before glory');
   });
 
+  it.each([
+    ['AC in a system that names no key', {}, 'AC'],
+    ['the name a system gives it', { combat: { defenseKey: 'parry', defenseLabel: 'Parry' } }, 'Parry'],
+    ['nothing in a system without one', { combat: { defenseKey: null } }, null],
+  ])('stat_grid marks the defence: %s', (_what, ruleset, marked) => {
+    const stats = ['Speed', 'AC', 'Parry'].map((label) => ({ label, field: 'speed' }));
+    const { container } = render(h('div', null, renderSectionList(mkUi({ ruleset }), character, [{ kind: 'stat_grid', stats }])));
+    expect([...container.querySelectorAll('.ab[data-defence]')].map((e) => e.getAttribute('title'))).toEqual(marked ? [marked] : []);
+  });
+
   it('resource_track renders a progress bar with current/max label', () => {
     const sections = [{ kind: 'resource_track', id: 'hp', label: 'HP', current_field: 'hp_current', max_field: 'hp_max' }];
     const ui = { ...mkUi(), setHP: vi.fn(), adjustHP: vi.fn() };
@@ -126,8 +137,8 @@ describe('section kinds - DOM output', () => {
     it('the buttons on a track that is not HP patch that track and leave HP alone', () => {
       const { ui, getByLabelText } = show(fp);
       fireEvent.click(getByLabelText('Reduce FP by 1'));
-      fireEvent.click(getByLabelText('Increase FP by 5'));
-      expect(ui.patchEntity.mock.calls).toEqual([['c1', { fp_current: 4 }], ['c1', { fp_current: 10 }]]);
+      fireEvent.click(getByLabelText('Increase FP by 1'));
+      expect(ui.patchEntity.mock.calls).toEqual([['c1', { fp_current: 4 }], ['c1', { fp_current: 6 }]]);
       expect(ui.adjustHP).not.toHaveBeenCalled();
     });
 

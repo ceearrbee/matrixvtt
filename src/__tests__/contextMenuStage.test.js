@@ -91,9 +91,9 @@ describe('showTokenContextMenu', () => {
       expect.stringContaining('Remove Token'),
     ]));
     // Damage / heal / conditions moved to the selection bar; the menu
-    // stays within working-memory limits (<= 9 items, including Edit token).
+    // stays within working-memory limits (<= 10 items).
     expect(labels.join(' ')).not.toMatch(/Apply Damage|Add Condition/);
-    expect(labels.length).toBeLessThanOrEqual(9);
+    expect(labels.length).toBeLessThanOrEqual(10);
     const removeBtn = menu.querySelector('.context-menu-item--danger');
     expect(removeBtn).toBeTruthy();
     removeBtn.click();

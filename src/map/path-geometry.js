@@ -14,6 +14,14 @@ export function pathSegment(path, pins, cellPx) {
   return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
 }
 
+/** The middle of a label of `width` by `height` that lies beside the line, on its upper side. */
+export function besideSegment({ x1, y1, x2, y2, mx, my }, width, height, gap) {
+  const length = (Math.hypot(x2 - x1, y2 - y1) || 1) * (x2 < x1 ? -1 : 1);
+  const across = { x: (y2 - y1) / length, y: (x1 - x2) / length };
+  const away = Math.abs(across.x) * width / 2 + Math.abs(across.y) * height / 2 + gap;
+  return { x: mx + across.x * away, y: my + across.y * away };
+}
+
 export function pathLabel({ label, cost }) {
   if (label && cost) return `${label} (${cost})`;
   return label || cost || '';

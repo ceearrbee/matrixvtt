@@ -21,17 +21,18 @@ vi.mock('../standalone/session.js', () => ({ enterRoom: vi.fn(async () => {}) })
 
 import { KnockWaiting } from '../standalone/KnockWaiting.jsx';
 import { enterRoom } from '../standalone/session.js';
+import { loadKnockedRoom, saveKnockedRoom } from '../standalone/pending-invite.js';
 
 function makeApp(invites = []) {
   return /** @type {any} */ ({
-    auth: { client: { getInvitedRooms: vi.fn(async () => invites) } },
+    auth: { client: { getInvitedRooms: vi.fn(async () => invites), getOwnMembership: vi.fn(async () => null) } },
     showScreen: vi.fn(),
     setError: vi.fn(),
     inviteAbort: null,
   });
 }
 
-const knock = (overrides = {}) => ({ roomId: '!r:hs', name: 'Lich Campaign', target: '!r:hs', ...overrides });
+const knock = (overrides = {}) => ({ roomId: '!r:hs', name: 'Lich Campaign', target: '!r:hs', via: ['hs'], ...overrides });
 
 describe('KnockWaiting', () => {
   beforeEach(() => { polling.onInvites = null; vi.mocked(enterRoom).mockClear(); });
@@ -119,6 +120,34 @@ describe('KnockWaiting', () => {
     polling.onInvites([{ roomId: '!other:hs', name: 'Other' }]);
     await waitFor(() => expect(app.auth.client.getInvitedRooms).toHaveBeenCalled());
     expect(container.textContent).not.toContain('The GM let you in');
+  });
+
+  it('says when the GM did not let the player in, and asks again', async () => {
+    saveKnockedRoom({ ...knock(), userId: '@me:hs' });
+    const app = makeApp();
+    app.auth.client.getOwnMembership.mockResolvedValue('leave');
+    const { container, getByRole } = render(h(KnockWaiting, { app, knock: knock() }));
+    await waitFor(() => expect(container.textContent).toContain('The GM did not let you in'));
+    fireEvent.click(getByRole('button', { name: 'Ask again' }));
+    expect(app.showScreen).toHaveBeenCalledWith('discovery');
+    expect(enterRoom).toHaveBeenCalledWith(app, '!r:hs', 'Lich Campaign', false, ['hs']);
+    fireEvent.click(getByRole('button', { name: 'Back to campaigns' }));
+    expect(loadKnockedRoom('@me:hs')).toBeNull();
+  });
+
+  it('hears the refusal later, while the page stays open', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const app = makeApp();
+      const { container } = render(h(KnockWaiting, { app, knock: knock() }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(container.textContent).toContain('Request sent');
+      app.auth.client.getOwnMembership.mockResolvedValue('leave');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(container.textContent).toContain('The GM did not let you in');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stops watching when it goes away, without touching a later watcher', () => {

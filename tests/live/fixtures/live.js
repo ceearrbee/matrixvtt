@@ -7,7 +7,7 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
-export const HOMESERVER = 'http://localhost:18008';
+export const HOMESERVER = `http://localhost:${process.env.LIVE_SYNAPSE_PORT ?? 18008}`;
 
 export const userId = (name) => `@${name}:localhost`;
 
@@ -70,7 +70,8 @@ export async function createCampaign(page, name) {
   await expect(page.locator('#setup-wizard')).toHaveCount(0);
   await waitForConnected(page);
   // The invite modal opens by itself once setup finishes; close it.
-  await expect(page.locator('#invite-player-modal')).toBeVisible();
+  // Escape works once the modal has the focus.
+  await expect(page.locator('#invite-player-modal :focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.locator('#invite-player-modal')).toHaveCount(0);
 }

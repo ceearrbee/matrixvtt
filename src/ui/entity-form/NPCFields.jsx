@@ -13,6 +13,7 @@ export function NPCFields({ ui, entity, isPC, isEdit }) {
   if (!npc) return null;                 // ruleset has no NPC metadata concept
   const currentCr = isEdit && !isPC ? (entity?.cr ?? '') : '';
   const currentSize = isEdit && !isPC ? (entity?.size_category ?? '') : '';
+  const shownSize = currentSize || npc.default_size;
   const crValues = npc.cr_values ?? [];
   const sizes = npc.size_categories ?? [];
   const showCr = npc.has_cr !== false;
@@ -29,7 +30,7 @@ export function NPCFields({ ui, entity, isPC, isEdit }) {
       showSize && h('div', { class: 'form-group' }, [
         h('label', { class: 'form-label', for: 'entity-size' }, 'Size'),
         h('select', { class: 'form-select', id: 'entity-size' },
-          sizes.map(s => h('option', { value: s, selected: s === currentSize }, s))),
+          sizes.map(s => h('option', { value: s, selected: s === shownSize }, s))),
       ]),
     ]));
 }

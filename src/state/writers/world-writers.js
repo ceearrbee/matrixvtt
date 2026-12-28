@@ -12,6 +12,9 @@ import { validateWall, validateLight, validatePin, areValidStrokePoints } from '
 import { updateSettings } from './session-writers.js';
 import { requireGM } from './require-gm.js';
 import { writeFog, addFogCells, deleteFog } from '../fog-store.js';
+import { syncHPFromToken } from '../hp-sync.js';
+import { syncHarmFromToken } from '../harm-sync.js';
+import { logger } from '../../utils/logger.js';
 import { setPreviewMap } from '../map-preview.js';
 import { FOG_MODES, FOG_START } from '../../utils/ui-constants.js';
 
@@ -241,10 +244,24 @@ export async function clearDrawings(sm) {
   if (arr.length > 0) arr.delete(0, arr.length);
 }
 
+/** Damage writes a token and its sheet. Only the token has an undo history, so its harm goes to the sheet again. */
+function withSheetHarm(sm, step) {
+  const { tokensMap } = sm.yjs;
+  const before = new Map(tokensMap.entries());
+  const done = step();
+  for (const [id, was] of before) {
+    const now = tokensMap.get(id);
+    if (!now?.sheet_id) continue;
+    if (now.hp_current !== was.hp_current) syncHPFromToken(sm, id, now);
+    syncHarmFromToken(sm, was, now).catch((err) => logger.warn('writer', `Sheet harm after undo failed: ${err?.message || err}`));
+  }
+  return done;
+}
+
 export function undoDrawing(sm) {
-  return sm.yjs.undo();
+  return withSheetHarm(sm, () => sm.yjs.undo());
 }
 
 export function redoDrawing(sm) {
-  return sm.yjs.redo();
+  return withSheetHarm(sm, () => sm.yjs.redo());
 }

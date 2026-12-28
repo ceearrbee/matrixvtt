@@ -13,7 +13,8 @@ import { JournalDrawer } from '../ui/index-sections.js';
 import { Letters } from '../ui/table/Letters.jsx';
 import { ShowPaper } from '../ui/table/ShowPaper.jsx';
 import { TurnCards } from '../ui/table/TurnCards.jsx';
-import { GmScreen } from '../ui/table/GmScreen.jsx';
+import { OpenedThing } from '../ui/table/OpenThing.jsx';
+import { THING } from '../ui/table/things.js';
 import { charactersSignal, handoutsSignal, initiativeSignal, roomMembersSignal, tokensSignal } from '../state/signals.js';
 
 // dnd-kit is stubbed, as in the other initiative tests.
@@ -129,7 +130,7 @@ describe('giving', () => {
     target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
     fireEvent.dragEnd(row, { dataTransfer: {} });
   };
-  const table = (ui) => render(h('div', null, [h(TurnCards, { ui }), h(GmScreen, { ui, entity: null, side: null, lower: null })]));
+  const table = (ui) => render(h('div', null, [h(TurnCards, { ui }), h(OpenedThing, { ui, thing: THING.MAPS, onClose: () => {} })]));
 
   it('goes to the player whose name card it is dropped on', () => {
     const ui = makeUi({ handout: hidden });
@@ -140,7 +141,7 @@ describe('giving', () => {
 
   it('ends the drag on the drop, since a given row no longer hears dragend', async () => {
     const view = table(makeUi({ handout: hidden }));
-    const screen = view.container.querySelector('.gm-screen');
+    const screen = view.container.querySelector('.open-thing');
     fireEvent.dragStart(view.getByText('Sealed letter').closest('li'), { dataTransfer: { setData: vi.fn() } });
     expect(screen.getAttribute('data-dragging')).toBe('give');
     view.getByText('Aria').dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));

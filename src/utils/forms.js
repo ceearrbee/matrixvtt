@@ -156,6 +156,9 @@ export function applyFieldErrors(modal, errors, schema) {
       existing?.remove();
     }
   }
+  // A field inside a closed fold cannot take the focus.
+  const fold = firstInvalid?.closest('details');
+  if (fold) fold.open = true;
   firstInvalid?.focus();
 }
 

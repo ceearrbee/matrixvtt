@@ -82,6 +82,7 @@ describe('createItem GM stash flow', () => {
     expect(ok).toBe(true);
     expect(ui.state.updateItem).toHaveBeenCalledTimes(1);
     expect(ui.state.updateCharacter).not.toHaveBeenCalled();
+    expect(ui._toast).toHaveBeenCalledWith('Healing Potion added.', 'success');
     expect(ui.state.updateItem.mock.calls[0][1]).toMatchObject({
       name: 'Healing Potion',
       type: 'consumable',

@@ -11,7 +11,8 @@ import dnd5e from '../content/rulesets/dnd5e.json';
 
 const FIVE_E_CONCENTRATION = {
   formulas: { concentration_dc: dnd5e.formulas.concentration_dc },
-  spellcasting: { concentration_prompt: dnd5e.spellcasting.concentration_prompt },
+  spellcasting: { concentration_prompt: dnd5e.spellcasting.concentration_prompt, concentration_save: dnd5e.spellcasting.concentration_save },
+  saves: dnd5e.saves,
 };
 
 function makeMr({ systemConfig = FIVE_E_CONCENTRATION, tokens = new Map(), characters = new Map(), spells = new Map() } = {}) {
@@ -35,15 +36,17 @@ function setupConcentrating({ hpMax = 30 } = {}) {
   const spells = new Map();
   spells.set('spl1', { name: 'Bless', level: 1, concentration: true, prepared: true });
   characters.set('chr1', { id: 'chr1', name: 'Aria', spell_ids: ['spl1'] });
-  tokens.set('tok1', { id: 'tok1', name: "Aria's Token", sheet_id: 'chr1', hp_current: hpMax, hp_max: hpMax });
+  tokens.set('tok1', { id: 'tok1', name: "Aria's Token", sheet_id: 'chr1', hp_current: hpMax, hp_max: hpMax, conditions: ['concentration'] });
   return makeMr({ tokens, characters, spells });
 }
 
 let announced;
-const onAnnounce = (e) => announced.push(e.detail.message);
+let actions;
+const onAnnounce = (e) => { announced.push(e.detail.message); actions.push(e.detail.action); };
 
 beforeEach(() => {
   announced = [];
+  actions = [];
   window.addEventListener(VTT_EVENTS.ANNOUNCE, onAnnounce);
 });
 afterEach(() => window.removeEventListener(VTT_EVENTS.ANNOUNCE, onAnnounce));
@@ -98,9 +101,35 @@ describe('concentration prompt on damage', () => {
 
   it('announces nothing for a character who is not concentrating', async () => {
     const mr = setupConcentrating();
-    mr.state.spells.get('spl1').prepared = false;
+    mr.state.tokens.get('tok1').conditions = [];
     await applyDamage(mr, 'tok1', 5);
     expect(announced).toEqual([]);
+  });
+
+  it('counts the condition on the sheet too', async () => {
+    const mr = setupConcentrating();
+    mr.state.tokens.get('tok1').conditions = [];
+    mr.state.characters.get('chr1').conditions = ['concentration'];
+    await applyDamage(mr, 'tok1', 5);
+    expect(announced).toHaveLength(1);
+  });
+
+  it('asks the player for the save the ruleset names, with the DC as target', async () => {
+    const mr = setupConcentrating();
+    mr.state.isGM = () => true;
+    mr.state.characters.get('chr1').claimed_by_user_id = '@pat:s';
+    await applyDamage(mr, 'tok1', 24);
+    expect(actions[0]).toMatchObject({ type: 'request', character_ids: ['chr1'], check: 'saves:con', target: 12 });
+  });
+
+  it('is a plain line for a character without a player, or when a player dealt the damage', async () => {
+    const mr = setupConcentrating();
+    mr.state.isGM = () => true;
+    await applyDamage(mr, 'tok1', 5);
+    mr.state.isGM = () => false;
+    mr.state.characters.get('chr1').claimed_by_user_id = '@pat:s';
+    await applyDamage(mr, 'tok1', 5);
+    expect(actions).toEqual([undefined, undefined]);
   });
 
   it('announces nothing when the token has no linked character', async () => {

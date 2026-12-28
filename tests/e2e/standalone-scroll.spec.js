@@ -61,16 +61,16 @@ test.describe('standalone screens scroll on a short window', () => {
     await expect(page.locator('#create-room-knock')).toBeInViewport();
   });
 
-  test('on a phone the sidebar stacks at full height above the login form', async ({ page }) => {
+  test('on a phone the login form comes first and the sidebar stacks at full height below it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('app.html');
     const submit = page.locator('#login-form button[type="submit"]');
-    await expect(submit).toBeVisible({ timeout: 15_000 });
+    await expect(submit).toBeInViewport({ timeout: 15_000 });
     const clipped = await page.locator('.standalone-sidebar')
       .evaluate((el) => el.scrollHeight - el.clientHeight);
     expect(clipped).toBeLessThanOrEqual(1);
-    await wheelOver(page, '.standalone-sidebar');
-    await expect(submit).toBeInViewport();
+    await wheelOver(page, '.standalone-main');
+    await expect(page.getByRole('link', { name: 'Source code' })).toBeInViewport();
   });
 
   test('the sidebar scrolls down to its reference links', async ({ page }) => {

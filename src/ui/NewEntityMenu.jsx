@@ -15,6 +15,12 @@ import {
   LongPostIcon, PinIcon, DiceIcon,
 } from './icons/index.jsx';
 
+/** A spell lies in one character's list, so it needs a character first. */
+function newSpell(ui) {
+  if (ui.state.getCurrentCharacter()) ui.showSpellForm(null);
+  else ui._toast('Open the sheet of a character first. The spell goes into its list.', 'info');
+}
+
 /**
  * Grouped create actions. Each `run` calls an existing ui create flow.
  * @param {any} ui
@@ -35,7 +41,7 @@ export function createGroups(ui) {
       title: 'Content',
       items: [
         { key: 'item', label: 'Item', Icon: BoxIcon, run: () => ui.showItemForm(null) },
-        ...(hasSpells ? [{ key: 'spell', label: 'Spell', Icon: CONCEPT_ICONS.spell, run: () => ui.showSpellForm(null) }] : []),
+        ...(hasSpells ? [{ key: 'spell', label: 'Spell', Icon: CONCEPT_ICONS.spell, run: () => newSpell(ui) }] : []),
         { key: 'table', label: 'Roll table', Icon: DiceIcon, run: () => ui.showTableForm(null) },
       ],
     },

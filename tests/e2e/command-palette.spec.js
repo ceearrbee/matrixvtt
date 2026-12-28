@@ -37,6 +37,7 @@ test.describe('command palette', () => {
     await row.click();
 
     await expect(page.locator(PALETTE)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Turn fog off' }).click();
     await page.waitForFunction(
       () => window.matrixVTTClient.state.fog.mode !== 'hidden',
       null,

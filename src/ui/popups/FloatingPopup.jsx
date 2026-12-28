@@ -18,10 +18,35 @@
  */
 
 import { h } from 'preact';
-import { useEffect, useRef, useId } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState, useId } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { trapFocusIn, FOCUSABLE } from '../modal-focus.js';
 import { PinIcon } from '../icons/index.jsx';
+
+const ANCHOR_GAP = 6;
+const VIEWPORT_PAD = 8;
+const MOBILE_BREAKPOINT = 768;
+
+function computeAnchorStyle(anchorEl, popupEl, placement, anchorGap = ANCHOR_GAP) {
+  if (!anchorEl || typeof window === 'undefined' || window.innerWidth <= MOBILE_BREAKPOINT) return null;
+  const a = anchorEl.getBoundingClientRect();
+  const pw = popupEl?.offsetWidth || 280;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (placement === 'top-end') {
+    const right = Math.max(VIEWPORT_PAD, Math.min(vw - a.right, vw - pw - VIEWPORT_PAD));
+    const bottom = Math.max(VIEWPORT_PAD, Math.min(vh - a.top + anchorGap, vh - 80));
+    return { inset: 'auto', right: `${right}px`, bottom: `${bottom}px`, transform: 'none', animation: 'none' };
+  }
+  if (placement === 'bottom-end') {
+    const right = Math.max(VIEWPORT_PAD, Math.min(vw - a.right, vw - pw - VIEWPORT_PAD));
+    const top = Math.max(VIEWPORT_PAD, Math.min(a.bottom + anchorGap, vh - 80));
+    return { inset: 'auto', right: `${right}px`, top: `${top}px`, transform: 'none', animation: 'none' };
+  }
+  const left = Math.max(VIEWPORT_PAD, Math.min(a.left, vw - pw - VIEWPORT_PAD));
+  const top = Math.max(VIEWPORT_PAD, Math.min(a.bottom + anchorGap, vh - 80));
+  return { inset: 'auto', left: `${left}px`, top: `${top}px`, transform: 'none', animation: 'none' };
+}
 
 /**
  * @param {{
@@ -32,13 +57,32 @@ import { PinIcon } from '../icons/index.jsx';
  *   pinned?: boolean,
  *   onTogglePin?: () => void,
  *   size?: 'default' | 'wide' | 'full',
+ *   anchorRef?: { current: Element | null },
+ *   placement?: 'bottom-start' | 'top-end' | 'bottom-end',
+ *   anchorGap?: number,
  *   children?: any,
  * }} props
  */
-export function FloatingPopup({ open, name, title, onClose, pinned = false, onTogglePin, size, children }) {
+export function FloatingPopup({ open, name, title, onClose, pinned = false, onTogglePin, size, anchorRef, placement = 'bottom-start', anchorGap = ANCHOR_GAP, children }) {
   const popupRef = useRef(null);
   const previouslyFocusedRef = useRef(null);
+  const [anchorStyle, setAnchorStyle] = useState(/** @type {Record<string, string> | null} */ (null));
   const titleId = useId();
+
+  useLayoutEffect(() => {
+    if (!open || !anchorRef?.current) {
+      setAnchorStyle(null);
+      return undefined;
+    }
+    const update = () => setAnchorStyle(computeAnchorStyle(anchorRef.current, popupRef.current, placement, anchorGap));
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open, anchorRef, placement, anchorGap]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -93,8 +137,10 @@ export function FloatingPopup({ open, name, title, onClose, pinned = false, onTo
     'aria-labelledby': titleId,
     'aria-modal': 'false',
     'data-floating-popup': name,
+    'data-anchored': anchorStyle ? 'true' : null,
     'data-pinned': pinned ? '' : null,
     'data-size': size || 'default',
+    style: anchorStyle || undefined,
   }, [
     h('div', { class: 'floating-popup__title', key: 'title' }, [
       h('span', { id: titleId, class: 'floating-popup__title-text', key: 't' }, title),

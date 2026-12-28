@@ -8,6 +8,8 @@
  * `ui` controller as a prop.
  */
 
+import { refreshListing } from '../../state/campaign-listing.js';
+
 export function createSettingsOps(ui) {
   return {
     async saveSettings({ settings, announcements }) {
@@ -15,6 +17,7 @@ export function createSettingsOps(ui) {
         // Merge: updateSettings replaces the record, and the form
         // doesn't carry active_map_id.
         await ui.state.updateSettings({ ...ui.state.settings, ...settings });
+        await refreshListing(ui.state);
         ui._syncDisplayName();
       }
       if (announcements && ui.chat) {

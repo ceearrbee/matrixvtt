@@ -39,6 +39,23 @@ export function cellToPixel(map, col, row, gridType = 'square') {
   return { x: (c + 0.5) * size, y: (r + 0.5) * size };
 }
 
+/** The cell under a pixel, the inverse of `cellToPixel`: on a hex map the one with the nearest centre. */
+export function pixelToCell(map, x, y, gridType = 'square') {
+  const size = Number.isFinite(map?.cell_px) ? map.cell_px : 40;
+  if (gridType !== 'hex_pointy' && gridType !== 'hex_flat') return { col: Math.floor(x / size), row: Math.floor(y / size) };
+  const [dx, dy] = gridType === 'hex_pointy' ? [SQRT3 * size, 1.5 * size] : [1.5 * size, SQRT3 * size];
+  const near = { col: Math.max(0, Math.round(x / dx)), row: Math.max(0, Math.round(y / dy)) };
+  let best = { ...near, off: Infinity };
+  for (let col = Math.max(0, near.col - 1); col <= near.col + 1; col++) {
+    for (let row = Math.max(0, near.row - 1); row <= near.row + 1; row++) {
+      const centre = cellToPixel(map, col, row, gridType);
+      const off = Math.hypot(centre.x - x, centre.y - y);
+      if (off < best.off) best = { col, row, off };
+    }
+  }
+  return { col: best.col, row: best.row };
+}
+
 /**
  * The grid shape in play: the room setting, else square. The room
  * setting is the one source. Maps once saved a `grid_type` of their own,

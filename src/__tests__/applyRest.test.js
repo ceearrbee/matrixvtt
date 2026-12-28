@@ -76,6 +76,14 @@ describe('applyRest', () => {
     expect(ui._toast).toHaveBeenCalledWith('Aria has nothing to restore.');
   });
 
+  it('ends a condition held by the token alone', async () => {
+    const token = { id: 't1', sheet_id: 'char-1', hp_current: 30, hp_max: 30, conditions: ['concentration'] };
+    const ui = makeUi({ character: { name: 'Aria', hp_current: 30, hp_max: 30, spell_slots: {} }, tokens: [token] });
+    await applyRest(ui);
+    expect(ui.state.tokens.get('t1').conditions).toEqual([]);
+    expect(ui._log).toHaveBeenCalledWith('note', 'Aria: Long rest.');
+  });
+
   it('clears the stress and the bound token of a Fate character', async () => {
     const token = { id: 't1', sheet_id: 'char-1', stress: [true, false, false] };
     const ui = makeUi({

@@ -244,7 +244,8 @@
         ),
       },
       timeline: [],
-      getLiveTimeline: () => ({ getEvents: () => [] }),
+      // A spec sets `timeline` to what the room held before this load.
+      getLiveTimeline: () => ({ getEvents: () => (cfg().timeline ?? []).map(sdkShapedTimelineEvent) }),
       getMember: () => ({ powerLevel: cfg().powerLevel }),
       getJoinedMembers: () => {
         const members = cfg().roomMembers;

@@ -49,6 +49,11 @@ import { isMyCombatTurn } from './combat/turn-flow.js';
 import { speakAsSignal } from '../state/ui-signals.js';
 import { setRollVisibility } from './roll-visibility.js';
 
+function sayResult(ui, worked, done, nothing) {
+  ui._announce(worked ? done : nothing);
+  return worked;
+}
+
 export function attachUIMethods(ui) {
   ui.render = () => renderUIFn(ui);
 
@@ -82,8 +87,8 @@ export function attachUIMethods(ui) {
   ui.saveInitialState = () => saveInitialStateFn(ui);
   ui.kickUser = (userId, reason) => ui.widgetManager?.kickUser?.(userId, reason);
   ui.banUser = (userId, reason) => ui.widgetManager?.banUser?.(userId, reason);
-  ui.undoDrawing = () => ui.state.undoDrawing();
-  ui.redoDrawing = () => ui.state.redoDrawing();
+  ui.undoDrawing = () => sayResult(ui, ui.state.undoDrawing(), 'Undone.', 'Nothing to undo.');
+  ui.redoDrawing = () => sayResult(ui, ui.state.redoDrawing(), 'Done again.', 'Nothing to redo.');
   ui._getSystemAttrs = () => ui.state?.settings?.systemConfig?.attributes ?? [];
   ui._announce = (msg) => announceFn(ui, msg);
   ui._toast = (msg, type) => toastFn(ui, msg, type);

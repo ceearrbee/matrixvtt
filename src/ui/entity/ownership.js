@@ -30,7 +30,7 @@ export async function claimCharacter(ui, charId) {
       await _syncTokenOwnership(ui, charId, ui.widgetManager.userId);
       ui._syncDisplayName();
     } catch (e) { showErrorNotification(new VTTError(ErrorType.STATE_WRITE, 'Failed to claim character', e)); }
-  });
+  }, { title: 'Claim character', confirmText: 'Claim' });
 }
 
 export async function unclaimCharacter(ui, charId) {

@@ -8,7 +8,7 @@ import { KnockRequests } from './KnockRequests.jsx';
 import { EmptyState } from './EmptyState.jsx';
 import { CONCEPT_ICONS } from './icons/index.jsx';
 import { conditionAbbr, conditionLabel } from '../state/rulesets.js';
-import { TABS } from '../utils/constants.js';
+import { TABS, ENTITY_TYPES } from '../utils/constants.js';
 
 function _findTokenFor(ui, entityId) {
   if (!entityId || !ui?.state?.tokens) return null;
@@ -140,8 +140,11 @@ export function PartyRoster({ ui }) {
       Icon: CONCEPT_ICONS.party,
       title: 'No characters yet',
       body: emptyBody,
-      cta: ui?.createCharacter
-        ? { label: 'Create character', onClick: () => ui.createCharacter() }
+      cta: ui?.showCharacterWizard || ui?.showEntityForm
+        ? {
+            label: 'Create character',
+            onClick: () => (ui.showCharacterWizard ? ui.showCharacterWizard() : ui.showEntityForm(ENTITY_TYPES.PC)),
+          }
         : null,
     })]);
   }

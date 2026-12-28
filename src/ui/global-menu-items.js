@@ -6,7 +6,7 @@
  * exported handler; no action logic is duplicated here.
  *
  * `group` renders as a section heading, the way NewEntityMenu already
- * groups. Fifteen flat rows read as a wall; four labelled sections read
+ * groups. Fifteen flat rows read as a wall; labelled sections read
  * as a menu.
  *
  * Three rows are deliberately absent. Theme was a blind cycler stepping
@@ -17,10 +17,11 @@
  * and Leave sits in Campaign, so it is never drawn under More.
  */
 
-import { VTT_EVENTS } from '../utils/constants.js';
+import { VTT_EVENTS, ACTION_TYPES } from '../utils/constants.js';
+import { pauseSignal } from '../state/ui-signals.js';
+import { sendPause } from './pause.js';
 import { openPopup } from '../state/popup-signals.js';
 import { showCommandPalette } from './command-palette.js';
-import { showFeedbackModal } from './feedback.js';
 import { showInvitePlayerModal } from './InvitePlayerModal.jsx';
 import { openGMPanelModal } from './GMTab.jsx';
 import { installAvailable, promptInstall } from './pwa/install.js';
@@ -29,21 +30,40 @@ import { docsHref } from '../utils/docs-link.js';
 import { isNextStepsDismissed, showNextStepsAgain } from './next-steps-session.js';
 import { openGuide } from './guide-state.js';
 import { tableLookOn } from './look.js';
+import { recapOf } from './recap/recap.js';
 import { startTour } from './tour/tour-state.js';
 
 const MENU_GROUPS = Object.freeze({
+  SAFETY: 'Safety',
+  STORY: 'Story',
   TABLE: 'Campaign',
   CHAT: 'Conversation',
   HELP: 'Help',
   MORE: 'More',
 });
 
-/** @typedef {{ key: string, group: string, label: string, title?: string, danger?: boolean, action: () => void }} GlobalMenuItem */
+/** @typedef {{ key: string, group: string, label: string, title?: string, note?: string, danger?: boolean, action: () => void }} GlobalMenuItem */
+
+/** Anyone may pause. While paused, only the GM has an item: Resume. */
+function pauseItems(ui, isGM) {
+  const { paused } = pauseSignal.value;
+  if (paused && !isGM) return [];
+  return [paused
+    ? { key: 'pause', group: MENU_GROUPS.SAFETY, label: 'Resume the game', action: () => sendPause(ui, ACTION_TYPES.RESUME) }
+    : {
+        key: 'pause', group: MENU_GROUPS.SAFETY, label: 'Pause the game',
+        note: "Everyone sees that someone paused. The app shows no name, but the room's raw history keeps who sent it.",
+        action: () => sendPause(ui, ACTION_TYPES.PAUSE),
+      }];
+}
 
 /** @returns {GlobalMenuItem[]} */
 export function buildGlobalMenuItems(ui, { isGM, canLeave }) {
   /** @type {GlobalMenuItem[]} */
   const items = [
+    ...pauseItems(ui, isGM),
+    ...(recapOf(ui.state?.settings) ? [{ key: 'recap', group: MENU_GROUPS.STORY, label: 'Last time', action: () => ui.openRecap() }] : []),
+    ...(isGM ? [{ key: 'write-recap', group: MENU_GROUPS.STORY, label: 'Write what happened', action: () => ui.writeRecap() }] : []),
     { key: 'settings', group: MENU_GROUPS.TABLE, label: 'Settings', action: () => ui.openSettings?.() },
   ];
   if (isGM) {
@@ -70,7 +90,7 @@ export function buildGlobalMenuItems(ui, { isGM, canLeave }) {
   items.push(
     { key: 'notifications', group: MENU_GROUPS.CHAT, label: 'Notifications', action: () => openPopup('notifications') },
     ...(tableLookOn() ? [{ key: 'guide', group: MENU_GROUPS.HELP, label: 'Guide', action: openGuide }] : []),
-    { key: 'feedback', group: MENU_GROUPS.HELP, label: 'Send feedback', action: () => showFeedbackModal(ui) },
+    { key: 'feedback', group: MENU_GROUPS.HELP, label: 'Send feedback', action: () => ui.showFeedback() },
     { key: 'take-tour', group: MENU_GROUPS.HELP, label: 'Take the tour', action: () => startTour() },
   );
   const userId = ui.widgetManager?.userId;

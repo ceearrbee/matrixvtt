@@ -8,7 +8,7 @@
  * room's chat/scenes/logs actually appear.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { backfillRecentHistory } from '../ui/log-panel.js';
+import { backfillRecentHistory, log } from '../ui/log-panel.js';
 import { syncProgressSignal } from '../state/ui-signals.js';
 
 const chatEvent = (id) => ({
@@ -104,6 +104,34 @@ describe('backfillRecentHistory', () => {
     expect(api.hasMoreHistory).toBe(false);
     // One real page + at most the exhausted-probe page; never the full budget.
     expect(api.getMessages.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('orders replayed and backfilled entries by their own time', async () => {
+    const at = (id, ts) => ({ ...chatEvent(id), origin_server_ts: ts });
+    const ui = makeUi(makeApi([[at('c2', 2000), at('c4', 4000)]]));
+    log(ui, 'chat', 'one', { eventId: 'c1', historical: true, at: 1000 });
+    log(ui, 'chat', 'three', { eventId: 'c3', historical: true, at: 3000 });
+
+    await backfillRecentHistory(ui, { minEntries: 4, maxPages: 1 });
+
+    expect(ui.activityLog.map((e) => e.eventId)).toEqual(['c4', 'c3', 'c2', 'c1']);
+    expect(ui.activityLog.map((e) => e.at)).toEqual([4000, 3000, 2000, 1000]);
+  });
+
+  it('keeps a live entry on top of the history that loads after it', async () => {
+    const ui = makeUi(makeApi([[{ ...chatEvent('c1'), origin_server_ts: 1000 }]]));
+    log(ui, 'chat', 'now', { eventId: 'live' });
+    await backfillRecentHistory(ui, { minEntries: 2, maxPages: 1 });
+    expect(ui.activityLog.map((e) => e.eventId)).toEqual(['live', 'c1']);
+  });
+
+  it('shows an old description as one, and hides an aside between two others', async () => {
+    const emote = { ...chatEvent('c1'), content: { msgtype: 'm.emote', body: 'waits' } };
+    const aside = { ...chatEvent('c2'), content: { msgtype: 'm.text', body: 'secret', whisper_to: '@q:hs' } };
+    const ui = makeUi(makeApi([[emote, aside]]));
+    await backfillRecentHistory(ui, { minEntries: 1, maxPages: 1 });
+    expect(ui.activityLog).toHaveLength(1);
+    expect(ui.activityLog[0]).toMatchObject({ msgtype: 'm.emote', html: '<i>* <b>p</b> waits</i>' });
   });
 
   it('no-ops when the api cannot fetch messages', async () => {

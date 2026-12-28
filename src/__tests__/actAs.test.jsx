@@ -9,7 +9,7 @@ import { render, fireEvent, cleanup } from '@testing-library/preact';
 import { actAs, stopActingAs, tokenForSheet } from '../ui/act-as.js';
 import { ActAsButton } from '../ui/ActAsButton.jsx';
 import { ChatCluster } from '../ui/composer/ChatCluster.jsx';
-import { buildTokenBarActions } from '../ui/token-bar-actions.js';
+import { showTokenContextMenu } from '../map/context-menus.js';
 import { speakAsSignal, chatModeSignal } from '../state/ui-signals.js';
 import { activeMapIdSignal } from '../state/signals.js';
 
@@ -117,23 +117,21 @@ describe('ActAsButton on a sheet', () => {
   });
 });
 
-describe('the token bar', () => {
-  it('gives the GM Act as, after Hide and before Remove', () => {
-    const ids = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).map((a) => a.id);
-    expect(ids.slice(-3)).toEqual(['hide', 'act-as', 'remove']);
-    expect(buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).find((a) => a.id === 'act-as').label).toBe('Act as');
-  });
+describe('the token menu', () => {
+  const open = (gm) => {
+    const ui = makeUi({ gm });
+    const menu = showTokenContextMenu({ state: ui.state, _ui: ui }, HERE, 0, 0);
+    return [...menu.querySelectorAll('[role="menuitem"]')].find((el) => el.textContent === 'Act as');
+  };
+  afterEach(() => document.querySelectorAll('.context-menu').forEach((m) => m.remove()));
 
-  it('runs actAs from the bar', () => {
-    const ui = makeUi();
-    const act = buildTokenBarActions({ isGM: true, isOwner: false, token: HERE }).find((a) => a.id === 'act-as');
-    act.run(ui);
+  it('lets the GM act as the token', () => {
+    open(true).click();
     expect(speakAsSignal.value).toBe(HERE.id);
   });
 
   it('gives a player no Act as', () => {
-    const ids = buildTokenBarActions({ isGM: false, isOwner: true, token: HERE }).map((a) => a.id);
-    expect(ids).not.toContain('act-as');
+    expect(open(false)).toBeUndefined();
   });
 });
 

@@ -2,6 +2,7 @@
   "meta": {
     "name": "Fate",
     "summary": "Story-first play where aspects and fate points steer a four-dice roll.",
+    "guide_icon": "lorc/drama-masks",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",
@@ -241,6 +242,7 @@
       },
       {
         "kind": "attributes",
+        "label": "Approaches",
         "light": true,
         "collapsed": true
       },

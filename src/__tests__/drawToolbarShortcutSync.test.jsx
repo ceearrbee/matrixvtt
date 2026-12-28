@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DrawToolbar } from '../ui/DrawToolbar.jsx';
 import { useKeyboardShortcuts } from '../ui/useKeyboardShortcuts.js';
 import {
+  activeMapToolSignal,
   activeToolGroupSignal,
   tablePhaseSignal,
 } from '../state/ui-signals.js';
@@ -67,6 +68,16 @@ describe('5D: DrawToolbar active highlight synced with keyboard shortcuts', () =
     render(null, host);
     host.remove();
     activeToolGroupSignal.value = TOOL_GROUPS.NAVIGATION;
+  });
+
+  it('Escape puts the tool away', () => {
+    const ui = makeUi({ isGM: true });
+    act(() => { render(h(HookHost, { ui }), host); });
+    pressKey('m');
+    expect(activeMapToolSignal.value).toBe('measure');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    expect(activeMapToolSignal.value).toBe('pointer');
+    expect(ui.mapRenderer.activeTool).toBe('pointer');
   });
 
   it('switches tool group and updates active highlight on keyboard shortcuts', () => {

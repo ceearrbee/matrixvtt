@@ -1,4 +1,4 @@
-/** Guide text for the GM: the screen, building a map, creatures and content, fights and people. */
+/** Guide text for the GM: maps and notes, building a map, creatures and content, fights and people. */
 import { hasRulebook, hasSpells } from '../guide-needs.js';
 import { AT } from '../guide-targets.js';
 
@@ -8,46 +8,41 @@ const NO_FIGHT = 'This appears once a fight starts.';
 /** @type {import('../guide-topics.js').Chapter[]} */
 export const GM_CHAPTERS = [
   {
-    id: 'screen', title: 'Your screen', for: 'gm', topics: [
+    id: 'screen', title: 'Your things', for: 'gm', topics: [
       {
         id: 'creature', title: 'Run a creature', words: 'npc monster attack actions',
-        text: ['Select its token, or pick it under NPCs.', 'Its sheet and actions then lie on the first paper.', 'Press an action to use it.'],
-        show: AT.SCREEN,
+        text: ['Select its token, or pick it under People.', 'Press Sheet for its numbers and actions.', 'Press an action to use it.'],
+        show: AT.SHEET,
       },
       {
         id: 'put-down', title: 'Show a map', words: 'look put down put away switch',
-        text: ['Look opens a map for you alone.', 'Put down gives it to everyone.', 'Put away brings the open book back.'],
+        text: ['Open Maps & handouts. Look opens a map for you alone.', 'Put down gives it to everyone.', 'Put away brings the open book back.'],
         show: AT.SHOW,
       },
       {
         id: 'show-handout', title: 'Show a handout', words: 'letter picture take back',
-        text: ['Add a handout, then press Show when players may read it.', 'Take back hides it again.'],
+        text: ['Open Maps & handouts and add a handout. Press Show when players may read it.', 'Take back hides it again.'],
         show: AT.SHOW,
       },
       {
         id: 'give-handout', title: 'Give a handout to one player', words: 'letter secret private',
-        text: ['Press Give and pick a player, or drag the handout onto their name card.', 'The other players do not see it here.', 'Anyone in this room can still read it in another Matrix app.'],
+        text: ['In Maps & handouts, press Give and pick a player, or drag the handout onto their name card.', 'The other players do not see it here.', 'Anyone in this room can still read it in another Matrix app.'],
         show: AT.SHOW,
       },
       {
-        id: 'drag-past', title: 'Drag past the screen', words: 'drag reveal',
-        text: ['Drag a map or handout from its paper onto the map, where the outline shows.', 'Let go, and everyone gets it. Let go anywhere else, and nothing happens.', 'It does the same as Put down and Show.'],
+        id: 'drag-past', title: 'Drag it onto the map', words: 'drag reveal',
+        text: ['Open Maps & handouts and drag a map or handout onto the map, where the outline shows.', 'Let go, and everyone gets it. Let go anywhere else, and nothing happens.', 'It does the same as Put down and Show.'],
         show: AT.SHOW,
       },
       {
         id: 'gm-notes', title: 'Your notes', words: 'prep private',
-        text: ['Write a note adds a page that players do not see here.', 'Anyone in this room can read it in another chat app, so keep real secrets elsewhere.'],
-        show: AT.NOTES,
-      },
-      {
-        id: 'lower-screen', title: 'Make room for the map', words: 'lower raise',
-        text: ['Lower screen folds your papers down.', 'Raise screen brings them back.'],
+        text: ['Open Notes. Write a note adds a page that players do not see here.', 'Anyone in this room can read it in another chat app, so keep real secrets elsewhere.'],
         show: AT.NOTES,
       },
       {
         id: 'view-as-player', title: 'See what players see', words: 'view preview',
-        text: ['Open Map and press Player view.', 'The map then looks as it does for your players, fog included.', 'Press it again to go back.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Open Map tools and press Player view.', 'The map then looks as it does for your players, fog included.', 'Press it again to go back.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
     ],
   },
@@ -55,23 +50,23 @@ export const GM_CHAPTERS = [
     id: 'build', title: 'Building a map', for: 'gm', topics: [
       {
         id: 'new-map', title: 'Make a map', words: 'background texture dungeon cavern upload image source',
-        text: ['Press Add or edit maps, then New map.', 'Source offers built-in textures, a generated dungeon or cavern, your own image, or only a grid.'],
+        text: ['In Maps & handouts, press Add or edit maps, then New map.', 'Source offers built-in textures, a generated dungeon or cavern, your own image, or only a grid.'],
         show: AT.SHOW,
       },
       {
         id: 'import-map', title: 'Import a map file', words: 'dungeondraft dd2vtt uvtt universal',
-        text: ['Press Add or edit maps, then Import UVTT.', 'It reads Dungeondraft and Universal VTT files, walls and lights included.'],
+        text: ['In Maps & handouts, press Add or edit maps, then Import UVTT.', 'It reads Dungeondraft and Universal VTT files, walls and lights included.'],
         show: AT.SHOW,
       },
       {
         id: 'grid', title: 'Fit the grid', words: 'size cell offset hex square calibrate layers lighting',
-        text: ['Open the map under Add or edit maps.', 'Set its width, height and cell size until the grid fits the picture.', 'The same form has extra layers and the lighting.'],
+        text: ['Open the map under Add or edit maps.', 'Set its width and height until the grid fits the picture. Advanced has the cell size.', 'The same form has extra layers and the lighting.'],
         show: AT.SHOW,
       },
       {
         id: 'add-token', title: 'Put tokens on the map', words: 'place party bring move',
-        text: ['Press Add, then Token, then press the map.', 'To bring tokens from another map, right-click or press and hold a square, then choose Place Tokens Here.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Token in the map tools, then press the map.', 'Pick a character or NPC from the list, or type a name for a new token.', 'To bring tokens from another map, right-click or press and hold a square, then choose Place Tokens Here.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
       {
         id: 'token-tools', title: 'Hide, copy or remove a token', words: 'duplicate visible facing hp public',
@@ -85,28 +80,28 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'fog', title: 'Fog', words: 'hide reveal brush box explore',
-        text: ['Press Fog at the edge of the map. If it is missing, press Add, then Fog.', 'Reveal parts with a box or a brush.', 'Players see only what you reveal and what their own tokens see.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Fog in the map tools.', 'Reveal parts with a box or a brush.', 'Players see only what you reveal and what their own tokens see.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
       {
         id: 'walls', title: 'Walls and doors', words: 'sight block open close',
-        text: ['Press Add, then Wall or door, and drag to draw. Later, press Walls.', 'Walls block sight and tokens.', 'Press a wall with the tool in hand to open it for sight, but not for tokens.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Walls in the map tools, then drag, or tap both ends.', 'Walls block sight and tokens.', 'Press a wall with the tool in hand to open it for sight, but not for tokens.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
       {
         id: 'lights', title: 'Lights and sight', words: 'torch lamp dark vision share',
-        text: ['Press Add, then Light, and press the map. Later, press Lights.', 'Players see what it lights.', 'In Settings, Players share sight lets them see through each other\'s tokens.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Lights in the map tools, then press the map.', 'Players see what it lights.', 'In Settings, Players share sight lets them see through each other\'s tokens.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
       {
         id: 'pins', title: 'Pins and travel', words: 'note marker door stairs party move',
-        text: ['Press Add, then Pin, and press the map. Later, press Pins.', 'A pin can hold a note or lead to a pin on another map.', 'Right-click such a pin, or press and hold, to move the party through.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Pins in the map tools, then press the map.', 'A pin can hold a note or lead to a pin on another map.', 'Right-click such a pin, or press and hold, to move the party through.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
       {
         id: 'paths', title: 'Paths between pins', words: 'connect route road pointcrawl travel line',
-        text: ['Press Add, then Path between pins. Click one pin, then another.', 'Fill in a label and a cost, such as 2 days.', 'Players see a path only when you show it and both pins.'],
-        show: AT.ADD, waits: NO_MAP,
+        text: ['Press Paths in the map tools. Click one pin, then another.', 'Fill in a label and a cost, such as 2 days.', 'Players see a path only when you show it and both pins.'],
+        show: AT.TOOLS, waits: NO_MAP,
       },
     ],
   },
@@ -119,22 +114,22 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'npcs', title: 'Your NPCs', words: 'list find monster companion control',
-        text: ['Press NPCs on the notes paper for the whole list.', 'Open one to edit it or to choose a player who runs it.', 'The edit form can also hide it from players.'],
-        show: AT.NOTES,
+        text: ['Open People for the whole list.', 'Press a name for its sheet, where you can choose a player who runs it.', 'The edit form can also hide it from players.'],
+        show: AT.PEOPLE,
       },
       {
         id: 'rulebook', title: 'Add from the rulebook', words: 'srd compendium search monster', needs: hasRulebook,
-        text: ['Open the list of NPCs, items or spells.', 'Press SRD, or Add from SRD.', 'Search by name, then add what you need.'],
-        show: AT.NOTES,
+        text: ['Open People, or the items or spells on a sheet.', 'Press SRD.', 'Search by name, then add what you need.'],
+        show: AT.PEOPLE,
       },
       {
         id: 'gm-items', title: 'Hand out items', words: 'treasure loot give',
         text: ['Open a full sheet, then Items, then All items.', 'You can see who holds each thing, edit it, or add one.'],
-        show: AT.SCREEN,
+        show: AT.SHEET,
       },
       {
         id: 'gm-spells', title: 'Add a spell', words: 'spellbook magic', needs: hasSpells,
-        text: ['Press Create new, then Spell.', 'Characters can then prepare and cast it.'],
+        text: ['Open the sheet of the character who gets it.', 'Press Create new, then Spell. The character can then prepare and cast it.'],
         show: AT.PLATE,
       },
       {
@@ -148,17 +143,17 @@ export const GM_CHAPTERS = [
         show: AT.PLATE,
       },
       {
-        id: 'guides', title: 'Guides', words: 'scripted scene walkthrough beats checks unlock tutorial',
-        text: ['Open GM tools in the menu, then Guides, and press Start.', 'Players see a card with the first beat, its checks and a Continue button.', 'A guide can hide dice, sheets and other parts until a beat unlocks them. Stop brings everything back.'],
+        id: 'guides', title: 'Adventures', words: 'guide scripted scene walkthrough beats checks unlock tutorial',
+        text: ['Open GM tools in the menu, then Adventures, and press Start.', 'Players see a card with the first beat, its checks and a Continue button.', 'An adventure can hide dice, sheets and other parts until a beat unlocks them. Stop brings everything back.'],
         show: AT.PLATE,
       },
       {
-        id: 'guide-write', title: 'Write or share a guide', words: 'edit new beats text library pack import clocks maps add',
+        id: 'guide-write', title: 'Write or share an adventure', words: 'guide edit new beats text library pack import clocks maps add',
         text: [
-          'In Guides, press New guide, or Edit on one, to set its beats and what each beat unlocks.',
-          'The first button on the form opens the whole guide as text, where checks and choices are written.',
-          'The library button keeps a guide or clock for other campaigns.',
-          'Import pack, under Backup in Settings, adds guides, clocks and maps and keeps what is here.',
+          'In Adventures, press New adventure, or Edit on one, to set its beats and what each beat unlocks.',
+          'The first button on the form opens it all as text, where checks and choices are written.',
+          'The library button keeps an adventure or clock for other campaigns.',
+          'Import pack, under Backup in Settings, adds adventures, clocks and maps and keeps what is here.',
         ],
         show: AT.PLATE,
       },
@@ -178,12 +173,12 @@ export const GM_CHAPTERS = [
     id: 'run-fight', title: 'Running a fight', for: 'gm', topics: [
       {
         id: 'start-fight', title: 'Start a fight', words: 'combat initiative roll',
-        text: ['Put the tokens on the map and press Start combat. On a desktop it is in Fight.', 'Choose who rolls for the order.', 'Settings can make this one roll per side, or no roll.'],
+        text: ['Put the tokens on the map and press Start combat.', 'Choose who rolls for the order.', 'Settings can make this one roll per side, or no roll.'],
         show: AT.START_FIGHT, waits: 'Start combat appears once a map is down and nobody is fighting.',
       },
       {
         id: 'run-turns', title: 'Pass the turn', words: 'next previous marker brass end',
-        text: ['Press End turn, or the name of whoever has the turn.', 'Previous turn steps back. It is in Fight, or under the turn cards on a phone.'],
+        text: ['Press Next turn to end any turn.', 'Previous turn steps back. It is in the menu beside Next turn.'],
         show: AT.MARKER, waits: NO_FIGHT,
       },
       {
@@ -193,8 +188,8 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'end-fight', title: 'End a fight', words: 'stop combat',
-        text: ['Open Fight and press End combat. On a phone it is the last button under the turn cards.', 'It ends the fight for everyone.'],
-        show: AT.TURN_CONTROLS, waits: NO_FIGHT,
+        text: ['Open the menu beside Next turn and press End combat.', 'It ends the fight for everyone.'],
+        show: AT.MARKER, waits: NO_FIGHT,
       },
       {
         id: 'after-fight', title: 'After a fight', words: 'heal all clear conditions damage log',
@@ -212,7 +207,8 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'requests', title: 'Let someone in', words: 'knock approve deny request',
-        text: ['A request to join appears above the turn cards.', 'Press Approve to let the person in.'],
+        text: ['A request to join appears above the turn cards, and in People.', 'Press Approve to let the person in.'],
+        show: AT.PEOPLE,
       },
       {
         id: 'remove-person', title: 'Remove someone', words: 'kick ban',
@@ -221,12 +217,13 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'second-gm', title: 'A second GM', words: 'co-gm moderator promote',
-        text: ['Make the person a moderator of this room in another Matrix app.', 'They then get the screen and all GM tools.'],
+        text: ['Open the menu and press the number of people online.', 'Press Make GM beside the name.', 'Only the person who made the room has this button.', 'Another Matrix app can take the role away again.'],
+        show: AT.PLATE,
       },
       {
         id: 'assign', title: 'Give a character to a player', words: 'owner assign release',
         text: ['Open the full sheet of the character.', 'Choose a person under Assign to player.'],
-        show: AT.SCREEN,
+        show: AT.SHEET,
       },
     ],
   },
@@ -238,7 +235,7 @@ export const SETTINGS_CHAPTERS = [
     id: 'settings', title: 'Settings', topics: [
       {
         id: 'look', title: 'Look and theme', words: 'classic dark light contrast motion labels',
-        text: ['Open Settings, then Appearance.', 'Look switches between Table and Classic for you alone.', 'High contrast and Nondescript use Classic.'],
+        text: ['Open Settings, then Appearance.', 'Look switches between Table and Classic for you alone.', 'Nondescript uses Classic.'],
         show: AT.PLATE,
       },
       {

@@ -1,5 +1,7 @@
 import { h } from 'preact';
 import { renderSectionList, renderPrivateNotesSection } from './characterSheetSections.js';
+import { tableLookOn } from './look.js';
+import { inFormOrder } from './sheet-form.js';
 
 export function usesLightSheets(settings) {
   return settings?.light_sheets === true;
@@ -20,16 +22,17 @@ export function splitLightSections(sections) {
 }
 
 export function renderSheetBody(ui, entity, sections, light) {
+  const inOrder = tableLookOn() ? inFormOrder : (list) => list;
   const privateNotes = sections.some((s) => s.kind === 'notes')
     ? null
     : renderPrivateNotesSection(ui, entity);
   const split = light ? splitLightSections(sections) : null;
-  if (!split) return [...renderSectionList(ui, entity, sections), privateNotes];
+  if (!split) return [...renderSectionList(ui, entity, inOrder(sections)), privateNotes];
   return [
-    ...renderSectionList(ui, entity, split.light),
+    ...renderSectionList(ui, entity, inOrder(split.light)),
     h('details', { key: '__full_sheet', class: 'sheet-full' }, [
       h('summary', { class: 'section-header' }, 'Show full sheet'),
-      ...renderSectionList(ui, entity, split.rest),
+      ...renderSectionList(ui, entity, inOrder(split.rest)),
       privateNotes,
     ]),
   ];

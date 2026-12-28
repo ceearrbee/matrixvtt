@@ -42,7 +42,8 @@ function MenuDrawer({ ui }) {
   // chronicle - duplicating it here reads as a confusing second chat
   // log inside the menu. Notifications and the full log stay
   // reachable via the menu's own "Notifications" / "Browse the log" items.
-  return h('div', { class: 'icon-rail__menu' }, h(GlobalMenu, { ui }));
+  const close = () => { openIconRailDrawerSignal.value = null; };
+  return h('div', { class: 'icon-rail__menu' }, h(GlobalMenu, { ui, onSelect: close }));
 }
 
 const DRAWER_COMPONENTS = {

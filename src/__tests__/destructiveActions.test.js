@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../ui/confirm-dialogs.jsx', () => ({ confirmAsync: vi.fn() }));
 import { confirmAsync } from '../ui/confirm-dialogs.jsx';
-import { confirmKick, confirmBan } from '../ui/destructive-actions.js';
+import { confirmKick, confirmBan, confirmMakeGm } from '../ui/destructive-actions.js';
 
 beforeEach(() => { confirmAsync.mockReset(); });
 
@@ -45,5 +45,16 @@ describe('destructive-action guardrails', () => {
     expect(ui.banUser).not.toHaveBeenCalled();
     onConfirm();
     expect(ui.banUser).toHaveBeenCalledWith('@eve:server');
+  });
+
+  it('confirmMakeGm says what a GM sees, and raises the level only on confirm', () => {
+    const ui = { widgetManager: { setRoomPowerLevels: vi.fn() } };
+    confirmMakeGm(ui, '@bob:server', 'Bob');
+    const [message, onConfirm, opts] = confirmAsync.mock.calls[0];
+    expect(message).toMatch(/Bob.*hidden tokens.*another Matrix app/);
+    expect(opts).toMatchObject({ title: 'Make GM', confirmText: 'Make GM' });
+    expect(ui.widgetManager.setRoomPowerLevels).not.toHaveBeenCalled();
+    onConfirm();
+    expect(ui.widgetManager.setRoomPowerLevels).toHaveBeenCalledWith(['@bob:server']);
   });
 });

@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { initiativeSignal } from '../state/signals.js';
 import { latestActionSignal } from '../state/ui-signals.js';
 import { registerStateEffects } from '../ui/state-effects.js';
+import { updateSpotlight } from '../ui/log-spotlight.js';
 
 const order = [
   { id: 'a', name: 'Aria', token_id: 't1' },
@@ -62,5 +63,17 @@ describe('spotlight expiry on a turn change', () => {
     latestActionSignal.value = { kind: 'card', actionId: 'a1' };
     initiativeSignal.value = { ...ui.state.initiative };
     expect(latestActionSignal.value).not.toBeNull();
+  });
+
+  it.each(['chat', 'dice'])('ends with the next %s entry outside a fight, and stays through it in one', (kind) => {
+    latestActionSignal.value = { kind: 'card', actionId: 'a1' };
+    updateSpotlight([], { kind });
+    expect(latestActionSignal.value).not.toBeNull();
+    initiativeSignal.value = { active: false, round: 0, current_index: 0, order: [] };
+    latestActionSignal.value = { kind: 'card', actionId: 'a1' };
+    updateSpotlight([], { kind: 'note' });
+    expect(latestActionSignal.value).not.toBeNull();
+    updateSpotlight([], { kind });
+    expect(latestActionSignal.value).toBeNull();
   });
 });

@@ -10,7 +10,7 @@
 import { VTTError, ErrorType, showErrorNotification } from './utils/errorHandling.js';
 import { logger } from './utils/logger.js';
 import { renderMarkdown, hasMarkdown } from './utils/renderMarkdown.js';
-import { STORAGE_KEYS, EVENT_TYPES, VTT_EVENTS } from './utils/constants.js';
+import { STORAGE_KEYS, EVENT_TYPES, VTT_EVENTS, VTT_ACTION_FIELD } from './utils/constants.js';
 import { handleTimelineEvent } from './chat/timeline-intake.js';
 import { backfillRecentHistory } from './ui/log-panel.js';
 import {
@@ -56,7 +56,10 @@ export class ChatIntegrator {
       );
     };
     window.addEventListener(VTT_EVENTS.TIMELINE_EVENT, this._onTimelineEvent);
-    this._onAnnounce = (e) => this.announceMessage(/** @type {CustomEvent} */ (e).detail.message);
+    this._onAnnounce = (e) => {
+      const { message, action } = /** @type {CustomEvent} */ (e).detail;
+      this.announceMessage(message, action && { [VTT_ACTION_FIELD]: action });
+    };
     window.addEventListener(VTT_EVENTS.ANNOUNCE, this._onAnnounce);
     // NB: don't replayLiveTimeline / scrollback here - at this point in
     // boot, ui._onChat hasn't been attached yet (lifecycle-init runs
@@ -136,7 +139,7 @@ export class ChatIntegrator {
   announceMapChange(mapName)                          { return announceMapChange(this, mapName); }
   announceInitiativeOrder(order)                      { return announceInitiativeOrder(this, order); }
   announceTurn(round, name, tokenId)                  { return announceTurn(this, round, name, tokenId); }
-  announceMessage(message, assertive = false)         { return announceMessage(this, message, assertive); }
+  announceMessage(message, extra)                     { return announceMessage(this, message, extra); }
 
   saveAnnouncements() {
     const userId = this.clientManager?.userId;

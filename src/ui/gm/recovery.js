@@ -35,7 +35,7 @@ function refilledSlots(slots) {
 /**
  * @param {any} systemConfig the active ruleset
  * @param {Record<string, any>} source a sheet or a token
- * @param {{ slots?: boolean }} [options] `slots: false` leaves spell slots alone, for healing
+ * @param {{ slots?: boolean }} [options] `slots: false` leaves spell slots and `rest_clears` alone, for healing
  * @returns {{ patch: Record<string, any>, restored: string[] }} the fields to write and what they put right
  */
 export function recoveryPatch(systemConfig, source, { slots: refillSlots = true } = {}) {
@@ -62,5 +62,12 @@ export function recoveryPatch(systemConfig, source, { slots: refillSlots = true 
   }
   const slots = refillSlots ? refilledSlots(source.spell_slots) : null;
   if (slots) restore('spell slots', { spell_slots: slots });
+  const ends = (key) => refillSlots && (systemConfig?.rest_clears ?? []).includes(key);
+  if (Array.isArray(source.conditions) && source.conditions.some(ends)) {
+    patch.conditions = (patch.conditions ?? source.conditions).filter((c) => !ends(c));
+    if (source.condition_durations) {
+      patch.condition_durations = Object.fromEntries(Object.entries(source.condition_durations).filter(([key]) => !ends(key)));
+    }
+  }
   return { patch, restored };
 }

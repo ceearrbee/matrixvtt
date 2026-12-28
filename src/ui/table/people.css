@@ -1,0 +1,76 @@
+/* People, opened: a white card on its divider, with a line for each person. */
+@media (min-width: 769px) {
+  [data-shell="table"] .open-thing[data-thing="people"] { box-sizing: border-box; width: clamp(340px, 25vw, 440px); padding: var(--space-xs) var(--space-lg); }
+  [data-shell="table"] .open-thing[data-thing="people"] .open-thing__label { top: -19px; left: 10px; width: 102px; font-size: 13.5px; line-height: 20px; text-align: center; }
+}
+[data-shell="table"] .open-thing[data-thing="people"]::before { border-image-source: var(--table-open-people); }
+[data-shell="table"] .people { padding: 0 var(--space-xs); }
+[data-shell="table"] .people ul { margin: 0; padding: 0; list-style: none; }
+[data-shell="table"] .people__head { display: flex; align-items: center; gap: var(--space-md); min-height: 36px; }
+[data-shell="table"] .people__head h3 { flex: 1; margin: 0; font: 700 15px/22px var(--font-headline); }
+/* The close button lies over the end of the first line. */
+[data-shell="table"] .people > :first-child > :first-child { padding-right: 36px; }
+
+/* The name covers its whole row, so a press anywhere opens the sheet. What can be done lies above it. */
+[data-shell="table"] .person {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 0 var(--space-lg);
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--table-rule);
+}
+[data-shell="table"] .person:hover { background: var(--table-hover); }
+[data-shell="table"] .person > .avatar { grid-row: 1 / 3; }
+[data-shell="table"] .person__name {
+  align-self: end;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 15px/19px var(--font-headline);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-shell="table"] .person__name::after { content: ""; position: absolute; inset: 0; }
+[data-shell="table"] .person__name:focus-visible { outline: none; }
+[data-shell="table"] .person__name:focus-visible::after { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .person__harm { align-self: end; font: 500 14px/19px var(--font-headline); white-space: nowrap; }
+[data-shell="table"] .person__line { grid-column: 2; align-self: start; overflow: hidden; color: var(--table-ink-2); font: 500 13px/17px var(--font-headline); text-overflow: ellipsis; white-space: nowrap; }
+[data-shell="table"] .person__acts { position: relative; display: flex; grid-column: 3; justify-content: flex-end; }
+[data-shell="table"] .people .person .person__acts .dbt { min-height: 24px; padding-block: 0; }
+[data-shell="table"] .people .people__head .dbt { display: inline-flex; gap: var(--space-xs); align-items: center; }
+[data-shell="table"] .person__act { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: var(--border-radius-md); background: none; color: var(--table-ink); cursor: pointer; }
+[data-shell="table"] .person__act:hover { background: var(--table-hover); }
+[data-shell="table"] .person__act:focus-visible { outline: 2px solid var(--table-focus); outline-offset: -2px; }
+[data-shell="table"] .person__act svg { width: 15px; height: 15px; }
+/* With a mouse, the two icons come up on the row it is over, so the list stays calm. */
+@media (hover: hover) {
+  [data-shell="table"] .person:not(:hover, :focus-within) .person__act { opacity: 0; }
+}
+
+/* Who asks to join */
+[data-shell="table"] .people .party-roster__label { font: 700 15px/36px var(--font-headline); }
+
+@media (max-width: 768px) {
+  [data-shell="table"] .person__act { width: var(--table-touch); height: var(--table-touch); }
+  /* Targets of this size take both lines, beside the numbers. */
+  [data-shell="table"] .person { grid-template-columns: 30px minmax(0, 1fr) auto auto; min-height: 56px; }
+  [data-shell="table"] .person .person__acts { grid-row: 1 / 3; grid-column: 4; }
+  [data-shell="table"] .people .person .person__acts .dbt { min-height: var(--table-touch); }
+  [data-shell="table"] .open-thing .people .person__name { min-height: 0; }
+  [data-shell="table"] .person .person__line { grid-column: 2 / 4; }
+  [data-shell="table"] .open-thing[data-thing="people"] .open-thing__label { left: 14px; }
+  [data-shell="table"] .people__head { flex-wrap: wrap; }
+  [data-shell="table"] .full-sheet .cbody:has(> .people) { padding-inline: var(--space-md); }
+}
+/* A narrow card keeps the whole name, with the numbers on the line below it. */
+@media (max-width: 360px), (max-width: 768px) and (max-height: 480px) {
+  [data-shell="table"] .person .person__name { grid-column: 2 / 4; white-space: normal; }
+  [data-shell="table"] .person .person__line { grid-row: 2; grid-column: 2; }
+  [data-shell="table"] .person .person__harm { grid-row: 2; grid-column: 3; align-self: start; }
+}

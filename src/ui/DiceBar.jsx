@@ -107,7 +107,7 @@ export function DiceBar({ ui, dice = true }) {
   if (!showDice && chatLocked) return null;
   if (!showDice) return h('div', { class: 'dice-bar', ref: diceBarRef }, chat);
 
-  return h('div', { class: 'dice-bar', ref: diceBarRef, role: 'toolbar', 'aria-label': 'Dice and chat' }, [
+  return h('div', { class: 'dice-bar', ref: diceBarRef, role: 'region', 'aria-label': 'Dice and chat' }, [
     !isMobile && h(QuickTray, { ui, key: 'quick-tray' }),
     !isMobile && h('button', {
       key: 'dice-toggle',

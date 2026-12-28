@@ -29,6 +29,7 @@ import { logger } from '../utils/logger.js';
 import { selectedTokenSignal } from '../state/ui-signals.js';
 import { buildPaletteCommands } from './palette-commands.js';
 import { openGMPanelModal } from './GMTab.jsx';
+import { isAreaLocked } from './guides/guide-view.js';
 
 const PALETTE_ID = 'command-palette';
 const MAX_RESULTS = 12;
@@ -65,8 +66,12 @@ function _findablePins(state) {
     && !isInPlayerFog(p.map_id, p.col, p.row));
 }
 
-function _buildIndex(state) {
+function _buildIndex(ui) {
+  const state = ui.state;
   const isGM = state.isGM?.() === true;
+  const mapsLocked = isAreaLocked(ui, 'maps');
+  const handoutsLocked = isAreaLocked(ui, 'handouts');
+  const sheetLocked = isAreaLocked(ui, 'sheet');
   const entries = [];
   const push = (kind, map) => {
     if (!map) return;
@@ -77,18 +82,20 @@ function _buildIndex(state) {
       entries.push({ id, kind, name, content });
     }
   };
-  push('token',     _findableTokens(state));
-  push('character', state.characters);
+  if (!mapsLocked) push('token', _findableTokens(state));
+  if (!sheetLocked) push('character', state.characters);
   push('npc',       findableNpcs(state));
   push('item',      findableItems(state));
   push('spell',     state.spells);
-  push('handout',   [...(state.handouts ?? [])].filter(([, ho]) => ho && canReadHandout(state, ho)));
-  // Half the Journal was unsearchable, and a map could not be found
-  // from here at all.
-  push('page',      findablePages(state));
-  push('map',       isGM ? state.maps : null);
+  if (!handoutsLocked) {
+    push('handout', [...(state.handouts ?? [])].filter(([, ho]) => ho && canReadHandout(state, ho)));
+    // Half the Journal was unsearchable, and a map could not be found
+    // from here at all.
+    push('page',    findablePages(state));
+  }
+  if (!mapsLocked) push('map', isGM ? state.maps : null);
   push('table',     isGM ? state.tables : null);
-  push('pin',       _findablePins(state));
+  if (!mapsLocked) push('pin', _findablePins(state));
   return entries;
 }
 
@@ -232,7 +239,7 @@ function PaletteBody({ ui, entries, onClose }) {
 }
 
 export function showCommandPalette(ui) {
-  const entries = [..._commandEntries(ui), ..._buildIndex(ui.state)];
+  const entries = [..._commandEntries(ui), ..._buildIndex(ui)];
   openModal((close) =>
     h(Modal, { id: PALETTE_ID, title: 'Search or run a command', maxWidth: '480px', autoFocusSelector: '#cp-input', onClose: close },
       // Never empty: the commands are always there, so a fresh

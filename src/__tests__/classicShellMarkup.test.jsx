@@ -5,15 +5,12 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { h } from 'preact';
-import { render, cleanup, fireEvent } from '@testing-library/preact';
+import { render, cleanup } from '@testing-library/preact';
 import './helpers/classic-look.js';
 
 vi.mock('../ui/useKeyboardShortcuts.js', () => ({ useKeyboardShortcuts: () => {} }));
 vi.mock('../ui/Header.jsx', () => ({
-  Header: ({ channelsOpen, sheetOpen, onToggleChannels, onToggleSheet }) => h('div', { 'data-stub': 'header' }, [
-    h('button', { 'data-toggle': 'channels', 'aria-expanded': String(channelsOpen), onClick: onToggleChannels }),
-    h('button', { 'data-toggle': 'sheet', 'aria-expanded': String(sheetOpen), onClick: onToggleSheet }),
-  ]),
+  Header: () => h('div', { 'data-stub': 'header' }),
 }));
 vi.mock('../ui/DiceBar.jsx', () => ({ DiceBar: () => h('div', { 'data-stub': 'dice' }) }));
 vi.mock('../ui/InitiativeBar.jsx', () => ({ InitiativeBar: () => h('div', { 'data-stub': 'initiative' }) }));
@@ -83,13 +80,6 @@ describe('Classic shell markup', () => {
   it('is unchanged for a player on a phone', () => {
     setWidth(true);
     const { container } = render(h(App, { ui: makeUi({ isGM: false }) }));
-    expect(container.innerHTML).toMatchSnapshot();
-  });
-
-  it('is unchanged with both drawers open', () => {
-    const { container } = render(h(App, { ui: makeUi({ isGM: true }) }));
-    fireEvent.click(container.querySelector('[data-toggle="channels"]'));
-    fireEvent.click(container.querySelector('[data-toggle="sheet"]'));
     expect(container.innerHTML).toMatchSnapshot();
   });
 });

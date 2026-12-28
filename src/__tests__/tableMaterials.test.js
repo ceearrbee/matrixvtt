@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { globSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const files = globSync('src/ui/table/**/*.css').map((path) => [basename(path), readFileSync(path, 'utf8')]);
+const files = globSync('src/ui/table/**/*.css').filter((path) => !path.includes('/sets/')).map((path) => [basename(path), readFileSync(path, 'utf8')]);
 const tokens = readFileSync('src/ui/table/table-tokens.css', 'utf8');
 
 describe.each(files.filter(([name]) => name !== 'table-tokens.css'))('%s', (_name, css) => {
@@ -17,8 +17,7 @@ describe('table tokens for the map', () => {
     expect(tokens).toMatch(/--color-map-fog: #[0-9a-f]{6};/);
   });
 
-  it('outlines token names and draws the edge of the map', () => {
+  it('outlines token names', () => {
     expect(tokens).toMatch(/--color-map-label-outline: /);
-    expect(tokens).toMatch(/--color-map-edge-shadow: /);
   });
 });

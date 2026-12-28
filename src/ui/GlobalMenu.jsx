@@ -58,15 +58,16 @@ export function GlobalMenu({ ui, onSelect }) {
         'aria-label': section.group,
       }, [
         showLabel && h('div', { class: 'global-menu__group-label', 'aria-hidden': 'true' }, section.group),
-        ...section.items.map((item) => h('button', {
+        ...section.items.flatMap((item) => [h('button', {
           key: item.key,
           type: 'button',
           role: 'menuitem',
           class: `global-menu__item dbt dbt--sm${item.danger ? ' dbt--danger' : ''}`,
           'data-menu-item': item.key,
           title: item.title,
-          onClick: () => { item.action(); onSelect?.(); },
-        }, item.label)),
+          'aria-describedby': item.note && `menu-note-${item.key}`,
+          onClick: () => { onSelect?.(); item.action(); },
+        }, item.label), item.note && h('p', { key: `${item.key}-note`, id: `menu-note-${item.key}`, class: 'global-menu__note' }, item.note)]),
       ]);
     }),
   );

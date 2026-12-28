@@ -20,6 +20,7 @@ import { SaveToLibraryButton } from './library/SaveToLibraryButton.jsx';
 import { LIBRARY_KIND } from '../utils/constants.js';
 import { EmptyState } from './EmptyState.jsx';
 import { NoCharacterSelected } from './NoCharacterSelected.jsx';
+import { StatGrid } from './character-sheet-sections/display.js';
 
 function SpellSlotRow({ ui, lvl, slots, canEdit }) {
   const { total = 0, used = 0 } = slots;
@@ -150,6 +151,8 @@ export function Spells({ ui }) {
   const canPlayerEdit = canEdit && !ui.state.isGM();
   const spells = ui.state.getCurrentSpells();
   const spellSlots = character.spell_slots ?? {};
+  const spellStats = (ui.state.settings.systemConfig?.character_sheet?.sections ?? [])
+    .flatMap((s) => s.stats ?? []).filter((s) => s.tab === 'spells');
   const hasSpellSystem = ui.state.settings.systemConfig?.hasSpellSystem !== false;
   const concentratingEntry = getConcentratingSpell(character, ui.state.spells);
   const concentratingId = concentratingEntry?.id ?? null;
@@ -163,6 +166,7 @@ export function Spells({ ui }) {
       }, '+ Add Spell'),
       canEdit && h(SrdButton, { ui, kind: 'spell' }),
     ]),
+    spellStats.length > 0 && h(StatGrid, { ui, character, config: { tab: 'spells', stats: spellStats } }),
     hasSpellSystem && h(SpellSlots, { ui, spellSlots, canEdit: canPlayerEdit }),
     spells.length === 0
       ? h(EmptyState, {

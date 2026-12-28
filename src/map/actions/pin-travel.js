@@ -22,6 +22,12 @@ export function destinationOf(pins, pin) {
   return { ...target, id: targetId };
 }
 
+/** The map a door leads to. The arrival pin's label often names the way back. */
+export function destinationMapName(state, pin) {
+  const destination = destinationOf(state.pins, pin);
+  return state.maps?.get(destination?.map_id)?.name || 'the other map';
+}
+
 /** The doors on one map, in the order the collection holds them. */
 export function travelPinsOn(pins, mapId) {
   if (!pins) return [];

@@ -110,11 +110,13 @@ export function paintFog(ctx, mr, getCells = parseRevealedCells) {
   ctx.fill('evenodd');
 }
 
+// Revealed cells are left out, because an evenodd fill would close a cell that is cut twice.
+const unrevealedOwnCells = (mr, revealed) => parseRevealedCells(ownCells(mr).filter((key) => !revealed?.includes(key)));
+
 // A player always sees their own token, where it is dragged to as well. A GM's
 // own tokens are monsters, so a GM never gets this, but one looking as a player
-// gets it for every player's token. Revealed cells are left out, because an
-// evenodd fill would close a cell that is cut twice.
-function unrevealedOwnCells(mr, revealed) {
+// gets it for every player's token.
+function ownCells(mr) {
   const own = new Set();
   const { state } = mr;
   const sees = state.isGM?.()
@@ -128,7 +130,7 @@ function unrevealedOwnCells(mr, revealed) {
       for (let c = 0; c < size; c++) own.add(`${col + c},${row + r}`);
     }
   }
-  return parseRevealedCells([...own].filter((key) => !revealed?.includes(key)));
+  return [...own];
 }
 
 export function paintVision(ctx, mr) {
@@ -154,6 +156,7 @@ export function paintVision(ctx, mr) {
   for (const o of origins) {
     paintSeenRegion(ctx, o, Math.max(o.bright, o.dark), 0, walls, w, h);
   }
+  for (const [c, r] of parseRevealedCells(ownCells(mr))) ctx.fillRect(c * px, r * px, px, px);
   ctx.restore();
 
   const darkvision = origins.filter((o) => o.dark > o.bright);

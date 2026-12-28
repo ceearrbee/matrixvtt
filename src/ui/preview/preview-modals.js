@@ -25,7 +25,10 @@ import { openModal } from '../modal-host.js';
 import { renderSheetBody, usesLightSheets } from '../sheet-light-mode.js';
 import { renderItemCardSections } from '../item-card-sections.js';
 import { renderSpellPreviewSections } from '../spell-preview-sections.js';
-import { fireFormulaRoll, getRollFormula, expandFormula } from '../dice-helpers.js';
+import { fireFormulaRoll, getRollFormula, expandFormula, rollTotal, typedModifier } from '../dice-helpers.js';
+import { tokenForSheet } from '../act-as.js';
+import { applyHealing } from '../../map/actions/combat.js';
+import { tellRoom } from '../log-local-action.js';
 import { LOG_KINDS, ENTITY_TYPES } from '../../utils/constants.js';
 import { esc } from '../../utils/domHelpers.js';
 
@@ -159,8 +162,10 @@ export function showItemPreview(ui, itemId) {
     const fresh = id ? ui.state.items?.get?.(id) : item;
     if (!fresh) return;
     if (action === 'attack-roll') {
-      const formula = expandFormula(ui, getRollFormula(ui, 'attack'), { bonus: fresh.attack_bonus ?? 0 });
-      fireFormulaRoll(ui, formula, `${fresh.name ?? 'item'} attack`);
+      const template = getRollFormula(ui, 'attack');
+      const typed = typedModifier(template);
+      const formula = expandFormula(ui, template, { bonus: (fresh.attack_bonus ?? 0) + typed.value });
+      fireFormulaRoll(ui, formula, [`${fresh.name ?? 'item'} attack`, typed.name].filter(Boolean).join(', '));
     } else if (action === 'damage-roll') {
       const damage = btn.getAttribute('data-damage') || fresh.damage;
       if (damage) fireFormulaRoll(ui, damage, `${fresh.name ?? 'item'} damage${fresh.damage_type ? ` (${fresh.damage_type})` : ''}`);
@@ -219,12 +224,13 @@ export function showSpellPreview(ui, spellId, casterId = null) {
 export { _castSpell as castSpell, _consumeItem as consumeItem };
 
 // `anyway` casts without a free slot and leaves the slots as they are.
-async function _castSpell(ui, spellId, casterId, { anyway = false } = {}) {
+async function _castSpell(ui, spellId, casterId, { anyway = false, note = '' } = {}) {
   const spell = ui.state.spells?.get?.(spellId);
   if (!spell) return;
   const caster = casterId ? ui.state.characters?.get?.(casterId) : ui.state.getCurrentCharacter?.();
+  const tail = note && `, ${note}`;
   if (spell.level === 0 || spell.level == null) {
-    ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster?.name ?? 'Caster'))} casts <b>${esc(String(spell.name ?? 'spell'))}</b>`);
+    await tellRoom(ui, `${caster?.name ?? 'Caster'} casts **${spell.name ?? 'spell'}**${tail}`);
     _fireSpellEffects(ui, spell, caster);
     return;
   }
@@ -238,7 +244,7 @@ async function _castSpell(ui, spellId, casterId, { anyway = false } = {}) {
   const slot = slots[slotKey];
   const noSlot = !slot || (slot.used ?? 0) >= (slot.total ?? 0);
   if (noSlot && anyway) {
-    ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster.name))} casts <b>${esc(String(spell.name))}</b> (no slot)`);
+    await tellRoom(ui, `${caster.name} casts **${spell.name}** (no slot)${tail}`);
     _fireSpellEffects(ui, spell, caster);
     return;
   }
@@ -248,7 +254,7 @@ async function _castSpell(ui, spellId, casterId, { anyway = false } = {}) {
   }
   const next = { ...caster, spell_slots: { ...slots, [slotKey]: { ...slot, used: (slot.used ?? 0) + 1 } } };
   await ui.state.updateCharacter?.(caster.id, next);
-  ui._log?.(LOG_KINDS.NOTE, `${esc(String(caster.name))} casts <b>${esc(String(spell.name))}</b> (level ${spell.level} slot)`);
+  await tellRoom(ui, `${caster.name} casts **${spell.name}** (level ${spell.level} slot)${tail}`);
   _fireSpellEffects(ui, spell, caster);
 }
 
@@ -277,10 +283,31 @@ function _announceSpellSave(ui, spell, casterId) {
   ui._log?.(LOG_KINDS.NOTE, `<b>${esc(String(spell.name ?? 'Spell'))}</b> - ${ability} save${dcText}`);
 }
 
-async function _consumeItem(ui, itemId) {
+/** Rolls the item's healing for who carries it. True when it landed. */
+async function _healFromItem(ui, item, user) {
+  const token = tokenForSheet(ui.state, user.id);
+  // A player's token takes no writes outside its turn, so nothing is rolled or spent.
+  if (token && !ui.state.canMoveToken(token.id)) {
+    ui._toast?.(`${item.name} can be used on ${user.name}'s own turn, or by the GM.`, 'warn');
+    return false;
+  }
+  const amount = rollTotal(ui, item.healing, item.name, user.id);
+  if (amount === null) return false;
+  if (token) return applyHealing({ state: ui.state }, token.id, amount);
+  const healed = Math.min(user.hp_max ?? Infinity, (user.hp_current ?? 0) + amount);
+  await ui.state.updateCharacter(user.id, { ...user, hp_current: healed });
+  return true;
+}
+
+async function _consumeItem(ui, itemId, { note = '' } = {}) {
   const item = ui.state.items?.get?.(itemId);
   if (!item) return;
+  const user = [...(ui.state.characters?.values?.() ?? [])].find((c) => c.inventory_ids?.includes(itemId));
+  if (item.healing && user && !(await _healFromItem(ui, item, user))) return;
   const nextQty = Math.max(0, (item.quantity ?? 1) - 1);
   await ui.state.updateItem?.(itemId, { ...item, quantity: nextQty });
-  ui._log?.(LOG_KINDS.NOTE, `Used <b>${esc(String(item.name ?? 'item'))}</b>${nextQty === 0 ? ' (last one)' : ` - ${nextQty} left`}`);
+  const left = `${nextQty === 0 ? ' (last one)' : `, ${nextQty} left`}${note && `, ${note}`}`;
+  // The things of an NPC stay with the GM.
+  if (user) await tellRoom(ui, `${user.name} uses **${item.name ?? 'item'}**${left}`);
+  else ui._log?.(LOG_KINDS.NOTE, `Used <b>${esc(String(item.name ?? 'item'))}</b>${left}`);
 }

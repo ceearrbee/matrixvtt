@@ -18,6 +18,11 @@ function fogLayerVisible(page) {
     window.matrixVTTClient.ui.mapRenderer.stage.findOne('.fog').getLayer().visible());
 }
 
+async function turnFogOff(page) {
+  await page.getByRole('button', { name: 'Fog', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn fog off' }).click();
+}
+
 test.describe('fog of war', () => {
   test('fog is on by default and hides the map', async ({ page }) => {
     await waitForVttReady(page);
@@ -29,7 +34,7 @@ test.describe('fog of war', () => {
   test('GM turning fog off reveals the map and broadcasts the change', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: 'Fog', exact: true }).click();
+    await turnFogOff(page);
 
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.mode === 'visible');
     expect(await fogLayerVisible(page)).toBe(false);
@@ -41,7 +46,7 @@ test.describe('fog of war', () => {
   test('GM turning fog back on hides the map again', async ({ page }) => {
     await waitForVttReady(page);
     await openFogPanel(page);
-    await page.getByRole('button', { name: 'Fog', exact: true }).click();
+    await turnFogOff(page);
     await page.waitForFunction(() => window.matrixVTTClient.state.fog.mode === 'visible');
 
     await page.getByRole('button', { name: 'Fog', exact: true }).click();

@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
 import { AuthScreen } from '../standalone/AuthScreen.jsx';
 
 const SSO_AND_PASSWORD = [{ type: 'm.login.sso' }, { type: 'm.login.password' }];
@@ -35,11 +36,11 @@ let root;
 function mount(app, props = {}) {
   root = document.createElement('div');
   document.body.appendChild(root);
-  render(h(AuthScreen, { app, onLogin: vi.fn(), ...props }), root);
+  // act runs the mount effect now; on its own timer it can miss flush() on a busy machine.
+  act(() => render(h(AuthScreen, { app, onLogin: vi.fn(), ...props }), root));
   return root;
 }
 
-// Preact flushes effects on a timer/rAF tick, not a microtask.
 const flush = async () => {
   await new Promise((r) => setTimeout(r, 20));
   await Promise.resolve();
@@ -241,7 +242,8 @@ describe('invite banner', () => {
     const banner = el.querySelector('#invite-banner').textContent;
     expect(banner).toMatch(/GM .*approve/i);
     expect(banner).not.toMatch(/land in the game/i);
-    expect(banner).toContain('No account? Use Create account below.');
+    expect(banner).toContain('use Create account below');
+    expect(banner).not.toMatch(/Matrix account/);
   });
 
   it('stays out of the way for a normal sign-in', async () => {
@@ -291,12 +293,13 @@ describe('AuthScreen homeserver', () => {
     expect(app.startSSOLogin).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the active server on the form and expands Advanced on Change server', async () => {
+  it('names the server under Advanced and nowhere on the plain form', async () => {
     const app = makeApp();
     mount(app);
     await flush();
 
-    const hint = root.querySelector('#login-server-hint');
+    expect(root.querySelector('#username').placeholder).toBe('');
+    const hint = root.querySelector('details.auth-advanced #login-server-hint');
     expect(hint).not.toBeNull();
     expect(hint.textContent).toContain('matrix.org');
 
@@ -305,8 +308,5 @@ describe('AuthScreen homeserver', () => {
     userInput.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
     expect(hint.textContent).toContain('other.org');
-
-    root.querySelector('#change-server-btn').click();
-    expect(root.querySelector('details.auth-advanced').open).toBe(true);
   });
 });

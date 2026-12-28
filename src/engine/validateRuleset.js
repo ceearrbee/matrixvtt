@@ -20,6 +20,10 @@ const KNOWN_OPS = new Set([
   'eq', 'lt', 'gt', 'if', 'lookup', 'sum_items',
 ]);
 
+// A picture from the built-in library, or one uploaded to a homeserver.
+const ICON_ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+const UPLOADED = /^mxc:\/\/[\w.:-]+\/[\w.-]+$/;
+
 const HARM_TYPES = new Set(['pool', 'tracks', 'stress', 'wounds']);
 
 /**
@@ -46,6 +50,12 @@ export function validateRuleset(rs) {
   // The system picker shows meta.summary, so it must be text when present.
   if (rs.meta?.summary !== undefined && typeof rs.meta.summary !== 'string') {
     errors.push('meta.summary must be a string');
+  }
+
+  // The picture of the guide on the table. Web addresses are refused: they would tell their server who opened the room.
+  const guideIcon = rs.meta?.guide_icon;
+  if (guideIcon !== undefined && !(typeof guideIcon === 'string' && (ICON_ID.test(guideIcon) || UPLOADED.test(guideIcon)))) {
+    errors.push('meta.guide_icon must be a built-in icon like "author/name" or an uploaded mxc:// picture');
   }
 
   // spec_version: optional (warns when absent), must be string, warn on future.

@@ -2,6 +2,7 @@
   "meta": {
     "name": "Powered by the Apocalypse (generic)",
     "summary": "Story-driven play: roll two dice plus a stat for a full hit, partial hit or miss.",
+    "guide_icon": "lorc/campfire",
     "version": "0.1.0",
     "spec_version": "1.0",
     "author": "MatrixVTT",

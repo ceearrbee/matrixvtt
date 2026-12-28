@@ -6,23 +6,13 @@
  * mobile-only popover instead of an inline strip, or keeping the map mounted
  * on mobile even when Narrative mode would otherwise unmount it on desktop).
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useMediaQuery } from './hooks/use-media-query.js';
 
 const QUERY = '(max-width: 768px)';
 
 /** One-shot read, for code outside a component that needs the same answer. */
 export function isMobileViewport() {
-  return typeof matchMedia === 'function' ? matchMedia(QUERY).matches : false;
+  return typeof matchMedia === 'function' && matchMedia(QUERY).matches;
 }
 
-export function useIsMobile() {
-  const [mobile, setMobile] = useState(isMobileViewport);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return undefined;
-    const mq = matchMedia(QUERY);
-    const onChange = () => setMobile(mq.matches);
-    mq.addEventListener?.('change', onChange);
-    return () => mq.removeEventListener?.('change', onChange);
-  }, []);
-  return mobile;
-}
+export const useIsMobile = () => useMediaQuery(QUERY);

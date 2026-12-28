@@ -1,32 +1,27 @@
 /**
- * Your cards, in piles. A card that cannot be played now lies lower and says
- * why when pressed. A second press plays it anyway.
+ * Your cards. Each card holds everything of one kind, a line for each. A line
+ * that cannot be played now is grey and says why. A second press plays it anyway.
  */
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { itemsSignal, spellsSignal } from '../../state/signals.js';
-import { STORAGE_KEYS } from '../../utils/constants.js';
-import { useStorageSubscription } from '../hooks/use-storage.js';
-import { cardPiles, costSlot } from './cards.js';
+import { cardPiles, costSlot, grouped } from './cards.js';
 import { useCards } from './use-cards.js';
+import { usePins } from './use-pins.js';
 import { openCheck } from './felt.js';
 
 const HAND = 'Hand';
 
-const parsePins = (raw) => {
-  const ids = JSON.parse(raw ?? '[]');
-  return Array.isArray(ids) ? ids : [];
-};
-
-function Card({ card, reason, asked, costTitle, pinned, onPlay, onPin }) {
+/** `level` places a check in its group: an ability is a head, and its skills lie under it. */
+function Line({ card, level, reason, asked, costTitle, pinned, onPlay, onPin }) {
   const state = !reason ? 'ready' : asked ? 'asked' : 'sunk';
-  return h('div', { class: 'hand-slot', 'data-state': state }, [
-    h('button', { type: 'button', class: 'hand-card table-paper', onClick: onPlay }, [
-      h('b', { class: 'hand-card__name' }, card.name),
-      reason && h('span', { class: 'hand-card__reason' }, asked ? [h('b', null, `${reason}.`), ' Press again to play anyway.'] : reason),
-      card.value && h('span', { class: 'hand-card__value' }, card.value),
-      card.text && h('span', { class: 'hand-card__text' }, card.text),
-      !reason && costTitle && h('span', { class: 'hand-card__cost' }, costTitle),
+  const plain = level === 'under' || card.source === 'attributes';
+  const cost = reason || costTitle;
+  return h('li', { class: 'hand-line', 'data-state': state, 'data-level': level }, [
+    h('button', { type: 'button', class: 'hand-line__play', title: level === 'under' ? card.text : undefined, onClick: onPlay }, [
+      h('span', { class: 'hand-line__top' }, [h('b', { class: 'hand-line__name' }, card.name), ' ', !asked && cost && h('span', { class: 'hand-line__cost' }, cost), ' ', card.value && h('b', { class: 'hand-line__value' }, card.value)]),
+      asked && h('span', { class: 'hand-line__asked' }, [h('b', null, `${reason}.`), ' Press again to play anyway.']),
+      !asked && !plain && card.text && h('span', { class: 'hand-line__text' }, card.text),
     ]),
     h('button', {
       type: 'button', class: 'hand-pin', 'aria-pressed': String(pinned), 'aria-label': `Keep ${card.name} in your hand`,
@@ -35,41 +30,44 @@ function Card({ card, reason, asked, costTitle, pinned, onPlay, onPin }) {
   ]);
 }
 
-export function Hand({ ui, entity, lower = null }) {
+/** On a desk all cards lie open. A `phone` has room for one, so buttons switch between them. */
+export function Hand({ ui, entity, phone = false }) {
   itemsSignal.value; spellsSignal.value;
-  const [pins, setPins] = useStorageSubscription(`${STORAGE_KEYS.HAND}:${entity?.id}`, {
-    parse: parsePins, serialize: JSON.stringify, userId: ui.widgetManager?.userId,
-  });
+  const [pins, setPins] = usePins(ui, entity);
   const [picked, setPicked] = useState(/** @type {string | null} */ (null));
   const { askedId, reasonOf, leftOf, press, forget } = useCards(ui, entity);
 
   const piles = cardPiles(ui.state, entity);
-  const lowerButton = lower && h('button', { key: 'lower', type: 'button', class: 'hand__lower', onClick: lower.onToggle }, lower.low ? 'Raise' : 'Lower');
-  if (piles.length === 0) return h('div', { class: 'hand' }, lowerButton && h('div', { class: 'hand__bar table-paper' }, lowerButton));
+  if (piles.length === 0) return h('div', { class: 'hand' });
 
   const ruleset = ui.state.settings?.systemConfig;
   const held = { label: HAND, cards: piles.flatMap((p) => p.cards).filter((c) => pins.includes(c.id)) };
-  const shown = [held, ...piles].find((p) => p.label === picked) ?? (held.cards.length > 0 ? held : piles[0]);
+  const filled = held.cards.length > 0 ? [held, ...piles] : piles;
+  const open = [held, ...piles].find((p) => p.label === picked) ?? filled[0];
+  const shown = phone ? [open] : filled;
 
-  const open = openCheck(entity);
-  const faceOf = (card) => (open && card.item.action?.modifier ? { ...card, text: `Adds to your roll of ${open.check.total}` } : card);
+  const check = openCheck(entity);
+  const faceOf = (card) => (check && card.item.action?.modifier ? { ...card, text: `Adds to your roll of ${check.check.total}` } : card);
 
   const pin = (id) => setPins(pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id]);
-  const cards = shown.cards.map((card) => ({ card, reason: reasonOf(card) }));
-  const asked = cards.find(({ card, reason }) => reason && card.id === askedId);
+  const asked = shown.flatMap((p) => p.cards).find((card) => card.id === askedId && reasonOf(card));
+  const line = ({ card, level }) => h(Line, {
+    key: card.id, card: faceOf(card), level, reason: reasonOf(card), asked: card === asked,
+    costTitle: leftOf(card) > 0 ? `${leftOf(card)} more` : costSlot(ruleset, card)?.title,
+    pinned: pins.includes(card.id), onPlay: () => press(card), onPin: () => pin(card.id),
+  });
 
   return h('section', { class: 'hand', 'data-tour': 'cards', 'aria-label': 'Cards' }, [
-    h('div', { class: 'hand__bar table-paper' }, [h('div', { class: 'hand__piles', role: 'group', 'aria-label': 'Card piles' }, [held, ...piles].map(({ label, cards: { length } }) => h('button', {
-      key: label, type: 'button', 'aria-pressed': String(label === shown.label),
+    phone && h('div', { class: 'hand__bar table-paper' }, h('div', { class: 'hand__piles', role: 'group', 'aria-label': 'Card piles' }, [held, ...piles].map(({ label, cards: { length } }) => h('button', {
+      key: label, type: 'button', 'aria-pressed': String(label === open.label),
       onClick: () => { setPicked(label); forget(); },
-    }, [label, ' ', h('small', null, String(length))]))), lowerButton]),
-    h('div', { class: 'hand__cards', key: shown.label, role: 'group', 'aria-label': `${shown.label} cards` },
+    }, [label, ' ', h('small', null, String(length))])))),
+    h('div', { class: 'hand__papers' }, shown.map(({ label, cards }) => h('section', { key: label, class: 'hand-paper table-paper', 'aria-label': label }, [
+      !phone && h('h3', { class: 'hand-paper__title' }, label),
       cards.length === 0
-        ? h('p', { class: 'hand__empty' }, 'Your hand is empty. Mark a card in another pile to keep it here.')
-        : cards.map(({ card, reason }) => h(Card, {
-          key: card.id, card: faceOf(card), reason, asked: askedId === card.id, costTitle: leftOf(card) > 0 ? `${leftOf(card)} more` : costSlot(ruleset, card)?.title,
-          pinned: pins.includes(card.id), onPlay: () => press(card), onPin: () => pin(card.id),
-        }))),
-    h('div', { class: 'sr-only', 'aria-live': 'polite' }, asked ? `${asked.reason}. Press again to play anyway.` : ''),
+        ? h('p', { class: 'hand__empty' }, 'Your hand is empty. Mark a line on another card to keep it here.')
+        : h('ul', { class: 'hand-paper__lines' }, (label === HAND ? cards.map((card) => ({ card })) : grouped(cards)).map(line)),
+    ]))),
+    h('div', { class: 'sr-only', 'aria-live': 'polite' }, asked ? `${reasonOf(asked)}. Press again to play anyway.` : ''),
   ]);
 }

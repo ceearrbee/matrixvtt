@@ -22,8 +22,8 @@ export async function spendPoint(ui, character, pool) {
 /** Posts a second roll for the same people as the first. The first message stays as it was. */
 export async function rerollCheck(ui, character, pool, roll) {
   if (!(await spendPoint(ui, character, pool))) return;
-  const { label, total, characterId, texts, unjudged } = roll.check;
+  const { label, total, characterId, texts, unjudged, request } = roll.check;
   fireFormulaRoll(ui, roll.expression, label, {
-    characterId, texts, unjudged, best: total, spent: pool.reroll.note, visibility: roll.visibility,
+    characterId, texts, unjudged, request, best: total, spent: pool.reroll.note, visibility: roll.visibility,
   });
 }

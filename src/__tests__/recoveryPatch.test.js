@@ -63,6 +63,18 @@ describe('recoveryPatch', () => {
     expect(recoveryPatch(ruleset('opend6'), { body_points_current: 3 }).patch).toEqual({});
   });
 
+  it('ends the conditions the ruleset says a full rest clears, but not for healing', () => {
+    const source = {
+      hp_current: 1, hp_max: 5, conditions: ['concentration', 'prone'],
+      condition_durations: { concentration: { duration_rounds: 8 }, prone: { duration_rounds: 1 } },
+    };
+    const { patch, restored } = recoveryPatch(ruleset('dnd5e'), source);
+    expect(patch).toEqual({ hp_current: 5, conditions: ['prone'], condition_durations: { prone: { duration_rounds: 1 } } });
+    expect(restored).toEqual(['HP']);
+    expect(recoveryPatch(ruleset('dnd5e'), source, { slots: false }).patch).toEqual({ hp_current: 5 });
+    expect(recoveryPatch(ruleset('fate'), source).patch).not.toHaveProperty('conditions');
+  });
+
   it('does not mutate its source', () => {
     const source = { hp_current: 1, hp_max: 5, spell_slots: { 1: { total: 2, used: 2 } } };
     recoveryPatch(ruleset('dnd5e'), source);

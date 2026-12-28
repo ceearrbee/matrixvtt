@@ -57,20 +57,22 @@ describe('createPathsLayer', () => {
     activeMapIdSignal.value = null;
   });
 
-  it('draws a line between the two cell centres with its label at the middle', () => {
-    const { groups } = mount();
+  it('draws a line between the two cell centres with its label above the middle', () => {
+    const { groups, labels } = mount();
     pathsSignal.value = new Map([path('x', 'p1', 'p2', { label: 'Road', cost: '2 days' })]);
     const group = groups.get('x');
     expect(group.findOne('.line').points()).toEqual([20, 20, 140, 60]);
-    const label = group.findOne('.label');
+    const label = labels.get('x');
     expect(label.text()).toBe('Road (2 days)');
-    expect(label.x() + label.width() / 2).toBe(80);
+    expect(label.y() + label.fontSize()).toBeLessThan(40);
+    pathsSignal.value = new Map();
+    expect(labels.size).toBe(0);
   });
 
   it('draws no label for a path without label or cost', () => {
-    const { groups } = mount();
+    const { labels } = mount();
     pathsSignal.value = new Map([path('x', 'p1', 'p2')]);
-    expect(groups.get('x').findOne('.label')).toBeUndefined();
+    expect(labels.size).toBe(0);
   });
 
   it('shows the GM a GM-only path dimmed, and hides it from a player', () => {

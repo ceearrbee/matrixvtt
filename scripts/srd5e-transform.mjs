@@ -205,13 +205,16 @@ export function transformEquipment(raw) {
 
 export function transformMagicItem(raw) {
   if (raw.variants?.length) return null;
+  const description = joinParagraphs(raw.desc);
+  const drunk = description.match(/regain (\d+d\d+ \+ \d+) hit points when you drink/);
   return {
     id: `srd-mi-${raw.index}`,
     name: raw.name,
     type: raw.equipment_category?.name ?? '',
     rarity: (raw.rarity?.name ?? 'common').toLowerCase(),
     quantity: 1,
-    description: joinParagraphs(raw.desc),
+    ...(drunk && { consumable: true, healing: drunk[1].replaceAll(' ', '') }),
+    description,
     source: SOURCE,
   };
 }
