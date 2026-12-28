@@ -1,5 +1,6 @@
 /** The objects of the shelf move, and carry words from the room. */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { h } from 'preact';
 import { render, cleanup, fireEvent, act } from '@testing-library/preact';
@@ -12,6 +13,9 @@ import { validateRuleset } from '../engine/validateRuleset.js';
 
 const SYSTEMS = ['dnd5e', 'fate', 'gurps', 'opend6', 'ose', 'pbta', 'risus', 'savage-worlds', 'wod'];
 const ruleset = (name) => JSON.parse(readFileSync(`src/content/rulesets/${name}.json`, 'utf8'));
+// public/icons is built after the tests in CI, so the names come from the committed zip.
+const iconIds = execFileSync('unzip', ['-Z1', 'white-transparent-game-icons.net.svg.zip'], { encoding: 'utf8' })
+  .split('\n').filter((path) => path.endsWith('.svg')).map((path) => path.split('/').slice(-2).join('/').slice(0, -4));
 const MARA = { id: 'c-1', type: 'pc', name: 'Mara', class_level: 'Rogue 5', hp_current: 9, hp_max: 12, armor_class: 15, speed: 30, attributes: {} };
 
 function room({ system = 'dnd5e', character = /** @type {any} */ (MARA), pages = [], activityLog = [], settings = {} } = {}) {
@@ -71,8 +75,7 @@ describe('the words', () => {
     const config = ruleset(system);
     expect(validateRuleset(config).errors).toEqual([]);
     const { icon, ruleset: name } = shelfWords(room({ system }), THING.GUIDE);
-    const known = JSON.parse(readFileSync('public/icons/index.json', 'utf8')).icons.map((i) => i.id);
-    expect(known).toContain(icon);
+    expect(iconIds).toContain(icon);
     expect(name).not.toMatch(/\(/);
     expect(() => shelfWords(room({ system }), THING.SHEET)).not.toThrow();
   });
