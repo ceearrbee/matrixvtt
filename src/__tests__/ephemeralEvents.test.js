@@ -12,8 +12,8 @@ const joined = (...ids) => (id) => ids.includes(id);
 const pingContent = { x_frac: 1, y_frac: 2, color: '#ff4444', room_id: ROOM };
 
 describe('EPHEMERAL_TYPES', () => {
-  it('lists ping and measure only', () => {
-    expect([...EPHEMERAL_TYPES].sort()).toEqual([EVENT_TYPES.MEASURE, EVENT_TYPES.PING].sort());
+  it('lists ping, measure and ask only', () => {
+    expect([...EPHEMERAL_TYPES].sort()).toEqual([EVENT_TYPES.ASK, EVENT_TYPES.MEASURE, EVENT_TYPES.PING].sort());
   });
 });
 

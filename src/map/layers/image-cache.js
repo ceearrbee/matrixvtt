@@ -29,28 +29,54 @@ export function isLoaded(img) {
   return Boolean(img?.complete && img.naturalWidth > 0);
 }
 
-export function getOrLoadImage(mr, url, _id) {
+/** Uploaded maps come as a thumbnail, so a neighbour never loads the full file. */
+const MAP_THUMBNAIL = { width: 1600, height: 1600 };
+const keyOf = (url, size) => (size ? `${url}#${size.width}x${size.height}` : url);
+const loadedAs = (mr, url, size) => {
+  const img = mr._tokenImages.get(keyOf(url, size));
+  return isLoaded(img) ? img : null;
+};
+
+/** The image of the open map: until the full one is here, the thumbnail its copy had. */
+export function mapImage(mr, { image_url: url, id }) {
+  const img = getOrLoadImage(mr, url, id);
+  return isLoaded(img) ? img : loadedAs(mr, url, MAP_THUMBNAIL) ?? img;
+}
+
+/** The image of a map beside the open one: the full one if it is here already, else the thumbnail. */
+export function copyImage(mr, { image_url: url, id }) {
+  return loadedAs(mr, url) ?? getOrLoadImage(mr, url, id, MAP_THUMBNAIL);
+}
+
+/**
+ * @param {any} mr
+ * @param {string} url
+ * @param {string} [_id]
+ * @param {{ width: number, height: number }} [size] ask for a thumbnail this big in place of the full image
+ */
+export function getOrLoadImage(mr, url, _id, size) {
   if (!url) return null;
   const cache = mr._tokenImages;
-  if (cache.has(url)) {
+  const key = keyOf(url, size);
+  if (cache.has(key)) {
     // Bump to most-recently-used: delete + set re-inserts at the end.
-    const existing = cache.get(url);
-    cache.delete(url);
-    cache.set(url, existing);
+    const existing = cache.get(key);
+    cache.delete(key);
+    cache.set(key, existing);
     return existing;
   }
   // Authenticated media resolves asynchronously, so the src may not be
   // known yet; the callback re-renders once it is.
   const src = resolveMedia(url, () => {
-    const pending = cache.get(url);
-    if (pending && !pending.src) pending.src = resolveMedia(url) || '';
+    const pending = cache.get(key);
+    if (pending && !pending.src) pending.src = resolveMedia(url, undefined, size) || '';
     mr.render?.();
-  });
+  }, size);
   const img = new Image();
   img.onload = () => { failedUrls.delete(url); mr.render?.(); };
   img.onerror = () => { reportFailure(mr, url); mr.render?.(); };
   if (src) img.src = src;
-  cache.set(url, img);
+  cache.set(key, img);
   if (cache.size > MAX_IMAGES) {
     const oldestKey = cache.keys().next().value;
     cache.delete(oldestKey);

@@ -19,7 +19,7 @@ import './map-tray.css';
 const TOOLS = {
   select: { tool: 'pointer', label: 'Select', keyHint: 'V', tip: 'Select or move', Icon: SelectIcon },
   measure: { tool: 'measure', label: 'Measure', keyHint: 'M', tip: 'Measure a distance', Icon: RulerIcon },
-  walls: { tool: 'wall', label: 'Walls', keyHint: 'W', tip: 'Draw sight-blocking walls', Icon: WallIcon },
+  walls: { tool: 'wall', label: 'Walls', keyHint: 'W', tip: 'Draw walls and doors', Icon: WallIcon },
   lights: { tool: 'light', label: 'Lights', keyHint: 'O', tip: 'Place a light', Icon: LightIcon },
   pins: { tool: 'pin', label: 'Pins', keyHint: 'I', tip: 'Drop a pin on the map', Icon: PinIcon },
   paths: { tool: 'connect', label: 'Paths', keyHint: 'J', tip: 'Draw a path between two pins', Icon: PathIcon },

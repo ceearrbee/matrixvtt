@@ -8185,6 +8185,12 @@ button.item-card__tag--holder:hover {
 .map-strip:has(.map-preview-banner) .map-hint {
   top: 48px;
 }
+/* The choice of wall or door comes first, and other hints lie under it. */
+.map-strip:has(.wall-kinds) .map-hint:not(.wall-kinds) { margin-top: 48px; }
+/* In Classic that place belongs to the toolbar, so the hint goes to the foot of the map. */
+@media (min-width: 769px) {
+  [data-shell="conversation"] .map-strip:has(.wall-kinds) .tool-hint { top: auto; bottom: var(--space-sm); }
+}
 
 /* Map turn banner: sits under the initiative strip, centred over the map.
    Only its button takes the accent, as the one primary action. */

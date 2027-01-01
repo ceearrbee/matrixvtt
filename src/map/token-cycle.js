@@ -6,6 +6,7 @@
 
 import { DISPOSITIONS } from '../utils/constants.js';
 import { isTokenHpVisible } from '../utils/token-visibility.js';
+import { heightWords } from '../utils/token-height.js';
 import { harmSummary } from '../ui/harm-summary.js';
 import { cellToPixel, gridTypeOf } from '../utils/grid-coords.js';
 import { measureDistanceCells } from '../utils/hexGrid.js';
@@ -52,7 +53,7 @@ function harmText(state, token) {
 
 /** A token in words: its side, its place, and its harm where this viewer may see it. */
 export function describeToken(state, token) {
-  const facts = [token.name || 'Token', SIDES[token.disposition], tokenWhere(state, token), harmText(state, token)];
+  const facts = [token.name || 'Token', SIDES[token.disposition], tokenWhere(state, token), heightWords(token), harmText(state, token)];
   const move = state.canMoveToken?.(token.id) ? ' Arrow keys move it.' : '';
   return `${facts.filter(Boolean).join(', ')}.${move}`;
 }

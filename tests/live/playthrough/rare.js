@@ -1,4 +1,4 @@
-/** Part 7: jobs that come up once in a campaign. A second GM, a phone, files, repairs and another game system. */
+/** Part 8: jobs that come up once in a campaign. A second GM, a phone, files, repairs and another game system. */
 import { expect, userId } from '../fixtures/live.js';
 import { escape, gmTools, inClassic, inState, mapsManager, menu, openHeader, putBack, ready, say, story, take, tokenOf } from './hands.js';
 

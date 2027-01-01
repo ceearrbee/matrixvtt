@@ -44,6 +44,16 @@
 [data-shell="table"] .almanac-map { position: relative; grid-area: map; min-width: 0; min-height: 0; }
 [data-shell="table"] .notebook { grid-area: book; }
 
+/* The canvas of the map is as large as the table and lies under everything on it, so maps run on under the shelf,
+   the cards and the notebook. Around the marks in the map window, the pointer goes through to it. */
+@media (min-width: 769px) {
+  [data-shell="table"] .table-surface { isolation: isolate; }
+  [data-shell="table"] :is(.almanac-map, .map-strip, #map-canvas) { overflow: visible; pointer-events: none; }
+  :where([data-shell="table"] .almanac-map > :not(.map-strip), [data-shell="table"] .map-strip > :not(#map-canvas)) { pointer-events: auto; }
+  [data-shell="table"] #map-canvas { position: relative; }
+  [data-shell="table"] #map-canvas > .konvajs-content { z-index: -1; pointer-events: auto; }
+}
+
 /* First-run notes and letters lie over the top left of the map. */
 @media (min-width: 769px) {
   [data-shell="table"] .table-arrival {
@@ -194,8 +204,8 @@
 [data-shell="table"] .fog-strip .dtb-sep { display: none; }
 [data-shell="table"] .fog-strip .dtb-btn[data-tooltip]::after { display: none; }
 
-/* The fog controls and an opened object need the top of the map, so the notes there wait until they close. */
-[data-shell="table"] .table-surface:has(.fog-strip) .table-arrival { display: none; }
+/* The fog controls, the choice of wall or door and an opened object need the top of the map, so the notes there wait until they close. */
+[data-shell="table"] .table-surface:has(.fog-strip, .wall-kinds) .table-arrival { display: none; }
 @media (min-width: 769px) { [data-shell="table"] .table-surface:has(.open-thing) .table-arrival { display: none; } }
 
 /* Name cards stand in a row before the map. */

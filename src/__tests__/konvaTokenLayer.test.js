@@ -13,8 +13,10 @@
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import Konva from 'konva';
+import { batch } from '@preact/signals';
 import { tokensSignal, activeMapIdSignal } from '../state/signals.js';
 import { createTokensLayer } from '../map/layers/tokens.js';
+import { stepDisc } from '../map/layers/token-disc.js';
 
 // happy-dom does not implement the Canvas 2D context; Konva's SceneCanvas
 // calls `ctx.scale(...)` on construction. Patch in a permissive stub just
@@ -95,6 +97,20 @@ describe('createTokensLayer', () => {
     stage.container()?.remove();
     tokensSignal.value = new Map();
     activeMapIdSignal.value = null;
+  });
+
+  it('starts a moved token from its old square, and a new or a travelled one on its own square', () => {
+    const put = (map_id, col) => { tokensSignal.value = new Map([['t1', { id: 't1', map_id, col, row: 3, name: 'Aria' }]]); };
+    const shift = () => Math.round(groups.get('t1').offsetX());
+    put('map-a', 2);
+    expect(shift()).toBe(0);
+    put('map-a', 5);
+    expect(groups.get('t1').x()).toBe(220);
+    expect(shift()).toBe(120);
+    for (let i = 0; i < 90; i++) stepDisc(groups.get('t1'), 16);
+    batch(() => { activeMapIdSignal.value = 'map-b'; put('map-b', 1); });
+    expect(groups.get('t1').x()).toBe(60);
+    expect(shift()).toBe(0);
   });
 
   it('adds a Konva.Group when a new token appears in the signal', () => {

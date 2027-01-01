@@ -119,7 +119,8 @@ test.describe('icon picker - save flow', () => {
     await firstImg.waitFor({ state: 'visible' });
     // On a phone the category chips fill the first screen, so the grid
     // starts below the fold and a lazy tile waits to be scrolled to.
-    await firstImg.scrollIntoViewIfNeeded();
+    // scrollIntoViewIfNeeded counts a tile the dialog clips as in view.
+    await firstImg.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForFunction(() => {
       const img = document.querySelector('.icon-picker__tile img');
       return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;

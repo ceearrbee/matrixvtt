@@ -13,6 +13,7 @@
  *   - writers/session-writers.js  → settings
  *   - writers/asset-writers.js    → the room's uploaded-media library
  *   - writers/generated-walls.js  → walls derived from a generated layout
+ *   - writers/map-connection-writer.js → a pair of travel pins between two maps
  *   - writers/map-grid-writer.js  → a grid calibration and the entities it moves
  */
 
@@ -25,4 +26,5 @@ export * from './writers/combat-writers.js';
 export * from './writers/session-writers.js';
 export * from './writers/asset-writers.js';
 export * from './writers/generated-walls.js';
+export * from './writers/map-connection-writer.js';
 export * from './writers/map-grid-writer.js';

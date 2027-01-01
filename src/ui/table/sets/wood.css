@@ -37,7 +37,7 @@
 
   /* Drawn parts */
   --table-surface: #614b3c;
-  --table-on-surface-shadow: 0 1px 2px #000000;
+  --table-on-surface-shadow: 0 1px 2px #000000, 0 0 2px #000000, 0 0 3px #000000;
   --table-on-surface-key: #1c1713;
   --table-on-surface-line: #cfccc4;
   --table-foe: #a5301f;
@@ -76,7 +76,6 @@
   --color-border-warning: rgba(85, 50, 0, 0.45);
   --color-border-danger: rgba(125, 18, 18, 0.45);
   --color-map-floor: #ecebe7;
-  --color-map-edge-border: rgba(0, 0, 0, 0.28);
   --color-ruler-bg: rgba(243, 244, 243, 0.95);
   --color-ruler-border: rgba(0, 0, 0, 0.35);
   --color-ruler-text: #15171a;
@@ -99,7 +98,7 @@
   --table-notebook-image: url("/table/wood/day/notebook.webp");
   --table-notebook-wide-image: url("/table/wood/day/notebook-wide.webp");
   --table-token-image: url("/table/wood/day/token.webp");
-  --table-map-board-image: url("/table/wood/day/map-board.webp");
+  --table-map-sheet: #ecebe7;
   --table-open-maps: url("/table/wood/day/open-maps.webp");
   --table-open-notes: url("/table/wood/day/open-notes.webp");
   --table-open-guide: url("/table/wood/day/open-guide.webp");
@@ -193,7 +192,6 @@
   --color-border-warning: rgba(242, 182, 94, 0.5);
   --color-border-danger: rgba(255, 157, 146, 0.5);
   --color-map-floor: #bfbeb9;
-  --color-map-edge-border: rgba(255, 255, 255, 0.18);
   --color-ruler-bg: rgba(28, 30, 32, 0.92);
   --color-ruler-border: rgba(255, 255, 255, 0.25);
   --color-ruler-text: #f3f4f3;
@@ -216,7 +214,7 @@
   --table-notebook-image: url("/table/wood/dark/notebook.webp");
   --table-notebook-wide-image: url("/table/wood/dark/notebook-wide.webp");
   --table-token-image: url("/table/wood/dark/token.webp");
-  --table-map-board-image: url("/table/wood/dark/map-board.webp");
+  --table-map-sheet: #807f7d;
   --table-open-maps: url("/table/wood/dark/open-maps.webp");
   --table-open-notes: url("/table/wood/dark/open-notes.webp");
   --table-open-guide: url("/table/wood/dark/open-guide.webp");
@@ -308,7 +306,6 @@
     --color-border-warning: rgba(242, 182, 94, 0.5);
     --color-border-danger: rgba(255, 157, 146, 0.5);
     --color-map-floor: #bfbeb9;
-    --color-map-edge-border: rgba(255, 255, 255, 0.18);
     --color-ruler-bg: rgba(28, 30, 32, 0.92);
     --color-ruler-border: rgba(255, 255, 255, 0.25);
     --color-ruler-text: #f3f4f3;
@@ -331,7 +328,7 @@
     --table-notebook-image: url("/table/wood/dark/notebook.webp");
     --table-notebook-wide-image: url("/table/wood/dark/notebook-wide.webp");
     --table-token-image: url("/table/wood/dark/token.webp");
-    --table-map-board-image: url("/table/wood/dark/map-board.webp");
+    --table-map-sheet: #807f7d;
     --table-open-maps: url("/table/wood/dark/open-maps.webp");
     --table-open-notes: url("/table/wood/dark/open-notes.webp");
     --table-open-guide: url("/table/wood/dark/open-guide.webp");

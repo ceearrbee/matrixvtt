@@ -12,13 +12,16 @@ async function turnOf(gm, sheet, player = gm) {
   const { order } = await initiative(gm);
   for (let i = 0; i < order.length && !(await isMyTurn(gm, sheet)); i++) {
     const { current_index } = await initiative(gm);
-    await next(gm);
-    await expect.poll(async () => (await initiative(gm)).current_index).not.toBe(current_index);
+    // The button takes no press while the turn before is still being saved.
+    await expect(async () => {
+      await next(gm);
+      await expect.poll(async () => (await initiative(gm)).current_index, { timeout: 1000 }).not.toBe(current_index);
+    }).toPass();
   }
   await expect.poll(() => isMyTurn(player, sheet)).toBe(true);
 }
 
-async function harm(gm, token, action, amount) {
+export async function harm(gm, token, action, amount) {
   await select(gm, token);
   await bar(gm, action).click();
   await gm.locator('#dmg-amount').fill(String(amount));
@@ -133,6 +136,8 @@ export const FIGHT = [
       }
       await attack.getByRole('button', { name: 'Close attack modal' }).click();
       await gm.getByRole('spinbutton', { name: 'Dice modifier' }).fill('0');
+      // A natural 1 misses, and the potion later needs a wound.
+      if (await hp(aria, ariaToken) === before) await harm(gm, ariaToken, 'damage', 5);
     },
   },
   {

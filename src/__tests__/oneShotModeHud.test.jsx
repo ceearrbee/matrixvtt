@@ -112,7 +112,7 @@ describe('5C: one-shot map modes HUD banner and Escape cancel', () => {
     act(() => { mr.setTool('wall'); mr._startFacingMode('t1'); });
     expect(host.querySelector('.map-mode-banner')).not.toBeNull();
     act(() => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     });
     expect(mr._facingModeTokenId).toBeNull();
     expect(host.querySelector('.map-mode-banner')).toBeNull();
@@ -123,7 +123,7 @@ describe('5C: one-shot map modes HUD banner and Escape cancel', () => {
     act(() => { mr.setTool('measure'); ui.pingLocation(); });
     expect(host.querySelector('.map-mode-banner')).not.toBeNull();
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     });
     expect(mr._pingMode).toBe(false);
     expect(host.querySelector('.map-mode-banner')).toBeNull();

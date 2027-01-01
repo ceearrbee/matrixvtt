@@ -52,7 +52,7 @@ describe('what lies in the tray', () => {
 
   it('names a shortcut key in the tooltip and for a screen reader', () => {
     const { button } = mount();
-    expect(button('Walls').title).toBe('Draw sight-blocking walls (W)');
+    expect(button('Walls').title).toBe('Draw walls and doors (W)');
     expect(button('Walls').getAttribute('aria-keyshortcuts')).toBe('W');
   });
 });

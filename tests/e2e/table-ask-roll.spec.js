@@ -1,13 +1,13 @@
 /** Ask for a roll: the GM asks, the player answers, and both read the result. At three sizes. */
 import { test, expect, seedPage } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 const PLAYER = '@playwright-two:fake.matrix.test';
 
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 const clean = async (page, part) => {
-  const { violations } = await new AxeBuilder({ page }).include(part).withTags(A11Y_TAGS).analyze();
+  const { violations } = await new AxeBuilder({ page }).include(part).options(A11Y_OPTIONS).analyze();
   expect(violations).toEqual([]);
 };
 

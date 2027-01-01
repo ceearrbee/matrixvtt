@@ -1,32 +1,33 @@
 /**
- * Konva walls layer (GM visual only).
+ * Konva walls layer.
  *
- * Draws each wall segment as a
- * Konva.Line; open doors (`blocks_sight === false`) render dashed +
- * greenish, solid sight-blockers render orange. Also draws the
- * in-progress wall preview while the wall tool is dragging - that
- * state lives on `mr.drawing`, so MapRenderer.render() calls sync()
- * per frame.
+ * Walls are a GM visual: one Konva.Line each, dashed and greenish when sight
+ * goes through. Doors are drawn by `door-leaf.js`, and players get the ones
+ * shown to them. Also draws the wall being dragged out, which lives on
+ * `mr.drawing`, so MapRenderer.render() calls sync() per frame.
  *
  * The line-of-sight darkness mask (non-GM vision cone) is drawn by the
- * fog layer, not here.
+ * fog layer, which lies above and covers what a player has not explored.
  */
 
 import { effect } from '@preact/signals';
 import Konva from 'konva';
 import { wallsSignal, activeMapIdSignal, mapsSignal } from '../../state/signals.js';
+import { asksSignal } from '../../state/ui-signals.js';
+import { doorVisible } from '../doors.js';
 import { drawsGmView } from '../view-as-player.js';
+import { buildDoor } from './door-leaf.js';
 
-const DOOR_COLOR = 'rgba(120, 200, 140, 0.7)';
+const SEE_THROUGH_COLOR = 'rgba(120, 200, 140, 0.7)';
 const WALL_COLOR = 'rgba(255, 140, 60, 0.7)';
-const PORTAL_CLOSED_COLOR = 'rgba(255, 200, 90, 0.9)';
 const PREVIEW_COLOR = 'rgba(255, 200, 120, 0.9)';
 
 export function createWallsLayer(stage, mr) {
-  const layer = new Konva.Layer({ listening: true });
+  const layer = new Konva.Layer({ listening: false });
   stage.add(layer);
 
   const lines = new Map();
+  const doors = new Map();
 
   const preview = new Konva.Line({
     name: 'preview',
@@ -40,65 +41,49 @@ export function createWallsLayer(stage, mr) {
     return drawsGmView(mr);
   }
 
-  function syncCommitted() {
-    const walls = wallsSignal.value;
+  function shownWalls(gm) {
     const activeId = activeMapIdSignal.value;
+    return [...(wallsSignal.value ?? [])].filter(([, w]) => w?.map_id === activeId && w.p1 && w.p2
+      && [w.p1.x, w.p1.y, w.p2.x, w.p2.y].every(Number.isFinite) && (gm || doorVisible(w, gm)));
+  }
+
+  function drawWall(id, w, zoom) {
+    let line = lines.get(id);
+    if (!line) {
+      line = new Konva.Line({ listening: false, lineCap: 'round' });
+      lines.set(id, line);
+      layer.add(line);
+    }
+    const seeThrough = w.blocks_sight === false;
+    line.points([w.p1.x, w.p1.y, w.p2.x, w.p2.y]);
+    line.strokeWidth(2 / zoom);
+    line.stroke(seeThrough ? SEE_THROUGH_COLOR : WALL_COLOR);
+    line.dash(seeThrough ? [4 / zoom, 4 / zoom] : []);
+  }
+
+  function syncCommitted() {
     const gm = isGM();
     const zoom = Number.isFinite(mr.zoom) && mr.zoom > 0 ? mr.zoom : 1;
-    let sig = `${gm}|${activeId || ''}|z${zoom};`;
-    if (gm && walls) {
-      for (const [id, w] of walls) {
-        if (!w?.p1 || !w?.p2 || w.map_id !== activeId) continue;
-        if (!Number.isFinite(w.p1.x) || !Number.isFinite(w.p1.y) ||
-            !Number.isFinite(w.p2.x) || !Number.isFinite(w.p2.y)) continue;
-        sig += `${id}|${w.p1.x}|${w.p1.y}|${w.p2.x}|${w.p2.y}|${w.is_portal}|${w.is_open}|${w.blocks_sight};`;
-      }
-    }
+    const cellPx = mr.state?.map?.cell_px || 40;
+    const asked = new Set(gm ? asksSignal.value.filter((a) => a.kind === 'door').map((a) => a.targetId) : []);
+    const shown = shownWalls(gm);
+    const sig = JSON.stringify([zoom, cellPx, [...asked], shown.map(([id, w]) => [
+      id, w.p1.x, w.p1.y, w.p2.x, w.p2.y, w.is_portal, w.is_open, w.blocks_sight, w.players_see])]);
     if (sig === _lastCommittedSig) return;
     _lastCommittedSig = sig;
 
+    for (const door of doors.values()) door.destroy();
+    doors.clear();
     const keep = new Set();
-    if (gm && walls) {
-      for (const [id, w] of walls) {
-        if (!w?.p1 || !w?.p2) continue;
-        if (!Number.isFinite(w.p1.x) || !Number.isFinite(w.p1.y) ||
-            !Number.isFinite(w.p2.x) || !Number.isFinite(w.p2.y)) continue;
-        if (w.map_id !== activeId) continue;
-        keep.add(id);
-        let line = lines.get(id);
-        if (!line) {
-          line = new Konva.Line({ listening: false, lineCap: 'round', hitStrokeWidth: 16 });
-          lines.set(id, line);
-          layer.add(line);
-        }
-        const isPortalNow = w.is_portal === true && isGM();
-        line.listening(isPortalNow);
-        if (isPortalNow && !line._portalClickBound) {
-          line.on('click tap', () => {
-            const current = wallsSignal.value?.get(id);
-            if (!current?.is_portal) return;
-            const nextOpen = !current.is_open;
-            mr.state?.updateWall?.(id, {
-              is_open: nextOpen,
-              blocks_sight: !nextOpen,
-              blocks_movement: !nextOpen,
-            });
-          });
-          line._portalClickBound = true;
-        }
-        const isPortal = w.is_portal === true;
-        const isOpen = isPortal ? w.is_open === true : w.blocks_sight === false;
-        line.points([w.p1.x, w.p1.y, w.p2.x, w.p2.y]);
-        line.strokeWidth((isPortal && !isOpen ? 3 : 2) / zoom);
-        if (isPortal) {
-          line.stroke(isOpen ? DOOR_COLOR : PORTAL_CLOSED_COLOR);
-          line.dash(isOpen ? [4 / zoom, 4 / zoom] : []);
-        } else {
-          line.stroke(isOpen ? DOOR_COLOR : WALL_COLOR);
-          line.dash(isOpen ? [4 / zoom, 4 / zoom] : []);
-        }
+    for (const [id, w] of shown) {
+      if (w.is_portal === true) {
+        doors.set(id, buildDoor(w, { cellPx, zoom, asked: asked.has(id) }));
+        continue;
       }
+      keep.add(id);
+      drawWall(id, w, zoom);
     }
+    if (doors.size > 0) layer.add(...doors.values());
     for (const [id, line] of lines) {
       if (!keep.has(id)) {
         line.destroy();
@@ -142,8 +127,9 @@ export function createWallsLayer(stage, mr) {
     wallsSignal.value;
     activeMapIdSignal.value;
     mapsSignal.value;
+    asksSignal.value;
     sync();
   });
 
-  return { layer, lines, dispose, sync };
+  return { layer, lines, doors, dispose, sync };
 }

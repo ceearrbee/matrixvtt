@@ -1,12 +1,13 @@
 /**
  * Konva walls layer.
  *
- * GM-only visual: one Konva.Line per wall segment, dashed for open
- * doors, solid for sight-blocking walls. Diffs against `wallsSignal`.
+ * One Konva.Line per wall for the GM, dashed when sight goes through, and
+ * a drawn leaf per door, which players see too when it is shown to them.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import Konva from 'konva';
 import { wallsSignal, activeMapIdSignal, mapsSignal } from '../state/signals.js';
+import { asksSignal } from '../state/ui-signals.js';
 import { createWallsLayer } from '../map/layers/walls.js';
 
 beforeAll(() => {
@@ -79,7 +80,7 @@ describe('createWallsLayer', () => {
     expect(lines.size).toBe(2);
   });
 
-  it('draws open doors dashed', () => {
+  it('draws a wall that lets sight through dashed', () => {
     wallsSignal.value = new Map([
       ['door', { id: 'door', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, blocks_sight: false }],
     ]);
@@ -99,52 +100,50 @@ describe('createWallsLayer', () => {
     expect(lines.size).toBe(0);
   });
 
-  it('renders an open portal with a dashed stroke', () => {
-    wallsSignal.value = new Map([
-      ['p', { id: 'p', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, is_portal: true, is_open: true, blocks_sight: false }],
-    ]);
-    const line = lines.get('p');
-    expect(Array.isArray(line.dash()) && line.dash().length > 0).toBe(true);
-  });
+  const door = (rest) => ({ id: 'p', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, is_portal: true, is_open: false, blocks_sight: true, ...rest });
+  const remake = (mr) => {
+    dispose(); stage.destroy(); stage = makeStage();
+    const made = createWallsLayer(stage, mr);
+    ({ layer, lines, dispose } = made);
+    return made.doors;
+  };
+  const show = (rest) => { wallsSignal.value = new Map([['p', door(rest)]]); };
 
-  it('renders a closed portal with a solid stroke and thicker line', () => {
-    wallsSignal.value = new Map([
-      ['p', { id: 'p', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, is_portal: true, is_open: false, blocks_sight: true }],
-    ]);
-    const line = lines.get('p');
-    expect(line.dash()).toEqual([]);
-    expect(line.strokeWidth()).toBeGreaterThan(2);
-  });
-
-  it('clicking a portal toggles is_open via state.updateWall (GM)', async () => {
-    dispose();
-    stage.destroy();
-    stage = makeStage();
-    const updates = [];
-    const updateWall = (id, patch) => updates.push({ id, patch });
-    ({ layer, lines, dispose } = createWallsLayer(stage, makeMr(true, { updateWall })));
-    wallsSignal.value = new Map([
-      ['p', { id: 'p', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, is_portal: true, is_open: false, blocks_sight: true, blocks_movement: true }],
-    ]);
-    const line = lines.get('p');
-    line.fire('click', { type: 'click' });
-    expect(updates).toHaveLength(1);
-    expect(updates[0].id).toBe('p');
-    expect(updates[0].patch).toEqual({ is_open: true, blocks_sight: false, blocks_movement: false });
-  });
-
-  it('non-GM portals are not interactive', () => {
-    dispose();
-    stage.destroy();
-    stage = makeStage();
-    const updates = [];
-    const updateWall = (id, patch) => updates.push({ id, patch });
-    ({ layer, lines, dispose } = createWallsLayer(stage, makeMr(false, { updateWall })));
-    wallsSignal.value = new Map([
-      ['p', { id: 'p', map_id: 'map-a', p1: { x: 0, y: 0 }, p2: { x: 50, y: 0 }, is_portal: true, is_open: false }],
-    ]);
+  it('lays the leaf of a closed door in the wall, and turns it out when open', () => {
+    const doors = remake(makeMr());
+    const turn = () => doors.get('p').findOne('.leaf').rotation();
+    show({});
+    expect(turn()).toBeCloseTo(0);
+    show({ is_open: true, blocks_sight: false });
+    expect(turn()).toBeCloseTo(-80);
     expect(lines.size).toBe(0);
-    expect(updates).toHaveLength(0);
+  });
+
+  it('marks a door that players do not see, for the GM only', () => {
+    const doors = remake(makeMr());
+    show({});
+    expect(doors.get('p').findOne('.hiddenBadge')).toBeTruthy();
+    show({ players_see: true });
+    expect(doors.get('p').findOne('.hiddenBadge')).toBeFalsy();
+  });
+
+  it('draws players the doors shown to them, and no other wall', () => {
+    const doors = remake(makeMr(false));
+    show({});
+    expect(doors.size).toBe(0);
+    show({ players_see: true });
+    expect(doors.size).toBe(1);
+    show({ players_see: true, is_portal: false });
+    expect(doors.size + lines.size).toBe(0);
+  });
+
+  it('marks the door a player asks for', () => {
+    const doors = remake(makeMr());
+    show({ players_see: true });
+    asksSignal.value = [{ userId: '@kim:s', kind: 'door', targetId: 'p' }];
+    expect(doors.get('p').findOne('.asked')).toBeTruthy();
+    asksSignal.value = [];
+    expect(doors.get('p').findOne('.asked')).toBeFalsy();
   });
 
   it('removes wall shapes when entries are deleted', () => {

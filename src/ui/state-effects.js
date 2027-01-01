@@ -20,9 +20,9 @@ import { watchMoves } from './notify/announce-moves.js';
 import { watchChanges } from './notify/announce-changes.js';
 import { esc } from '../utils/domHelpers.js';
 import {
-  settingsSignal, initiativeSignal, charactersSignal, activeMapIdSignal,
+  settingsSignal, initiativeSignal, charactersSignal, activeMapIdSignal, roomMapIdSignal,
 } from '../state/signals.js';
-import { selectedTokenIdsSignal, latestActionSignal } from '../state/ui-signals.js';
+import { selectedTokenIdsSignal, latestActionSignal, asksSignal } from '../state/ui-signals.js';
 import { isCombatEntryVisible } from './combat/combat-visibility.js';
 import { LOG_KINDS, ACTION_TYPES } from '../utils/constants.js';
 import { buildVttAction } from '../chat/vtt-action.js';
@@ -42,12 +42,21 @@ function _clearSelectionOnMapChange() {
   });
 }
 
+/** An ask names a pin on the map players are on, so it ends with that map. */
+function _clearAsksOnMapChange() {
+  return effect(() => {
+    roomMapIdSignal.value;
+    asksSignal.value = [];
+  });
+}
+
 export function registerStateEffects(ui) {
   const disposers = [
     _settingsEffect(ui),
     _charactersEffect(ui),
     _initiativeEffect(ui),
     _clearSelectionOnMapChange(),
+    _clearAsksOnMapChange(),
     watchKnocks(ui),
     watchMoves(ui),
     watchChanges(ui),

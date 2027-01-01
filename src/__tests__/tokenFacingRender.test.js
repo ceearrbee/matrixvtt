@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { facingArrowEnd } from '../map/layers/token-group.js';
+import { facingArrowEnd } from '../map/layers/token-facing.js';
 
 describe('facingArrowEnd', () => {
   it('returns null when facing is absent', () => {

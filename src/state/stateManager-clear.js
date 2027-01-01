@@ -22,7 +22,7 @@ export const YJS_SINGLETON_MAPS = ['fogMap', 'fogCellsMap', 'initiativeMap', 'se
  * Clear all local entity collections, plus optionally the Yjs Y.Maps
  * that back them.
  *
- * @param {object} sm - StateManager instance.
+ * @param {any} sm - StateManager instance.
  * @param {{ clearYjs?: boolean }} [opts]
  *   When `clearYjs` is true, every Y.Map (keyed + singleton) and the
  *   drawings Y.Array are also cleared inside one `sm.yjs.doc.transact`

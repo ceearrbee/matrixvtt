@@ -209,6 +209,7 @@ export const EVENT_TYPES = Object.freeze({
   GUIDE_PROGRESS: 'com.vtt.guide_progress',
   PING: 'com.vtt.ping',
   MEASURE: 'com.vtt.measure',
+  ASK: 'com.vtt.ask',
   TEMPLATE: 'com.vtt.template',
   WALL: 'com.vtt.wall',
   LIGHT: 'com.vtt.light',

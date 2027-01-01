@@ -51,7 +51,7 @@ export const mediaVersionSignal = signal(0);
  * its own. Widget mode sets it to the host client's downloader; the
  * standalone app leaves it null and uses its own token.
  *
- * @type {import('@preact/signals').Signal<((mxc: string) => Promise<Blob|null>)|null>}
+ * @type {import('@preact/signals').Signal<((mxc: string, size?: any) => Promise<Blob|null>)|null>}
  */
 export const mediaDownloaderSignal = signal(null);
 

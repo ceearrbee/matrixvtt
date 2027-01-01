@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import Konva from 'konva';
 import { tokensSignal, pinsSignal, activeMapIdSignal } from '../state/signals.js';
 import { viewAsPlayerSignal } from '../state/ui-signals.js';
+import { shownAt, stepDisc } from '../map/layers/token-disc.js';
 import { createTokensLayer } from '../map/layers/tokens.js';
 import { createPinsLayer } from '../map/layers/pins.js';
 import { MAP_COLORS } from '../utils/ui-constants.js';
@@ -119,6 +120,8 @@ describe('hidden token badge', () => {
     expect(badge.y()).toBeLessThan(group.y());
     const gapX = group.x() - badge.x();
     tokensSignal.value = new Map([['t1', token({ visible: false, col: 6 })]]);
+    expect(shownAt(group).x - badge.x()).toBeCloseTo(gapX);
+    for (let i = 0; i < 90; i++) stepDisc(group, 16);
     expect(group.x() - badge.x()).toBeCloseTo(gapX);
     expect(badge.x()).toBeGreaterThan(200);
   });

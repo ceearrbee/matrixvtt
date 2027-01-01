@@ -6,7 +6,8 @@
  * `mr._dragPreview`, which the tokens layer draws from, and `dragend`
  * commits a single `state.updateTokenPosition` from the stored start
  * cell, so the wall check sees the whole move. A denied move redraws
- * the token where it was. Listener namespaces
+ * the token where it was. A drop on a connected map asks to move the
+ * party there, and the token goes back. Listener namespaces
  * (`'.tokenDrag'`) make the wiring idempotent - re-calling on the
  * same group cleanly replaces the prior bindings.
  *
@@ -21,6 +22,9 @@ import { showErrorNotification, ErrorType } from '../../utils/errorHandling.js';
 import { moveSelectionBy } from '../actions/move-selection.js';
 import { cellForToken } from '../token-geometry.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
+import { copyAt } from '../connected-maps.js';
+import { copiesOnShow } from '../copies-on-show.js';
+import { askToTravel } from '../actions/ask-gm.js';
 
 const NS = '.tokenDrag';
 
@@ -82,6 +86,13 @@ export function enableTokenDrag(group, mr, tokenId) {
     mr.draggedToken = null;
     mr.isDragging = false;
     if (!origin) return;
+    const px = mr.state.map?.cell_px;
+    const copy = px && copyAt(copiesOnShow(mr), group.x() / px, group.y() / px);
+    if (copy) {
+      mr.render();
+      askToTravel(mr, copy.pin.id);
+      return;
+    }
     const dCol = cell.col - origin.col;
     const dRow = cell.row - origin.row;
     if (dCol === 0 && dRow === 0) {

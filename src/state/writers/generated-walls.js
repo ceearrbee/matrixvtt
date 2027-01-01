@@ -14,13 +14,14 @@
 import { resolveBackgroundSource } from '../../map/background-source.js';
 import { generateTerrain } from '../../map/generators/index.js';
 import { wallsFromTerrain } from '../../map/generators/walls-from-terrain.js';
+import { aroundDoor, doorSlack } from '../../map/doors.js';
 import { VTTError, ErrorType } from '../../utils/errorHandling.js';
 import { isGM } from '../reader.js';
 
 const GENERATED_WALL_SOURCE = 'generated';
 
 /**
- * @param {object} sm - StateManager
+ * @param {any} sm - StateManager
  * @param {string} mapId
  * @returns {Promise<number>} how many walls were written
  */
@@ -42,7 +43,12 @@ export async function applyGeneratedWalls(sm, mapId) {
   });
   if (!grid) return 0;
 
-  const segments = wallsFromTerrain(grid, map.cell_px);
+  // Doors stay when a layout is walled again, so its walls leave room for them.
+  const doors = [...sm.walls.values()].filter((w) => w?.map_id === mapId && w.is_portal);
+  const segments = doors.reduce(
+    (walls, door) => walls.flatMap((wall) => aroundDoor(wall, door, doorSlack(map))),
+    wallsFromTerrain(grid, map.cell_px),
+  );
   const stale = [...sm.walls.values()]
     .filter((w) => w?.map_id === mapId && w?.source === GENERATED_WALL_SOURCE)
     .map((w) => w.id);

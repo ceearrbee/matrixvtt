@@ -6,14 +6,14 @@
  */
 import { test, expect, waitForVttShell, openSheetRail, openMapPane } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
 async function expectClean(page, include, label) {
   const results = await new AxeBuilder({ page })
     .include(include)
-    .withTags(A11Y_TAGS)
+    .options(A11Y_OPTIONS)
     .analyze();
   const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));
   expect(

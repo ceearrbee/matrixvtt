@@ -614,6 +614,13 @@
       }
     }
   },
+  "vision": {
+    "bright_share": 0.5,
+    "darkvision": {
+      "label": "Darkvision",
+      "tint": 0.45
+    }
+  },
   "initiative": {
     "mode": "individual",
     "tie_break_stat": "dex"

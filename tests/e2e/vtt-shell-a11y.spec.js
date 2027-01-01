@@ -9,7 +9,7 @@
  */
 import { test, expect, waitForVttShell, openSettings, openGlobalMenu } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 // Contrast is enforced: the token pairs are gated per-theme by
 // contrastTokens.test.js, and axe now runs color-contrast on the
@@ -23,7 +23,7 @@ test.describe('VTT shell - accessibility', () => {
 
     const results = await new AxeBuilder({ page })
       .include('.vtt-header')
-      .withTags(A11Y_TAGS)
+      .options(A11Y_OPTIONS)
       .analyze();
 
     const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));
@@ -68,7 +68,7 @@ test.describe('settings modal', () => {
 
     const results = await new AxeBuilder({ page })
       .include('[role="dialog"][aria-labelledby="settings-modal-title"]')
-      .withTags(A11Y_TAGS)
+      .options(A11Y_OPTIONS)
       .analyze();
 
     const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));

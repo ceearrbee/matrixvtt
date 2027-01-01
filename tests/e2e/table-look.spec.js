@@ -6,7 +6,7 @@
  */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS, fadesDone } from './fixtures/a11y-tags.js';
 import { readFileSync } from 'node:fs';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
@@ -78,7 +78,7 @@ const putMapAway = (page) => page.evaluate(() => {
 });
 
 async function blockingViolations(page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze();
+  const { violations } = await new AxeBuilder({ page }).options(A11Y_OPTIONS).analyze();
   return violations.filter((v) => BLOCKING.has(v.impact))
     .map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`);
 }
@@ -292,6 +292,7 @@ test.describe('Table look', () => {
       await expect(page.locator('.combat-init-strip__row')).toHaveCount(2);
       // Axe reads a toast that is still fading in as low contrast.
       await expect(page.locator('[data-sonner-toast][data-front="true"]')).toHaveCSS('opacity', '1');
+      await fadesDone(page);
       expect(await blockingViolations(page)).toEqual([]);
 
       await putMapAway(page);

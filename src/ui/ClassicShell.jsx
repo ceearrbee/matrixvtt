@@ -28,6 +28,7 @@ import { FloatingDocs } from './FloatingDoc.jsx';
 import { LegacyChatPopups } from './LegacyChatPopups.jsx';
 import { SyncProgress } from './sync/SyncProgress.jsx';
 import { PauseStrip } from './PauseStrip.jsx';
+import { AskStrip } from './AskStrip.jsx';
 import { ArrivalSurfaces } from './ArrivalSurfaces.jsx';
 import { Letters } from './Letters.jsx';
 import { TourHost } from './tour/Tour.jsx';
@@ -75,6 +76,7 @@ export function ClassicShell({ ui }) {
     h(Header, { ui, key: 'hdr' }),
     h(SyncProgress, { key: 'sync-progress' }),
     h(PauseStrip, { ui, key: 'pause' }),
+    h(AskStrip, { ui, key: 'ask' }),
     h('div', {
       class: 'shell', key: 'main',
       'data-no-init': hideInit ? '' : null,

@@ -21,7 +21,7 @@ export const MAX_ASSET_NAME_LENGTH = 256;
  * Record an uploaded image. Returns the asset id, the existing id when
  * this mxc is already known, or null when there is nothing to record.
  *
- * @param {object} sm - StateManager
+ * @param {any} sm - StateManager
  * @param {{mxc: string, name?: string, width?: number, height?: number, kind?: string, ts?: number}} asset
  * @returns {Promise<string|null>}
  */

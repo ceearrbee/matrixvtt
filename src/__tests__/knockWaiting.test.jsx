@@ -6,7 +6,7 @@
  * when the invite for this room arrives.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, cleanup, fireEvent, waitFor } from '@testing-library/preact';
+import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/preact';
 import { h } from 'preact';
 
 const polling = vi.hoisted(() => ({ onInvites: null, start: null }));
@@ -154,7 +154,7 @@ describe('KnockWaiting', () => {
     const app = makeApp();
     const { unmount } = render(h(KnockWaiting, { app, knock: knock() }));
     const mine = app.inviteAbort;
-    unmount();
+    act(() => { unmount(); });
     expect(mine.signal.aborted).toBe(true);
   });
 });

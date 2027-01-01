@@ -49,7 +49,7 @@ async function canPublish(sm) {
 }
 
 /**
- * @param {object} sm
+ * @param {any} sm
  * @param {{force?: boolean}} [opts] force skips the unchanged-vector check
  * @returns {Promise<boolean>} true if every chunk was sent; false if any failed.
  */
@@ -140,7 +140,7 @@ async function _clearStaleGenerations(sm, marker) {
  * publishYjsSnapshot, but we also short-circuit early to avoid the
  * network round-trip on non-GM viewers.
  *
- * @param {object} sm
+ * @param {any} sm
  * @returns {Promise<boolean>} true iff a republish happened and landed.
  */
 export async function republishSnapshotIfMissing(sm) {

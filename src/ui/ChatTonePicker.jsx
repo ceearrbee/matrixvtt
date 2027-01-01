@@ -11,7 +11,7 @@
  */
 
 import { h } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { chatToneSignal } from '../state/ui-signals.js';
 import { CHAT_TONES } from './chat-tones.js';
 import { HelpIcon } from './HelpIcon.jsx';
@@ -22,7 +22,8 @@ export function ChatTonePicker({ onClose }) {
   const previouslyFocusedRef = useRef(null);
   const [customName, setCustomName] = useState('');
 
-  useEffect(() => {
+  // useEffect cleanup waits for the next paint and could take the focus back late.
+  useLayoutEffect(() => {
     previouslyFocusedRef.current = /** @type {HTMLElement|null} */ (document.activeElement);
     const cleanupTrap = rootRef.current ? trapFocusIn(rootRef.current) : undefined;
 

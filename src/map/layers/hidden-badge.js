@@ -41,7 +41,7 @@ function placeHiddenBadge(badge, { show, x, y, zoom }) {
 const TOKEN_CORNER = 0.65;
 
 /** Keep one badge per hidden token, at the token's upper left. */
-export function syncTokenBadge(layer, badges, id, { show, group, radius, zoom }) {
+export function syncTokenBadge(layer, badges, id, { show, x, y, radius, zoom }) {
   let badge = badges.get(id);
   if (!badge) {
     if (!show) return;
@@ -52,8 +52,8 @@ export function syncTokenBadge(layer, badges, id, { show, group, radius, zoom })
   const wasShown = badge.visible();
   placeHiddenBadge(badge, {
     show,
-    x: group.x() - radius * TOKEN_CORNER,
-    y: group.y() - radius * TOKEN_CORNER,
+    x: x - radius * TOKEN_CORNER,
+    y: y - radius * TOKEN_CORNER,
     zoom,
   });
   if (show && !wasShown) badge.moveToTop();

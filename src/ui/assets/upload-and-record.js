@@ -13,7 +13,7 @@ import { logger } from '../../utils/logger.js';
  * `name` is passed explicitly rather than read off the blob: the caller
  * has usually resized first, and a resized Blob has no filename.
  *
- * @param {object} ui
+ * @param {any} ui
  * @param {File|Blob} blob - what actually gets uploaded
  * @param {string} kind - one of ASSET_KINDS
  * @param {{name?: string, width?: number, height?: number}} [about]

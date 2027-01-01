@@ -3,18 +3,28 @@
  * uploads the images, creates the room, imports through the app, brings the
  * players in and plays the parts an import cannot hold.
  */
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { expect, HOMESERVER, userId, createCampaign } from './live.js';
 import { buildShowcase } from '../showcase/index.js';
 import { buildSmallRooms } from '../showcase/small-rooms.js';
 
 const PUBLIC = new URL('../../../public/', import.meta.url);
+const RENDERED = new URL('../showcase/images/', import.meta.url);
 export const USERS = { gm: userId('gm'), player1: userId('player1'), player2: userId('player2') };
+const tile = (name) => new URL(`backgrounds/tiles/${name}.webp`, PUBLIC);
+// The rendered keep is not in the public repository, so a floor tile stands in for it there.
+const rendered = (name, standIn) => {
+  const file = new URL(name, RENDERED);
+  return existsSync(file) ? file : tile(standIn);
+};
 const IMAGES = {
-  map: 'backgrounds/tiles/sand.webp',
-  layer: 'backgrounds/tiles/lava.webp',
-  portrait: 'backgrounds/tiles/moss.webp',
-  handout: 'backgrounds/tiles/marble.webp',
+  map: tile('sand'),
+  layer: tile('lava'),
+  portrait: tile('moss'),
+  handout: tile('marble'),
+  keep: rendered('keep.webp', 'stone-floor'),
+  tunnel: rendered('keep-tunnel.webp', 'lava'),
 };
 
 const sessions = new Map();
@@ -45,7 +55,7 @@ export async function uploadImages() {
   const media = {};
   for (const [use, file] of Object.entries(IMAGES)) {
     const { content_uri } = await as('gm', `/_matrix/media/v3/upload?filename=${use}.webp`, {
-      body: await readFile(new URL(file, PUBLIC)), type: 'image/webp',
+      body: await readFile(file), type: 'image/webp',
     });
     media[use] = content_uri;
   }

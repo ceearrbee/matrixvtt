@@ -79,7 +79,7 @@ function lock(area) {
 const NOTICE_SEEN = 'vtt:readable-notice-seen:!r:m::@me:m';
 beforeEach(() => { localStorage.clear(); localStorage.setItem(NOTICE_SEEN, '1'); });
 afterEach(() => {
-  cleanup();
+  act(() => { cleanup(); });
   charactersSignal.value = new Map(); tokensSignal.value = new Map(); activeMapIdSignal.value = null;
   initiativeSignal.value = { active: false, order: [] };
   guidesSignal.value = new Map(); guideProgressSignal.value = new Map();

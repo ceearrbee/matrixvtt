@@ -22,6 +22,7 @@ import { LegacyChatPopups } from '../LegacyChatPopups.jsx';
 import { DebugBar } from '../sync/DebugBar.jsx';
 import { SyncProgress } from '../sync/SyncProgress.jsx';
 import { PauseStrip } from '../PauseStrip.jsx';
+import { AskStrip } from '../AskStrip.jsx';
 import { useIsMobile } from '../useIsMobile.js';
 import { useStoryPosition } from './story-position.js';
 import { Letters } from './Letters.jsx';
@@ -122,6 +123,7 @@ export function TableShell({ ui }) {
     debugModeSignal.value ? h(DebugBar, { ui, key: 'dbg' }) : null,
     h(SyncProgress, { key: 'sync-progress' }),
     h(PauseStrip, { ui, key: 'pause' }),
+    h(AskStrip, { ui, key: 'ask' }),
     h('div', {
       class: 'table-surface', key: 'main', 'data-map': String(hasMap), 'data-gm': String(isGM), 'data-story': hasMap && !phone ? position : null, 'data-pane': phone ? pane : null,
     }, [

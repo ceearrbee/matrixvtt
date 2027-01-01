@@ -9,7 +9,7 @@ function renderer(framed, token = { map_id: 'm-1', x: 500, y: 500 }) {
   activeMapIdSignal.value = 'm-1';
   mapsSignal.value = new Map([['m-1', MAP]]);
   return /** @type {any} */ ({
-    _framedToken: framed, zoom: 1, panX: 0, panY: 0, render() {}, stage: { width: () => 400, height: () => 300 },
+    _framedToken: framed, zoom: 1, panX: 0, panY: 0, render() {}, stage: {}, view: { x: 0, y: 0, width: 400, height: 300 },
     state: { map: MAP, tokens: new Map([['t-1', token]]) },
   });
 }

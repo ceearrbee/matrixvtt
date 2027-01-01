@@ -123,6 +123,17 @@ export function defenceLabel(systemConfig) {
 }
 
 /**
+ * How this system sees: the bright share of a light's radius, and the name and
+ * tint of sight in the dark. A share of 1 means the edge of a light is hard.
+ *
+ * @param {any} systemConfig the hydrated active ruleset
+ */
+export function sightRules(systemConfig) {
+  const { bright_share: brightShare = 1, darkvision = {} } = systemConfig?.vision ?? {};
+  return { brightShare, darkLabel: darkvision.label ?? 'Darkvision', darkTint: darkvision.tint ?? 0.45 };
+}
+
+/**
  * The conditions the active system recognises.
  *
  * Rulebook content, so it lives in the ruleset rather than in a util:

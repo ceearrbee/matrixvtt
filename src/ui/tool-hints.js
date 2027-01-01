@@ -7,7 +7,7 @@ import { readUserScoped, writeUserScoped } from '../utils/user-storage.js';
 import { STORAGE_KEYS } from '../utils/constants.js';
 
 export const TOOL_HINTS = Object.freeze({
-  walls: 'Drag, or tap both ends, to draw a wall that blocks sight. Click a wall to open or close it as a door.',
+  walls: 'Drag, or tap both ends, to draw a wall that blocks sight. Pick Door to put a door in it.',
   lights: 'Click the map to place a light. Players see what it lights.',
 });
 

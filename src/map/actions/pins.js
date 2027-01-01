@@ -5,7 +5,7 @@
  */
 
 import { h } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import * as v from 'valibot';
 import { Modal } from '../../ui/Modal.jsx';
 import { openModal } from '../../ui/modal-host.js';
@@ -15,6 +15,8 @@ import { TOKEN_COLORS } from '../../utils/ui-constants.js';
 import { Field } from '../../ui/form-kit/Field.jsx';
 import { FormFooter } from '../../ui/form-kit/FormFooter.jsx';
 import { useFormSubmit } from '../../ui/form-kit/useFormSubmit.js';
+import { LinkSwitches, LINK_FIELDS } from './link-switches.js';
+import { destinationOf, showsTrail } from './pin-travel.js';
 
 const FORM_ID = 'pin-form-modal';
 
@@ -39,19 +41,23 @@ const PIN_FIELDS = {
   color: { id: 'pin-color-input' },
   gm_only: { id: 'pin-gm-only', type: 'bool' },
   target_pin_id: { id: 'pin-target-input' },
+  ...LINK_FIELDS,
 };
 const pinSchema = v.object({ label: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a label')) });
 
 function PinForm({
   submitLabel, action, label = '', color = TOKEN_COLORS.PIN_DEFAULT, gmOnly = true,
-  targetPinId = '', destinations = [], onSubmit, onClose,
+  targetPinId = '', showsMap = false, trail = false, destinations = [], onSubmit, onClose,
 }) {
   const formRef = useRef(null);
+  const [leads, setLeads] = useState(!!targetPinId);
   const save = (values) => onSubmit({
     label: values.label.trim(),
     color: values.color || TOKEN_COLORS.PIN_DEFAULT,
     gm_only: values.gm_only,
     target_pin_id: values.target_pin_id || '',
+    shows_map: values.shows_map,
+    shows_trail: values.shows_trail,
   });
   const { onSubmit: submit, busy } = useFormSubmit({
     formRef, fields: PIN_FIELDS, schema: pinSchema, save, onClose, action,
@@ -68,10 +74,11 @@ function PinForm({
     destinations.length > 0 && h(Field, {
       id: 'pin-target-input', label: 'Travels to',
       help: 'Moving the party through this pin switches everyone to that map and puts their tokens on the pin you chose.',
-    }, (attrs) => h('select', { ...attrs, name: 'target_pin_id', value: targetPinId }, [
+    }, (attrs) => h('select', { ...attrs, name: 'target_pin_id', defaultValue: targetPinId, onChange: (e) => setLeads(!!e.currentTarget.value) }, [
       h('option', { value: '' }, 'Nowhere - just a marker'),
-      ...destinations.map((d) => h('option', { key: d.id, value: d.id }, d.label)),
+      ...destinations.map((d) => h('option', { key: d.id, value: d.id, selected: d.id === targetPinId }, d.label)),
     ])),
+    leads && h(LinkSwitches, { mapLabel: 'Players see the map it leads to', showsMap, trail }),
     h('div', { class: 'form-group' },
       h('label', { class: 'form-check-row' }, [
         h('input', { type: 'checkbox', id: 'pin-gm-only', name: 'gm_only', defaultChecked: gmOnly }),
@@ -88,9 +95,9 @@ export function showPinForm(mr, col, row) {
       h(PinForm, {
         submitLabel: 'Add pin', action: 'add the pin', onClose: close,
         destinations: destinationOptions(mr, mr.state.activeMapId),
-        onSubmit: async ({ label, color, gm_only, target_pin_id }) => {
+        onSubmit: async (values) => {
           const id = await allocateEntityId('pin', mr.state.pins);
-          await mr.state.addPin({ id, col, row, label, color, gm_only, target_pin_id });
+          await mr.state.addPin({ id, col, row, ...values });
         },
       })),
   );
@@ -98,15 +105,20 @@ export function showPinForm(mr, col, row) {
 
 export function showEditPinForm(mr, pin) {
   if (!mr.state?.isGM?.()) return;
+  const trail = showsTrail(mr.state.pins, pin);
   openModal((close) =>
     h(Modal, { id: FORM_ID, title: 'Edit pin', maxWidth: '360px', autoFocusSelector: '#pin-label-input', guardUnsaved: true, onClose: close },
       h(PinForm, {
         submitLabel: 'Save pin', action: 'save the pin',
         label: pin.label, color: pin.color || TOKEN_COLORS.PIN_DEFAULT, gmOnly: !!pin.gm_only, onClose: close,
         targetPinId: pin.target_pin_id || '',
+        showsMap: !!pin.shows_map, trail,
         destinations: destinationOptions(mr, pin.map_id),
-        onSubmit: async ({ label, color, gm_only, target_pin_id }) => {
-          await mr.state.updatePin(pin.id, { label, color, gm_only, target_pin_id });
+        onSubmit: async (values) => {
+          await mr.state.updatePin(pin.id, values);
+          const back = destinationOf(mr.state.pins, { ...pin, ...values });
+          if (back?.target_pin_id !== pin.id || values.shows_trail === trail) return;
+          await mr.state.updatePin(back.id, { shows_trail: values.shows_trail });
         },
       })),
   );

@@ -67,13 +67,23 @@ export const PLAY_CHAPTERS = [
         show: AT.MAP,
       },
       {
+        id: 'ask-travel', title: 'Go to another map', words: 'travel neighbour beside leave door ask', for: 'player',
+        text: ['Another map can lie beside this one.', 'To go there, drop your token on it. Or press Move, then the other map.', 'The GM gets the question, and a yes moves the whole party.'],
+        show: AT.MAP,
+      },
+      {
+        id: 'ask-door', title: 'Open a door', words: 'closed ask stairs pin', for: 'player',
+        text: ['Press a closed door on the map to ask the GM to open it.', 'A press on a pin with a ring asks to go where it leads.'],
+        show: AT.MAP,
+      },
+      {
         id: 'token-bar', title: 'Act on a token', words: 'select damage heal attack right-click',
         text: ['Press a token to select it.', 'Buttons such as Sheet, Damage and Heal appear for a token you control.', 'Right-click, or press and hold, for a longer menu.'],
         show: AT.MAP,
       },
       {
-        id: 'token-form', title: 'Change how a token looks', words: 'picture portrait size colour aura tracker vision darkvision facing',
-        text: ['Select your token and press Edit token.', 'You can change its name, size and picture.', 'Advanced has colour, place, facing, sight, auras and trackers of your own.', 'In a fight, players save it only on their own turn.'],
+        id: 'token-form', title: 'Change how a token looks', words: 'picture portrait size colour aura tracker vision darkvision facing height fly',
+        text: ['Select your token and press Edit token.', 'You can change its name, size, picture and height above the ground.', 'Advanced has colour, place, facing, sight, auras and trackers of your own.', 'In a fight, players save it only on their own turn.'],
         show: AT.MAP,
       },
       {
@@ -82,8 +92,8 @@ export const PLAY_CHAPTERS = [
         show: AT.TOOLS, waits: NO_MAP,
       },
       {
-        id: 'measure', title: 'Measure a distance', words: 'ruler range',
-        text: ['Press Measure, then drag from one spot to another, or tap both spots.', 'The others see the line too.'],
+        id: 'measure', title: 'Measure a distance', words: 'ruler range corner path',
+        text: ['Press Measure, then drag from one spot to another, or tap both spots.', 'To go round a corner, hold Shift as you press, or use Add point.', 'The others see the line too.'],
         show: AT.TOOLS, waits: NO_MAP,
       },
       {

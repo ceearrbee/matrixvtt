@@ -22,6 +22,12 @@ export function destinationOf(pins, pin) {
   return { ...target, id: targetId };
 }
 
+/** Whether a trail is drawn between the two ends. A link is two pins, and either can hold the switch. */
+export function showsTrail(pins, pin) {
+  const door = destinationOf(pins, pin);
+  return !!door && !!(pin.shows_trail || (door.target_pin_id === pin.id && door.shows_trail));
+}
+
 /** The map a door leads to. The arrival pin's label often names the way back. */
 export function destinationMapName(state, pin) {
   const destination = destinationOf(state.pins, pin);

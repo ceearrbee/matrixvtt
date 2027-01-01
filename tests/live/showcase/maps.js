@@ -1,4 +1,5 @@
 /** Showcase maps and everything pinned to one: walls, lights, pins, paths, templates, drawings and fog. */
+import keep from './keep-layout.json' with { type: 'json' };
 
 const CELL = 40;
 const px = (col, row) => ({ x: col * CELL, y: row * CELL });
@@ -9,7 +10,13 @@ const map = (id, name, width_cells, height_cells, rest) => ({
 
 export const buildMaps = (media) => [
   map('map-woods', 'Whispering Woods', 18, 12, { background: { kind: 'tile', tile: 'grass', scale: 1 }, env_tint: 'daylight' }),
-  map('map-keep', 'Keep Entrance', 18, 14, { background: { kind: 'tile', tile: 'stone-floor', scale: 1 }, env_tint: 'dusk' }),
+  map('map-keep', 'Keep Entrance', keep.width, keep.height, {
+    layers: [
+      { id: 'layer-keep', name: 'The keep', image_url: media.keep, opacity: 1, visible: true, gm_only: false },
+      { id: 'layer-tunnel', name: 'Way under the stone', image_url: media.tunnel, opacity: 1, visible: true, gm_only: true },
+    ],
+    env_tint: 'daylight',
+  }),
   map('map-crypt', 'Sunken Crypt', 32, 24, {
     background: { kind: 'generated', generator: 'dungeon', seed: 'sunken-crypt', palette: 'crypt', style: 'textured', params: null },
   }),
@@ -30,19 +37,20 @@ const wall = (id, map_id, from, to, rest = {}) => ({
   id, map_id, p1: px(...from), p2: px(...to), blocks_sight: true, blocks_movement: true, ...rest,
 });
 const door = (id, map_id, from, to, is_open) => wall(id, map_id, from, to, {
-  is_portal: true, is_open, blocks_sight: !is_open, blocks_movement: !is_open,
+  is_portal: true, players_see: id !== 'door-crypt', is_open, blocks_sight: !is_open, blocks_movement: !is_open,
 });
 
+// Sight stops inside a pillar, so players still see the pillar itself.
+const pillar = ([col, row], i) => {
+  const [left, right, top, bottom] = [col + 0.3, col + 0.7, row + 0.3, row + 0.7];
+  const corners = [[left, top], [right, top], [right, bottom], [left, bottom]];
+  return corners.map((from, k) => wall(`wall-pillar-${i + 1}-${k + 1}`, 'map-keep', from, corners[(k + 1) % 4]));
+};
+
 export const walls = [
-  wall('wall-keep-north', 'map-keep', [1, 1], [17, 1]),
-  wall('wall-keep-east', 'map-keep', [17, 1], [17, 13]),
-  wall('wall-keep-west', 'map-keep', [1, 13], [1, 1]),
-  wall('wall-keep-south-1', 'map-keep', [1, 13], [7, 13]),
-  door('door-gate', 'map-keep', [7, 13], [9, 13], true),
-  wall('wall-keep-south-2', 'map-keep', [9, 13], [17, 13]),
-  wall('wall-hall-1', 'map-keep', [12, 1], [12, 6]),
-  door('door-cellar', 'map-keep', [12, 6], [12, 7], false),
-  wall('wall-hall-2', 'map-keep', [12, 7], [12, 13]),
+  ...keep.walls.map((w) => wall(w.id, 'map-keep', w.from, w.to)),
+  ...keep.doors.map((d) => door(d.id, 'map-keep', d.from, d.to, d.open)),
+  ...keep.pillars.flatMap(pillar),
   wall('wall-fence', 'map-woods', [12, 0], [12, 4], { blocks_sight: false }),
   wall('wall-mist', 'map-woods', [12, 8], [12, 12], { blocks_movement: false }),
 ];
@@ -50,9 +58,7 @@ export const walls = [
 const light = (id, map_id, at, cells, color, intensity) => ({ id, map_id, ...px(...at), radius_px: cells * CELL, color, intensity });
 
 export const lights = [
-  light('light-brazier-1', 'map-keep', [6, 12], 3, '#ffaa55', 0.7),
-  light('light-brazier-2', 'map-keep', [10, 12], 3, '#ffaa55', 0.7),
-  light('light-cellar', 'map-keep', [15, 4], 4, '#88aaff', 0.5),
+  ...keep.lights.map((l) => light(l.id, 'map-keep', l.at, l.cells, l.color, l.intensity)),
   light('light-lava', 'map-cave', [15, 11], 5, '#ff5533', 0.8),
 ];
 
@@ -63,11 +69,11 @@ export const pins = [
   pin('pin-ford', 'map-woods', 7, 7, 'River ford'),
   pin('pin-shrine', 'map-woods', 9, 2, 'Old shrine'),
   pin('pin-ambush', 'map-woods', 14, 5, 'Ambush spot', { gm_only: true, color: '#cc4444' }),
-  pin('pin-woods-keep', 'map-woods', 16, 8, 'To the keep', { target_pin_id: 'pin-keep-woods' }),
-  pin('pin-keep-woods', 'map-keep', 8, 12, 'To the woods', { target_pin_id: 'pin-woods-keep' }),
-  pin('pin-keep-crypt', 'map-keep', 15, 2, 'Down to the crypt', { target_pin_id: 'pin-crypt-keep', color: '#88aaff' }),
+  pin('pin-woods-keep', 'map-woods', 16, 8, 'To the keep', { target_pin_id: 'pin-keep-woods', shows_map: true, shows_trail: true }),
+  pin('pin-keep-woods', 'map-keep', 12, 15, 'To the woods', { target_pin_id: 'pin-woods-keep', shows_map: true, shows_trail: true }),
+  pin('pin-keep-crypt', 'map-keep', 19, 3, 'Down to the crypt', { target_pin_id: 'pin-crypt-keep', color: '#88aaff' }),
   pin('pin-crypt-keep', 'map-crypt', 15, 11, 'Up to the keep', { target_pin_id: 'pin-keep-crypt', color: '#88aaff' }),
-  pin('pin-treasure', 'map-keep', 14, 10, 'Loose stone, treasure behind it', { gm_only: true }),
+  pin('pin-treasure', 'map-keep', 18, 10, 'Loose stone, treasure behind it', { gm_only: true }),
 ];
 
 const path = (id, from_pin_id, to_pin_id, label, cost, gm_only = false) => ({
@@ -81,13 +87,13 @@ export const paths = [
   path('path-secret', 'pin-shrine', 'pin-ambush', 'Orc patrol route', '30 minutes', true),
 ];
 
-const template = (id, shape, col, row, rest) => ({ id, map_id: 'map-keep', shape, origin: { col, row }, ...rest });
+const template = (id, map_id, shape, col, row, rest) => ({ id, map_id, shape, origin: { col, row }, ...rest });
 
 export const templates = [
-  template('tpl-fireball', 'circle', 9, 4, { radius: 2, color: '#ff5533', label: 'Fireball' }),
-  template('tpl-breath', 'cone', 3, 3, { length: 4, rotation: 45, color: '#ff8800', label: 'Cone of cold' }),
-  template('tpl-bolt', 'line', 2, 10, { length: 6, width: 1, rotation: 0, color: '#5bb8e8', label: 'Lightning bolt' }),
-  template('tpl-web', 'square', 15, 10, { radius: 2, color: '#aaaaaa', label: 'Web' }),
+  template('tpl-ward', 'map-keep', 'circle', 2, 3, { radius: 1.6, color: '#5bb8e8', label: 'Warding circle' }),
+  template('tpl-breath', 'map-keep', 'cone', 11, 5, { length: 4, rotation: 0, color: '#ff8800', label: 'Cone of cold' }),
+  template('tpl-bolt', 'map-cave', 'line', 12, 13, { length: 6, width: 1, rotation: 0, color: '#5bb8e8', label: 'Lightning bolt' }),
+  template('tpl-web', 'map-crypt', 'square', 14, 10, { radius: 2, color: '#aaaaaa', label: 'Web' }),
 ];
 
 const stroke = (id, type, color, rest) => ({ id, map_id: 'map-woods', type, color, width: 3, ...rest });
@@ -107,7 +113,7 @@ const block = (fromCol, toCol, fromRow, toRow) => {
 
 export const fog = {
   'map-woods': { mode: 'visible', revealed: [] },
-  'map-keep': { mode: 'hidden', revealed: block(1, 11, 1, 12) },
+  'map-keep': { mode: 'hidden', revealed: [...block(5, 15, 1, 12), ...block(0, 4, 1, 5), ...block(0, 21, 13, 16)] },
   'map-crypt': { mode: 'hidden', revealed: [] },
   'map-cave': { mode: 'hidden', revealed: block(12, 18, 8, 14) },
   'map-village': { mode: 'visible', revealed: [] },

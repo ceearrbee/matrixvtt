@@ -79,6 +79,28 @@ describe('the pin form can name a destination', () => {
     expect(mr.state.updatePin).toHaveBeenCalledWith('pin-1', expect.objectContaining({ target_pin_id: '' }));
   });
 
+  it('offers what players see of the link only while the pin leads somewhere', () => {
+    showPinForm(makeMr(), 5, 5);
+    expect(document.querySelector('#link-shows-map')).toBeNull();
+    const select = /** @type {HTMLSelectElement} */ (document.querySelector('select[name="target_pin_id"]'));
+    fireEvent.change(select, { target: { value: 'pin-2' } });
+    return vi.waitFor(() => expect(document.querySelector('#link-shows-map')).toBeTruthy());
+  });
+
+  it('writes the trail to both pins of the link, and the shown map to this one', async () => {
+    const mr = makeMr();
+    mr.state.pins.set('pin-2', { ...arrival, target_pin_id: 'pin-1', shows_trail: true });
+    showEditPinForm(mr, door);
+    const trail = /** @type {HTMLInputElement} */ (document.querySelector('#link-shows-trail'));
+    expect(trail.checked).toBe(true);
+    trail.checked = false;
+    /** @type {HTMLInputElement} */ (document.querySelector('#link-shows-map')).checked = true;
+    fireEvent.submit(document.querySelector('[data-pin-form]'));
+    await vi.waitFor(() => expect(mr.state.updatePin).toHaveBeenCalledTimes(2));
+    expect(mr.state.updatePin).toHaveBeenCalledWith('pin-1', expect.objectContaining({ shows_map: true, shows_trail: false }));
+    expect(mr.state.updatePin).toHaveBeenCalledWith('pin-2', { shows_trail: false });
+  });
+
   it('writes the destination onto the pin', async () => {
     const mr = makeMr();
     showPinForm(mr, 5, 5);

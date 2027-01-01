@@ -8,7 +8,7 @@ const prefix = (start, names, end = '') => names.split(' ').map((name) => `--tab
 
 const PICTURES = [
   ...prefix('', 'surface card card-up control control-down main main-down marker marker-used tab-front tab-back', '-image'),
-  ...prefix('', 'tools tools-hover tools-down notebook notebook-wide token map-board', '-image'),
+  ...prefix('', 'tools tools-hover tools-down notebook notebook-wide token', '-image'),
   ...prefix('open-', 'maps notes guide people cards sheet'),
   ...prefix('shelf-', 'maps people notes tools sheet guide cards'),
   ...prefix('shelf-', 'maps people notes tools sheet guide cards', '-shadow'),
@@ -18,7 +18,7 @@ const PICTURES = [
 const INKS = prefix('', [
   'ink ink-2 value disabled danger on-surface on-shelf on-cloth on-main on-bar',
   'main main-edge strip strip-foe strip-now bar label chip portrait',
-  'rule line field hover focus backdrop phone-bar ink-blend edge flat',
+  'rule line field hover focus backdrop phone-bar ink-blend edge flat map-sheet',
 ].join(' '));
 /** One light's share: a desk loads about 1.1 MB of it, a phone only the small pictures. */
 const LIMIT_KB = 1400;
@@ -73,7 +73,7 @@ describe('High Contrast', () => {
   });
 
   it('has no picture behind words or on the map', () => {
-    const parts = 'surface card card-up control control-down main main-down marker marker-used tab-front tab-back notebook notebook-wide tools tools-hover tools-down token map-board';
+    const parts = 'surface card card-up control control-down main main-down marker marker-used tab-front tab-back notebook notebook-wide tools tools-hover tools-down token';
     for (const name of [...prefix('', parts, '-image'), '--table-open-sheet', '--table-open-guide']) expect(highContrast[name], name).toBe('none');
   });
 });

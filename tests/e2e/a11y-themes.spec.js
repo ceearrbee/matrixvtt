@@ -4,7 +4,7 @@
  */
 import { test, expect, waitForVttShell } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
@@ -17,7 +17,7 @@ for (const theme of ['light', 'high-contrast', 'nondescript']) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
     const results = await new AxeBuilder({ page })
-      .withTags(A11Y_TAGS)
+      .options(A11Y_OPTIONS)
       .analyze();
     const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));
     expect(

@@ -33,7 +33,7 @@ describe('a throw', () => {
 
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => {
-    cleanup();
+    act(() => { cleanup(); });
     vi.useRealTimers();
     document.documentElement.classList.remove('reduced-motion');
   });

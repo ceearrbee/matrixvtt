@@ -4,6 +4,9 @@ import { enableTokenDrag } from '../map/input/token-drag.js';
 import { toast } from '../ui/notifications.js';
 import { VTTError, ErrorType } from '../utils/errorHandling.js';
 
+import { activeMapIdSignal, mapsSignal, pinsSignal } from '../state/signals.js';
+import { asksSignal } from '../state/ui-signals.js';
+
 vi.mock('../ui/notifications.js', () => ({ toast: vi.fn() }));
 
 beforeAll(() => {
@@ -63,6 +66,28 @@ describe('enableTokenDrag', () => {
     rig.mr.state.canMoveToken = () => false;
     enableTokenDrag(rig.group, rig.mr, 't1');
     expect(rig.group.draggable()).toBe(false);
+  });
+
+  it('a drop on a connected map asks to travel there, and the token goes back', () => {
+    const size = { width_cells: 10, height_cells: 10, cell_px: 40 };
+    mapsSignal.value = new Map([['a', size], ['b', size]]);
+    pinsSignal.value = new Map(/** @type {any} */ ([
+      ['out', { map_id: 'a', col: 9, row: 5, target_pin_id: 'back' }],
+      ['back', { map_id: 'b', col: 0, row: 5 }],
+    ]));
+    activeMapIdSignal.value = 'a';
+    Object.assign(rig.mr.state, { isGM: () => true, widgetManager: { userId: '@gm:s' } });
+    enableTokenDrag(rig.group, rig.mr, 't1');
+    rig.group.fire('dragstart', {}, true);
+    rig.group.position({ x: 500, y: 80 });
+    rig.group.fire('dragmove', {}, true);
+    rig.group.fire('dragend', {}, true);
+    expect(rig.mr.state.updateTokenPosition).not.toHaveBeenCalled();
+    expect(rig.mr._dragPreview).toBeNull();
+    expect(rig.mr.render).toHaveBeenCalled();
+    expect(asksSignal.value).toEqual([{ userId: '@gm:s', kind: 'travel', targetId: 'out' }]);
+    asksSignal.value = [];
+    mapsSignal.value = new Map(); pinsSignal.value = new Map(); activeMapIdSignal.value = null;
   });
 
   it('dragend commits a single updateTokenPosition call with the new cell', () => {

@@ -30,7 +30,7 @@ const DEFAULT_RESIZE_QUALITY = 0.9;
  * GM declined the retry / a fatal error was already toasted.
  */
 /**
- * @param {object} ui
+ * @param {any} ui
  * @param {File|Blob} file
  * @param {string} [kind] - one of ASSET_KINDS
  * @returns {Promise<string|null>}

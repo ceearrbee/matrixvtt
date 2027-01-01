@@ -95,4 +95,15 @@ describe('applyGeneratedWalls', () => {
     await applyGeneratedWalls(sm, 'map-1');
     expect(transact).toHaveBeenCalledTimes(1);
   });
+
+  it('leaves room for a door that stands in the layout', async () => {
+    const bare = makeSm();
+    await applyGeneratedWalls(bare, 'map-1');
+    const { p1, p2 } = [...bare.yjs.wallsMap._inner.values()].find((w) => Math.hypot(w.p2.x - w.p1.x, w.p2.y - w.p1.y) >= 100);
+    const sm = makeSm({ walls: [{ id: 'd', map_id: 'map-1', p1, p2, is_portal: true }] });
+    await applyGeneratedWalls(sm, 'map-1');
+    const written = [...sm.yjs.wallsMap._inner.values()];
+    expect(written.some((w) => w.id !== 'd' && w.p1.x === p1.x && w.p1.y === p1.y && w.p2.x === p2.x && w.p2.y === p2.y)).toBe(false);
+    expect(written.some((w) => w.id === 'd')).toBe(true);
+  });
 });

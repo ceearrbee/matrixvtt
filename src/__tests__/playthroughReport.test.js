@@ -2,6 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import { uncovered, renderStatus } from '../../tests/live/playthrough/status.js';
 import { inClassicLook } from '../../tests/live/playthrough/looks.js';
+import { STORIES } from '../../tests/live/playthrough/story.js';
+import { CHAPTERS } from '../ui/table/guide/guide-topics.js';
 
 const topics = [{ id: 'fog', title: 'Fog' }, { id: 'pause', title: 'Pause the game' }];
 const step = (rest) => ({ name: 'Fog lifts', who: 'GM', covers: ['fog'], state: 'passed', ...rest });
@@ -28,6 +30,13 @@ describe('playthrough status', () => {
     const html = renderStatus({ topics, steps: [step({ state: 'failed', error: '<img src=x>' })] });
     expect(html).toContain('&lt;img src=x&gt;');
     expect(html).not.toContain('<img src=x>');
+  });
+});
+
+describe('the story in the Table look', () => {
+  it('uses every feature the guide explains', () => {
+    const covered = new Set(STORIES.table.flatMap((s) => s.covers ?? []));
+    expect(CHAPTERS.flatMap((c) => c.topics).map((t) => t.id).filter((id) => !covered.has(id))).toEqual([]);
   });
 });
 

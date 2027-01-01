@@ -10,9 +10,9 @@
 import { computeDerived } from '../engine/computeDerived.js';
 
 /**
- * @param {object} ui - needs `_calcModifier(score)` to mirror the
+ * @param {any} ui - needs `_calcModifier(score)` to mirror the
  *   ruleset's "mod from score" formula. ui already exposes this.
- * @param {object} character
+ * @param {any} character
  * @param {{ key: string, attribute: string }} skillDef
  * @param {number} profBonus - proficiency bonus (precomputed)
  */

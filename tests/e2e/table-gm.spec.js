@@ -1,7 +1,7 @@
 /** The GM's side of the Table look: putting a map away, looking alone, dragging onto the map, fog and axe. */
 import { test, expect, seedPage, waitForVttReady } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 const PLAYER = '@playwright-two:fake.matrix.test';
@@ -38,7 +38,7 @@ const OPEN_MAP = { targetPosition: { x: 660, y: 420 } };
 const roomMap = (page) => page.evaluate(() => window.matrixVTTClient.state.settings.active_map_id);
 
 async function blockingViolations(page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze();
+  const { violations } = await new AxeBuilder({ page }).options(A11Y_OPTIONS).analyze();
   return violations.filter((v) => BLOCKING.has(v.impact))
     .map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`);
 }

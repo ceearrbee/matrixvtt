@@ -84,8 +84,13 @@ export const GM_CHAPTERS = [
         show: AT.TOOLS, waits: NO_MAP,
       },
       {
-        id: 'walls', title: 'Walls and doors', words: 'sight block open close',
+        id: 'walls', title: 'Walls', words: 'sight block',
         text: ['Press Walls in the map tools, then drag, or tap both ends.', 'Walls block sight and tokens.', 'Press a wall with the tool in hand to open it for sight, but not for tokens.'],
+        show: AT.TOOLS, waits: NO_MAP,
+      },
+      {
+        id: 'doors', title: 'Doors', words: 'wall open close secret hide portal',
+        text: ['With Walls in hand, pick Door at the top of the map, then drag along a wall.', 'Press a door to open or close it. A press by a player asks you.', 'Right-click it, or press and hold, to hide it from players or remove it.'],
         show: AT.TOOLS, waits: NO_MAP,
       },
       {
@@ -95,7 +100,17 @@ export const GM_CHAPTERS = [
       },
       {
         id: 'pins', title: 'Pins and travel', words: 'note marker door stairs party move',
-        text: ['Press Pins in the map tools, then press the map.', 'A pin can hold a note or lead to a pin on another map.', 'Right-click such a pin, or press and hold, to move the party through.'],
+        text: ['Press Pins in the map tools, then press the map.', 'A pin can hold a note or lead to a pin on another map.', 'Press such a pin to move the party through. A press by a player asks you.'],
+        show: AT.TOOLS, waits: NO_MAP,
+      },
+      {
+        id: 'bring-everyone', title: 'Bring everyone to a spot', words: 'focus view camera follow look here',
+        text: ['Right-click the map, or press and hold. Pick Bring Everyone Here.', 'The map of every player moves to that spot, and a ring marks it.'],
+        show: AT.MAP, waits: NO_MAP,
+      },
+      {
+        id: 'connected-maps', title: 'Connect two maps', words: 'neighbour beside link next side',
+        text: ['Right-click the map, or press and hold. Pick Connect a map.', 'Press the other map to look at it, put it down or move the party there.', 'Edit its pin to let players see it too, or to draw a trail between the two.'],
         show: AT.TOOLS, waits: NO_MAP,
       },
       {
@@ -158,8 +173,11 @@ export const GM_CHAPTERS = [
         show: AT.PLATE,
       },
       {
-        id: 'weather', title: 'Time of day and weather', words: 'environment night rain',
-        text: ['Open GM tools in the menu, then Environment.', 'Pick a time and the weather.'],
+        id: 'weather', title: 'Time of day and weather', words: 'environment night rain snow fog storm',
+        text: [
+          'Open GM tools in the menu, then Environment.', 'Pick a time and the weather.',
+          'Rain, snow and fog move over the map. A map with its own Lighting shows neither.',
+        ],
         show: AT.PLATE,
       },
       {

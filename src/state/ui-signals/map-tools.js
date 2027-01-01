@@ -46,6 +46,19 @@ export const oneShotMapModeSignal = signal(null);
  */
 export const gridCalibrationSignal = signal(null);
 
+/** The wall tool draws doors. Off again once the tool is put away. */
+export const drawsDoorsSignal = signal(false);
+
+/**
+ * What players ask this GM for, oldest first and one for each person: to
+ * go through a pin or to open a door.
+ * @type {import('@preact/signals').Signal<{ userId: string, kind: string, targetId: string }[]>}
+ */
+export const asksSignal = signal([]);
+
+/** A measured line that taps drew still lies on the map. */
+export const measuredSignal = signal(false);
+
 /** Fog brush width in squares. */
 export const fogBrushSizeSignal = signal(2);
 

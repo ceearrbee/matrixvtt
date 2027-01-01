@@ -31,7 +31,7 @@ function authorOf(sender) {
  * `emptyText` marks a thread whose root may be missing from the log: the
  * sender of a page's comment anchor never gets it back as a log row.
  *
- * @param {{ ui: object, rootEventId: string, emptyText?: string }} props
+ * @param {{ ui: any, rootEventId: string, emptyText?: string }} props
  */
 export function ThreadView({ ui, rootEventId, emptyText }) {
   logVersionSignal.value;

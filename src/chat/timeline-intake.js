@@ -7,12 +7,15 @@
 import { EVENT_TYPES, VTT_EVENTS, VTT_ACTION_FIELD, ACTION_TYPES, STALE_ACTION_MS } from '../utils/constants.js';
 import { parseVttAction } from '../utils/schemas/vtt-action.js';
 import { reactionsSignal } from '../state/signals.js';
+import { isGmLevel } from '../state/reader.js';
 import { showRemoteMeasure } from '../map/shared-measure.js';
+import { receiveAsk } from '../map/actions/ask-gm.js';
 
 export async function handleTimelineEvent(chat, event) {
   if (event.type === EVENT_TYPES.REACTION) return _handleReaction(chat, event);
   if (event.type === EVENT_TYPES.PING) return _handlePing(chat, event);
   if (event.type === EVENT_TYPES.MEASURE) return _handleMeasure(chat, event);
+  if (event.type === EVENT_TYPES.ASK) return event._historical ? undefined : receiveAsk(chat.state, event.sender, event.content);
   if (event.type === EVENT_TYPES.DAMAGE_EVENT) return _handleDamage(chat, event);
   if (event.type === EVENT_TYPES.ROOM_MESSAGE) return _handleRoomMessage(chat, event);
   if (event.type === EVENT_TYPES.ACTION_EVENT) return _handleActionEvent(chat, event);
@@ -76,6 +79,8 @@ function _handlePing(chat, event) {
   const y = (c.y_frac / 10000) * (map.height_cells * map.cell_px);
   const safeColor = typeof c.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c.color) ? c.color : undefined;
   mr.addPing(x, y, safeColor);
+  // A GM can bring everyone here. A view that moved during a drag would shift the token.
+  if (c.focus === true && !event._historical && !mr.isDragging && isGmLevel(chat.state.powerLevels, event.sender)) mr.glideTo(x, y);
 }
 
 function _handleMeasure(chat, event) {

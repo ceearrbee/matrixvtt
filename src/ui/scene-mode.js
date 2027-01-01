@@ -81,7 +81,7 @@ export function restoreActiveScene(roomId) {
 
 /**
  * Post a scene-root event and set it as the active scene.
- * @param {object} ui
+ * @param {any} ui
  * @param {string} title
  * @param {string} openingPost markdown
  * @returns {Promise<{ eventId: string, title: string } | null>}
@@ -165,7 +165,7 @@ export function leaveScene(ui) {
  * the given root, and persists the choice across reloads via
  * sessionStorage. Use this from the Scenes forum's "Enter" button.
  *
- * @param {object} ui
+ * @param {any} ui
  * @param {string} eventId  Scene-root event id (must exist in the room).
  * @param {string} title    Display title for the chat banner.
  */

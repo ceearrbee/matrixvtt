@@ -22,10 +22,12 @@ import { AuraListEditor, initialAuras } from './token-form/AuraListEditor.jsx';
 import {
   TOKEN_FIELDS, tokenFormSchema, positionBounds, buildTokenData, initialFacingDeg,
 } from './token-form/token-form-data.js';
+import { heightOf } from '../utils/token-height.js';
 import { rowKey } from '../utils/row-key.js';
 import { rulesetTracksHP, rulesetHasFormField } from './entity-form/system-fields.js';
 import { getCombatSettings } from '../utils/combat-settings.js';
 import { getActiveMap } from '../state/reader.js';
+import { sightRules } from '../state/rulesets.js';
 import { uploadImage } from './maps/upload-map-image.js';
 
 const input = (type, extra) => (attrs) => h('input', { type, ...attrs, ...extra });
@@ -47,6 +49,7 @@ function TokenForm({ ui, token, onClose }) {
   const isEdit = !!token;
   const systemConfig = ui.state.settings?.systemConfig;
   const show = { hp: rulesetTracksHP(systemConfig), ac: rulesetHasFormField(systemConfig, 'ac') };
+  const { darkLabel } = sightRules(systemConfig);
   const bounds = positionBounds(getActiveMap(ui.state));
   const defaultSight = getCombatSettings().default_vision_radius;
   const [color, setColor] = useState(token?.color ?? TOKEN_SWATCHES[0]);
@@ -95,7 +98,7 @@ function TokenForm({ ui, token, onClose }) {
   };
 
   const { onSubmit, busy } = useFormSubmit({
-    formRef, fields: sheet ? {} : TOKEN_FIELDS, schema: sheet ? v.object({}) : tokenFormSchema(bounds), save, onClose,
+    formRef, fields: sheet ? {} : TOKEN_FIELDS, schema: sheet ? v.object({}) : tokenFormSchema(bounds, darkLabel), save, onClose,
     action: isEdit ? 'save the token' : 'add the token',
   });
 
@@ -138,6 +141,8 @@ function TokenForm({ ui, token, onClose }) {
         }, [
           [DISPOSITIONS.NEUTRAL, 'Neutral'], [DISPOSITIONS.FRIENDLY, 'Friendly (ally)'], [DISPOSITIONS.HOSTILE, 'Hostile (enemy)'],
         ])),
+        h(Field, { id: 'token-height', label: 'Height above ground (ft)', help: 'A minus is below ground.' },
+          input('number', { step: 1, defaultValue: String(heightOf(token)) })),
         h(PortraitUploader, { ui, portraitUrl, setPortraitUrl, uploading, onPortraitFile }),
       ]),
       !sheet && (show.hp || show.ac) && h(Section, { title: 'Stats' }, h('div', { class: 'form-row' }, [
@@ -162,10 +167,17 @@ function TokenForm({ ui, token, onClose }) {
           h(Field, { id: 'token-facing', label: 'Facing (degrees)', help: 'Blank means no facing.' },
             input('number', { min: 0, max: 359, step: 1, defaultValue: initialFacingDeg(token) })),
         ]),
+        h('div', { class: 'form-group' }, [
+          h('label', { class: 'form-check-row' }, [
+            h('input', { type: 'checkbox', id: 'token-turn-picture', defaultChecked: token?.turn_picture === true, 'aria-describedby': 'token-turn-picture-help' }),
+            'Turn the picture the way it faces',
+          ]),
+          h('p', { id: 'token-turn-picture-help', class: 'form-hint' }, 'For a picture drawn from above. Its bottom edge goes first.'),
+        ]),
         h('div', { class: 'form-row' }, [
           h(Field, { id: 'token-vision', label: 'Sight radius', help: 'How far it sees in light. Opens fog as it moves.' },
             input('number', { min: 0, defaultValue: String(isEdit ? (token.vision_radius ?? 0) : defaultSight) })),
-          h(Field, { id: 'token-darkvision', label: 'Darkvision radius', help: 'How far it sees without light.' },
+          h(Field, { id: 'token-darkvision', label: `${darkLabel} radius`, help: 'How far it sees without light.' },
             input('number', { min: 0, defaultValue: String(token?.darkvision_radius ?? 0) })),
         ]),
         h(AuraListEditor, { auras: auras.rows, addAura: auras.add, removeAura: auras.remove, updateAura: auras.update }),

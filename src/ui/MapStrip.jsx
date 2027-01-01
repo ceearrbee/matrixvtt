@@ -18,6 +18,8 @@ import { MapPreviewBanner } from './MapPreviewBanner.jsx';
 import { OneShotModeBanner } from './OneShotModeBanner.jsx';
 import { GridCalibrationBanner } from './GridCalibrationBanner.jsx';
 import { ToolHint } from './ToolHint.jsx';
+import { MeasureBanner } from './MeasureBanner.jsx';
+import { WallKindBanner } from './WallKindBanner.jsx';
 
 function MapEmptyPlaceholder({ ui }) {
   const isGM = ui.state?.isGM?.() === true;
@@ -81,6 +83,8 @@ export function MapStrip({ ui, bare = false }) {
     h(MapPreviewBanner, { key: 'preview', ui }),
     h(OneShotModeBanner, { key: 'one-shot', ui }),
     h(GridCalibrationBanner, { key: 'calibration', ui }),
+    h(MeasureBanner, { key: 'measure', ui }),
+    isGM && h(WallKindBanner, { key: 'wall-kinds' }),
     h(ToolHint, { key: 'tool-hint', ui }),
     showTokenHint && h('div', { key: 'token-hint', class: 'map-hint', role: 'status' }, [
       h('span', null, isCoarsePointer()

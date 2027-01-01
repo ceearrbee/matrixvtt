@@ -1,7 +1,7 @@
 /**
  * Konva fog + vision mask layer.
  *
- * Two shapes stacked, vision first so its eraser never reaches the fog:
+ * Four shapes stacked, vision first so its eraser never reaches the fog:
  *
  *   1. Fog-of-war mask - a single Konva.Shape that fills the map rect
  *      and cuts holes for revealed cells via an evenodd sub-path (the
@@ -10,8 +10,10 @@
  *   2. Vision mask - non-GM-only darkness plus an optional darkvision
  *      annulus, both clipped by sight-blocking walls via shadow quads
  *      (one clip per wall, so overlapping shadows cannot cancel).
+ *   3. Holes for the doors a player has found.
+ *   4. The worn rim of the paper, in a look that has one.
  *
- * Both shapes use `sceneFunc` + the underlying Canvas2D context so the
+ * The first two use `sceneFunc` + the underlying Canvas2D context so the
  * path logic from the legacy renderer translates verbatim.
  */
 
@@ -27,11 +29,15 @@ import { ENTITY_TYPES, UI_MODES } from '../../utils/constants.js';
 import { isGmLevel, isOwnedByPlayer } from '../../state/reader.js';
 import { lightsAsVisionOrigins } from '../vision-light.js';
 import { parseRevealedCells, createRevealedCellsCache } from '../fog-cells.js';
+import { sightRules } from '../../state/rulesets.js';
 import { drawsGmView } from '../view-as-player.js';
+import { uncoverDoors } from './door-leaf.js';
+import { paintActiveSheet } from './map-edge.js';
 
 const SHADOW_EXTEND = 10000;
 const DARKNESS_FILL = 'rgba(0, 0, 0, 0.85)';
-const DARKVISION_TINT = 'rgba(70, 110, 160, 0.45)';
+const SOLID = 'rgba(0, 0, 0, 1)';
+const darkvisionTint = (alpha) => `rgba(70, 110, 160, ${alpha})`;
 
 export function createFogLayer(stage, mr) {
   const layer = new Konva.Layer({ listening: false });
@@ -53,6 +59,22 @@ export function createFogLayer(stage, mr) {
     sceneFunc: (context) => paintFog(context._context, mr, getRevealedCells),
   });
   layer.add(fogShape);
+
+  layer.add(new Konva.Shape({ name: 'doors', listening: false, sceneFunc: (context) => uncoverDoors(context._context, mr) }));
+
+  // The worn rim of the sheet lies over fog and darkness too. Painted only where
+  // they are, it leaves tokens in the outer squares clear and fog as dense as it was.
+  layer.add(new Konva.Shape({
+    name: 'rim',
+    listening: false,
+    sceneFunc: (context) => {
+      const ctx = context._context;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-atop';
+      paintActiveSheet(ctx, mr);
+      ctx.restore();
+    },
+  }));
 
   function sync() {
     const activeId = activeMapIdSignal.value;
@@ -149,20 +171,34 @@ export function paintVision(ctx, mr) {
   const w = wc * px;
   const h = hc * px;
 
+  const { brightShare, darkTint } = sightRules(mr.state.settings?.systemConfig);
+
   ctx.fillStyle = DARKNESS_FILL;
   ctx.fillRect(0, 0, w, h);
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
   for (const o of origins) {
+    ctx.fillStyle = eraserFor(ctx, o, brightShare);
     paintSeenRegion(ctx, o, Math.max(o.bright, o.dark), 0, walls, w, h);
   }
+  ctx.fillStyle = SOLID;
   for (const [c, r] of parseRevealedCells(ownCells(mr))) ctx.fillRect(c * px, r * px, px, px);
   ctx.restore();
 
   const darkvision = origins.filter((o) => o.dark > o.bright);
   if (darkvision.length === 0) return;
-  ctx.fillStyle = DARKVISION_TINT;
+  ctx.fillStyle = darkvisionTint(darkTint);
   for (const o of darkvision) paintSeenRegion(ctx, o, o.dark, o.bright, walls, w, h);
+}
+
+// The outer part of a light is dim: it lets less and less through up to the same
+// radius. Sight in the dark reads dim light as bright, so it has no such edge.
+function eraserFor(ctx, { x, y, bright, dark }, brightShare) {
+  if (brightShare >= 1 || dark > bright) return SOLID;
+  const edge = ctx.createRadialGradient(x, y, bright * brightShare, x, y, bright);
+  edge.addColorStop(0, SOLID);
+  edge.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  return edge;
 }
 
 // Fill the ring between `inner` and `outer` that the origin can see.

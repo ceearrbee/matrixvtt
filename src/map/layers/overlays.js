@@ -170,43 +170,55 @@ export function paintDragGhost(ctx, mr) {
 }
 
 function paintMeasure(ctx, mr) {
-  if (mr._measureStart && mr._measureEnd) paintMeasureLine(ctx, mr, mr._measureStart, mr._measureEnd);
-  for (const { start, end } of mr._remoteMeasures.values()) paintMeasureLine(ctx, mr, start, end);
+  if (mr._measureStart && mr._measureEnd) paintMeasureLine(ctx, mr, mr._measureStart, mr._measureEnd, mr._measureCorners);
+  for (const { start, end, corners } of mr._remoteMeasures.values()) paintMeasureLine(ctx, mr, start, end, corners);
 }
 
-export function paintMeasureLine(ctx, mr, start, end) {
+/** One leg between every two places, and the length of them all on the last one. */
+export function paintMeasureLine(ctx, mr, start, end, corners = []) {
   const map = mr.state?.map;
   const cellPx = map?.cell_px || 40;
-  const cells = measureDistanceCells(start, end, { gridType: gridTypeOf(mr.state), cellPx });
+  const gridType = gridTypeOf(mr.state);
+  const starts = [start, ...corners];
+  const legs = starts.map((from, i) => ({ from, to: starts[i + 1] ?? end }));
+  const cells = legs.reduce((sum, { from, to }) => sum + measureDistanceCells(from, to, { gridType, cellPx }), 0);
   const label = `${Math.round(cells * (map?.cell_feet || CELL_FEET))} ft`;
-  if (mr._colors?.rulerBg) paintRuler(ctx, mr, { start, end, label, cellPx });
-  else paintPlainMeasure(ctx, { start, end, label });
+  const { from, to } = legs[legs.length - 1];
+  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  if (mr._colors?.rulerBg) {
+    for (const leg of legs) paintRulerLeg(ctx, mr.zoom || 1, leg, cellPx);
+    paintRulerLabel(ctx, mr, middle, label);
+  } else {
+    for (const leg of legs) paintPlainLeg(ctx, leg);
+    paintPlainLabel(ctx, middle, label);
+  }
 }
 
-function paintPlainMeasure(ctx, { start, end, label }) {
+function paintPlainLeg(ctx, { from, to }) {
   ctx.strokeStyle = MAP_COLORS.MEASURE_LINE;
   ctx.setLineDash([6, 3]);
   ctx.beginPath();
-  ctx.moveTo(start.x, start.y);
-  ctx.lineTo(end.x, end.y);
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+function paintPlainLabel(ctx, { x, y }, label) {
   ctx.fillStyle = 'white';
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(label, (start.x + end.x) / 2, (start.y + end.y) / 2 - 5);
+  ctx.fillText(label, x, y - 5);
 }
 
-/** A line with a tick at every cell and the distance on a small plate. Sizes are screen pixels. */
-function paintRuler(ctx, mr, { start, end, label, cellPx }) {
-  const { rulerBg, rulerBorder, rulerText, labelFont } = mr._colors;
-  const zoom = mr.zoom || 1;
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
+/** A line with a tick at every cell. Sizes are screen pixels. */
+function paintRulerLeg(ctx, zoom, { from, to }, cellPx) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
   const length = Math.hypot(dx, dy);
   const crossMark = (at, halfWidth) => {
-    const x = start.x + (dx * at) / length;
-    const y = start.y + (dy * at) / length;
+    const x = from.x + (dx * at) / length;
+    const y = from.y + (dy * at) / length;
     const nx = (-dy / length) * (halfWidth / zoom);
     const ny = (dx / length) * (halfWidth / zoom);
     ctx.moveTo(x - nx, y - ny);
@@ -218,8 +230,8 @@ function paintRuler(ctx, mr, { start, end, label, cellPx }) {
   ctx.lineWidth = 2 / zoom;
   ctx.setLineDash([6 / zoom, 3 / zoom]);
   ctx.beginPath();
-  ctx.moveTo(start.x, start.y);
-  ctx.lineTo(end.x, end.y);
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
   ctx.stroke();
   ctx.setLineDash([]);
   if (length > 0) {
@@ -229,13 +241,19 @@ function paintRuler(ctx, mr, { start, end, label, cellPx }) {
     crossMark(length, 6);
     ctx.stroke();
   }
+  ctx.restore();
+}
 
+/** The distance on a small plate. Sizes are screen pixels. */
+function paintRulerLabel(ctx, mr, { x, y: middleY }, label) {
+  const { rulerBg, rulerBorder, rulerText, labelFont } = mr._colors;
+  const zoom = mr.zoom || 1;
   const fontSize = 12 / zoom;
+  ctx.save();
   ctx.font = `600 ${fontSize}px ${labelFont}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const x = (start.x + end.x) / 2;
-  const y = (start.y + end.y) / 2 - 14 / zoom;
+  const y = middleY - 14 / zoom;
   const width = ctx.measureText(label).width + 12 / zoom;
   const height = fontSize + 6 / zoom;
   ctx.fillStyle = rulerBg;

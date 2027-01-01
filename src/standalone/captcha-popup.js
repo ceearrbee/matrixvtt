@@ -46,7 +46,7 @@ export function waitForCaptcha({ homeserver, session, win = window }) {
       if (event.origin !== origin || event.data !== 'authDone') return;
       finish(() => {
         popup.close();
-        resolve();
+        resolve(undefined);
       });
     }
 

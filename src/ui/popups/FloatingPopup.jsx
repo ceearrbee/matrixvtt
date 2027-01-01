@@ -111,6 +111,13 @@ export function FloatingPopup({ open, name, title, onClose, pinned = false, onTo
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onOutside);
+    };
+  }, [open, pinned, onClose]);
+
+  // useEffect cleanup waits for the next paint and could take the focus back late.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    return () => {
       const prev = previouslyFocusedRef.current;
       if (prev && typeof prev.focus === 'function') {
         try { prev.focus(); } catch { /* element gone; ignore */ }

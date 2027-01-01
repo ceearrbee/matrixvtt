@@ -110,6 +110,23 @@ export async function tapCell(page, col, row) {
   await page.mouse.click(...await cellAt(page, col, row));
 }
 
+/** Panels that fold and maps that slide move the view. It is still once its place stays the same for 150 ms. */
+export const viewIsStill = (page) => page.evaluate(async () => {
+  const { mapRenderer: mr } = window.matrixVTTClient.ui;
+  const place = () => [mr.panX, mr.panY, mr.zoom].join();
+  for (let last = null; last !== place();) {
+    last = place();
+    await new Promise((done) => { setTimeout(done, 150); });
+  }
+});
+
+/** The GM's answer to what a player asks for: `region` is Door or Travel. */
+export async function answer(gm, region, reply) {
+  const question = gm.getByRole('region', { name: region, exact: true });
+  await question.getByRole('button', { name: reply, exact: true }).click();
+  await expect(question).toHaveCount(0);
+}
+
 export async function dragCells(page, from, to) {
   await page.mouse.move(...await cellAt(page, ...from));
   await page.mouse.down();

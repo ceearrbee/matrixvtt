@@ -15,7 +15,7 @@
 import { arrivalCells } from './pin-travel.js';
 
 /**
- * @param {object} state - StateManager
+ * @param {any} state - StateManager
  * @param {string[]} tokenIds
  * @param {{col: number, row: number}} [origin] - where to cluster them;
  *   defaults to the middle of the map

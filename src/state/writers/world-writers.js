@@ -15,6 +15,7 @@ import { writeFog, addFogCells, deleteFog } from '../fog-store.js';
 import { syncHPFromToken } from '../hp-sync.js';
 import { syncHarmFromToken } from '../harm-sync.js';
 import { logger } from '../../utils/logger.js';
+import { aroundDoor, doorSlack } from '../../map/doors.js';
 import { setPreviewMap } from '../map-preview.js';
 import { FOG_MODES, FOG_START } from '../../utils/ui-constants.js';
 
@@ -160,6 +161,27 @@ export async function addWall(sm, wall) {
   if (!wall?.id) throw new Error('Wall must have id');
   const next = _validateWritePayload(sm, wall, validateWall, 'wall');
   sm.yjs.wallsMap.set(next.id, next);
+}
+
+/** Puts a door in place. Walls and doors in line with it give way, or it would open onto a wall. */
+export async function addDoor(sm, door) {
+  requireGM(sm, 'add a door');
+  const next = _validateWritePayload(sm, door, validateWall, 'wall');
+  const slack = doorSlack(sm.maps.get(next.map_id));
+  const { wallsMap, doc } = sm.yjs;
+  doc.transact(() => {
+    for (const [id, wall] of [...wallsMap.entries()]) {
+      if (wall.map_id !== next.map_id) continue;
+      const left = aroundDoor(wall, next, slack);
+      if (left[0] === wall) continue;
+      wallsMap.delete(id);
+      left.forEach((piece, i) => {
+        const pieceId = i === 0 ? id : `${id}-${next.id}`;
+        wallsMap.set(pieceId, { ...piece, id: pieceId });
+      });
+    }
+    wallsMap.set(next.id, next);
+  });
 }
 
 export async function updateWall(sm, id, patch) {

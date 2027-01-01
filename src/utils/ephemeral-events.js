@@ -1,5 +1,5 @@
 /**
- * Ping and measure are short-lived, so they ride to-device messages to the
+ * Ping, measure and a player's ask are short-lived, so they ride to-device messages to the
  * joined members instead of the room timeline, which keeps them out of room
  * history. A bridge that cannot send to-device falls back to the timeline.
  */
@@ -9,7 +9,7 @@ import { isRateLimitError } from './matrixRetry.js';
 import { logger } from './logger.js';
 import { v } from './schemas/helpers.js';
 
-export const EPHEMERAL_TYPES = Object.freeze([EVENT_TYPES.PING, EVENT_TYPES.MEASURE]);
+export const EPHEMERAL_TYPES = Object.freeze([EVENT_TYPES.PING, EVENT_TYPES.MEASURE, EVENT_TYPES.ASK]);
 
 // One retry: a measure line is replaced by the next one, so a long backoff only delivers stale data.
 export const EPHEMERAL_RETRY = Object.freeze({ maxAttempts: 2 });
@@ -42,7 +42,7 @@ export function toSdkContentMap(userIds, content) {
 }
 
 /**
- * The timeline-event detail for a to-device ping or measure, or null when
+ * The timeline-event detail for a to-device message, or null when
  * the event has the wrong shape, targets another room, or comes from
  * someone who is not a joined member.
  */

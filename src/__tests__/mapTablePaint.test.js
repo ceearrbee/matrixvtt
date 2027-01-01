@@ -1,4 +1,4 @@
-/** What a look can give the map: solid fog colour, a name outline and a board around the map. */
+/** What a look can give the map: solid fog colour, a name outline and the sheet the map is printed on. */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readThemeColors } from '../map/theme-colors.js';
 import { paintFog } from '../map/layers/fog.js';
@@ -6,18 +6,13 @@ import { paintMapEdge } from '../map/layers/map-edge.js';
 import { outlineName } from '../map/layers/token-group.js';
 
 const map = { width_cells: 4, height_cells: 2, cell_px: 40 };
-const BOARD = '/table/board.webp';
-const boardPicture = { complete: true, naturalWidth: 1080, naturalHeight: 1086 };
-const player = (colors, picture = boardPicture) => ({ zoom: 2, _colors: colors, _tokenImages: new Map([[BOARD, picture]]), state: { isGM: () => false, map, fog: { mode: 'hidden', revealed: [] } } });
+const player = (colors) => ({ zoom: 2, _colors: colors, state: { isGM: () => false, map, fog: { mode: 'hidden', revealed: [] } } });
 
 function recorder() {
   const rects = [];
   const strokeRects = [];
-  const pieces = [];
   return {
     rects,
-    pieces,
-    drawImage(_image, ...r) { pieces.push(r); },
     strokeRects,
     fillStyle: '',
     strokeStyle: '',
@@ -36,12 +31,12 @@ afterEach(() => vi.restoreAllMocks());
 describe('map colours of a look', () => {
   it('keeps black fog, plain names and no edge when the look sets nothing', () => {
     vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue(/** @type {any} */ ({ getPropertyValue: () => '' }));
-    expect(readThemeColors()).toMatchObject({ fog: 'rgba(0, 0, 0, 1)', labelOutline: '', mapBoard: '', tokenImage: '', tokenRim: '' });
+    expect(readThemeColors()).toMatchObject({ fog: 'rgba(0, 0, 0, 1)', labelOutline: '', mapSheet: '', tokenImage: '', tokenRim: '' });
   });
 
   it.each(['url("/a/b.webp")', 'url(/a/b.webp)'])('reads the address of a picture from %s', (value) => {
-    vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue(/** @type {any} */ ({ getPropertyValue: (name) => (name === '--table-map-board-image' ? value : 'none') }));
-    expect(readThemeColors()).toMatchObject({ mapBoard: '/a/b.webp', tokenImage: '' });
+    vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue(/** @type {any} */ ({ getPropertyValue: (name) => (name === '--table-token-image' ? value : 'none') }));
+    expect(readThemeColors()).toMatchObject({ tokenImage: '/a/b.webp' });
   });
 
   it('paints player fog in the colour of the look', () => {
@@ -50,27 +45,25 @@ describe('map colours of a look', () => {
     expect(ctx.fillStyle).toBe('#2b2d2f');
   });
 
-  it('lays a board around the map in eight pieces that leave the map free', () => {
-    const ctx = recorder();
-    paintMapEdge(ctx, player({ mapBoard: BOARD }));
-    expect(ctx.pieces).toHaveLength(8);
-    for (const [, , , , x, y, w, h] of ctx.pieces) expect(x + w <= 0 || y + h <= 0 || x >= 160 || y >= 80).toBe(true);
-  });
-
-  it('keeps the board equally wide on the screen at every zoom', () => {
-    const left = (zoom) => {
-      const ctx = recorder();
-      paintMapEdge(ctx, { ...player({ mapBoard: BOARD }), zoom });
-      return -Math.min(...ctx.pieces.map((p) => p[4])) * zoom;
+  it('reads the paper of a sheet only as a plain colour', () => {
+    const sheetOf = (value) => {
+      vi.spyOn(globalThis, 'getComputedStyle').mockReturnValue(/** @type {any} */ ({ getPropertyValue: (name) => (name === '--table-map-sheet' ? value : '') }));
+      return readThemeColors().mapSheet;
     };
-    expect(left(0.5)).toBeCloseTo(left(3));
+    expect([sheetOf(' #ecebe7'), sheetOf('none')]).toEqual(['#ecebe7', '']);
   });
 
-  it.each([['a look without a board', ''], ['a board that is loading', BOARD]])('paints no board for %s', (_when, mapBoard) => {
+  it('lays the worn sheet over the map and past its edges, in place of a border', async () => {
+    const paper = { paperSheet: vi.fn(() => 'sheet'), drawSheet: vi.fn() };
+    vi.doMock('../map/paper-sheet.js', () => paper);
+    const mr = { ...player({ mapSheet: '#ecebe7', edgeBorder: 'grey' }), stage: {}, render: vi.fn() };
     const ctx = recorder();
-    paintMapEdge(ctx, player({ mapBoard }, { complete: false, naturalWidth: 0 }));
-    expect(ctx.pieces).toEqual([]);
+    paintMapEdge(ctx, mr);
+    await vi.waitFor(() => expect(mr.render).toHaveBeenCalledOnce());
+    paintMapEdge(ctx, mr);
+    expect(paper.drawSheet).toHaveBeenCalledExactlyOnceWith(ctx, 'sheet', 4, 2, 40);
     expect(ctx.strokeRects).toEqual([]);
+    vi.doUnmock('../map/paper-sheet.js');
   });
 
   it('paints a crisp map perimeter border when edgeBorder is set', () => {

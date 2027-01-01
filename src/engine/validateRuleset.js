@@ -34,6 +34,26 @@ const HARM_TYPES = new Set(['pool', 'tracks', 'stress', 'wounds']);
  */
 export const CURRENT_SPEC_VERSION = '1.0';
 
+const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+// vision: the bright share of a light's radius, and the name and tint of sight in the dark.
+function validateVision(vision, errors) {
+  if (!isObject(vision)) return void errors.push('vision must be an object');
+  const checkShare = (value, field) => {
+    if (value !== undefined && !(value >= 0 && value <= 1 && typeof value === 'number')) {
+      errors.push(`${field} must be a number from 0 to 1`);
+    }
+  };
+  checkShare(vision.bright_share, 'vision.bright_share');
+  const { darkvision } = vision;
+  if (darkvision === undefined) return;
+  if (!isObject(darkvision)) return void errors.push('vision.darkvision must be an object');
+  checkShare(darkvision.tint, 'vision.darkvision.tint');
+  if (darkvision.label !== undefined && (typeof darkvision.label !== 'string' || !darkvision.label)) {
+    errors.push('vision.darkvision.label must be a non-empty string');
+  }
+}
+
 export function validateRuleset(rs) {
   const errors = [];
   const warnings = [];
@@ -113,6 +133,8 @@ export function validateRuleset(rs) {
   if (rs.rest_label !== undefined && (typeof rs.rest_label !== 'string' || rs.rest_label.length === 0)) {
     errors.push('rest_label must be a non-empty string');
   }
+
+  if (rs.vision !== undefined) validateVision(rs.vision, errors);
 
   // Optional: section/overlay blocks. Every entry needs a kind; an
   // unknown kind is skipped at render time, but a missing kind is an

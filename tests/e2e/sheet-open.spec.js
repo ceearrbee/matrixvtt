@@ -10,7 +10,7 @@
  */
 import { test, expect, openSheetRail } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
@@ -44,7 +44,7 @@ test.describe('character sheet open flow', () => {
     await expect(page.locator('.char-sheet[data-entity-id="chr-aria"]')).toBeVisible({ timeout: 5_000 });
     const results = await new AxeBuilder({ page })
       .include('.char-sheet')
-      .withTags(A11Y_TAGS)
+      .options(A11Y_OPTIONS)
       .analyze();
     const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));
     expect(

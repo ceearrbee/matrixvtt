@@ -61,6 +61,8 @@ export const MAP_COLORS = Object.freeze({
   MEASURE_LINE: '#f7c948',
   LIGHT_DEFAULT: '#ffe8a8',
   LOOT_TOKEN: '#a98b5d',
+  DOOR: '#c08a4c',
+  DOOR_EDGE: '#2a1c12',
 });
 
 // The pens of the Table look's tray. They match the counters in its picture.

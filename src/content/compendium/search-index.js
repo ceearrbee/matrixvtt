@@ -6,8 +6,8 @@
  */
 
 /**
- * @param {object[]} entries
- * @param {{ facetKey?: (entry: object) => unknown }} [options]
+ * @param {any[]} entries
+ * @param {{ facetKey?: (entry: any) => unknown }} [options]
  */
 export function buildSearchIndex(entries, { facetKey } = {}) {
   const named = entries.map((entry) => ({ entry, lowerName: (entry.name ?? '').toLowerCase() }));

@@ -7,6 +7,13 @@
 import { ptSegDistSq } from '../utils/geometry.js';
 import { cellToPixel } from '../utils/grid-coords.js';
 
+/** A tool acts on the open map only, whatever other maps the room holds. */
+export function onOpenMap(mr, collection) {
+  if (!collection) return collection;
+  const mapId = mr.state.activeMapId;
+  return new Map([...collection].filter(([, item]) => item?.map_id === mapId));
+}
+
 export function tokenAt({ tokens, map, gridType, x, y, getRadius, skip = null }) {
   const px = map?.cell_px || 40;
   for (const [id, t] of tokens) {

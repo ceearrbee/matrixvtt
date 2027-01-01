@@ -55,7 +55,7 @@ export const TOOLS = [
 
 // GM-only tools appended after the base list when the viewer is a GM.
 export const GM_TOOLS = [
-  ['wall', '', 'Draw sight-blocking wall (W)', 'Wall tool (W)', 'Wall tool'],
+  ['wall', '', 'Draw walls and doors (W)', 'Wall tool (W)', 'Wall tool'],
   ['light', '', 'Place a light source (O)', 'Light tool (O)', 'Light tool'],
   ['pin', '', 'Drop a map pin, then click the map (I)', 'Pin tool (I)', 'Pin tool'],
   ['connect', '', 'Draw a path between two pins (J)', 'Connect pins tool (J)', 'Connect pins tool'],

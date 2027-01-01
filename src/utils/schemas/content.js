@@ -140,7 +140,7 @@ export function validateWall(content) {
   if (!p2 || !Number.isFinite(p2.x) || !Number.isFinite(p2.y)) {
     failValidation('Wall must have p2 {x, y}');
   }
-  for (const k of ['blocks_sight', 'blocks_movement', 'is_portal', 'is_open']) {
+  for (const k of ['blocks_sight', 'blocks_movement', 'is_portal', 'is_open', 'players_see']) {
     if (content[k] !== undefined && typeof content[k] !== 'boolean') {
       failValidation(`Wall ${k} must be boolean`);
     }
@@ -196,6 +196,9 @@ export function validatePin(content) {
   if (content.target_pin_id !== undefined && content.target_pin_id !== null
       && typeof content.target_pin_id !== 'string') {
     failValidation('Pin target_pin_id must be a string');
+  }
+  for (const key of ['shows_map', 'shows_trail']) {
+    if (content[key] !== undefined && typeof content[key] !== 'boolean') failValidation(`Pin ${key} must be boolean`);
   }
   return true;
 }

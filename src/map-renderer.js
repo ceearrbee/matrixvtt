@@ -26,18 +26,21 @@ import { gridTypeOf } from './utils/grid-coords.js';
 import { playActionFloat } from './map/actions/action-float.js';
 import { setupPanZoom, zoomAround, ZOOM_STEP } from './map/input/pan-zoom.js';
 import { setupKeyboard } from './map/input/keyboard.js';
-import { selectedTokenIdsSignal, oneShotMapModeSignal, viewAsPlayerSignal } from './state/ui-signals.js';
+import { drawsDoorsSignal, selectedTokenIdsSignal, oneShotMapModeSignal, viewAsPlayerSignal } from './state/ui-signals.js';
 import {
   selectOne, selectMany, toggleInSelection, primaryOf,
 } from './map/token-selection.js';
 import { attachMapActions } from './map/map-actions-wiring.js';
 import { panToToken } from './map/layers/tokens.js';
 import { frameView } from './map/frame-token.js';
+import { centreOn, fadeIn, glideTo, placeBesideMap, slideFrom } from './map/view-slide.js';
+import { copiesOnShow } from './map/copies-on-show.js';
 import { getActiveCombatantRingAlpha } from './map/layers/token-group.js';
 import { prefersReducedMotion } from './utils/reduced-motion.js';
 import { FrameBatcher } from './state/YjsSignalBridge.js';
 import { DEFAULT_PING_COLOR, MAP_COLORS } from './utils/ui-constants.js';
 import { clearRemoteMeasures } from './map/shared-measure.js';
+import { clearMeasure } from './map/input/measure.js';
 import { sendEphemeralEvent } from './utils/ephemeral-events.js';
 import { syncActiveMapTool } from './map/tool-groups.js';
 
@@ -55,6 +58,8 @@ export class MapRenderer {
 
     /** @type {import('konva').default.Stage | null} */
     this.stage = null;
+    // The map window inside the stage. Set by resizeStage().
+    this.view = { x: 0, y: 0, width: 800, height: 600 };
     this.zoom = 1.0;
     this.panX = 0;
     this.panY = 0;
@@ -81,11 +86,12 @@ export class MapRenderer {
     /** @type {Map<string, HTMLImageElement>} */
     this._tokenImages = new Map();
 
-    // Auto-fit bookkeeping. `_lastFittedMapId` makes the fit effect
-    // re-run only when the active map id changes (not on every token
-    // move). `_userFramedViewport` flips true after any user pan / zoom
+    // Auto-fit bookkeeping. `_lastFitted*` make the fit effect
+    // re-run only when the active map or the maps beside it change (not on
+    // every token move). `_userFramedViewport` flips true after any user pan / zoom
     // so resize() preserves their framing instead of clobbering it.
     this._lastFittedMapId = null;
+    this._lastFittedCopies = '';
     this._userFramedViewport = false;
     /** @type {string | null} */
     this._framedToken = null;
@@ -152,11 +158,18 @@ export class MapRenderer {
     this._disposeFitEffect = effect(() => {
       const id = activeMapIdSignal.value;
       const maps = mapsSignal.value;
-      if (id && id !== this._lastFittedMapId && maps.get(id)) {
-        this._lastFittedMapId = id;
-        this._userFramedViewport = false;
-        frameView(this);
-      }
+      if (!id || !maps.get(id)) return;
+      const copies = copiesOnShow(this).map((c) => `${c.mapId}@${c.x},${c.y}`).join();
+      const isNewMap = id !== this._lastFittedMapId;
+      if (!isNewMap && copies === this._lastFittedCopies) return;
+      const lastMapId = this._lastFittedMapId;
+      const beside = isNewMap && lastMapId ? placeBesideMap(this, lastMapId) : null;
+      this._lastFittedMapId = id;
+      this._lastFittedCopies = copies;
+      if (isNewMap) this._userFramedViewport = false;
+      if (!this._userFramedViewport) frameView(this);
+      if (beside) slideFrom(this, beside);
+      else if (isNewMap && lastMapId) fadeIn(this);
     });
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -262,8 +275,9 @@ export class MapRenderer {
       if (this._fogBrush) cancelBrushStroke(this);
       strokeCancel();
       forgetFirstTap();
-      this._measureStart = this._measureEnd = null;
+      clearMeasure(this);
     }
+    if (name !== 'wall') drawsDoorsSignal.value = false;
     this.activeTool = name;
     this._connectFrom = null;
     syncActiveMapTool(name);
@@ -321,12 +335,19 @@ export class MapRenderer {
 
   panToToken(tokenId, options) { panToToken(this, tokenId, options); }
 
+  panTo(x, y) {
+    centreOn(this, x, y);
+    this.render();
+  }
+
+  glideTo(x, y) { glideTo(this, x, y); }
+
   zoomIn()  { this._zoomAroundCentre(ZOOM_STEP); }
   zoomOut() { this._zoomAroundCentre(1 / ZOOM_STEP); }
 
   _zoomAroundCentre(factor) {
     if (!this.stage) return;
-    zoomAround(this, this.stage.width() / 2, this.stage.height() / 2, factor);
+    zoomAround(this, this.view.width / 2, this.view.height / 2, factor);
   }
 
   /**
@@ -385,7 +406,7 @@ export class MapRenderer {
     playActionFloat(this, action);
   }
 
-  broadcastPing(x, y, color) {
+  broadcastPing(x, y, color, { focus = false } = {}) {
     const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_PING_COLOR;
     this.addPing(x, y, safeColor);
     const map = this.state.map;
@@ -393,7 +414,7 @@ export class MapRenderer {
     const x_frac = Math.round((x / (map.width_cells * map.cell_px)) * 10000);
     const y_frac = Math.round((y / (map.height_cells * map.cell_px)) * 10000);
     sendEphemeralEvent(this.state, EVENT_TYPES.PING, {
-      map_id: map.id, x_frac, y_frac, color: safeColor, ts: Date.now(),
+      map_id: map.id, x_frac, y_frac, color: safeColor, ts: Date.now(), ...(focus && { focus }),
     }).catch((err) => logger.warn('MapRenderer', 'broadcastPing send failed', err));
   }
 }

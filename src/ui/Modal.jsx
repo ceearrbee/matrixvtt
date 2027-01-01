@@ -8,7 +8,7 @@
  * call it.
  */
 import { h } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { FOCUSABLE, trapFocusIn } from './modal-focus.js';
 import { lockBodyScroll, unlockBodyScroll } from './modal-scroll-lock.js';
 import { openModal } from './modal-host.js';
@@ -70,7 +70,7 @@ export function Modal({
     close?.();
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     lockBodyScroll();
     const releaseTrap = trapFocusIn(dialog);

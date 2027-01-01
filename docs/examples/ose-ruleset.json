@@ -469,6 +469,12 @@
       "label": "Spells / Rods / Staves"
     }
   ],
+  "vision": {
+    "darkvision": {
+      "label": "Infravision",
+      "tint": 0.6
+    }
+  },
   "initiative": {
     "mode": "side",
     "tie_break_stat": "dex"

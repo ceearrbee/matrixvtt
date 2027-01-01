@@ -14,26 +14,16 @@ import { currentTurnTokenId } from '../../state/reader.js';
 import { drawsGmView } from '../view-as-player.js';
 import { getOrLoadImage, isLoaded } from './image-cache.js';
 import { renderTokenOverlays } from '../token-overlays-draw.js';
-import { buildDiscParts, syncDisc, carrySlide } from './token-disc.js';
+import { buildHeightBadge, syncHeightBadge } from './height-badge.js';
+import { syncFacing } from './token-facing.js';
+import { buildDiscParts, syncDisc, carrySlide, shownAt } from './token-disc.js';
 
 const PULSE_PERIOD_MS = 1200;
-const ARROW_OVERHANG_PX = 5;
 const BADGE_TEXT_PX = 10;
 
 export function getActiveCombatantRingAlpha(t) {
   const time = t ?? performance.now();
   return 0.7 + 0.3 * Math.cos((2 * Math.PI * time) / PULSE_PERIOD_MS);
-}
-
-export function facingArrowEnd({ x, y, radius, facing }) {
-  if (facing === null || facing === undefined || !Number.isFinite(facing)) return null;
-  const reach = (Number.isFinite(radius) ? radius : 18) + ARROW_OVERHANG_PX;
-  const bx = Number.isFinite(x) ? x : 0;
-  const by = Number.isFinite(y) ? y : 0;
-  const fx = bx + Math.cos(facing) * reach;
-  const fy = by + Math.sin(facing) * reach;
-  if (!Number.isFinite(fx) || !Number.isFinite(fy)) return null;
-  return { x: fx, y: fy };
 }
 
 export function tokenCentre(t, map, gridType) {
@@ -145,6 +135,7 @@ export function buildGroup() {
       })),
     });
   }
+  add(group, 'height', buildHeightBadge());
   partsOf.set(group, parts);
   return group;
 }
@@ -204,7 +195,10 @@ export function updateGroup(group, token, id, mr) {
     const validWy = Number.isFinite(wy) ? wy : 0;
     const was = group.position();
     group.position({ x: validWx, y: validWy });
-    carrySlide(group, was.x - validWx, was.y - validWy);
+    // A token that came from another map, or whose map was resized, made no move here.
+    const board = `${token.map_id}|${cellPx}|${gridType}`;
+    if (group.getAttr('board') === board) carrySlide(group, was.x - validWx, was.y - validWy);
+    group.setAttr('board', board);
   }
   const x = 0;
   const y = 0;
@@ -231,7 +225,7 @@ export function updateGroup(group, token, id, mr) {
   const turn = mr._turnRing;
   if (isTurn && turn) {
     turn.visible(true);
-    turn.position(group.position());
+    turn.position(shownAt(group));
     turn.radius(radius + 8);
     turn.stroke(palette.turn || HP_COLORS.WARN);
     turn.strokeWidth(3 / zoom);
@@ -250,7 +244,9 @@ export function updateGroup(group, token, id, mr) {
   if (hasPortrait) {
     sprite.visible(true);
     sprite.image(img);
-    sprite.position({ x: x - radius, y: y - radius });
+    // Held by its middle, so that it can turn there.
+    sprite.offset({ x: radius, y: radius });
+    sprite.position({ x, y });
     sprite.size({ width: radius * 2, height: radius * 2 });
     body.visible(true);
     body.position({ x, y });
@@ -331,16 +327,8 @@ export function updateGroup(group, token, id, mr) {
     }
   }
 
-  // Facing arrow.
-  const facing = parts.facing;
-  const end = facingArrowEnd({ x, y, radius, facing: token.facing });
-  if (end) {
-    facing.visible(true);
-    facing.points([x, y, end.x, end.y]);
-    facing.strokeWidth(2 / zoom);
-  } else {
-    facing.visible(false);
-  }
+  syncFacing(parts, token, { radius, zoom });
+  syncHeightBadge(parts.height, token, { radius, zoom, palette, font });
 
   // Name label: set only the text/font here. Width + position are owned
   // by placeTokenLabels (the post-position pass), so this per-token sync -

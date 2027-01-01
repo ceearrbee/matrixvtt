@@ -12,7 +12,7 @@ import { activeMapIdSignal, mapsSignal } from '../../state/signals.js';
 import { resolveBackgroundSource } from '../background-source.js';
 import { builtinTileUrl } from '../../utils/builtin-backgrounds.js';
 import { generatedSignature, getGeneratedCanvas } from '../generators/cache.js';
-import { getOrLoadImage } from './image-cache.js';
+import { getOrLoadImage, isLoaded, mapImage } from './image-cache.js';
 import { MAP_COLORS } from '../../utils/ui-constants.js';
 import { drawsGmView } from '../view-as-player.js';
 
@@ -40,7 +40,7 @@ export function createMapBgLayer(stage, mr) {
           ox: map.grid_offset_x, oy: map.grid_offset_y,
           fill, layers, gm: isGM, fl: themeFloor, gen: generatedSignature(map),
           // An mxc image loads after the layer is built, with no load event Konva could hear.
-          ready: layers.map((l) => getOrLoadImage(mr, l.image_url, l.id)?.naturalWidth > 0),
+          ready: layers.map((l) => { const img = mapImage(mr, l); return isLoaded(img) && img.src; }),
         });
     if (sig === lastSig) return;
     lastSig = sig;
@@ -75,9 +75,9 @@ export function createMapBgLayer(stage, mr) {
     const shiftY = 0 - (map.grid_offset_y || 0);
     for (const l of layers) {
       if (!l.visible || (l.gm_only && !isGM)) continue;
-      const img = getOrLoadImage(mr, l.image_url, l.id);
+      const img = mapImage(mr, l);
       layer.add(new Konva.Image({
-        image: img || undefined,
+        image: isLoaded(img) ? img : undefined,
         x: shiftX, y: shiftY, width: w, height: h,
         opacity: l.gm_only ? 0.2 : (l.opacity ?? 1),
         listening: false,

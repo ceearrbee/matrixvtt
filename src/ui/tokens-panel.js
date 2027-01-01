@@ -52,6 +52,8 @@ export async function createToken(ui, data) {
     aura_radius: data.aura_radius || 0,
     aura_color: data.aura_color || TOKEN_COLORS.AURA_DEFAULT,
     ...(data.facing != null ? { facing: data.facing } : {}),
+    ...(data.elevation ? { elevation: data.elevation } : {}),
+    ...(data.turn_picture ? { turn_picture: true } : {}),
     ...(data.auras ? { auras: data.auras } : {}),
     ...(data.trackers ? { trackers: data.trackers } : {}),
     ...(data.variants ? { variants: data.variants } : {}),

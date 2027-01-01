@@ -221,11 +221,6 @@ export default defineConfig({
     // not referenced from the bundles).
     sourcemap: true,
 
-    // Optimize for production. esbuild minification (vs terser) tolerates
-    // non-ASCII identifiers in matrix-js-sdk's pre-minified crypto chunk;
-    // terser rejects them with "Unexpected character 'ࢶ'".
-    minify: 'esbuild',
-
     rollupOptions: {
       input: {
         widget: resolve(__dirname, 'index.html'),

@@ -1,7 +1,7 @@
 /** The tour, the first-use hints and the guide of the Table look, for a GM and a player, on a desktop and a phone. */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 import { readFileSync } from 'node:fs';
 
 const RULESET = JSON.parse(readFileSync('src/content/rulesets/dnd5e.json', 'utf8'));
@@ -41,7 +41,7 @@ async function openTable(page, { role, theme = 'dark' }) {
   await expect(page.locator('.shelf, .phone-nav')).toBeVisible();
 }
 
-const violations = async (page) => (await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze())
+const violations = async (page) => (await new AxeBuilder({ page }).options(A11Y_OPTIONS).analyze())
   .violations.filter((v) => BLOCKING.has(v.impact)).map((v) => `${v.id}: ${v.nodes[0].target.join(' ')}`);
 
 const popover = (page) => page.locator('.tour-popover');
@@ -89,12 +89,12 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-test('the menu starts the tour again', async ({ page }) => {
+test('the menu starts the tour again', async ({ page, isMobile }) => {
   await openTable(page, { role: 'GM' });
   await page.getByRole('button', { name: 'Not now' }).click();
   await page.getByRole('button', { name: /, menu$/ }).click();
   await page.getByRole('menuitem', { name: 'Take the tour' }).click();
-  await walk(page, TITLES.GM);
+  await walk(page, titlesFor('GM', isMobile ? 'phone' : 'desktop'));
 });
 
 const gotIt = (page) => popover(page).getByRole('button', { name: 'Got it' });

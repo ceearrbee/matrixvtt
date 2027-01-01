@@ -15,6 +15,7 @@ import { gridCalibrationSignal } from '../../state/ui-signals.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
 import { boxToGrid } from '../grid-calibration.js';
 import { paintMapEdge } from './map-edge.js';
+import { paintLinkTrails } from './link-trails.js';
 import { MARQUEE_MODES, TOKEN_COLORS } from '../../utils/ui-constants.js';
 
 const SQRT3 = Math.sqrt(3);
@@ -38,6 +39,10 @@ export function createGridLayer(stage, mr) {
   layer.add(new Konva.Shape({
     listening: false,
     sceneFunc: (context) => paintMapEdge(context._context, mr),
+  }));
+  layer.add(new Konva.Shape({
+    listening: false,
+    sceneFunc: (context) => paintLinkTrails(context._context, mr),
   }));
 
   function sync() { layer.batchDraw(); }

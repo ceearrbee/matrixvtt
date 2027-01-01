@@ -24,7 +24,7 @@ export const HELP_TERMS = {
     long: 'Fog of War lets the GM control what players can see on the map. With fog on, ' +
       'players see only the regions you have revealed; turn fog off to share the whole ' +
       'map. Reveal All clears fog without disabling it; Hide All re-covers everything. ' +
-      'Player tokens always see their own surroundings within their darkvision radius.',
+      'Player tokens always see their own surroundings within their sight radius.',
   },
   initiative: {
     title: 'Initiative',

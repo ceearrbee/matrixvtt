@@ -1,5 +1,5 @@
 import { h } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useLayoutEffect } from 'preact/hooks';
 import { TOOL_GROUPS } from '../utils/constants.js';
 import { activeToolGroupSignal, activeMapToolSignal } from '../state/ui-signals.js';
 import { ViewAsPlayerToggle } from './ViewAsPlayerToggle.jsx';
@@ -24,7 +24,8 @@ export function DrawToolbar({ ui }) {
   const activeTool = activeMapToolSignal.value;
   const labels = useToolbarLabels();
   const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => () => { activeMapToolSignal.value = 'pointer'; }, []);
+  // useEffect cleanup waits for the next paint and could undo a tool picked by then.
+  useLayoutEffect(() => () => { activeMapToolSignal.value = 'pointer'; }, []);
   const onToggle = () => setCollapsed((v) => !v);
 
   const isGM = ui.state?.isGM?.() === true;

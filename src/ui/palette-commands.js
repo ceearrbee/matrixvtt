@@ -20,6 +20,14 @@ import { openGuide } from './guide-state.js';
 import { tableLookOn } from './look.js';
 import { startTour } from './tour/tour-state.js';
 import { prefillComposer } from './chat-composer-helpers.js';
+import { copiesOnShow } from '../map/copies-on-show.js';
+import { showMapToAll } from '../map/context-menus.js';
+import { connectableMaps } from '../map/connected-maps.js';
+import { bringEveryoneToView, canBringEveryone } from '../map/actions/bring-everyone.js';
+import { askToOpenDoor, askToTravel, travelWish } from '../map/actions/ask-gm.js';
+import { setDoorOpen } from '../map/actions/door-actions.js';
+import { doorBeside } from '../map/doors.js';
+import { travelPinsInSight } from '../map/input/press-map.js';
 import { destinationMapName, travelPinsOn, runTravel } from '../map/actions/pin-travel.js';
 import { ENTITY_TYPES } from '../utils/constants.js';
 import { isAreaLocked } from './guides/guide-view.js';
@@ -56,6 +64,30 @@ function addTokenCommands(ui, add, token) {
   }
 }
 
+/** What a press on a door does, for the keyboard. */
+function addDoorCommand(ui, add, token, isGM) {
+  const door = doorBeside(ui.mapRenderer, token);
+  if (!door || (!isGM && door.is_open)) return;
+  const where = `the door beside ${token.name || 'token'}`;
+  if (isGM) add('door', TOKEN_GROUP, `${door.is_open ? 'Close' : 'Open'} ${where}`, () => setDoorOpen(ui.state, door, !door.is_open));
+  else add('door', TOKEN_GROUP, `Ask the GM to open ${where}`, () => askToOpenDoor(ui.mapRenderer, door.id));
+}
+
+/** What a click on a connected map offers, for the keyboard. */
+function addConnectedMapCommands(ui, add) {
+  const table = tableLookOn();
+  for (const { mapId, map } of copiesOnShow(ui.mapRenderer)) {
+    const name = map.name || 'Untitled map';
+    add(`look-${mapId}`, COMMAND_GROUPS.SCENE, `${table ? 'Look at' : 'Preview'} ${name}`, () => ui.state.previewMap(mapId));
+    if (mapId === ui.state.roomMapId) continue;
+    add(`put-down-${mapId}`, COMMAND_GROUPS.SCENE,
+      table ? `Put down ${name} for everyone` : `Show ${name} to players`, () => showMapToAll(ui.state, mapId));
+  }
+  if (connectableMaps(ui.state).length > 0) {
+    add('connect-map', COMMAND_GROUPS.SCENE, 'Connect a map to this one', () => ui.mapRenderer.showConnectMapForm());
+  }
+}
+
 /**
  * @param {any} ui
  * @param {{ isGM: boolean, combatActive: boolean, selectedToken?: any, selectionSize?: number }} context
@@ -70,6 +102,7 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
   const sheetLocked = isAreaLocked(ui, 'sheet');
 
   if (isGM && !mapsLocked && selectedToken) addTokenCommands(ui, add, selectedToken);
+  if (!mapsLocked && selectedToken && ui.mapRenderer) addDoorCommand(ui, add, selectedToken, isGM);
   if (isGM && !mapsLocked && selectionSize > 1) {
     add('group-damage', TOKEN_GROUP, `Damage the ${selectionSize} selected tokens`,
       () => ui.mapRenderer?.showGroupDamageDialog?.('damage'));
@@ -94,6 +127,12 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
       add('bring-tokens', COMMAND_GROUPS.SCENE, 'Place tokens from another map on this one', () => ui.showBringTokens?.());
       add('heal-all', COMMAND_GROUPS.SCENE, 'Heal every token to full health', () => ui.healAll?.());
       add('clear-conditions', COMMAND_GROUPS.SCENE, 'Clear conditions from every token', () => ui.clearAllConditions?.());
+      if (ui.state?.activeMapId && ui.mapRenderer) {
+        if (canBringEveryone(ui.state)) {
+          add('bring-everyone', COMMAND_GROUPS.SCENE, 'Bring everyone to this part of the map', () => bringEveryoneToView(ui.mapRenderer));
+        }
+        addConnectedMapCommands(ui, add);
+      }
       // One per door on the map you are looking at: the trip is the
       // point of a travel pin, and right-click was its only path.
       for (const door of travelPinsOn(ui.state?.pins, ui.state?.activeMapId)) {
@@ -103,6 +142,12 @@ export function buildPaletteCommands(ui, { isGM, combatActive, selectedToken = n
       }
     }
     add('invite', COMMAND_GROUPS.CAMPAIGN, 'Invite players', () => showInvitePlayerModal(ui));
+  } else if (ui.state?.activeMapId && ui.mapRenderer && !mapsLocked) {
+    const copies = copiesOnShow(ui.mapRenderer);
+    const shown = new Set(copies.map(({ pin }) => pin.id));
+    for (const pin of [...copies.map((c) => c.pin), ...travelPinsInSight(ui.mapRenderer).filter((p) => !shown.has(p.id))]) {
+      add(`ask-${pin.id}`, COMMAND_GROUPS.SCENE, `Ask the GM to ${travelWish(ui.state, pin)}`, () => askToTravel(ui.mapRenderer, pin.id));
+    }
   }
 
   // The chat box only exists in the standalone client (DiceBar renders ChatCluster there).

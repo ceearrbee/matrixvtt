@@ -56,7 +56,7 @@ function expandSteps(declared, ruleset) {
  * Return wizard steps for a ruleset. A ruleset's `character_wizard` block
  * declares them; without a usable block the wizard asks for a name and the
  * ruleset's attributes, so it always has at least one field to open on.
- * @param {object} [ruleset] - active ruleset JSON (settings.systemConfig)
+ * @param {any} [ruleset] - active ruleset JSON (settings.systemConfig)
  * @returns {{ id: string, label: string, kind?: string, standardArray?: number[], fields: {key: string, label: string, type: string, min?: number, max?: number, default?: number, appendField?: string, copyTo?: string}[] }[]}
  */
 export function getWizardSteps(ruleset) {
@@ -76,9 +76,9 @@ function withAppended(text, extra) {
 /**
  * Merge wizard form data into a partial character object. Blank fields
  * take their declared default, and attributes land under `attributes`.
- * @param {object} data
- * @param {object} [ruleset] - active ruleset JSON (settings.systemConfig)
- * @returns {object}
+ * @param {any} data
+ * @param {any} [ruleset] - active ruleset JSON (settings.systemConfig)
+ * @returns {any}
  */
 export function buildCharacterFromWizardData(data, ruleset) {
   const character = { attributes: {}, inventory_ids: [], type: ENTITY_TYPES.PC };

@@ -60,6 +60,8 @@ export function buildCapabilities() {
     `org.matrix.msc2762.send.event:${EVENT_TYPES.PING}`,
     `org.matrix.msc2762.receive.event:${EVENT_TYPES.MEASURE}`,
     `org.matrix.msc2762.send.event:${EVENT_TYPES.MEASURE}`,
+    `org.matrix.msc2762.receive.event:${EVENT_TYPES.ASK}`,
+    `org.matrix.msc2762.send.event:${EVENT_TYPES.ASK}`,
     ...EPHEMERAL_TYPES.flatMap((t) => [toDeviceCapability('send', t), toDeviceCapability('receive', t)]),
     ...ROOM_METADATA_STATE_TYPES.map((t) => `org.matrix.msc2762.receive.state_event:${t}`),
     `org.matrix.msc2762.send.state_event:${EVENT_TYPES.ROOM_MEMBER}`,

@@ -45,6 +45,12 @@ export function validateToken(content) {
   ) {
     failValidation('Token condition_durations must be an object');
   }
+  if (content.elevation !== undefined && !Number.isFinite(content.elevation)) {
+    failValidation('Token elevation must be a number');
+  }
+  if (content.turn_picture !== undefined && typeof content.turn_picture !== 'boolean') {
+    failValidation('Token turn_picture must be boolean');
+  }
   for (const field of ['vision_radius', 'darkvision_radius']) {
     if (content[field] !== undefined && (typeof content[field] !== 'number' || content[field] < 0)) {
       failValidation(`Token ${field} must be a non-negative number`);

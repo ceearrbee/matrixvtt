@@ -113,7 +113,7 @@ export class SubscriptionManager {
    * Call this when the application is shutting down
    */
   destroy() {
-    this.destroy$.next();
+    this.destroy$.next(undefined);
     this.destroy$.complete();
     // Signal-backed entries don't ride takeUntil; unsubscribe explicitly.
     // Calling unsubscribe() on already-completed RxJS subscriptions is safe.

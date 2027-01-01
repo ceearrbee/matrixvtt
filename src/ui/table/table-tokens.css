@@ -122,7 +122,7 @@
   --table-notebook-image: none;
   --table-notebook-wide-image: none;
   --table-token-image: none;
-  --table-map-board-image: none;
+  --table-map-sheet: none;
   --table-open-sheet: none;
   --table-open-guide: none;
   --table-paper: linear-gradient(#000000, #000000);
@@ -138,7 +138,7 @@
   --table-tray-accent: #66b2ff;
   --table-tray-danger: #ff7a86;
   --table-on-surface: #ffffff;
-  --table-on-surface-shadow: none;
+  --table-on-surface-shadow: 0 0 2px #000000, 0 0 3px #000000;
   --table-on-surface-key: #000000;
   --table-on-surface-line: #ffffff;
   --table-ring: 0 0 0 6px #00ffff;

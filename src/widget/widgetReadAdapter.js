@@ -29,8 +29,8 @@ function asList(events) {
 }
 
 /**
- * @param {object} widgetApi  The toolkit-backed WidgetApi instance.
- * @returns {object} A wrapper that exposes `getMessages` / `hasMoreHistory`
+ * @param {any} widgetApi  The toolkit-backed WidgetApi instance.
+ * @returns {any} A wrapper that exposes `getMessages` / `hasMoreHistory`
  *                   in addition to everything on widgetApi.
  */
 export function createWidgetReadAdapter(widgetApi) {

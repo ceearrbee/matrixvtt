@@ -1,0 +1,51 @@
+{
+  "width": 22,
+  "height": 17,
+  "walls": [
+    { "id": "wall-keep-north", "from": [5, 1], "to": [21, 1] },
+    { "id": "wall-keep-east", "from": [21, 1], "to": [21, 13] },
+    { "id": "wall-keep-south-1", "from": [5, 13], "to": [11, 13] },
+    { "id": "wall-keep-south-2", "from": [13, 13], "to": [21, 13] },
+    { "id": "wall-hall-1", "from": [16, 1], "to": [16, 6] },
+    { "id": "wall-hall-2", "from": [16, 7], "to": [16, 10] },
+    { "id": "wall-hall-3", "from": [16, 11], "to": [16, 13] },
+    { "id": "wall-store", "from": [16, 7], "to": [21, 7] },
+    { "id": "wall-keep-west-1", "from": [5, 1], "to": [5, 3] },
+    { "id": "wall-keep-west-2", "from": [5, 4], "to": [5, 10] },
+    { "id": "wall-keep-west-3", "from": [5, 11], "to": [5, 13] },
+    { "id": "wall-crypt-north", "from": [0.5, 7.75], "to": [5, 7.75] },
+    { "id": "wall-crypt-west", "from": [0.5, 7.75], "to": [0.5, 13] },
+    { "id": "wall-crypt-south", "from": [0.5, 13], "to": [5, 13] },
+    { "id": "wall-tower-1", "from": [4.8, 4], "to": [4.8, 4.4] },
+    { "id": "wall-tower-2", "from": [4.8, 4.4], "to": [3.6, 5.6] },
+    { "id": "wall-tower-3", "from": [3.6, 5.6], "to": [1.8, 5.6] },
+    { "id": "wall-tower-4", "from": [1.8, 5.6], "to": [0.6, 4.4] },
+    { "id": "wall-tower-5", "from": [0.6, 4.4], "to": [0.6, 2.6] },
+    { "id": "wall-tower-6", "from": [0.6, 2.6], "to": [1.8, 1.4] },
+    { "id": "wall-tower-7", "from": [1.8, 1.4], "to": [3.6, 1.4] },
+    { "id": "wall-tower-8", "from": [3.6, 1.4], "to": [4.8, 2.6] },
+    { "id": "wall-tower-9", "from": [4.8, 2.6], "to": [4.8, 3] }
+  ],
+  "doors": [
+    { "id": "door-gate", "from": [11, 13], "to": [13, 13], "open": true },
+    { "id": "door-cellar", "from": [16, 6], "to": [16, 7], "open": false },
+    { "id": "door-store", "from": [16, 10], "to": [16, 11], "open": false },
+    { "id": "door-tower", "from": [5, 3], "to": [5, 4], "open": true },
+    { "id": "door-crypt", "from": [5, 10], "to": [5, 11], "open": false }
+  ],
+  "lights": [
+    { "id": "light-brazier-1", "at": [9.8, 10.5], "cells": 1.9, "color": "#ffaa55", "intensity": 0.7 },
+    { "id": "light-brazier-2", "at": [14.2, 10.5], "cells": 1.9, "color": "#ffaa55", "intensity": 0.7 },
+    { "id": "light-cellar", "at": [18.5, 4], "cells": 2.5, "color": "#88aaff", "intensity": 0.5 },
+    { "id": "light-tower", "at": [2.7, 3.5], "cells": 2.2, "color": "#66aaff", "intensity": 0.5 }
+  ],
+  "pillars": [[9, 2], [14, 2], [9, 8], [14, 8]],
+  "props": {
+    "throne": [12, 1.95],
+    "table": {"from": [5.7, 4], "to": [6.9, 8.2]},
+    "stairs": {"from": [18.9, 1.4], "to": [20.6, 3.2]},
+    "loose_stone": [18.5, 10.5],
+    "drawbridge": {"from": [11, 14.9], "to": [13, 17]},
+    "barrels": [[16.75, 1.75], [17.5, 1.75], [16.75, 2.5], [5.75, 12.2], [6.5, 12.25]]
+  }
+}

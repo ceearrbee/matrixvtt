@@ -16,8 +16,8 @@ const STYLES = ['textured', 'lines'];
 const DEFAULT_STYLE = 'textured';
 
 /**
- * @param {object|null} map
- * @returns {{ fill: object, layers: Array<object> }}
+ * @param {any} map
+ * @returns {{ fill: any, layers: Array<any> }}
  *   `fill` is `{kind:'floor'}` (theme colour), `{kind:'none'}` (a legacy
  *   image covers the whole map), or `{kind:'tile', tile, scale}`.
  *   `layers` are the image layers drawn on top, bottom-first.

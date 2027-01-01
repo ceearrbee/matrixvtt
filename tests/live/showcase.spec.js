@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { getGameSystemPresets } from '../../src/state/rulesets.js';
 import { test, expect, signIn, waitForConnected } from './fixtures/live.js';
+import { tapCell } from './playthrough/hands.js';
 import { addPlayers, importIntoNewRoom, openCampaign, playSession, renamed, showcaseCampaign, smallCampaigns } from './fixtures/showcase.js';
 
 const KEYED = ['maps', 'tokens', 'characters', 'npcs', 'items', 'spells', 'handouts', 'tables', 'pages', 'walls', 'lights',
@@ -132,15 +133,7 @@ test('the showcase campaign arrives whole, keeps its secrets and plays across th
 
   await test.step('a door the GM clicks opens for the players', async () => {
     expect((await inState(aria, 'walls', 'door-cellar')).is_open).toBe(false);
-    const at = await gm.evaluate(() => {
-      const mr = window.matrixVTTClient.ui.mapRenderer;
-      const { p1, p2 } = window.matrixVTTClient.state.walls.get('door-cellar');
-      const layer = mr.stage.find('Line').find((l) => l._portalClickBound).getLayer();
-      const p = layer.getAbsoluteTransform().point({ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 });
-      const box = mr.stage.container().getBoundingClientRect();
-      return { x: box.x + p.x, y: box.y + p.y };
-    });
-    await gm.mouse.click(at.x, at.y);
+    await tapCell(gm, 15.5, 6);
     await expect.poll(async () => (await inState(aria, 'walls', 'door-cellar')).is_open).toBe(true);
   });
 

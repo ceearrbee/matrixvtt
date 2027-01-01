@@ -141,7 +141,8 @@ export function useKeyboardShortcuts(ui) {
       showCommandPalette(ui);
     });
 
-    const unbind = tinykeys(window, { ...alwaysActive, ...toolShortcuts });
+    // tinykeys skips form fields by default. The guards above decide that per shortcut.
+    const unbind = tinykeys(window, { ...alwaysActive, ...toolShortcuts }, { ignore: () => false });
     return () => unbind();
   }, [ui]);
 }

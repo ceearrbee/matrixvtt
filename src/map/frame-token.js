@@ -13,6 +13,6 @@ export function frameView(mr) {
   const token = mr.state?.tokens?.get(mr._framedToken);
   if (!token || token.map_id !== activeMapIdSignal.value || !mr.stage) return;
   const cell = mr.state.map?.cell_px || 40;
-  mr.zoom = Math.min(ZOOM_MAX, Math.max(mr.zoom, mr.stage.width() / (CELLS_ACROSS * cell)));
+  mr.zoom = Math.min(ZOOM_MAX, Math.max(mr.zoom, mr.view.width / (CELLS_ACROSS * cell)));
   panToToken(mr, mr._framedToken);
 }

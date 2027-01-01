@@ -5,6 +5,7 @@
 import { claimCharacter, expect, userId } from '../fixtures/live.js';
 import { dragCells, escape, watchHealing, inState, isMyTurn, mapsManager, menu, ready, say, select, showTools, story, tapCell, tokenOf, toMap, tool } from './hands.js';
 import { writeForm } from './evening.js';
+import { harm } from './fight.js';
 import { useSystem } from './rare.js';
 
 const panel = (page) => page.getByRole('complementary', { name: 'Companion' });
@@ -174,7 +175,8 @@ export const CLASSIC = {
     }, id);
     expect(await sees('tok-orc-1')).toBe(false);
     await toMap(gm, 'Reveal box');
-    await dragCells(gm, [11, 12], [1, 3]);
+    // The head of the toolbar lies over the top left corner of the hall.
+    await dragCells(gm, [5, 12], [15, 3]);
     await expect.poll(() => sees('tok-orc-1')).toBe(true);
     expect(await sees('tok-lieutenant')).toBe(false);
   },
@@ -192,8 +194,8 @@ export const CLASSIC = {
     await select(sora, soraToken);
     await sora.locator('#token-action-bar [data-bar-action="move"]').click();
     await expect(sora.locator('.map-mode-banner')).toContainText('Tap where Sora');
-    await tapCell(sora, 5, 9);
-    await expect.poll(async () => { const { col, row } = await tokenOf(gm, 'chr-sora'); return [col, row]; }).toEqual([5, 9]);
+    await tapCell(sora, 7, 9);
+    await expect.poll(async () => { const { col, row } = await tokenOf(gm, 'chr-sora'); return [col, row]; }).toEqual([7, 9]);
     // The bar lies over the foot of the map, where the next step draws.
     await select(sora, null);
   },
@@ -254,6 +256,7 @@ export const CLASSIC = {
     }
     await attack.getByRole('button', { name: 'Close attack modal' }).click();
     await mod.fill('0');
+    if (await hp() === before) await harm(gm, ariaToken, 'damage', 5);
   },
   'casts a spell, and it costs a slot': async ({ gm, sora }) => {
     await turnOf(gm, 'chr-sora', sora);

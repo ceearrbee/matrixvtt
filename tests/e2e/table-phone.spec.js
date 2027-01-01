@@ -1,7 +1,7 @@
 /** The Table look on a phone: views, drawers, day one, touch sizes, and axe in dark and by day. */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -30,7 +30,7 @@ const dayOne = (page, isGM) => page.evaluate(async (gm) => {
   state.settings = { ...state.settings };
 }, isGM);
 
-const violations = async (page) => (await new AxeBuilder({ page }).withTags(A11Y_TAGS).analyze())
+const violations = async (page) => (await new AxeBuilder({ page }).options(A11Y_OPTIONS).analyze())
   .violations.filter((v) => BLOCKING.has(v.impact)).map((v) => `${v.id}: ${v.nodes[0].target.join(' ')}`);
 
 /** The name of a person takes presses for its whole row. */

@@ -240,6 +240,7 @@ export class StateManager {
   redoDrawing()               { return writer.redoDrawing(this); }
 
   addWall(wall)               { return writer.addWall(this, wall); }
+  addDoor(door)               { return writer.addDoor(this, door); }
   updateWall(id, patch)       { return writer.updateWall(this, id, patch); }
   removeWall(id)              { return writer.removeWall(this, id); }
 
@@ -247,6 +248,7 @@ export class StateManager {
   removeLight(id)             { return writer.removeLight(this, id); }
 
   addPin(pin)                 { return writer.addPin(this, pin); }
+  connectMaps(id, other, side, shown) { return writer.connectMaps(this, id, other, side, shown); }
   updatePin(id, patch)        { return writer.updatePin(this, id, patch); }
   removePin(id)               { return writer.removePin(this, id); }
 

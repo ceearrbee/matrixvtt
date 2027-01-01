@@ -10,7 +10,7 @@
  */
 import { h } from 'preact';
 import { SceneIcon } from './icons/index.jsx';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { activeSceneSignal } from '../state/ui-signals.js';
 
 import { showSceneStartModal } from './SceneStartModal.js';
@@ -27,7 +27,8 @@ export function ComposerActionsPopover({ ui, selected, onSelectedChange, onClose
 
   // Outside-click + Escape close. Matches src/ui/ChatTonePicker.jsx - the
   // same pattern the header popovers use.
-  useEffect(() => {
+  // useEffect cleanup waits for the next paint and could take the focus back late.
+  useLayoutEffect(() => {
     previouslyFocusedRef.current = /** @type {HTMLElement|null} */ (document.activeElement);
     const cleanupTrap = rootRef.current ? trapFocusIn(rootRef.current) : undefined;
 

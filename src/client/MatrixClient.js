@@ -111,9 +111,9 @@ export class MatrixClient {
     return new Promise((resolve) => {
       try {
         const req = indexedDB.deleteDatabase(dbName);
-        req.onsuccess = req.onerror = req.onblocked = () => resolve();
+        req.onsuccess = req.onerror = req.onblocked = () => resolve(undefined);
       } catch {
-        resolve();
+        resolve(undefined);
       }
     });
   }

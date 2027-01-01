@@ -1,7 +1,8 @@
 /**
  * What makes a token read as a disc on the table: a rim with its shadow, a
- * round clip for the portrait, and the way it lifts, glides and lands. A look
- * asks for them by setting `tokenRim`. Without it a token stays flat.
+ * round clip for the portrait, and the way it lifts and lands. A look asks for
+ * them by setting `tokenRim`. Without it a token stays flat. Every token glides
+ * to its new square.
  */
 import Konva from 'konva';
 import { prefersReducedMotion } from '../../utils/reduced-motion.js';
@@ -12,7 +13,9 @@ const RIM_SHARE = 0.13;
 const PICTURE = { x: -1.4, y: -1.3, width: 3, height: 182 / 60 };
 const LIFTED_SCALE = 1.08;
 const LIFT_MS = 55;
-const SLIDE_MS = 40;
+const DROP_MS = 40;
+// Slower than a drop, so that the eye can follow a move somebody else made.
+const MOVE_MS = 110;
 
 const poses = new WeakMap();
 
@@ -31,10 +34,15 @@ export function syncDisc(group, parts, { radius, isDragging, palette, picture })
   rim.visible(isDisc && !hasPicture);
   rimPicture.visible(hasPicture);
   if (!isDisc) {
-    dropPose(group);
     portraitClip.clipFunc(null);
-    return;
+  } else {
+    syncRim(rim, rimPicture, { radius, palette, picture, hasPicture });
+    portraitClip.clipFunc((ctx) => ctx.arc(0, 0, radius, 0, Math.PI * 2, false));
   }
+  aimPose(group, isDisc && isDragging ? 1 : 0);
+}
+
+function syncRim(rim, rimPicture, { radius, palette, picture, hasPicture }) {
   if (hasPicture) {
     rimPicture.image(picture);
     rimPicture.position({ x: PICTURE.x * radius, y: PICTURE.y * radius });
@@ -45,12 +53,12 @@ export function syncDisc(group, parts, { radius, isDragging, palette, picture })
     rim.stroke(palette.tokenRim);
     rim.strokeWidth(rimWidth);
   }
-  portraitClip.clipFunc((ctx) => ctx.arc(0, 0, radius, 0, Math.PI * 2, false));
+}
 
-  const target = isDragging ? 1 : 0;
+function aimPose(group, target) {
   let pose = poses.get(group);
   if (!pose) {
-    pose = { lift: target, slideX: 0, slideY: 0 };
+    pose = { lift: target, slideX: 0, slideY: 0, slideMs: MOVE_MS };
     poses.set(group, pose);
   }
   if (target === 1 && pose.target === 0) group.moveToTop();
@@ -58,13 +66,20 @@ export function syncDisc(group, parts, { radius, isDragging, palette, picture })
   settleOrAnimate(group, pose);
 }
 
-/** The disc was let go at an offset from its square, so it starts there and glides in. */
+/** The token got a new square, so it starts at this offset from it and glides in. */
 export function carrySlide(group, dx, dy) {
   const pose = poses.get(group);
-  if (!pose || pose.lift === 0 || (dx === 0 && dy === 0)) return;
+  if (!pose || (dx === 0 && dy === 0)) return;
+  pose.slideMs = pose.lift === 0 ? MOVE_MS : DROP_MS;
   pose.slideX += dx;
   pose.slideY += dy;
   settleOrAnimate(group, pose);
+}
+
+/** Where the token is drawn, which is short of its square while it glides. */
+export function shownAt(group) {
+  const { slideX = 0, slideY = 0 } = poses.get(group) ?? {};
+  return { x: group.x() + slideX, y: group.y() + slideY };
 }
 
 /** One frame of the movement. Returns false once the disc lies still. */
@@ -72,13 +87,14 @@ export function stepDisc(group, ms) {
   const pose = poses.get(group);
   if (!pose) return false;
   pose.lift += (pose.target - pose.lift) * (1 - Math.exp(-ms / LIFT_MS));
-  const left = Math.exp(-ms / SLIDE_MS);
+  const left = Math.exp(-ms / pose.slideMs);
   pose.slideX *= left;
   pose.slideY *= left;
   const isMoving = Math.abs(pose.target - pose.lift) > 0.01
     || Math.hypot(pose.slideX, pose.slideY) > 0.3;
   if (!isMoving) finish(pose);
   applyPose(group, pose);
+  group.fire('glide');
   return isMoving;
 }
 
@@ -104,13 +120,4 @@ function applyPose(group, { lift, slideX, slideY }) {
   const scale = 1 + (LIFTED_SCALE - 1) * lift;
   group.scale({ x: scale, y: scale });
   group.offset({ x: slideX ? -slideX / scale : 0, y: slideY ? -slideY / scale : 0 });
-}
-
-function dropPose(group) {
-  const pose = poses.get(group);
-  if (!pose) return;
-  pose.animation?.stop();
-  poses.delete(group);
-  group.scale({ x: 1, y: 1 });
-  group.offset({ x: 0, y: 0 });
 }

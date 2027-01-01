@@ -17,6 +17,8 @@ export const TOKEN_FIELDS = Object.freeze({
   col: { id: 'token-col', type: 'int' },
   row: { id: 'token-row', type: 'int' },
   facing: { id: 'token-facing', type: 'float' },
+  turn_picture: { id: 'token-turn-picture', type: 'bool' },
+  elevation: { id: 'token-height', type: 'int' },
   vision_radius: { id: 'token-vision', type: 'int' },
   darkvision_radius: { id: 'token-darkvision', type: 'int' },
 });
@@ -36,7 +38,7 @@ const cell = (max, label) =>
   v.pipe(v.number(`Enter a ${label.toLowerCase()}`), v.integer(`${label} must be a whole number`),
     v.minValue(0, `${label} must be 0 or more`), v.maxValue(max, `${label} must be ${max} or less on this map`));
 
-export function tokenFormSchema({ maxCol, maxRow }) {
+export function tokenFormSchema({ maxCol, maxRow }, darkLabel) {
   return v.object({
     name: v.pipe(v.string(), v.trim(), v.nonEmpty('Enter a token name')),
     hp_current: optionalCount(0, 'Current HP'),
@@ -45,8 +47,9 @@ export function tokenFormSchema({ maxCol, maxRow }) {
     col: cell(maxCol, 'Column'),
     row: cell(maxRow, 'Row'),
     facing: v.optional(v.number('Facing must be a number of degrees')),
+    elevation: v.optional(v.number('Height must be a number')),
     vision_radius: optionalCount(0, 'Sight radius'),
-    darkvision_radius: optionalCount(0, 'Darkvision radius'),
+    darkvision_radius: optionalCount(0, `${darkLabel} radius`),
   });
 }
 
@@ -99,6 +102,8 @@ export function buildTokenData(values, extras, show) {
     col: values.col,
     row: values.row,
     facing: facingRad(values.facing),
+    turn_picture: values.turn_picture === true,
+    elevation: values.elevation ?? 0,
     color: extras.color,
     disposition: values.disposition,
     image_url: extras.imageUrl.trim() || null,

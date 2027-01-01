@@ -14,7 +14,7 @@ import { tableLookOn } from './look.js';
 
 const PICTURE_WORDS = { image: 'image', tile: 'texture', generated: 'generated', grid: 'grid only' };
 
-export function MapsList({ ui, maps, selectedId, activeId, isGM, onSelect, onOpen, onPreview, onDuplicate, onDelete, onNew }) {
+export function MapsList({ ui, maps, selectedId, activeId, isGM, onSelect, onOpen, onPreview, onDuplicate, onDelete, onNew, onConnect }) {
   // The Table look names these as the GM screen does: Look, Put down.
   const table = tableLookOn();
   return h('div', { id: 'maps-list-panel', class: 'maps-window__list' }, [
@@ -58,6 +58,7 @@ export function MapsList({ ui, maps, selectedId, activeId, isGM, onSelect, onOpe
         ])))),
     isGM && h('div', { style: 'padding:var(--space-xl);border-top:0.5px solid var(--color-border);display:flex;flex-direction:column;gap:var(--space-sm);' }, [
       h('button', { class: 'dbt btn-primary', id: 'new-map-btn', style: 'width:100%;', onClick: onNew }, '+ New map'),
+      onConnect && h('button', { class: 'dbt', style: 'width:100%;', onClick: onConnect }, 'Connect a map'),
       h(FilePickButton, {
         label: '⇧ Import UVTT',
         title: 'Import a Dungeondraft or Universal VTT map file',

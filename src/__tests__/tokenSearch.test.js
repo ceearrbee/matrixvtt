@@ -76,7 +76,7 @@ function makeWorldUi(me, { switchMap = vi.fn(), previewMap = vi.fn(), mode } = {
     switchMap,
     previewMap,
   });
-  ui.mapRenderer = { panTo: vi.fn(), panToToken: vi.fn() };
+  ui.mapRenderer = { state: ui.state, panTo: vi.fn(), panToToken: vi.fn() };
   return ui;
 }
 

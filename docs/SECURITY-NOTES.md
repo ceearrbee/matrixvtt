@@ -27,7 +27,7 @@ What the policy still allows, and why:
 
 ## DOMPurify
 
-DOMPurify is pinned at **3.4.17**, both as a direct dependency and, through `overrides`, inside `@toast-ui/editor`. Releases 3.4.8 through 3.4.13 stripped the first node of the input and passed the rest through, `<script>` and `onerror` included, so the canary in `src/__tests__/renderMarkdown.test.js` ("strips event handlers and scripts") must pass before any upgrade lands. Dependabot proposes DOMPurify updates like any other package; the canary is the gate.
+DOMPurify is pinned at **3.5.2**, both as a direct dependency and, through `overrides`, inside `@toast-ui/editor`. Releases 3.4.8 through 3.4.13 stripped the first node of the input and passed the rest through, `<script>` and `onerror` included, so the canary in `src/__tests__/renderMarkdown.test.js` ("strips event handlers and scripts") must pass before any upgrade lands. Dependabot proposes DOMPurify updates like any other package; the canary is the gate.
 
 That test file runs under jsdom, not happy-dom. DOMPurify reads `nodeName` through the `Node.prototype` getter, which happy-dom overrides per subclass, so under happy-dom the canary can fail against a DOMPurify release that works in real browsers. jsdom behaves like the browsers here.
 
@@ -37,12 +37,10 @@ That test file runs under jsdom, not happy-dom. DOMPurify reads `nodeName` throu
 
 `npm audit` without `--omit=dev` reports advisories, all in build, test, docs and CI tooling:
 
-- **Dev server and test runner:** `vite` 8.0.16 (path traversal in the dev server's optimized deps), `@vitest/mocker`, `happy-dom`, `launch-editor`. These run only on a developer machine against our own source. Fix by raising the lockfile versions.
-- **Docs site:** `vitepress` 1.6.4 bundles `vite` 5.4, `vue` and `@vue/server-renderer`. The docs are built from our own Markdown, so the vulnerable inputs are not attacker-controlled. Upgrade when VitePress 2 is stable.
-- **Lighthouse CI:** `@lhci/cli` pulls in `express`, `proxy-addr`, `body-parser`, `compression`, `puppeteer-core`, `lighthouse`, `extract-zip`, `basic-ftp`, `proxy-agent`, `pac-proxy-agent`, `get-uri`, `tmp` and others. It runs non-interactively on throwaway CI runners against our own build.
-- **Bundle-size gate:** `@size-limit/preset-app` pulls in `@size-limit/time`, `estimo`, `find-chrome-bin`, `@puppeteer/browsers` and `chromium-bidi` to time our own build in a headless browser.
+- **Docs site:** `vitepress` 1.6.4 bundles `vite` 5.4. The docs are built from our own Markdown, so the vulnerable inputs are not attacker-controlled. Upgrade when VitePress 2 is stable.
+- **Bundle-size gate:** `@size-limit/preset-app` pulls in `@size-limit/time`, `estimo`, `find-chrome-bin`, `nanoid`, `puppeteer-core`, `@puppeteer/browsers`, `extract-zip`, `chromium-bidi` and `zod` to time our own build in a headless browser.
 - **Mutation testing:** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` inherit the `minimatch` advisory. `npm run test:mutation` runs them only on a developer machine against our own source.
-- **Build helpers:** `sharp` (background thumbnails), `browserslist`, `brace-expansion`, `minimatch`, `js-yaml`, `nanoid`, `source-map-js`, `uuid`, `zod`, `smol-toml`, `ip-address`, `baseline-browser-mapping`. These process only files from this repository.
+- **Preact build plugin:** `@preact/preset-vite` pulls in `vite-prerender-plugin`, `node-html-parser`, `css-select`, `css-what` and `domutils`. They process only files from this repository.
 
 Most of these clear with a lockfile refresh. Do one per release and update this list.
 
@@ -50,6 +48,7 @@ Most of these clear with a lockfile refresh. Do one per release and update this 
 
 - **DOMPurify advisories up to 3.4.12:** fixed 2026-11-03 by moving to 3.4.17 once the canary passed against it.
 - **joi RangeError (GHSA-q7cg-457f-vx79):** fixed 2026-07-01 through `overrides` (transitive through `@matrix-widget-toolkit/api`).
+- **Tooling advisories:** the 2026-12-30 update of every dependency cut plain `npm audit` from 55 to 21. The joi override went with it, because `@matrix-widget-toolkit/api` 5.2 resolves a joi without advisories.
 - **joi `isoDate()` ReDoS (GHSA-6h2x-m376-mqjq, high) and prototype advisories:** fixed 2026-10-18, override raised again on 2026-11-03 to `^17.13.9`.
 - **qs:** override set to `^6.17.1` on 2026-11-03.
 - **prosemirror-view paste XSS (GHSA-c8x8-7fp4-3x9w, high):** fixed 2026-10-18 by moving the lockfile to `1.42.6`, inside `@toast-ui/editor`'s `^1.18.7` range.

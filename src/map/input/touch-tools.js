@@ -3,7 +3,8 @@
  * and long-press context menus.
  */
 import { pendingPlacementSignal } from '../../state/signals.js';
-import { shareMeasure } from '../shared-measure.js';
+import { measuredSignal } from '../../state/ui-signals.js';
+import { moveMeasure } from './measure.js';
 import { strokeUpdate, strokeCancel, strokeIsActive } from './strokes.js';
 import { awaitsSecondTap, forgetFirstTap, takeFirstTap } from './two-taps.js';
 import { isFogBrushTool, extendFogBrush, cancelFogBrush } from '../actions/fog-brush.js';
@@ -53,6 +54,8 @@ function resolveTouchMode(mr) {
 }
 
 function cancelActiveToolState(mr) {
+  // A pinch to see more of the map leaves the line, which Add point then takes up again.
+  if (mr.activeTool === 'measure' && awaitsSecondTap()) measuredSignal.value = true;
   if (strokeIsActive()) strokeCancel();
   forgetFirstTap();
   if (mr._fogBrush) cancelFogBrush(mr);
@@ -69,6 +72,7 @@ export function setupTouchTools(mr, {
   startToolAction,
   finalizeToolAction,
   handleTapAction,
+  pressMapAt,
 }) {
   const stage = mr.stage;
   if (!stage) return () => {};
@@ -124,10 +128,7 @@ export function setupTouchTools(mr, {
     }
     if (activeTouch.mode === 'tool' && strokeIsActive()) {
       const { x, y } = worldCoords(mr, e);
-      if (mr.activeTool === 'measure') {
-        mr._measureEnd = { x, y };
-        shareMeasure(mr, mr._measureStart, mr._measureEnd);
-      }
+      if (mr.activeTool === 'measure') moveMeasure(mr, { x, y });
       strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
       if (isFogBrushTool(mr.activeTool)) extendFogBrush(mr, x, y);
       mr.requestRender?.();
@@ -160,6 +161,11 @@ export function setupTouchTools(mr, {
     }
     if (!touchState.moved && !mr.isDragging && (touchState.mode === 'one-shot' || touchState.mode === 'pan')) {
       const { x, y } = worldCoords(mr, e);
+      if (touchState.mode === 'pan' && pressMapAt(mr, x, y, touchState.clientX, touchState.clientY)) {
+        // The mouse events that follow a tap would close the menu again.
+        if (e.evt?.cancelable) e.evt.preventDefault();
+        return;
+      }
       mr._suppressNextClick = true;
       await handleTapAction(mr, x, y);
     }

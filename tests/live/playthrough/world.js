@@ -1,6 +1,6 @@
 /** Part 3: the map. Fog, moving, marks, doors, tokens and pins. */
 import { expect, userId } from '../fixtures/live.js';
-import { dragCells, inState, putBack, select, take, tapCell, tokenOf, tool, toMap } from './hands.js';
+import { answer, cellAt, dragCells, inState, putBack, select, take, tapCell, tokenOf, tool, toMap, viewIsStill } from './hands.js';
 
 const sees = (page, id) => page.evaluate((tokenId) => {
   const { state } = window.matrixVTTClient;
@@ -20,7 +20,7 @@ export const WORLD = [
       const strip = gm.getByRole('group', { name: 'Fog controls' });
       await strip.getByRole('button', { name: 'Reveal box' }).click();
       await expect(gm.locator('.tour-popover')).toHaveCount(0);
-      await dragCells(gm, [11, 12], [1, 3]);
+      await dragCells(gm, [15, 12], [5, 3]);
       await expect.poll(() => sees(aria, 'tok-orc-1')).toBe(true);
       expect(await sees(aria, 'tok-lieutenant')).toBe(false);
       await strip.getByRole('button', { name: 'Close fog controls' }).click();
@@ -56,8 +56,8 @@ export const WORLD = [
       await select(sora, soraToken);
       await bar(sora, 'move').click();
       await expect(sora.locator('.map-mode-banner')).toContainText('Tap where Sora');
-      await tapCell(sora, 5, 9);
-      await expect.poll(() => place(gm, 'chr-sora')).toEqual([5, 9]);
+      await tapCell(sora, 7, 9);
+      await expect.poll(() => place(gm, 'chr-sora')).toEqual([7, 9]);
     },
   },
   {
@@ -72,12 +72,15 @@ export const WORLD = [
     },
   },
   {
-    name: 'measures to the orc, and the GM sees the line', who: 'Player 1', covers: ['measure'],
+    name: 'measures round a corner to the orc, and the GM sees the line', who: 'Player 1', covers: ['measure'],
     run: async ({ gm, aria }) => {
       await toMap(aria, /^Measure/);
       await tapCell(aria, 7, 11);
+      await aria.keyboard.down('Shift');
+      await tapCell(aria, 10, 11);
+      await aria.keyboard.up('Shift');
       await tapCell(aria, 10, 9);
-      await expect.poll(() => gm.evaluate((id) => window.matrixVTTClient.ui.mapRenderer._remoteMeasures?.has(id), userId('player1'))).toBe(true);
+      await expect.poll(() => gm.evaluate((id) => window.matrixVTTClient.ui.mapRenderer._remoteMeasures?.get(id)?.corners?.length, userId('player1'))).toBe(1);
       await pointer(aria);
     },
   },
@@ -99,7 +102,7 @@ export const WORLD = [
     name: 'draws a line and a box on the map', who: 'Player 2', covers: ['draw'],
     run: async ({ gm, sora }) => {
       const before = await count(gm, 'drawings');
-      for (const [name, from, to] of [[/^Line$/, [2, 11], [5, 11]], [/^Rectangle$/, [2, 6], [4, 8]]]) {
+      for (const [name, from, to] of [[/^Line$/, [6, 11], [9, 11]], [/^Rectangle$/, [6, 6], [8, 8]]]) {
         await toMap(sora, name);
         await tapCell(sora, ...from);
         await tapCell(sora, ...to);
@@ -122,24 +125,54 @@ export const WORLD = [
     },
   },
   {
-    name: 'builds a wall and opens the cellar door', who: 'GM', covers: ['walls'],
+    name: 'builds a wall', who: 'GM', covers: ['walls'],
     run: async ({ gm, aria }) => {
       const before = await count(aria, 'walls');
       await toMap(gm, 'Walls');
-      await tapCell(gm, 14, 11);
-      await tapCell(gm, 16, 11);
+      await tapCell(gm, 12.5, 10.5);
+      await tapCell(gm, 15.5, 10.5);
       await expect.poll(() => count(aria, 'walls')).toBe(before + 1);
       await pointer(gm);
-      const at = await gm.evaluate(() => {
-        const mr = window.matrixVTTClient.ui.mapRenderer;
-        const { p1, p2 } = window.matrixVTTClient.state.walls.get('door-cellar');
-        const layer = mr.stage.find('Line').find((l) => l._portalClickBound).getLayer();
-        const p = layer.getAbsoluteTransform().point({ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 });
-        const box = mr.stage.container().getBoundingClientRect();
-        return [box.x + p.x, box.y + p.y];
-      });
-      await gm.mouse.click(...at);
-      await expect.poll(async () => (await inState(aria, 'walls', 'door-cellar')).is_open).toBe(true);
+    },
+  },
+  {
+    name: 'sets a door in the wall, hides it from the players and shows it', who: 'GM', covers: ['doors'],
+    run: async ({ gm, aria, picture }) => {
+      const before = await count(aria, 'walls');
+      const known = await gm.evaluate(() => [...window.matrixVTTClient.state.walls.keys()]);
+      await toMap(gm, 'Walls');
+      await gm.getByRole('group', { name: 'What to draw' }).getByRole('button', { name: 'Door' }).click();
+      await viewIsStill(gm);
+      await tapCell(gm, 13.5, 10.5);
+      await tapCell(gm, 14.5, 10.5);
+      // The door, and the wall in two pieces.
+      await expect.poll(() => count(aria, 'walls')).toBe(before + 2);
+      await pointer(gm);
+      const id = await gm.evaluate((old) => [...window.matrixVTTClient.state.walls.values()].find((w) => w.is_portal && !old.includes(w.id)).id, known);
+      const shown = async () => (await inState(aria, 'walls', id)).players_see;
+      expect(await shown()).toBe(true);
+      await viewIsStill(gm);
+      await picture(gm, 'GM, a door in a wall');
+      for (const [item, seen] of [['Hide from Players', false], ['Show to Players', true]]) {
+        await gm.mouse.click(...await cellAt(gm, 14, 10.5), { button: 'right' });
+        await gm.getByRole('menuitem', { name: item }).click();
+        await expect.poll(shown).toBe(seen);
+      }
+    },
+  },
+  {
+    name: 'asks for the cellar door, and the GM says no, then yes', who: 'Player 1', covers: ['ask-door'],
+    run: async ({ gm, aria, sora, picture }) => {
+      const open = async (page) => (await inState(page, 'walls', 'door-cellar')).is_open;
+      await select(aria, null);
+      await viewIsStill(aria);
+      for (const reply of ['No', 'Yes']) {
+        await tapCell(aria, 15.5, 6);
+        await expect(aria.getByText('Sent to the GM: you ask to open a door.').first()).toBeVisible();
+        if (reply === 'No') await picture(gm, 'GM, a player asks for a door');
+        await answer(gm, 'Door', reply);
+        for (const page of [aria, sora]) await expect.poll(() => open(page)).toBe(reply === 'Yes');
+      }
     },
   },
   {

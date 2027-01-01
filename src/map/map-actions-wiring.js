@@ -18,8 +18,9 @@ import {
   completeAreaSelection, startAreaSelection, beginSelectMarquee,
 } from './actions/marquee.js';
 import { showPinForm, showEditPinForm, removePin } from './actions/pins.js';
+import { showConnectMapForm } from './actions/connect-map-form.js';
 import { showPathForm } from './actions/connect-pins.js';
-import { showMapContextMenu, showTokenContextMenu, showPinContextMenu } from './context-menus.js';
+import { showMapContextMenu, showTokenContextMenu, showPinContextMenu, showDoorContextMenu, showConnectedMapMenu } from './context-menus.js';
 import { closeAllModals } from '../utils/modal-helpers.js';
 import { oneShotMapModeSignal } from '../state/ui-signals.js';
 
@@ -65,6 +66,9 @@ export function attachMapActions(mr) {
   mr.showMapContextMenu      = (sx, sy, c, r) => showMapContextMenu(mr, sx, sy, c, r);
   mr.showTokenContextMenu    = (t, sx, sy)    => showTokenContextMenu(mr, t, sx, sy);
   mr.showPinContextMenu      = (p, sx, sy)    => showPinContextMenu(mr, p, sx, sy);
+  mr.showDoorContextMenu     = (d, sx, sy)    => showDoorContextMenu(mr, d, sx, sy);
+  mr.showConnectedMapMenu    = (c, sx, sy)    => showConnectedMapMenu(mr, c, sx, sy);
+  mr.showConnectMapForm      = ()             => showConnectMapForm(mr.state);
   mr.showPinForm             = (c, r)         => showPinForm(mr, c, r);
   mr.showPathForm            = (from, to)     => showPathForm(mr, from, to);
   mr.showEditPinForm         = (p)            => showEditPinForm(mr, p);

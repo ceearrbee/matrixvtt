@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildShowcase } from '../../tests/live/showcase/index.js';
+import keepLayout from '../../tests/live/showcase/keep-layout.json' with { type: 'json' };
 import { buildSmallRooms } from '../../tests/live/showcase/small-rooms.js';
 import { KEYED_COLLECTIONS } from '../state/stateManager-yjs-bridges.js';
 import { getConditions, getGameSystemPresets } from '../state/rulesets.js';
@@ -16,7 +17,7 @@ import { FOG_MODES } from '../utils/ui-constants.js';
 import { GENERATORS } from '../map/generators/index.js';
 
 const USERS = { gm: '@gm:localhost', player1: '@player1:localhost', player2: '@player2:localhost' };
-const MEDIA = { map: 'mxc://localhost/map', layer: 'mxc://localhost/layer', portrait: 'mxc://localhost/portrait', handout: 'mxc://localhost/handout' };
+const MEDIA = { map: 'mxc://localhost/map', layer: 'mxc://localhost/layer', portrait: 'mxc://localhost/portrait', handout: 'mxc://localhost/handout', keep: 'mxc://localhost/keep', tunnel: 'mxc://localhost/tunnel' };
 const PRESETS = getGameSystemPresets();
 
 const showcase = buildShowcase({ users: USERS, media: MEDIA });
@@ -96,6 +97,26 @@ describe('the full showcase room', () => {
 
   it('fills every collection', () => {
     expect(KEYED_COLLECTIONS.filter((field) => !(showcase[field]?.length > 0))).toEqual([]);
+  });
+
+  it('draws the keep from its own picture, with the tunnel for the GM only', () => {
+    const keep = maps.find((m) => m.id === 'map-keep');
+    expect(keep.layers).toEqual([
+      expect.objectContaining({ image_url: MEDIA.keep, gm_only: false }),
+      expect.objectContaining({ image_url: MEDIA.tunnel, gm_only: true }),
+    ]);
+    expect([keep.width_cells, keep.height_cells]).toEqual([keepLayout.width, keepLayout.height]);
+  });
+
+  it('keeps tokens off the pillars, and walls and lights inside the keep map', () => {
+    const covers = (t, [col, row]) => col >= t.col && col < t.col + t.size && row >= t.row && row < t.row + t.size;
+    const onKeep = (list) => list.filter((e) => e.map_id === 'map-keep');
+    expect(onKeep(tokens).filter((t) => keepLayout.pillars.some((p) => covers(t, p)))).toEqual([]);
+    const keep = maps.find((m) => m.id === 'map-keep');
+    const inside = ({ x, y }) => x >= 0 && y >= 0 && x <= keep.width_cells * keep.cell_px && y <= keep.height_cells * keep.cell_px;
+    expect(onKeep(showcase.walls).filter((w) => !inside(w.p1) || !inside(w.p2))).toEqual([]);
+    expect(onKeep(showcase.lights).filter((l) => !inside(l))).toEqual([]);
+    expect(onKeep(showcase.walls)).toHaveLength(keepLayout.walls.length + keepLayout.doors.length + keepLayout.pillars.length * 4);
   });
 
   it('uses every value of every list', () => {

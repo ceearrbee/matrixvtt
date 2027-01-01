@@ -5,10 +5,12 @@
  * builders) lives in `./strokes.js`; the parts callers reach for
  * through this module are re-exported at the historical path.
  */
-import { tokenAt, wallAt, templateAt, pinAt, lightAt, strokeHitTest } from '../hit-test.js';
+import { onOpenMap, wallAt, templateAt, pinAt, lightAt, strokeHitTest } from '../hit-test.js';
 import { pathAt } from '../path-geometry.js';
 import { connectPinAt } from '../actions/connect-pins.js';
-import { getTokenRadius } from '../token-geometry.js';
+import { copiesOnShow } from '../copies-on-show.js';
+import { copyAt } from '../connected-maps.js';
+import { askToTravel } from '../actions/ask-gm.js';
 import { pendingPlacementSignal } from '../../state/signals.js';
 import { spawnItemToken } from '../../ui/tables/loot-actions.js';
 import { clampToMap } from './clamp-coords.js';
@@ -16,7 +18,7 @@ import { cellForToken } from '../token-geometry.js';
 import { reportDenied } from './token-drag.js';
 import { awaitsSecondTap, isTap, takeFirstTap } from './two-taps.js';
 import { showErrorNotification } from '../../utils/errorHandling.js';
-import { shareMeasure } from '../shared-measure.js';
+import { addMeasurePoint, beginMeasure, continueMeasure, endMeasure, moveMeasure } from './measure.js';
 import { clearPingMode } from '../one-shot-mode.js';
 import {
   strokeBegin, strokeUpdate, strokeFinish, strokeCancel,
@@ -25,20 +27,16 @@ import {
 import { setupTouchTools } from './touch-tools.js';
 import { VTT_EVENTS } from '../../utils/constants.js';
 import { gridTypeOf } from '../../utils/grid-coords.js';
-import { drawsGmView, tokenHitSkip } from '../view-as-player.js';
+import { handFree, openConnectedMapAt, pressMapAt, tokenUnder } from './press-map.js';
+import { asDoor, doorAt } from '../doors.js';
+import { setDoorOpen } from '../actions/door-actions.js';
+import { drawsDoorsSignal } from '../../state/ui-signals.js';
+import { drawsGmView } from '../view-as-player.js';
 import {
   isFogBrushTool, beginFogBrush, extendFogBrush, commitFogBrush, cancelBrushStroke,
 } from '../actions/fog-brush.js';
 
 export { strokeCancel, strokeIsActive, buildStroke, buildWall, buildTemplate };
-
-
-// A tool acts on the open map only, whatever other maps the room holds.
-function onOpenMap(mr, collection) {
-  if (!collection) return collection;
-  const mapId = mr.state.activeMapId;
-  return new Map([...collection].filter(([, item]) => item?.map_id === mapId));
-}
 
 function worldCoords(mr, e) {
   // Real Konva input keeps `stage.getPointerPosition()` in sync; in
@@ -46,7 +44,7 @@ function worldCoords(mr, e) {
   // (or touch client*) minus the container's bounding rect.
   const p = mr.stage?.getPointerPosition?.();
   if (p && (p.x !== 0 || p.y !== 0)) {
-    return { x: (p.x - mr.panX) / mr.zoom, y: (p.y - mr.panY) / mr.zoom };
+    return { x: (p.x - (mr.view?.x ?? 0) - mr.panX) / mr.zoom, y: (p.y - (mr.view?.y ?? 0) - mr.panY) / mr.zoom };
   }
   const pt = e?.evt?.touches?.[0] ?? e?.evt?.changedTouches?.[0] ?? e?.evt;
   if (pt && typeof pt.clientX === 'number') {
@@ -73,16 +71,12 @@ function onMouseDown(mr, e) {
   if (mr.activeTool === 'pointer') {
     if (ev.button !== 0) return;
     // A press on a token is the start of that token's Konva drag.
-    const hit = tokenAt({
-      tokens: mr.state.tokens, map: mr.state.map,
-      gridType: gridTypeOf(mr.state), x, y,
-      getRadius: getTokenRadius, skip: tokenHitSkip(mr),
-    });
+    const hit = tokenUnder(mr, x, y);
     if (hit) return;
     mr.beginSelectMarquee?.(x, y);
     return;
   }
-  if (!awaitsSecondTap()) _startToolAction(mr, x, y);
+  if (!awaitsSecondTap() && !(ev.shiftKey && continueMeasure(mr))) _startToolAction(mr, x, y);
 }
 
 function onMouseMove(mr, e) {
@@ -96,10 +90,7 @@ function onMouseMove(mr, e) {
   // The button came up where this page could not see it.
   if (mr._fogBrush && e.evt.buttons === 0) { cancelBrushStroke(mr); return; }
   const { x, y } = worldCoords(mr, e);
-  if (mr.activeTool === 'measure') {
-    mr._measureEnd = { x, y };
-    shareMeasure(mr, mr._measureStart, mr._measureEnd);
-  }
+  if (mr.activeTool === 'measure') moveMeasure(mr, { x, y });
   strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
   if (isFogBrushTool(mr.activeTool)) extendFogBrush(mr, x, y);
   mr.requestRender();
@@ -122,7 +113,9 @@ async function onMouseUp(mr, e) {
   const { x, y } = worldCoords(mr, e);
   strokeUpdate({ x, y }, { track: mr.activeTool === 'pencil' });
   const second = awaitsSecondTap();
-  if (takeFirstTap(mr, !isTap(mr, strokeStart(), { x, y }))) return;
+  const moved = !isTap(mr, strokeStart(), { x, y });
+  if (mr.activeTool === 'measure' && e.evt.shiftKey && (second || moved) && addMeasurePoint(mr, { x, y })) return;
+  if (takeFirstTap(mr, moved)) return;
   await _finalizeToolAction(mr, second);
 }
 
@@ -150,7 +143,9 @@ export async function consumePendingPlacement(mr, x, y) {
   if (pending.kind === 'move-token') {
     pendingPlacementSignal.value = null;
     const token = mr.state.tokens.get(pending.tokenId);
-    if (token) {
+    const copy = copyAt(copiesOnShow(mr), x / px, y / px);
+    if (token && copy) askToTravel(mr, copy.pin.id);
+    else if (token) {
       const cell = cellForToken(token, map, gridTypeOf(mr.state), x, y);
       await mr.state.updateTokenPosition(pending.tokenId, cell.col, cell.row).catch((err) => reportDenied(mr, err));
     }
@@ -194,11 +189,7 @@ async function handleTapAction(mr, x, y, { shiftKey = false } = {}) {
     mr.render(); return;
   }
   if (mr.activeTool !== 'pointer') return;
-  const t = tokenAt({
-    tokens: mr.state.tokens, map: mr.state.map,
-    gridType: gridTypeOf(mr.state), x, y,
-    getRadius: getTokenRadius, skip: tokenHitSkip(mr),
-  });
+  const t = tokenUnder(mr, x, y);
   // Shift extends the selection so a GM can gather a group without
   // starting over; a plain click still replaces it.
   if (shiftKey && t) mr.toggleSelectedToken?.(t.id);
@@ -211,6 +202,7 @@ async function onClick(mr, e) {
   // land on empty ground and clear what the drag just selected.
   if (mr._suppressNextClick) { mr._suppressNextClick = false; return; }
   const { x, y } = worldCoords(mr, e);
+  if (e.evt?.button === 0 && pressMapAt(mr, x, y, e.evt.clientX, e.evt.clientY)) return;
   await handleTapAction(mr, x, y, { shiftKey: !!(e?.evt?.shiftKey) });
 }
 
@@ -226,14 +218,13 @@ function dispatchContextMenu(mr, screenX, screenY, worldX, worldY) {
   const isGM = drawsGmView(mr);
   // Tokens take priority - a pin under a token would otherwise be
   // unreachable through the right-click menu.
-  const token = tokenAt({
-    tokens: mr.state.tokens, map: mr.state.map,
-    gridType: gridTypeOf(mr.state), x: worldX, y: worldY,
-    getRadius: getTokenRadius, skip: tokenHitSkip(mr),
-  });
+  const token = tokenUnder(mr, worldX, worldY);
   if (token) { mr.showTokenContextMenu?.(token, screenX, screenY); return; }
   const pin = pinAt({ pins: onOpenMap(mr, mr.state.pins), x: worldX, y: worldY, cellPx, isGM });
   if (pin) { mr.showPinContextMenu?.(pin, screenX, screenY); return; }
+  const door = isGM && doorAt(mr, worldX, worldY);
+  if (door) { mr.showDoorContextMenu?.(door, screenX, screenY); return; }
+  if (handFree(mr) && openConnectedMapAt(mr, worldX, worldY, screenX, screenY)) return;
   if (isGM) {
     // Clamp to map bounds: a right-click past the panned origin can
     // yield negative world coords and the token schema requires col
@@ -275,6 +266,7 @@ export function setupTools(mr) {
     startToolAction: _startToolAction,
     finalizeToolAction: _finalizeToolAction,
     handleTapAction,
+    pressMapAt,
   });
 
   return () => {
@@ -290,12 +282,8 @@ function _startToolAction(mr, x, y) {
   if (mr.activeTool === 'light') return placeLightAt(mr, x, y);
   if (mr.activeTool === 'pin') return placePinAt(mr, x, y);
   if (mr.activeTool === 'connect') return connectPinAt(mr, x, y);
-  if (mr.activeTool === 'measure') {
-    mr._measureStart = { x, y }; mr._measureEnd = { x, y };
-    strokeBegin({ x, y });
-    return;
-  }
-  if (mr.activeTool === 'wall' && _toggleDoorAt(mr, x, y)) return;
+  if (mr.activeTool === 'measure') return beginMeasure(mr, { x, y });
+  if (mr.activeTool === 'wall' && !drawsDoorsSignal.value && _toggleDoorAt(mr, x, y)) return;
   if (isFogBrushTool(mr.activeTool)) beginFogBrush(mr, x, y);
   strokeBegin({ x, y }, { track: mr.activeTool === 'pencil' });
 }
@@ -319,11 +307,12 @@ function _toggleDoorAt(mr, x, y) {
   if (!drawsGmView(mr) || !mr.state.walls) return false;
   const hit = wallAt({ walls: onOpenMap(mr, mr.state.walls), x, y });
   if (!hit) return false;
-  mr.state.updateWall(hit.id, { blocks_sight: !hit.blocks_sight }).catch(showErrorNotification);
+  if (hit.is_portal) setDoorOpen(mr.state, hit, !hit.is_open);
+  else mr.state.updateWall(hit.id, { blocks_sight: !hit.blocks_sight }).catch(showErrorNotification);
   return true;
 }
 
-/** `second`: two taps drew it. A measured line then stays, since no drag showed it on the way. */
+/** `second`: taps drew it. */
 async function _finalizeToolAction(mr, second = false) {
   const { start, current, pencilPoints } = strokeFinish();
   if (mr._fogBrush) {
@@ -333,7 +322,8 @@ async function _finalizeToolAction(mr, second = false) {
   if (mr.activeTool === 'wall') {
     if (mr.state?.isGM?.()) {
       const wall = buildWall(mr, start, current);
-      if (wall) await mr.state.addWall(wall).catch(showErrorNotification);
+      if (wall && drawsDoorsSignal.value) await mr.state.addDoor(asDoor(wall)).catch(showErrorNotification);
+      else if (wall) await mr.state.addWall(wall).catch(showErrorNotification);
     }
   } else if (mr.activeTool.startsWith('template-')) {
     if (mr.state.canDraw()) {
@@ -341,9 +331,7 @@ async function _finalizeToolAction(mr, second = false) {
       if (tpl) await mr.state.addTemplate(tpl).catch(showErrorNotification);
     }
   } else if (mr.activeTool === 'measure') {
-    shareMeasure(mr, start, current, { final: true });
-    if (second) mr._measureEnd = current;
-    else { mr._measureStart = null; mr._measureEnd = null; }
+    endMeasure(mr, current, second);
   } else if (mr.state.canDraw() && (mr.activeTool === 'pencil' || !isTap(mr, start, current))) {
     const s = buildStroke(mr, start, current, pencilPoints);
     if (s) await mr.state.addDrawing(s).catch(showErrorNotification);

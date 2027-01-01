@@ -34,7 +34,8 @@ export function readThemeColors(el = document.documentElement) {
     // Player fog hides what is under it, so a look may only set a solid colour.
     fog: read('--color-map-fog', 'rgba(0, 0, 0, 1)'),
     edgeBorder: read('--color-map-edge-border', ''),
-    mapBoard: pictureUrl(read('--table-map-board-image', '')),
+    // The paper of a map sheet. Only a look that lays maps on a table has one.
+    mapSheet: read('--table-map-sheet', '').match(/^#[0-9a-f]{6}$/i)?.[0] ?? '',
     creaseLight: read('--color-map-crease-light', ''),
     creaseDark: read('--color-map-crease-dark', ''),
     // Unset in Classic, which keeps flat tokens and the plain measure line.

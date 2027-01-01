@@ -1,7 +1,7 @@
 /** Pause in the Table look: from the campaign menu, at three sizes. */
 import { test, expect } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS } from './fixtures/a11y-tags.js';
 
 for (const [width, height] of [[1280, 800], [1024, 768], [390, 844]]) {
   test(`pause and resume at ${width} px`, async ({ page }) => {
@@ -15,7 +15,7 @@ for (const [width, height] of [[1280, 800], [1024, 768], [390, 844]]) {
 
     const resume = page.getByRole('region', { name: 'Pause' }).getByRole('button', { name: 'Resume' });
     await expect(resume).toBeInViewport();
-    const { violations } = await new AxeBuilder({ page }).include('.pause-strip').withTags(A11Y_TAGS).analyze();
+    const { violations } = await new AxeBuilder({ page }).include('.pause-strip').options(A11Y_OPTIONS).analyze();
     expect(violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
     if (width === 390) expect((await resume.boundingBox()).height).toBeGreaterThanOrEqual(43.5);

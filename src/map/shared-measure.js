@@ -8,7 +8,13 @@ export const MEASURE_EPHEMERAL_INTERVAL_MS = 250;
 export const MEASURE_SHOW_MS = 3000;
 
 const FRAC_SCALE = 10000;
+/** The most corners a line may have, so that a received one stays cheap to draw. */
+export const MAX_CORNERS = 20;
 const FRAC_KEYS = ['x1_frac', 'y1_frac', 'x2_frac', 'y2_frac'];
+
+const isFrac = (n) => Number.isFinite(n) && n >= 0 && n <= FRAC_SCALE;
+const areCorners = (points) => Array.isArray(points) && points.length <= MAX_CORNERS
+  && points.every((p) => Array.isArray(p) && p.length === 2 && p.every(isFrac));
 
 export function shareMeasure(mr, start, end, { final = false } = {}) {
   const map = mr.state.map;
@@ -21,23 +27,29 @@ export function shareMeasure(mr, start, end, { final = false } = {}) {
   mr._measureSentAt = now;
   const w = map.width_cells * map.cell_px;
   const h = map.height_cells * map.cell_px;
+  const corners = mr._measureCorners ?? [];
+  const frac = (n, whole) => Math.round((n / whole) * FRAC_SCALE);
   sendEphemeralEvent(mr.state, EVENT_TYPES.MEASURE, {
     map_id: map.id,
-    x1_frac: Math.round((start.x / w) * FRAC_SCALE),
-    y1_frac: Math.round((start.y / h) * FRAC_SCALE),
-    x2_frac: Math.round((end.x / w) * FRAC_SCALE),
-    y2_frac: Math.round((end.y / h) * FRAC_SCALE),
+    x1_frac: frac(start.x, w),
+    y1_frac: frac(start.y, h),
+    x2_frac: frac(end.x, w),
+    y2_frac: frac(end.y, h),
+    // Older clients read the two ends only and draw a straight line.
+    ...(corners.length > 0 ? { points: corners.map((p) => [frac(p.x, w), frac(p.y, h)]) } : {}),
   }).catch((err) => logger.warn('MapRenderer', 'shareMeasure send failed', err));
 }
 
 export function showRemoteMeasure(mr, sender, content) {
   const map = mr.state.map;
-  if (!map || content?.map_id !== map.id || !FRAC_KEYS.every((k) => Number.isFinite(content[k]) && content[k] >= 0 && content[k] <= FRAC_SCALE)) return;
+  if (!map || content?.map_id !== map.id || !FRAC_KEYS.every((k) => isFrac(content[k]))) return;
+  if (content.points !== undefined && !areCorners(content.points)) return;
   const w = map.width_cells * map.cell_px;
   const h = map.height_cells * map.cell_px;
   mr._remoteMeasures.set(sender, {
     start: { x: (content.x1_frac / FRAC_SCALE) * w, y: (content.y1_frac / FRAC_SCALE) * h },
     end: { x: (content.x2_frac / FRAC_SCALE) * w, y: (content.y2_frac / FRAC_SCALE) * h },
+    ...(content.points ? { corners: content.points.map(([x, y]) => ({ x: (x / FRAC_SCALE) * w, y: (y / FRAC_SCALE) * h })) } : {}),
   });
   if (!mr._remoteMeasureTimers) mr._remoteMeasureTimers = new Map();
   clearTimeout(mr._remoteMeasureTimers.get(sender));

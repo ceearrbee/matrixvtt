@@ -25,7 +25,7 @@ function redPng(width, height) {
 
 const RED = { name: 'red.png', mimeType: 'image/png', buffer: redPng(400, 300) };
 
-const redOnBoard = (page) => page.evaluate(() => [...document.querySelectorAll('#map-canvas canvas')].some((canvas) => {
+const redOnBoard = (page) => page.evaluate(() => [...document.querySelectorAll('#map-canvas canvas')].filter((c) => c.width > 0).some((canvas) => {
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   let red = 0;
   for (let i = 0; i < data.length; i += 4) if (data[i] > 240 && data[i + 1] < 20 && data[i + 2] < 20) red++;

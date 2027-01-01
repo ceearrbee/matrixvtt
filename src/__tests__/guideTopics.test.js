@@ -40,7 +40,7 @@ describe('guide text for writing guides', () => {
 describe('guide text on a touch screen', () => {
   it('offers press and hold wherever it says right-click, since a phone has no right button', () => {
     const lines = TOPICS.flatMap((t) => t.text).filter((line) => /right-click/i.test(line));
-    expect(lines.length).toBe(5);
+    expect(lines.length).toBe(7);
     expect(lines.filter((line) => !/press and hold/i.test(line))).toEqual([]);
   });
 });

@@ -10,6 +10,11 @@
 
 import { esc } from '../utils/domHelpers.js';
 import { destinationMapName, destinationOf, runTravel } from './actions/pin-travel.js';
+import { setDoorOpen } from './actions/door-actions.js';
+import { bringEveryoneTo, canBringEveryone } from './actions/bring-everyone.js';
+import { connectableMaps } from './connected-maps.js';
+import { VTTError, ErrorType, showErrorNotification } from '../utils/errorHandling.js';
+import { tableLookOn } from '../ui/look.js';
 import { selectedTokenSignal } from '../state/ui-signals.js';
 import { VTT_EVENTS, ENTITY_TYPES } from '../utils/constants.js';
 import { isTokenHpPublic } from '../utils/token-visibility.js';
@@ -110,10 +115,13 @@ function _mountMenu({ id, ariaLabel, screenX, screenY, items, above = null }) {
 
 export function showMapContextMenu(mr, screenX, screenY, col, row) {
   if (!mr.state.isGM?.()) return null;
+  const px = mr.state.map?.cell_px || 40;
   const items = [
     { label: 'Add Token Here', action: () => mr.showAddTokenDialog?.(col, row) },
     { label: 'Place Tokens Here…', action: () => mr._ui?.showBringTokens?.(col, row) },
     { label: 'Add Pin Here', action: () => mr.showPinForm?.(col, row) },
+    ...(connectableMaps(mr.state).length > 0 ? [{ label: 'Connect a Map…', action: () => mr.showConnectMapForm?.() }] : []),
+    ...(canBringEveryone(mr.state) ? [{ label: 'Bring Everyone Here', action: () => bringEveryoneTo(mr, (col + 0.5) * px, (row + 0.5) * px) }] : []),
     { label: 'Toggle Fog Cell', action: () => mr._toggleSingleFogCell?.(col, row) },
     'separator',
     { label: 'Reveal Area', action: () => mr.startAreaSelection?.('reveal') },
@@ -121,6 +129,30 @@ export function showMapContextMenu(mr, screenX, screenY, col, row) {
   ];
   return _mountMenu({
     id: 'map-context-menu', ariaLabel: 'Map actions',
+    screenX, screenY, items,
+  });
+}
+
+/** Gives a map to everyone, and says so when the room refuses. */
+export function showMapToAll(state, id) {
+  return state.switchMap(id).catch((err) => showErrorNotification(
+    new VTTError(ErrorType.STATE_WRITE, 'Could not show this map to players', err),
+  ));
+}
+
+/** What a GM can do with a connected map that lies beside the active one. */
+export function showConnectedMapMenu(mr, copy, screenX, screenY) {
+  if (!mr.state.isGM?.()) return null;
+  // The Table look names these as the GM screen does: Look, Put down.
+  const table = tableLookOn();
+  const isPlayersMap = copy.mapId === mr.state.roomMapId;
+  const items = [
+    { label: table ? 'Look' : 'Preview', action: () => mr.state.previewMap(copy.mapId) },
+    ...(isPlayersMap ? [] : [{ label: table ? 'Put down' : 'Show to players', action: () => showMapToAll(mr.state, copy.mapId) }]),
+    { label: 'Move the party here', action: () => runTravel(mr, copy.pin) },
+  ];
+  return _mountMenu({
+    id: 'connected-map-menu', ariaLabel: `Actions for ${copy.map.name || 'Untitled map'}`,
     screenX, screenY, items,
   });
 }
@@ -139,6 +171,21 @@ export function showPinContextMenu(mr, pin, screenX, screenY) {
     id: 'pin-context-menu', ariaLabel: `Actions for pin "${pin.label || ''}"`,
     screenX, screenY, items,
   });
+}
+
+/** What a GM can do with a door. Players see one only when it is shown to them. */
+export function showDoorContextMenu(mr, door, screenX, screenY) {
+  const { state } = mr;
+  if (!state.isGM?.()) return null;
+  const items = [
+    { label: door.is_open ? 'Close Door' : 'Open Door', action: () => setDoorOpen(state, door, !door.is_open) },
+    {
+      label: door.players_see ? 'Hide from Players' : 'Show to Players',
+      action: () => state.updateWall(door.id, { players_see: !door.players_see }).catch(showErrorNotification),
+    },
+    { label: 'Remove Door', danger: true, action: () => state.removeWall(door.id).catch(showErrorNotification) },
+  ];
+  return _mountMenu({ id: 'door-context-menu', ariaLabel: 'Actions for this door', screenX, screenY, items });
 }
 
 /**

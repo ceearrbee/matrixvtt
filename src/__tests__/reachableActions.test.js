@@ -24,7 +24,7 @@ import { loadTestMap } from './helpers/loadedMap.js';
 
 const ui = () => /** @type {any} */ ({
   duplicateToken: vi.fn(), addTokenToInitiative: vi.fn(), removeFromInitiative: vi.fn(),
-  mapRenderer: { _startFacingMode: vi.fn(), _clearFacing: vi.fn(), toggleTokenHPVisibility: vi.fn() },
+  mapRenderer: { state: {}, _startFacingMode: vi.fn(), _clearFacing: vi.fn(), toggleTokenHPVisibility: vi.fn() },
 });
 
 const ids = (opts) => buildPaletteCommands(ui(), opts).map((c) => c.id);

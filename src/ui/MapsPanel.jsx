@@ -14,6 +14,8 @@ import { intRange } from '../utils/form-schemas.js';
 import { MAP_BOUNDS } from '../utils/schemas/world.js';
 import { normaliseOffset } from '../map/grid-calibration.js';
 import { beginGridCalibration, calibrateNewMap, calibrationRefusal } from '../map/actions/grid-calibration.js';
+import { connectableMaps } from '../map/connected-maps.js';
+import { showConnectMapForm } from '../map/actions/connect-map-form.js';
 import { chosen } from './confirm-dialogs.jsx';
 import { Modal } from './Modal.jsx';
 import { openModal } from './modal-host.js';
@@ -124,6 +126,7 @@ function MapsPanelModal({ ui, initialSelectedId, onClose }) {
           ui, maps, selectedId, activeId, isGM,
           onSelect: select, onOpen: openMap, onPreview: preview, onDuplicate: duplicate, onDelete: del,
           onNew: () => select('__new__'),
+          onConnect: connectableMaps(ui.state).length > 0 ? () => showConnectMapForm(ui.state) : null,
         }),
         h('div', { id: 'map-form-panel', class: 'maps-window__form', ref: formPanelRef },
           h(MapFormPanel, {

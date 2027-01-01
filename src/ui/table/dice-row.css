@@ -8,6 +8,7 @@
   gap: var(--space-lg);
   min-width: 0;
   color: var(--table-on-surface);
+  text-shadow: var(--table-on-surface-shadow);
 }
 [data-shell="table"] .dice-tray { display: flex; align-items: center; gap: var(--space-lg); min-width: 0; }
 :is([data-shell="table"], .dice-options) .dice-tray__set { display: flex; gap: var(--space-xs); }

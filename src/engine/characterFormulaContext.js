@@ -18,10 +18,10 @@ import { computeDerived } from './computeDerived.js';
 import { computeCurrencyTotals } from './currency.js';
 
 /**
- * @param {object} systemConfig - the active ruleset (ui.state.settings.systemConfig)
- * @param {object} character - the PC or NPC record
- * @param {object} [extras] - additional ctx fields (e.g. { inventory })
- * @returns {object} a context object ready to pass to computeDerived
+ * @param {any} systemConfig - the active ruleset (ui.state.settings.systemConfig)
+ * @param {any} character - the PC or NPC record
+ * @param {any} [extras] - additional ctx fields (e.g. { inventory })
+ * @returns {any} a context object ready to pass to computeDerived
  */
 export function buildCharacterFormulaContext(systemConfig, character, extras = {}) {
   const attrs = character?.attributes ?? {};

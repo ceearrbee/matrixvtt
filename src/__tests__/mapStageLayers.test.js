@@ -1,5 +1,5 @@
 /**
- * The map stage builds its 14 layers once per renderer and never adds more.
+ * The map stage builds its layers once per renderer and never adds more.
  * They stay separate so a drag frame repaints only three of them, so Konva's
  * advice of 3 to 5 layers is not followed and its warning is not wanted.
  */
@@ -53,6 +53,30 @@ describe('map stage layers', () => {
     renderer.render();
     renderer.render();
     expect(renderer.stage.getLayers()).toHaveLength(before);
+    renderer.destroy();
+  });
+
+  it('gives a layer a canvas only while it has something to draw', () => {
+    const renderer = makeRenderer();
+    const layer = renderer._pingsApi.layer;
+    const sizeOf = () => [layer.canvas._canvas.width > 0, layer.canvas._canvas.height > 0];
+    layer.draw();
+    expect(sizeOf()).toEqual([false, false]);
+
+    const dot = new Konva.Circle({ radius: 5 });
+    const group = new Konva.Group();
+    layer.add(group.add(dot));
+    layer.draw();
+    expect(sizeOf()).toEqual([true, true]);
+
+    dot.visible(false);
+    layer.draw();
+    expect(sizeOf()).toEqual([false, false]);
+
+    dot.visible(true);
+    renderer.stage.width(900);
+    layer.draw();
+    expect(layer.canvas._canvas.width).toBe(900 * layer.canvas.getPixelRatio());
     renderer.destroy();
   });
 });

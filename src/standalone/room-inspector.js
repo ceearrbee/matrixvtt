@@ -14,7 +14,7 @@ import { escapeHtml } from './app-log.js';
 /**
  * Fetch a room's full state and bucket by VTT / non-VTT / ghost.
  *
- * @param {object} client - MatrixClient with getRoomState, getRoomName, etc.
+ * @param {any} client - MatrixClient with getRoomState, getRoomName, etc.
  * @param {string} idOrAlias - room ID (!opaque:server) or alias (#name:server)
  * @returns {Promise<{
  *   roomId: string, name: string, isJoined: boolean, isGM: boolean,

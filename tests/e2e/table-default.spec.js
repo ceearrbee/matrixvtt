@@ -39,6 +39,8 @@ test('at 900 px every object on the shelf is in reach', async ({ page }) => {
 
 test('a GM in Classic and a player in Table play one fight', async ({ page, context }) => {
   const player = await context.newPage();
+  // The Cards button is on the shelf of a desk. A phone has the attacks on the character's card.
+  await player.setViewportSize({ width: 1280, height: 800 });
   await seedPage(player, { userId: PLAYER, displayName: 'Playwright Two', powerLevel: 0 });
   await player.addInitScript(() => localStorage.setItem('vtt:accessibility', JSON.stringify({ look: 'table' })));
   // Keeps the d20 between 11 and 18: a natural 1 misses and offers no damage roll.

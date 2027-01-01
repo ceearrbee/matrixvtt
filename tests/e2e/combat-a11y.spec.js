@@ -1,7 +1,7 @@
 /** axe on the Classic shell with a fight running and the combat panel open. */
 import { test, expect, waitForVttReady, openMapPane, showMobilePane } from './fixtures/logged-in.js';
 import AxeBuilder from '@axe-core/playwright';
-import { A11Y_TAGS } from './fixtures/a11y-tags.js';
+import { A11Y_OPTIONS, fadesDone } from './fixtures/a11y-tags.js';
 
 const BLOCKING = new Set(['critical', 'serious', 'moderate']);
 
@@ -25,7 +25,8 @@ for (const theme of ['dark', 'light', 'high-contrast', 'nondescript']) {
     if (isMobile) await showMobilePane(page, 'panel');
     await expect(page.locator('.initiative-entries .ie').first()).toBeVisible();
 
-    const results = await new AxeBuilder({ page }).exclude('[data-sonner-toaster]').withTags(A11Y_TAGS).analyze();
+    await fadesDone(page);
+    const results = await new AxeBuilder({ page }).exclude('[data-sonner-toaster]').options(A11Y_OPTIONS).analyze();
     const blocking = results.violations.filter((v) => BLOCKING.has(v.impact));
     expect(
       blocking,

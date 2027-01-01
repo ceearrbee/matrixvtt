@@ -26,9 +26,11 @@ import { labelSignature } from '../label-signature.js';
 import { enableTokenDrag } from '../input/token-drag.js';
 import { createRevealedSetCache } from '../fog-cells.js';
 import { buildGroup, updateGroup, partsOf } from './token-group.js';
+import { shownAt } from './token-disc.js';
 import { syncTokenBadge, pruneTokenBadges } from './hidden-badge.js';
 import { placeAllLabels } from './token-labels.js';
 import { drawsGmView } from '../view-as-player.js';
+import { currentTurnTokenId } from '../../state/reader.js';
 
 /** Centres the map on a token. With `onlyIfHidden` it leaves a map alone that already shows it. */
 export function panToToken(mr, tokenId, { onlyIfHidden = false } = {}) {
@@ -42,8 +44,8 @@ export function panToToken(mr, tokenId, { onlyIfHidden = false } = {}) {
   const tx = Number.isFinite(rawTx) ? rawTx : 0;
   const ty = Number.isFinite(rawTy) ? rawTy : 0;
   const zoom = Number.isFinite(mr.zoom) && mr.zoom > 0 ? mr.zoom : 1;
-  const canvasW = mr.stage?.width() ?? mr.canvas?.clientWidth ?? mr.canvas?.width ?? 800;
-  const canvasH = mr.stage?.height() ?? mr.canvas?.clientHeight ?? mr.canvas?.height ?? 600;
+  const canvasW = mr.view?.width ?? mr.canvas?.clientWidth ?? mr.canvas?.width ?? 800;
+  const canvasH = mr.view?.height ?? mr.canvas?.clientHeight ?? mr.canvas?.height ?? 600;
   const x = (mr.panX ?? 0) + tx * zoom;
   const y = (mr.panY ?? 0) + ty * zoom;
   if (onlyIfHidden && x >= 0 && x <= canvasW && y >= 0 && y <= canvasH) return;
@@ -80,6 +82,25 @@ export function createTokensLayer(stage, mr) {
     return true;
   }
 
+  function placeBadge(id, group, show) {
+    syncTokenBadge(layer, badges, id, {
+      show,
+      ...shownAt(group),
+      radius: partsOf.get(group).body.radius(),
+      zoom: Number.isFinite(mr.zoom) && mr.zoom > 0 ? mr.zoom : 1,
+    });
+  }
+
+  /** The badge and the turn ring are drawn beside the group, so they are moved along with it. */
+  function followGlide(id) {
+    const group = groups.get(id);
+    if (badges.get(id)?.visible()) placeBadge(id, group, true);
+    if (mr._turnRing && currentTurnTokenId(mr.state?.initiative) === id) {
+      mr._turnRing.position(shownAt(group));
+      mr._turnRing.getLayer()?.batchDraw();
+    }
+  }
+
   function sync() {
     const tokens = tokensSignal.value;
     const activeId = activeMapIdSignal.value;
@@ -99,15 +120,11 @@ export function createTokensLayer(stage, mr) {
       if (!group) {
         group = buildGroup();
         groups.set(id, group);
+        group.on('glide', () => followGlide(id));
         layer.add(group);
       }
       updateGroup(group, token, id, mr);
-      syncTokenBadge(layer, badges, id, {
-        show: isGM && token.visible === false,
-        group,
-        radius: partsOf.get(group).body.radius(),
-        zoom: Number.isFinite(mr.zoom) && mr.zoom > 0 ? mr.zoom : 1,
-      });
+      placeBadge(id, group, isGM && token.visible === false);
       enableTokenDrag(group, mr, id);
     }
     pruneTokenBadges(badges, keep);

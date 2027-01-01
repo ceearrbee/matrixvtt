@@ -118,7 +118,7 @@ export function bodyAlreadyPrefixed(body, personaName, mode) {
  *
  * @param {string} displayName
  * @param {string} body
- * @param {string|null|object} personaName
+ * @param {any} personaName
  * @returns {string} safe HTML
  */
 export function formatSayLogBody(displayName, body, personaName = null, fmt = null, resolveEntity = null) {

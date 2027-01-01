@@ -56,6 +56,12 @@ describe('Modal shell', () => {
     expect(document.querySelector('#m2')).toBeNull();
   });
 
+  it('hears Escape as soon as it is on screen', () => {
+    openModal((close) => h(Modal, { id: 'm-fast', title: 'T', onClose: close }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.querySelector('#m-fast')).toBeNull();
+  });
+
   it('closes on capture-phase Escape even when a child stops propagation', () => {
     open({ id: 'm3', title: 'T' }, h('input', { onKeyDown: (e) => e.stopPropagation() }));
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });

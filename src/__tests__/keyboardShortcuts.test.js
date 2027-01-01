@@ -13,7 +13,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { h } from 'preact';
-import { render } from '@testing-library/preact';
+import { render, act } from '@testing-library/preact';
 import { useKeyboardShortcuts } from '../ui/useKeyboardShortcuts.js';
 import { setAccessibilitySetting } from '../ui/settings-helpers.js';
 
@@ -173,9 +173,20 @@ describe('global keyboard shortcuts', () => {
   });
 
   it('unmounting the hook host detaches the listeners', () => {
-    unmount();
+    act(() => { unmount(); });
     dispatch({ key: 'v', code: 'KeyV' });
     expect(ui.mapRenderer.setTool).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+Shift+D works while the chat composer has the focus', () => {
+    const composer = document.body.appendChild(document.createElement('textarea'));
+    composer.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', code: 'KeyD', ctrlKey: true, shiftKey: true, bubbles: true }));
+    expect(ui.toggleDebugMode).toHaveBeenCalledTimes(1);
+  });
+
+  it('holding a key repeats its shortcut', () => {
+    dispatch({ key: 'g', code: 'KeyG', repeat: true });
+    expect(ui.pingLocation).toHaveBeenCalledTimes(1);
   });
 
   it('Ctrl+Shift+D fires toggleDebugMode exactly once per keypress', () => {

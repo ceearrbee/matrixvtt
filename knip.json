@@ -20,7 +20,6 @@
   "ignoreDependencies": [
     "matrix-widget-api",
     "y-protocols",
-    "@testing-library/dom",
-    "@types/matrix-js-sdk"
+    "@testing-library/dom"
   ]
 }
